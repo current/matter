@@ -4,18 +4,14 @@ import { useGT, useMessages } from "gt-react-native";
 import { memo, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
-import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { relativeTime } from "../../relativeTime";
 import type { EnvironmentPullRequestListEntry } from "../../../pull-requests/pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "../../../pull-requests/pullRequestLink";
+import { matterSymbol } from "../ui/matterGlyphs";
+import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import {
-  MatterColors,
-  MatterSpace,
-  useAccessibilityTextSize,
-  useMatterGlyphScale,
-} from "../ui/tokens";
+import { menuTint, MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { useMatterRowTextEdge } from "../ui/MList";
 import {
   openInBrowser,
@@ -61,16 +57,12 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const detail = [`#${entry.number}`, entry.author?.login, entry.repository, props.machine]
     .filter(Boolean)
     .join("\u00a0· ");
-  const ageText = (
-    <MText variant="subheadline" color="secondaryInk" tabular>
-      {age}
-    </MText>
-  );
+  const ageText = <MText variant="rowTime">{age}</MText>;
 
   // UIKit draws these menus' symbols only when tinted, and only with a plain colour.
   const menuIcon = (image: string) => ({
     image,
-    imageColor: scheme === "dark" ? "#FFFFFF" : "#000000",
+    imageColor: menuTint(scheme === "dark"),
   });
   const actions: MenuAction[] = [
     {
@@ -78,8 +70,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
       title: "",
       displayInline: true,
       subactions: [
-        { id: "open", title: gt`Open`, ...menuIcon("arrow.up.right.square") },
-        { id: "browser", title: gt`Open in Browser`, ...menuIcon("safari") },
+        { id: "open", title: gt`Open`, ...menuIcon(matterSymbol("pullRequests")) },
+        { id: "browser", title: gt`Open in Browser`, ...menuIcon(matterSymbol("web")) },
       ],
     },
     {
@@ -87,8 +79,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
       title: "",
       displayInline: true,
       subactions: [
-        { id: "copy", title: gt`Copy Link`, ...menuIcon("doc.on.doc") },
-        { id: "share", title: gt`Share…`, ...menuIcon("square.and.arrow.up") },
+        { id: "copy", title: gt`Copy Link`, ...menuIcon(matterSymbol("copy")) },
+        { id: "share", title: gt`Share…`, ...menuIcon(matterSymbol("share")) },
       ],
     },
   ];
@@ -141,17 +133,14 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
         ]}
       >
         <View style={[styles.glyph, { width: 22 * scale, paddingTop: 2 * scale }]}>
-          <SymbolView name={look.symbol} size={18 * scale} tintColor={MatterColors[look.color]} />
+          <MGlyph name={look.glyph} size={18 * scale} color={look.color} weight="medium" />
         </View>
         <View style={styles.text} onLayout={onTextLayout}>
-          <MText numberOfLines={stacked ? undefined : 2}>{entry.title}</MText>
+          <MText variant="rowTitle" numberOfLines={stacked ? undefined : 2}>
+            {entry.title}
+          </MText>
           <View style={styles.line}>
-            <MText
-              variant="subheadline"
-              color="secondaryInk"
-              numberOfLines={stacked ? undefined : 2}
-              style={styles.fill}
-            >
+            <MText variant="rowDetail" numberOfLines={stacked ? undefined : 2} style={styles.fill}>
               {detail}
             </MText>
             {waits ? null : ageText}
@@ -165,8 +154,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
                 color={waitsLook.color}
               />
               <MText
-                variant="subheadline"
-                color="secondaryInk"
+                variant="rowDetail"
                 numberOfLines={stacked ? undefined : 1}
                 style={styles.fill}
               >

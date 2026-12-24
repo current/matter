@@ -22,12 +22,13 @@ import {
   type MatterLinkedThread,
   type MatterTaskEntry,
 } from "../../tasks/matterTasksList";
-import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
 import { tapHaptic } from "../ui/haptics";
 import { MChevron, useMatterRowTextEdge } from "../ui/MList";
+import { matterSymbol } from "../ui/matterGlyphs";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
+  menuTint,
   MatterColors,
   tileFill,
   MatterSpace,
@@ -61,14 +62,6 @@ let openRow: SwipeableMethods | null = null;
 export function closeOpenTaskRow() {
   openRow?.close();
   openRow = null;
-}
-
-// UIKit draws these menus' symbols only when they come tinted, and the tint must be a plain
-// colour: a PlatformColor stops the menu from building.
-function menuIconTint(scheme: ReturnType<typeof useColorScheme>, tone: "label" | "red") {
-  const dark = scheme === "dark";
-  if (tone === "red") return dark ? "#FF453A" : "#FF3B30";
-  return dark ? "#FFFFFF" : "#000000";
 }
 
 export type TaskRowAction =
@@ -118,7 +111,6 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
   const gt = useGT();
   const m = useMessages();
   const tint = useMatterTint();
-  const needsInk = useOrchestrateNeedsInk();
   const scale = useMatterGlyphScale();
   const scheme = useColorScheme();
   const swipeable = useRef<SwipeableMethods>(null);
@@ -161,9 +153,9 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
     act("toggle");
   };
 
-  const menuIcon = (image: SFSymbol, tone: "label" | "red" = "label") => ({
+  const menuIcon = (image: SFSymbol, destructive = false) => ({
     image,
-    imageColor: menuIconTint(scheme, tone),
+    imageColor: menuTint(scheme === "dark", destructive),
   });
   const actions: MenuAction[] = [
     {
@@ -176,11 +168,11 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "thread",
                 title: gt`Open Chat`,
-                ...menuIcon("bubble.left.and.text.bubble.right"),
+                ...menuIcon(matterSymbol("chat")),
               },
             ]
           : []),
-        { id: "edit", title: gt`Show Details`, ...menuIcon("info.circle") },
+        { id: "edit", title: gt`Show Details`, ...menuIcon(matterSymbol("info")) },
       ],
     },
     ...(readOnly
@@ -194,7 +186,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "toggle",
                 title: done ? gt`Mark as Not Done` : gt`Mark as Done`,
-                ...menuIcon(done ? "circle" : "checkmark.circle"),
+                ...menuIcon(done ? "circle" : matterSymbol("done")),
               },
               {
                 id: "move",
@@ -216,7 +208,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "delete",
                 title: gt({ context: "verb, delete a task" })`Delete`,
-                ...menuIcon("trash", "red"),
+                ...menuIcon(matterSymbol("delete"), true),
                 attributes: { destructive: true },
               },
             ],
@@ -289,17 +281,26 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
       >
         <View style={styles.text} onLayout={onTextLayout}>
-          <MText color={muted ? "secondaryInk" : "label"} style={done ? styles.finished : null}>
+          <MText
+            variant="rowTitle"
+            color={muted ? "secondaryLabel" : "label"}
+            style={done ? styles.finished : null}
+          >
             {task.title}
           </MText>
           {mark || detail.length > 0 ? (
-            <MText variant="subheadline" color="secondaryInk">
+            <MText variant="rowDetail">
               {mark ? (
                 <MText
-                  variant="subheadline"
+                  variant="rowDetail"
                   weight="600"
-                  color={!muted && task.priority === "high" ? "errorInk" : "secondaryInk"}
-                  style={!muted && task.priority === "medium" ? { color: needsInk } : null}
+                  color={
+                    muted || task.priority === "low"
+                      ? "secondaryLabel"
+                      : task.priority === "high"
+                        ? "errorInk"
+                        : "needsInk"
+                  }
                 >
                   {mark}
                 </MText>
@@ -312,7 +313,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
                       {part.text}
                     </StateWords>
                   ) : part.tone === "overdue" && !muted ? (
-                    <MText variant="subheadline" color="errorInk">
+                    <MText variant="rowDetail" color="errorInk">
                       {part.text}
                     </MText>
                   ) : (

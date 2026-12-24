@@ -1,39 +1,28 @@
 import type { ReactNode } from "react";
 
-import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
-import { MText, type MTextProps } from "../ui/MText";
+import { MATTER_STATE_COLOR } from "../ui/MStateMark";
+import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 
 export type StateTone = "running" | "needs" | "failed" | "done" | "quiet";
 
 const DOT = {
-  running: MatterColors.green,
-  needs: MatterColors.orange,
-  failed: MatterColors.red,
+  running: MATTER_STATE_COLOR.running,
+  needs: MATTER_STATE_COLOR.needs,
+  failed: MATTER_STATE_COLOR.failed,
   done: MatterColors.green,
   quiet: MatterColors.tertiaryLabel,
 } as const;
 
 /**
  * A state as the Mac's chips say it: a dot in the state's colour, then quiet words, in the amber
- * ink only when it waits on you. It is text, so it sits inside a line of other words and wraps.
+ * ink only when it waits on you. It is text where `MStateMark` is a view, so it sits inside a line
+ * two of other words and wraps with them.
  */
-export function StateWords(props: {
-  readonly tone: StateTone;
-  readonly variant?: MTextProps["variant"];
-  readonly children: ReactNode;
-}) {
-  const needsInk = useOrchestrateNeedsInk();
+export function StateWords(props: { readonly tone: StateTone; readonly children: ReactNode }) {
   return (
-    <MText
-      variant={props.variant ?? "subheadline"}
-      color="secondaryInk"
-      style={props.tone === "needs" ? { color: needsInk } : null}
-    >
-      <MText
-        variant={props.variant ?? "subheadline"}
-        style={{ fontSize: 9, letterSpacing: 0, color: DOT[props.tone] }}
-      >
+    <MText variant="rowDetail" color={props.tone === "needs" ? "needsInk" : "secondaryLabel"}>
+      <MText variant="rowDetail" style={{ fontSize: 9, letterSpacing: 0, color: DOT[props.tone] }}>
         {"\u25cf\u00a0\u00a0"}
       </MText>
       {props.children}

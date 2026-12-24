@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { useColorScheme, View } from "react-native";
+import { View } from "react-native";
 
 import { MSymbol } from "../ui/MSymbol";
 import { useMatterGlyphScale } from "../ui/tokens";
@@ -27,9 +27,4 @@ export function useOrchestrateLabel(): string {
   return gt({
     context: "a chat in Orchestrate mode, read by VoiceOver after its title",
   })`Orchestrate`;
-}
-
-/** The Needs-you ink the sidebar uses, 4.5:1 or more on light and dark grounds. */
-export function useOrchestrateNeedsInk(): string {
-  return useColorScheme() === "dark" ? "#FFBE38" : "#9A5200";
 }

@@ -7,9 +7,8 @@ import { msg, type useMessages } from "gt-react-native";
 import { useCallback, useState } from "react";
 import { AppState } from "react-native";
 
-import type { AppSymbolName } from "../../../../components/ui/AppSymbol";
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
-import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import type { MatterGlyphName } from "../ui/matterGlyphs";
 import type { MatterColorName } from "../ui/tokens";
 
 type Messages = ReturnType<typeof useMessages>;
@@ -31,12 +30,12 @@ const STATE_COPY = {
 
 export const PULL_REQUEST_STATE_LOOK: Record<
   PullRequestVisualState,
-  { readonly symbol: AppSymbolName; readonly color: MatterColorName }
+  { readonly glyph: MatterGlyphName; readonly color: MatterColorName }
 > = {
-  open: { symbol: PullRequestGlyph.pullRequest, color: "green" },
-  draft: { symbol: PullRequestGlyph.draft, color: "secondaryLabel" },
-  merged: { symbol: PullRequestGlyph.merged, color: "indigo" },
-  closed: { symbol: PullRequestGlyph.closed, color: "red" },
+  open: { glyph: "pullRequests", color: "green" },
+  draft: { glyph: "pullRequests", color: "secondaryLabel" },
+  merged: { glyph: "pullRequestMerged", color: "indigo" },
+  closed: { glyph: "pullRequestClosed", color: "red" },
 };
 
 export function pullRequestStateLabel(state: PullRequestVisualState, m: Messages) {

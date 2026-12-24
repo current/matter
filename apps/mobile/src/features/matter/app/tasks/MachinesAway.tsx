@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { environmentCatalog } from "../../../../connection/catalog";
 import { useEnvironments } from "../../../../state/environments";
@@ -10,6 +11,18 @@ import { useRetryEnvironment } from "../../../connection/useRetryEnvironment";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MatterColors } from "../ui/tokens";
+
+/** A machine that restarts, or an app coming back, is connected again within a moment. */
+const RECONNECT_GRACE_MS = 2_000;
+
+/** Whether no machine turned on here can be read now. */
+export function useNoMachineConnected(): boolean {
+  const { environments } = useEnvironments();
+  return !environments.some(
+    ({ entry, connection }) => entry.enabled && connection.phase === "connected",
+  );
+}
 
 /**
  * Stands in for a page none of whose machines can be read, and says why, as the Mac's does: none
@@ -24,14 +37,33 @@ export function MachinesAway(props: {
   const gt = useGT();
   const m = useMessages();
   const root = useMatterRootNavigation();
-  const { environments } = useEnvironments();
+  const { environments, isReady } = useEnvironments();
   const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
   const retry = useRetryEnvironment();
   const enabled = environments.filter((environment) => environment.entry.enabled);
+  const [graceOver, setGraceOver] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost connection reads as offline only once it lasts
+  useEffect(() => {
+    const timer = setTimeout(() => setGraceOver(true), RECONNECT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const connecting =
+    !isReady ||
+    (network !== "offline" &&
+      enabled.some(
+        ({ connection }) =>
+          connection.phase === "connecting" || (connection.phase === "reconnecting" && !graceOver),
+      ));
   const only =
     environments.length === 1 ? environments[0]! : enabled.length === 1 ? enabled[0]! : null;
   const phase = only?.connection.phase;
 
+  if (connecting)
+    return (
+      <View accessible accessibilityLabel={gt`Connecting…`} style={styles.connecting}>
+        <ActivityIndicator color={MatterColors.secondaryLabel} />
+      </View>
+    );
   const copy: { symbol: SFSymbol; title: string; text: string; retry?: boolean; add?: boolean } =
     environments.length === 0
       ? { symbol: "desktopcomputer", title: gt`No Machines Connected`, text: props.none, add: true }
@@ -92,4 +124,7 @@ export function MachinesAway(props: {
   );
 }
 
-const styles = StyleSheet.create({ actions: { alignItems: "center", gap: 8 } });
+const styles = StyleSheet.create({
+  actions: { alignItems: "center", gap: 8 },
+  connecting: { paddingVertical: 96, alignItems: "center" },
+});

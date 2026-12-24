@@ -19,14 +19,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  type ColorValue,
-  StyleSheet,
-  Switch,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { StyleSheet, Switch, TextInput, useWindowDimensions, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -49,7 +42,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MRowTile, MSection, useMatterRowTextEdge, type MRowIcon } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import {
@@ -63,7 +56,6 @@ import {
 } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
-import { TaskGlyph } from "./TaskGlyph";
 import { TaskMenuRow } from "./TaskMenuRow";
 import { taskAgentLabel } from "./TaskRow";
 import { taskStatusTitle } from "./taskTitles";
@@ -535,7 +527,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Status`}
-        icon="checklist"
+        icon={{ glyph: "tasks" }}
         // A new task can't start out finished.
         choices={MATTER_TASK_STATUS_OPTIONS.filter(
           (status) => !props.pickEnvironment || status !== "done",
@@ -549,7 +541,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Project`}
-        icon="folder.fill"
+        icon={{ glyph: "project" }}
         choices={projectChoices}
         selected={selectedProject}
         onSelect={(value) => {
@@ -566,7 +558,7 @@ function DetailsSection(props: {
         <TaskMenuRow
           disabled={props.readOnly}
           title={gt({ context: "the computer a new task is saved on" })`Machine`}
-          icon="desktopcomputer"
+          icon={{ glyph: "machine" }}
           choices={props.environments.map((environment) => ({
             value: String(environment.environmentId),
             label: environment.label,
@@ -588,7 +580,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Priority`}
-        icon="exclamationmark"
+        icon={{ name: "exclamationmark" }}
         choices={PRIORITIES.map((priority) => ({
           value: priority,
           label: matterTaskPriorityLabel(priority, m),
@@ -639,7 +631,7 @@ function DueDateRow(props: {
     >
       <View style={styles.dueLine}>
         <View style={props.disabled ? styles.dimmed : null}>
-          <TaskGlyph name="calendar" />
+          <MRowTile icon={{ name: "calendar" }} />
         </View>
         <View style={styles.dueText} onLayout={onTextLayout}>
           <MText color={props.disabled ? "secondaryLabel" : "label"}>{gt`Due Date`}</MText>
@@ -680,7 +672,7 @@ function AgentFieldsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt({ context: "where an agent works: the project folder or a worktree" })`Workspace`}
-        icon="arrow.triangle.branch"
+        icon={{ glyph: "worktree" }}
         choices={[
           { value: "local", label: gt({ context: "work in the project's own folder" })`Local` },
           {
@@ -694,7 +686,7 @@ function AgentFieldsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt({ context: "an agent's interaction mode" })`Mode`}
-        icon="list.bullet.indent"
+        icon={{ glyph: "plan" }}
         choices={[
           { value: "default", label: gt({ context: "interaction mode" })`Default` },
           { value: "plan", label: gt({ context: "interaction mode" })`Plan` },
@@ -706,12 +698,11 @@ function AgentFieldsSection(props: {
   );
 }
 
-/** The linked chat's glyph takes the colour of its state's dot in the task list. */
-const AGENT_INK: Partial<Record<MatterLinkedThread["state"], ColorValue>> = {
-  needs: MatterColors.orange,
-  plan: MatterColors.orange,
-  failed: MatterColors.red,
-  running: MatterColors.green,
+const AGENT_TONE: Partial<Record<MatterLinkedThread["state"], MRowIcon["tone"]>> = {
+  needs: "needs",
+  plan: "needs",
+  failed: "failed",
+  running: "running",
 };
 
 /** Start, or the chat already working on the task, and the chat that filed it. */
@@ -726,7 +717,6 @@ function AgentSection(props: {
   const m = useMessages();
   const projects = useProjects();
   const threads = useThreadShells();
-  const tint = useMatterTint();
   const { task, environmentId } = props;
   const project =
     projects.find(
@@ -752,7 +742,7 @@ function AgentSection(props: {
     filedBy && filedRef ? (
       <MRow
         key="filed"
-        leading={<TaskGlyph name="text.bubble" />}
+        icon={{ glyph: "messages" }}
         title={gt({ context: "the chat whose agent added a task" })`Filed By`}
         value={filedBy.title}
         onPress={() => props.onOpenThread(filedRef)}
@@ -764,9 +754,7 @@ function AgentSection(props: {
     return (
       <MSection iconInset header={gt({ context: "the agent chat working on a task" })`Agent`}>
         <MRow
-          leading={
-            <TaskGlyph name="bubble.left.and.text.bubble.right" color={AGENT_INK[linked.state]} />
-          }
+          icon={{ glyph: "chat", tone: AGENT_TONE[linked.state] }}
           title={linked.thread.title}
           subtitle={taskAgentLabel(linked, gt)}
           onPress={() => props.onOpenThread(ref)}
@@ -809,7 +797,7 @@ function AgentSection(props: {
   return (
     <MSection iconInset header={gt`Hand It to an Agent`} footer={blocked ?? undefined}>
       <MRow
-        leading={<TaskGlyph name="play.fill" color={blocked ? undefined : tint} />}
+        icon={{ glyph: "play" }}
         title={gt`Start Agent`}
         // The model only matters once the agent can start; until then the footer says why not.
         subtitle={

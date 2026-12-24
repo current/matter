@@ -14,7 +14,6 @@ import { useGT, useMessages, plural, part } from "gt-react-native";
 import { use, useCallback, useLayoutEffect, useMemo, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
-import { SymbolView } from "../../../../components/ui/AppSymbol";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { isJustNow, relativeTime } from "../../relativeTime";
@@ -45,6 +44,7 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
@@ -305,7 +305,7 @@ function PullRequestHeader(props: {
         accessibilityLabel={`${stateLabel}, ${pr.repository} #${pr.number}`}
         style={styles.stateLine}
       >
-        <SymbolView name={look.symbol} size={16 * scale} tintColor={MatterColors[look.color]} />
+        <MGlyph name={look.glyph} size={16 * scale} color={look.color} weight="medium" />
         <MText variant="subheadline" weight="600">
           {stateLabel}
         </MText>

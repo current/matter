@@ -179,13 +179,7 @@ function UsageSectionHeader(props: { readonly title: string; readonly driver: st
           </MaskedView>
         </View>
       ) : null}
-      <MText
-        variant="subheadline"
-        weight="600"
-        color="secondaryInk"
-        accessibilityRole="header"
-        style={styles.flex}
-      >
+      <MText variant="sectionHeader" accessibilityRole="header" style={styles.flex}>
         {props.title}
       </MText>
     </View>
@@ -197,7 +191,7 @@ function UsageAccountRow(props: { readonly account: UsageAccountModel }) {
     <View accessible accessibilityRole="header" style={styles.row}>
       <MText variant="headline">{props.account.name}</MText>
       {props.account.detail ? (
-        <MText variant="footnote" color="secondaryInk">
+        <MText variant="footnote" color="secondaryLabel">
           {props.account.detail}
         </MText>
       ) : null}
@@ -238,7 +232,7 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
         <MText style={stack ? null : styles.label}>{label}</MText>
         <View style={stack ? null : styles.reading}>
           {reset ? (
-            <MText variant="footnote" color="secondaryInk" tabular>
+            <MText variant="footnote" color="secondaryLabel" tabular>
               {reset}
             </MText>
           ) : null}
@@ -249,7 +243,7 @@ function UsageWindowRow(props: { readonly window: UsageWindowModel; readonly now
       </View>
       <UsageGauge value={displayed / 100} color={color} />
       {warning || ahead ? (
-        <MText variant="footnote" color={warning ? "errorInk" : "secondaryInk"}>
+        <MText variant="footnote" color={warning ? "errorInk" : "secondaryLabel"}>
           {[warning, ahead].filter(Boolean).join("\u00a0· ")}
         </MText>
       ) : null}
@@ -268,7 +262,7 @@ function UsageNoticeRow(props: { readonly notice: UsageNotice }) {
         type="hierarchical"
         color={warning ? "orange" : "secondaryLabel"}
       />
-      <MText variant="footnote" color="secondaryInk" style={styles.flex}>
+      <MText variant="footnote" color="secondaryLabel" style={styles.flex}>
         {props.notice.text}
       </MText>
     </View>
@@ -283,7 +277,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: ROW_PADDING,
     paddingBottom: 7,
   },
-  markFill: { flex: 1, backgroundColor: MatterColors.secondaryInk },
+  markFill: { flex: 1, backgroundColor: MatterColors.secondaryLabel },
   row: {
     minHeight: MatterSpace.rowMinHeight + 8,
     paddingHorizontal: ROW_PADDING,

@@ -4,12 +4,7 @@ import {
   isAsideUnread,
   type AsideActivity,
 } from "@t3tools/client-runtime/matter/aside";
-import type {
-  AsideChild,
-  AsideSession,
-  EnvironmentId,
-  MatterBotActivity,
-} from "@t3tools/contracts";
+import type { AsideChild, AsideSession, EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
@@ -17,16 +12,16 @@ import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "r
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { BotStatusMark } from "../bots/BotRow";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
+import { MachinesAway, useNoMachineConnected } from "../tasks/MachinesAway";
 import { MachineNotes } from "../tasks/MachineNotes";
 import { SectionHeader } from "../tasks/SectionHeader";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MText } from "../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { ASIDE_ACTIVITY_LABELS, asideErrorMessage, asideModelLabel } from "./asideCopy";
@@ -40,14 +35,14 @@ import {
 
 const PRESSED = PlatformColor("systemGray4");
 const GUTTER = 12;
-const DOT = 9;
+const DOT = 8;
 const CHILD_INDENT = 20;
 
-const MARK: Readonly<Record<AsideActivity, MatterBotActivity>> = {
-  running: "working",
-  needs_input: "needs-you",
+const MARK: Readonly<Record<AsideActivity, MatterState | null>> = {
+  running: "running",
+  needs_input: "needs",
   failed: "failed",
-  idle: "idle",
+  idle: null,
 };
 
 const GROUPS = ["needs", "working", "recent"] as const;
@@ -68,8 +63,8 @@ export function AsideScreen() {
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
-  const needsInk = useOrchestrateNeedsInk();
   useRetainAsideList();
+  const away = useNoMachineConnected();
   const list = useAsideList();
   const [refreshing, setRefreshing] = useState(false);
   const [query, setQuery] = useState("");
@@ -165,6 +160,14 @@ export function AsideScreen() {
         </MEmptyState>
       );
     }
+    if (list.machines.length === 0 && away) {
+      return (
+        <MachinesAway
+          none={gt`Connect a Mac with Aside to see its chats.`}
+          offline={gt`It may be asleep. Its Aside chats come back when it is on.`}
+        />
+      );
+    }
     if (list.machines.length === 0) {
       return (
         <MEmptyState
@@ -212,11 +215,7 @@ export function AsideScreen() {
           const group = rows.filter((row) => GROUP[row.activity] === id);
           return group.length === 0 ? null : (
             <View key={id}>
-              <SectionHeader
-                title={groupTitle[id]}
-                count={group.length}
-                ink={id === "needs" ? needsInk : undefined}
-              />
+              <SectionHeader title={groupTitle[id]} count={group.length} needs={id === "needs"} />
               <MSection>
                 {group.flatMap((row) => [
                   <AsideRow
@@ -267,7 +266,6 @@ function AsideRow(props: {
     useAsideSeen()[session.id] ?? null,
   );
   const title = session.title.trim() || gt`Untitled Aside Chat`;
-  const needsInk = useOrchestrateNeedsInk();
   const when = relativeTime(session.updatedAt, undefined, messages);
   const state = props.activity === "idle" ? null : messages(ASIDE_ACTIVITY_LABELS[props.activity]);
   const label = [
@@ -288,22 +286,10 @@ function AsideRow(props: {
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
       <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
-        {props.activity === "idle" && unread ? (
-          // Unread and finished: the dot the chat list gives a chat with a new reply.
-          <View
-            style={{
-              width: Math.round(DOT * Math.min(1.6, scale)),
-              height: Math.round(DOT * Math.min(1.6, scale)),
-              borderRadius: DOT,
-              backgroundColor: MatterColors.ink,
-            }}
-          />
-        ) : (
-          <BotStatusMark
-            activity={MARK[props.activity]}
-            size={Math.round(DOT * Math.min(1.6, scale))}
-          />
-        )}
+        <MStateMark
+          state={props.activity === "idle" && unread ? "unread" : MARK[props.activity]}
+          size={Math.round(DOT * Math.min(1.6, scale))}
+        />
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
         <View style={styles.titleLine}>
@@ -317,10 +303,17 @@ function AsideRow(props: {
           <View style={styles.trailing}>
             {stacked ? null : (
               <MText
-                variant="footnote"
-                color={props.activity === "failed" ? "errorInk" : "secondaryInk"}
+                variant={state ? "rowState" : "rowTime"}
+                color={
+                  props.activity === "needs_input"
+                    ? "needsInk"
+                    : props.activity === "failed"
+                      ? "errorInk"
+                      : props.activity === "running"
+                        ? "runningInk"
+                        : "secondaryLabel"
+                }
                 numberOfLines={1}
-                style={props.activity === "needs_input" ? { color: needsInk } : null}
               >
                 {state ?? when}
               </MText>
@@ -329,7 +322,7 @@ function AsideRow(props: {
           </View>
         </View>
         {props.machine || (stacked && state) ? (
-          <MText variant="subheadline" color="secondaryInk" numberOfLines={stacked ? 3 : 1}>
+          <MText variant="rowDetail" numberOfLines={stacked ? 3 : 1}>
             {[stacked ? state : null, props.machine].filter(Boolean).join("\u00a0· ")}
           </MText>
         ) : null}
@@ -361,10 +354,7 @@ function AsideChildRow(props: { readonly child: AsideChild; readonly onPress: ()
       ]}
     >
       <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
-        <BotStatusMark
-          activity={MARK[child.activity]}
-          size={Math.round(DOT * Math.min(1.6, scale))}
-        />
+        <MStateMark state={MARK[child.activity]} size={Math.round(DOT * Math.min(1.6, scale))} />
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
         <MText variant="subheadline" numberOfLines={stacked ? 3 : 1}>

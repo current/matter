@@ -1,31 +1,28 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View, type ColorValue } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { MText } from "../ui/MText";
-import { MatterColors, readableColumn, usePageMargins } from "../ui/tokens";
+import { readableColumn, usePageMargins } from "../ui/tokens";
 
 /** The header over a list's card with how many rows it holds, as the Mac's work pages head theirs. */
 export function SectionHeader(props: {
   readonly title: string;
   readonly count: number;
-  /** The needs-you ink for what waits on the user; quiet otherwise. */
-  readonly ink?: ColorValue;
+  /** What the rows wait on is the user, so the title takes that ink. */
+  readonly needs?: boolean;
   readonly trailing?: ReactNode;
 }) {
   const margins = usePageMargins();
-  const ink = { color: props.ink ?? MatterColors.secondaryInk };
   return (
     <View style={[styles.header, readableColumn(margins, 16)]}>
       <MText
-        variant="subheadline"
-        weight="600"
+        variant="sectionHeader"
+        color={props.needs ? "needsInk" : "label"}
         accessibilityRole="header"
-        style={[styles.title, ink]}
+        style={styles.title}
       >
         {props.title}
-        <MText variant="subheadline" tabular style={ink}>
-          {`  ${props.count}`}
-        </MText>
+        <MText variant="rowTime">{`  ${props.count}`}</MText>
       </MText>
       {props.trailing}
     </View>

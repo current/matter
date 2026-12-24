@@ -28,7 +28,6 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterGlyphScale, useMatterTint, useMatterTintFill } from "../ui/tokens";
-import { useOrchestrateNeedsInk } from "./OrchestrateMark";
 import { useMatterOrchestratorThread } from "./orchestratorStore";
 
 /**
@@ -148,7 +147,6 @@ const ASK_LOOK: Readonly<
 function AskRow(props: { readonly ask: MatterOrchestratorAsk; readonly onOpenChild: () => void }) {
   const gt = useGT();
   const word = useStateWord();
-  const needsInk = useOrchestrateNeedsInk();
   const quietInk = useComposerQuietInk();
   const scale = useMatterGlyphScale();
   const onTextLayout = useMatterRowTextEdge();
@@ -166,7 +164,7 @@ function AskRow(props: { readonly ask: MatterOrchestratorAsk; readonly onOpenChi
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
         <MText numberOfLines={2}>{title}</MText>
-        <MText variant="subheadline" style={{ color: waiting ? needsInk : quietInk }}>
+        <MText variant="subheadline" style={{ color: waiting ? MatterColors.needsInk : quietInk }}>
           {state}
           {ask.note ? (
             // The question the lead waits on is the user's to answer: label ink, not the quiet one.

@@ -1,15 +1,13 @@
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
-import type { SFSymbol } from "expo-symbols";
 import { useState } from "react";
 import { PlatformColor, StyleSheet, useColorScheme, View } from "react-native";
 
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { selectionHaptic } from "../ui/haptics";
-import { useMatterRowTextEdge } from "../ui/MList";
+import { MRowTile, useMatterRowTextEdge, type MRowIcon } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
-import { TaskGlyph } from "./TaskGlyph";
 
 const PRESSED = PlatformColor("systemGray4");
 
@@ -19,7 +17,7 @@ const PRESSED = PlatformColor("systemGray4");
  */
 export function TaskMenuRow<Value extends string>(props: {
   readonly title: string;
-  readonly icon: SFSymbol;
+  readonly icon: MRowIcon;
   readonly choices: readonly MChoice<Value>[];
   readonly selected: Value;
   readonly disabled?: boolean;
@@ -61,7 +59,7 @@ export function TaskMenuRow<Value extends string>(props: {
       style={[styles.row, open ? { backgroundColor: PRESSED } : null]}
     >
       <View style={props.disabled ? styles.dimmed : null}>
-        <TaskGlyph name={props.icon} />
+        <MRowTile icon={props.icon} />
       </View>
       <View style={styles.text} onLayout={onTextLayout}>
         <MText color={props.disabled ? "secondaryLabel" : "label"}>{props.title}</MText>

@@ -26,7 +26,6 @@ import {
 import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
-import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -60,7 +59,6 @@ export function TasksScreen() {
   const reach = useUnderBarReach();
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
-  const needsInk = useOrchestrateNeedsInk();
   const openChat = useOpenChat();
   const reduceMotion = useReducedMotion();
   const tasks = useMachineTasks();
@@ -305,7 +303,7 @@ export function TasksScreen() {
                 <SectionHeader
                   title={taskSectionTitle(section.id, m)}
                   count={section.entries.length}
-                  ink={section.id === "awaiting" ? needsInk : undefined}
+                  needs={section.id === "awaiting"}
                   trailing={
                     section.id === "done" ? (
                       <FoldButton

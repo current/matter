@@ -66,12 +66,18 @@ function withInterfaceFonts(options: unknown) {
   return { ...record, ios: { ...ios, fonts: [...fonts, ...interfaceFontFiles()] } };
 }
 
-/** Upstream's Agent Activity widget only shows what the relay sends, so without one it stays blank. */
-function withoutRelayWidgets(options: unknown): unknown {
+/**
+ * Upstream's Agent Activity widget only shows what the relay sends, so without one it stays blank.
+ * Its Subscription usage widget is blank on iOS until the app publishes to it, beside Matter's own
+ * Usage widget, which shows the same limits; Android has only upstream's.
+ */
+function withMatterWidgets(options: unknown, hasConnect: boolean): unknown {
   const record = options as { readonly widgets?: ReadonlyArray<{ readonly name?: string }> };
   return {
     ...record,
-    widgets: record.widgets?.filter((widget) => widget.name !== "AgentActivity"),
+    widgets: record.widgets
+      ?.filter((widget) => hasConnect || widget.name !== "AgentActivity")
+      .map((widget) => (widget.name === "SubscriptionUsage" ? { ...widget, ios: null } : widget)),
   };
 }
 
@@ -143,8 +149,8 @@ export function withMatterMobileConfig<Config extends MobileConfigShape>(
           ]
         : plugin[0] === "expo-font"
           ? [plugin[0], withInterfaceFonts(plugin[1])]
-          : plugin[0] === "expo-widgets" && !hasConnect
-            ? [plugin[0], withoutRelayWidgets(plugin[1])]
+          : plugin[0] === "expo-widgets"
+            ? [plugin[0], withMatterWidgets(plugin[1], hasConnect)]
             : plugin[0] === "expo-camera"
               ? [
                   plugin[0],
