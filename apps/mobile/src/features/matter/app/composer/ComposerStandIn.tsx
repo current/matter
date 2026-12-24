@@ -21,6 +21,7 @@ import {
   disarmComposerFocusHandoff,
   holdComposerFocusHandoff,
   isComposerFocusHandedOff,
+  rearmComposerFocusHandoff,
 } from "./composerFocusHandoff";
 import { composerEditorMetrics } from "./composerLogic";
 import { COMPOSER_QUIET_INK } from "./ComposerRow";
@@ -104,6 +105,7 @@ function StandInCard(props: { readonly threadKey: string; readonly height: numbe
                 multiline
                 value={draft.text}
                 onChangeText={(text) => setComposerDraftText(props.threadKey, text)}
+                onFocus={() => rearmComposerFocusHandoff(props.threadKey)}
                 onBlur={() => disarmComposerFocusHandoff(props.threadKey)}
                 placeholder={gt({ context: "composer" })`Ask Matter anything`}
                 contentInsetVertical={metrics.editorInset}

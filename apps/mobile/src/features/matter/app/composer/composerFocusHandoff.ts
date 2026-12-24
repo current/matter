@@ -52,6 +52,12 @@ export function disarmComposerFocusHandoff(threadKey: string) {
   if (handoff !== undefined) handoff.armed = false;
 }
 
+/** The reader is typing in the stand-in again, so the composer takes the keyboard after all. */
+export function rearmComposerFocusHandoff(threadKey: string) {
+  const handoff = handoffs.get(threadKey);
+  if (handoff !== undefined) handoff.armed = true;
+}
+
 /** The chat's field has joined the window, taking the keyboard or (hidden) declining it. */
 export function clearComposerFocusHandoff(threadKey: string) {
   const handoff = handoffs.get(threadKey);
