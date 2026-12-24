@@ -460,10 +460,15 @@ export function chatScroll(
     const covered =
       viewport < previous.viewport && previous.end - previous.top <= previous.viewport;
     // A reader at the end sees the next row whole, one that says why the turn failed included. With
-    // the end already below the page, only work follows, and never past a message this tall.
+    // the end already below the page, only work follows, and never past a message this tall. A reply
+    // stays with the message over it, unless it starts too low on the page to be read there.
+    const startsLow =
+      answerRest < Infinity &&
+      answerRest > state.top + 0.5 &&
+      frame.answerTop! + tuning.replyRoom > state.top + viewport;
     if (
       (state.mode === "HOLD" || (state.mode === "ANSWER_HOLD" && wasAtEnd)) &&
-      frame.kind === "work" &&
+      (frame.kind === "work" || (startsLow && wasAtEnd)) &&
       bottom > state.top &&
       (wasAtEnd || (frame.working !== false && spare >= 0)) &&
       (frame.end > previous.end + delta || covered)
