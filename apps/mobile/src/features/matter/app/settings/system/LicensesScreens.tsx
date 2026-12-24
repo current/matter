@@ -22,7 +22,13 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, usePageMargins, useUnderBarReach } from "../../ui/tokens";
+import {
+  MATTER_HAIRLINE,
+  MatterColors,
+  MatterSpace,
+  usePageMargins,
+  useUnderBarReach,
+} from "../../ui/tokens";
 
 function readManifest(resolve: M = mSource) {
   try {
@@ -101,7 +107,7 @@ export function LicensesScreen() {
             index === last ? styles.last : null,
           ]}
         >
-          {index > 0 ? <View style={styles.separator} /> : null}
+          {index > 0 ? <View style={[MATTER_HAIRLINE, styles.inset]} /> : null}
           <MRow
             title={item.name}
             subtitle={[item.version, item.license].filter(Boolean).join(" · ")}
@@ -178,11 +184,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: MatterSpace.groupRadius,
     borderCurve: "continuous",
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 16,
-    backgroundColor: MatterColors.separator,
-  },
+  inset: { marginLeft: 16 },
   notice: { paddingHorizontal: 16, paddingVertical: 12 },
   mono: { fontFamily: "ui-monospace" },
 });

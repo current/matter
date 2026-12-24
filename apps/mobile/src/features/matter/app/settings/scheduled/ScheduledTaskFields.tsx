@@ -102,7 +102,7 @@ export function FieldRow(props: {
           props.stacked ? null : styles.inlineInput,
           {
             color: invalid
-              ? MatterColors.red
+              ? MatterColors.errorInk
               : props.disabled
                 ? MatterColors.tertiaryLabel
                 : MatterColors.label,

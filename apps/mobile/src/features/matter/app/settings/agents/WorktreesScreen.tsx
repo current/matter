@@ -86,7 +86,7 @@ export function WorktreesScreen() {
     <MGroupedScreen keyboard>
       <ServerSettingsHeader settings={settings} />
       <MSection
-        header={gt`New Worktrees`}
+        header={gt`Creation`}
         footer={settings.managedSubtitle(
           "newWorktreesStartFromOrigin",
           gt`Uses the latest commit of the base branch’s tracked remote branch, even if its name differs. Otherwise uses the same-named branch on origin. Uses your local branch if that remote branch is missing.`,
@@ -95,7 +95,7 @@ export function WorktreesScreen() {
         <MServerSwitchRow
           settings={settings}
           settingKey="newWorktreesStartFromOrigin"
-          title={gt`Start From Remote`}
+          title={gt`Start from Remote`}
         />
       </MSection>
       <MSection
@@ -155,7 +155,7 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
   return (
     <>
       <MSection
-        header={gt`Branch Naming`}
+        header={gt`Worktree Branch Naming`}
         footer={choiceFooter(gt, settings, "branchNamingMode", mode === null)}
       >
         {BranchNamingMode.literals.map((entry) => (
@@ -178,7 +178,7 @@ function BranchNaming(props: { readonly settings: MatterServerSettings }) {
         >
           <MTextFieldRow
             key={prefix ?? ""}
-            title={gt`Prefix`}
+            title={gt`Branch Prefix`}
             value={prefix ?? ""}
             placeholder={prefix === null ? gt`Mixed` : gt`No Prefix`}
             accessibilityLabel={gt`Branch prefix`}

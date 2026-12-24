@@ -5,13 +5,21 @@ import type { MatterSettingsStack } from "../MatterSettingsTab";
 import { AppearanceScreen } from "./AppearanceScreen";
 import { ChatBehaviorScreen } from "./ChatBehaviorScreen";
 import { GeneralScreen } from "./GeneralScreen";
-import { KeyboardScreen } from "./KeyboardScreen";
+import { AppearanceAdvancedScreen } from "./AppearanceAdvancedScreen";
+import { AppIconScreen } from "./AppIconScreen";
+import { InterfaceFontScreen } from "./InterfaceFontScreen";
+import { SidebarScreen } from "./SidebarScreen";
+import { ThemeScreen } from "./ThemeScreen";
 import { LanguageScreen } from "./LanguageScreen";
 
 export type AppearancePagesParamList = {
   Appearance: undefined;
   Language: undefined;
-  Keyboard: undefined;
+  Theme: undefined;
+  InterfaceFont: undefined;
+  AppIcon: undefined;
+  Sidebar: undefined;
+  AppearanceAdvanced: undefined;
   ChatBehavior: undefined;
   General: undefined;
 };
@@ -31,10 +39,34 @@ export function appearancePages(Stack: MatterSettingsStack, gt: ReturnType<typeo
       options={pageOptions(gt`Language`)}
     />,
     <Stack.Screen
-      key="Keyboard"
-      name="Keyboard"
-      component={KeyboardScreen}
-      options={pageOptions(gt`Keyboard`)}
+      key="Theme"
+      name="Theme"
+      component={ThemeScreen}
+      options={pageOptions(gt`Theme`)}
+    />,
+    <Stack.Screen
+      key="InterfaceFont"
+      name="InterfaceFont"
+      component={InterfaceFontScreen}
+      options={pageOptions(gt`Interface Font`)}
+    />,
+    <Stack.Screen
+      key="AppIcon"
+      name="AppIcon"
+      component={AppIconScreen}
+      options={pageOptions(gt`App Icon`)}
+    />,
+    <Stack.Screen
+      key="Sidebar"
+      name="Sidebar"
+      component={SidebarScreen}
+      options={pageOptions(gt`Sidebar`)}
+    />,
+    <Stack.Screen
+      key="AppearanceAdvanced"
+      name="AppearanceAdvanced"
+      component={AppearanceAdvancedScreen}
+      options={pageOptions(gt`Advanced`)}
     />,
     <Stack.Screen
       key="ChatBehavior"

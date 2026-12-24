@@ -11,6 +11,8 @@ import { ProviderAccountScreen } from "./ProviderAccountScreen";
 import { ProvidersScreen } from "./ProvidersScreen";
 import { SourceControlProviderScreen } from "./SourceControlProviderScreen";
 import { SourceControlScreen } from "./SourceControlScreen";
+import { BrowserScreen } from "./BrowserScreen";
+import { UsageLimitsScreen } from "./UsageLimitsScreen";
 import { ThreadsScreen } from "./ThreadsScreen";
 import { WorktreesScreen } from "./WorktreesScreen";
 
@@ -20,8 +22,9 @@ export type AgentPagesParamList = {
   ProviderAccount: { readonly environmentId: string; readonly instanceId: string };
   /** A Claude account on a config folder; no `instanceId` adds one. */
   ClaudeAccount: { readonly environmentId: string; readonly instanceId?: string };
+  UsageLimits: undefined;
+  Browser: undefined;
   Threads: undefined;
-  /** Account switching and delegation, under Threads. */
   Delegation: undefined;
   Worktrees: undefined;
   SourceControl: undefined;
@@ -41,7 +44,7 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="Providers"
       name="Providers"
       component={ProvidersScreen}
-      options={pageOptions(gt`Providers`)}
+      options={pageOptions(gt`Agents and Accounts`)}
     />,
     <Stack.Screen
       key="ProviderAccount"
@@ -56,16 +59,28 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       options={pageOptions("")}
     />,
     <Stack.Screen
+      key="UsageLimits"
+      name="UsageLimits"
+      component={UsageLimitsScreen}
+      options={pageOptions(gt`Usage Limits`)}
+    />,
+    <Stack.Screen
+      key="Browser"
+      name="Browser"
+      component={BrowserScreen}
+      options={pageOptions(gt`Browser`)}
+    />,
+    <Stack.Screen
       key="Threads"
       name="Threads"
       component={ThreadsScreen}
-      options={pageOptions(gt`Chat Defaults`)}
+      options={pageOptions(gt`Threads`)}
     />,
     <Stack.Screen
       key="Delegation"
       name="Delegation"
       component={DelegationScreen}
-      options={pageOptions(gt`Accounts & Delegation`)}
+      options={pageOptions(gt`Multi-Provider Delegation`)}
     />,
     <Stack.Screen
       key="Worktrees"
@@ -77,7 +92,7 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="SourceControl"
       name="SourceControl"
       component={SourceControlScreen}
-      options={pageOptions(gt`Source Control`)}
+      options={pageOptions(gt`Source Control & Issues`)}
     />,
     <Stack.Screen
       key="SourceControlProvider"

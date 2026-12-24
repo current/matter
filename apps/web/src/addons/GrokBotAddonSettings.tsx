@@ -15,7 +15,7 @@ import { Input } from "../components/ui/input";
 import { Spinner } from "../components/ui/spinner";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { cn } from "../lib/utils";
-import { ADDON_STATUS_LABELS } from "./addonRegistry";
+import { ADDON_STATUS_LABELS } from "@t3tools/client-runtime/matter/addon-catalog";
 import { getAddonConfig, updateAddonConfig } from "./addonStore";
 import { useMatterApiConfig } from "./matterApi";
 

@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { SettingsEnvironmentFilterProvider } from "../../../settings/settings-environment-filter";
+import { HiddenScreen } from "../archive/HiddenScreen";
 import { MachinePermissionsScreen } from "../machines/MachinePermissionsScreen";
 import { MachineScreen } from "../machines/MachineScreen";
 import { MachinesScreen } from "../machines/MachinesScreen";
@@ -9,8 +10,9 @@ import { MaintenanceScreen } from "../machines/MaintenanceScreen";
 import { UnusedWorktreesScreen } from "../machines/UnusedWorktreesScreen";
 import { MatterConnectScreen } from "../machines/MatterConnectScreen";
 import { pageOptions, rootPageOptions, useLargeTitle } from "../navigation/matterScreenOptions";
-import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
 import { UsageScreen } from "../usage/UsageScreen";
+import { AddonsScreen } from "./AddonsScreen";
+import { AdvancedScreen } from "./AdvancedScreen";
 import { agentPages, type AgentPagesParamList } from "./agents/routes";
 import { appearancePages, type AppearancePagesParamList } from "./appearance/routes";
 import { scheduledPages, type ScheduledPagesParamList } from "./scheduled/routes";
@@ -20,6 +22,11 @@ import { pageSlideLayout } from "../navigation/PageSlideLayout";
 
 export type MatterSettingsStackParamList = {
   Settings: undefined;
+  /** Optional features each machine turns on, and Automations. */
+  Addons: undefined;
+  Advanced: undefined;
+  /** Chats put out of sight; also a page of the Archived section. */
+  Hidden: undefined;
   Machines: undefined;
   Machine: { readonly environmentId: string };
   MachinePermissions: { readonly environmentId: string };
@@ -29,7 +36,6 @@ export type MatterSettingsStackParamList = {
   UnusedWorktrees: { readonly environmentId: string };
   /** The Matter Connect account: who's signed in, its registered servers. */
   MatterConnect: undefined;
-  PullRequests: undefined;
   Usage: undefined;
 } & AppearancePagesParamList &
   SystemPagesParamList &
@@ -53,6 +59,21 @@ export function MatterSettingsTab() {
           name="Settings"
           component={SettingsScreen}
           options={rootPageOptions(gt`Settings`, large)}
+        />
+        <SettingsStack.Screen
+          name="Addons"
+          component={AddonsScreen}
+          options={pageOptions(gt`Bots and Add-ons`)}
+        />
+        <SettingsStack.Screen
+          name="Advanced"
+          component={AdvancedScreen}
+          options={pageOptions(gt`Advanced`)}
+        />
+        <SettingsStack.Screen
+          name="Hidden"
+          component={HiddenScreen}
+          options={pageOptions(gt({ context: "page title, hidden chats" })`Archived`)}
         />
         <SettingsStack.Screen
           name="Machines"
@@ -79,11 +100,6 @@ export function MatterSettingsTab() {
           name="MatterConnect"
           component={MatterConnectScreen}
           options={pageOptions("Matter Connect")}
-        />
-        <SettingsStack.Screen
-          name="PullRequests"
-          component={PullRequestsScreen}
-          options={pageOptions(gt`Pull Requests`)}
         />
         <SettingsStack.Screen
           name="Usage"

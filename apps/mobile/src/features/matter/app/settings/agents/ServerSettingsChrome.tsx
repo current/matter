@@ -77,7 +77,7 @@ export function choiceFooter(
 ) {
   const parts = [
     settings.managed(key),
-    !settings.pending && mixed
+    mixed
       ? settings.projectSelected
         ? gt`Mixed: the project's checkouts use different values.`
         : gt`Mixed: the machines use different values.`
@@ -103,11 +103,33 @@ export function MServerSwitchRow(props: {
   return (
     <MSwitchRow
       title={props.title}
-      subtitle={value === null && !settings.pending ? gt`Mixed` : null}
+      subtitle={value === null ? gt`Mixed` : null}
       value={value === true}
       disabled={settings.disabledFor(settingKey)}
       onValueChange={(next) => settings.write({ [settingKey]: next })}
     />
+  );
+}
+
+/** A machine setting that needs a sentence: its own group with the sentence as the footer, as iOS Settings has it. */
+export function MServerSwitchSection(props: {
+  readonly header?: string;
+  readonly settings: MatterServerSettings;
+  readonly settingKey: BooleanSettingKey;
+  readonly title: string;
+  readonly description: string;
+}) {
+  return (
+    <MSection
+      header={props.header}
+      footer={props.settings.managedSubtitle(props.settingKey, props.description)}
+    >
+      <MServerSwitchRow
+        settings={props.settings}
+        settingKey={props.settingKey}
+        title={props.title}
+      />
+    </MSection>
   );
 }
 

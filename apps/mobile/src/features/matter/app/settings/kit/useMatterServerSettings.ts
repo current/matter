@@ -21,6 +21,9 @@ import {
 } from "../../../../settings/settings-scoped-server";
 import { useSettingsWriter } from "../../../../settings/useSettingsWriter";
 
+/** How long a saved value stays up while the machine's own settings catch up. */
+const SETTLE_MS = 1_000;
+
 // Only servers with thread auto-settlement store these, so other targets get the rest of a patch.
 const AUTO_SETTLE_SETTING_KEYS: ReadonlySet<string> = new Set([
   "sidebarAutoSettleOnMerge",
@@ -47,10 +50,21 @@ function planServerSettingsWrites(
   ];
 }
 
+/** The targets as a write will leave them, so a control moves on the tap and stays where it went. */
+function withPatch(
+  targets: readonly ScopedMobileSettingsTarget[],
+  patch: ServerSettingsPatch,
+): readonly ScopedMobileSettingsTarget[] {
+  return targets.map((target) => ({
+    ...target,
+    settings: { ...target.settings, ...patch } as ServerSettings,
+  }));
+}
+
 /**
  * The machine settings a page shows and writes, for the machines and project the Settings scope
  * menu picked. The same write queue as the classic server settings pages: one write in flight,
- * later patches merged behind it, and the values shown held at the pre-write targets meanwhile.
+ * later patches merged behind it, and the page showing the new values until the machines answer.
  */
 export function useMatterServerSettings(projectKeys: readonly ProjectScopedServerSettingKey[]) {
   const gt = useGT();
@@ -69,15 +83,32 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
   const targetsKey = targets
     .map((target) => `${target.environment.environmentId}:${target.projectId}`)
     .join(",");
-  const [pendingTargets, setPendingTargets] = useState<
-    readonly ScopedMobileSettingsTarget[] | null
-  >(null);
+  const [pendingTargets, setPendingTargets] = useState<{
+    readonly key: string;
+    readonly targets: readonly ScopedMobileSettingsTarget[];
+  } | null>(null);
   const canWrite =
     targets.length > 0 &&
     targets.every((target) => writableEnvironments.has(target.environment.environmentId));
-  const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
+  const displayTargets = pendingTargets?.key === targetsKey ? pendingTargets.targets : targets;
   const reference = displayTargets[0] ?? null;
   const writeSettings = useSettingsWriter();
+
+  // The machine's new settings arrive on their own stream, sometimes after its answer, so a saved
+  // value stays up a moment longer: letting go at the answer could flash the old one.
+  const generation = useRef(0);
+  const release = (saved: boolean) => {
+    const mine = generation.current;
+    const letGo = () => {
+      if (generation.current === mine) setPendingTargets(null);
+    };
+    if (saved) setTimeout(letGo, SETTLE_MS);
+    else letGo();
+  };
+  const show = (shown: readonly ScopedMobileSettingsTarget[]) => {
+    generation.current += 1;
+    setPendingTargets({ key: targetsKey, targets: shown });
+  };
 
   const write = (patch: ServerSettingsPatch) => {
     if (writeInFlight.current) {
@@ -86,6 +117,9 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
         key: targetsKey,
         patch: queued?.key === targetsKey ? { ...queued.patch, ...patch } : patch,
       };
+      setPendingTargets((shown) =>
+        shown === null ? null : { ...shown, targets: withPatch(shown.targets, patch) },
+      );
       return;
     }
     if (
@@ -98,12 +132,12 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
     const writes = planServerSettingsWrites(targets, projectSelected, patch);
     if (writes.length === 0) return;
     writeInFlight.current = true;
-    setPendingTargets(targets);
+    show(withPatch(displayTargets, patch));
     setPendingWrites((count) => count + 1);
-    void writeSettings(targets, writes).finally(() => {
+    void writeSettings(targets, writes).then((saved) => {
       writeInFlight.current = false;
-      setPendingTargets(null);
       setPendingWrites((count) => count - 1);
+      release(saved);
       const queued = queuedPatch.current;
       queuedPatch.current = null;
       // These targets may not show this write yet, so resend it with the queued patch;
@@ -123,17 +157,18 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
     const writes = planMobileScopedSettingsClear(targets, projectKeys);
     if (writes.length === 0) return;
     writeInFlight.current = true;
-    setPendingTargets(targets);
+    show(targets);
     setPendingWrites((count) => count + 1);
-    void writeSettings(targets, writes).finally(() => {
+    void writeSettings(targets, writes).then((saved) => {
       writeInFlight.current = false;
       queuedPatch.current = null;
-      setPendingTargets(null);
+      release(saved);
       setPendingWrites((count) => count - 1);
     });
   };
 
-  const disabled = !canWrite || pendingWrites > 0 || targets.length === 0;
+  // Not while a write runs: a later change queues behind it, and dimming the page would flash it.
+  const disabled = !canWrite || targets.length === 0;
   const managed = (...keys: string[]) => managedSettingReason(targets, keys, m);
   return {
     targets,

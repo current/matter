@@ -1,3 +1,4 @@
+import { offeredAddonEntries } from "@t3tools/client-runtime/matter/addon-catalog";
 import type { AddonEntry, AddonListResponse } from "@t3tools/contracts";
 import { MATTER_ADDON_MANIFESTS, MATTER_HELD_BACK_ADDON_IDS } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -7,7 +8,6 @@ import {
   getAddonStoreState,
   isAddonEnabled,
   loadAddons,
-  offeredAddonEntries,
   resetAddonStoreForTests,
   setAddonEnabled,
 } from "./addonStore";

@@ -42,7 +42,6 @@ import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStatusDot } from "../ui/MStatusDot";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterColors } from "../ui/tokens";
 
 const isReverificationHint = (error: unknown) =>
   typeof error === "object" &&
@@ -171,7 +170,7 @@ function ConfiguredMatterConnectScreen() {
     >
       <MSection>
         <MRow
-          icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "person" }}
           title={name ?? email ?? gt`Signed In`}
           subtitle={name !== null ? email : null}
           accessibilityHint={gt`Opens your account: email, password and security`}

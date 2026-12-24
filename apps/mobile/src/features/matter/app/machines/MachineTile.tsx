@@ -17,7 +17,7 @@ export function MachineTile(props: {
   const ring = 2 * scale;
   return (
     <View>
-      <MRowTile icon={{ name: props.symbol ?? "desktopcomputer", tile: MatterColors.gray }} />
+      <MRowTile icon={{ name: props.symbol ?? "desktopcomputer" }} />
       <View
         style={{
           position: "absolute",

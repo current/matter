@@ -11,6 +11,7 @@ import {
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
 import { MRow, MSection } from "../ui/MList";
+import { SettingsDestinations } from "../settings/SettingsDestinations";
 import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
@@ -32,8 +33,9 @@ export function MachinesScreen() {
   const serverConfigs = useServerConfigs();
   return (
     <MGroupedScreen>
+      <SettingsDestinations pages={["Browser"]} />
       <MSection
-        header={gt`My Machines`}
+        header={gt`Your Machines`}
         footer={gt`Matter keeps each machine's chats in sync while it's on and reachable.`}
         iconInset
       >
