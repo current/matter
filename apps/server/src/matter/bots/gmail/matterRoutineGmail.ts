@@ -19,7 +19,7 @@ const MAX_PAGES = 10;
 const BATCH_SIZE = 20;
 const incomplete = "The Gmail check was incomplete. The next check will retry.";
 export const gmailWatchAccessHint =
-  "Give this bot read access to a Gmail account connected on its computer. Chat-only connections cannot check mail on a schedule.";
+  "Give this bot read access to a Gmail account connected on its machine. Chat-only connections cannot check mail on a schedule.";
 
 export const gmailBaseline = (savedAt: string) => encode({ after: Date.parse(savedAt), seen: {} });
 
@@ -103,7 +103,7 @@ export const makeGmailWatch = Effect.gen(function* () {
               return { error: gmailWatchAccessHint };
             case "sign_in":
               return {
-                error: "Reconnect Gmail on the computer that runs this bot.",
+                error: "Reconnect Gmail on the machine that runs this bot.",
               };
             default:
               return { error: "Could not check Gmail. The next check will retry." };

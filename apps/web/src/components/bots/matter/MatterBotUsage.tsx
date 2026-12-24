@@ -80,7 +80,7 @@ export function MatterBotUsage({ thread }: { thread: ThreadStructure }) {
                 ))}
               </dl>
               <p className="text-muted-foreground">
-                {gt`All usage covers other chats and computers. Its API estimates exclude unpriced records.`}
+                {gt`All usage covers other chats and machines. Its API estimates exclude unpriced records.`}
               </p>
             </div>
           </CollapsiblePanel>

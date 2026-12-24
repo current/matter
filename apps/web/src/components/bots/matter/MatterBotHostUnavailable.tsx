@@ -25,7 +25,7 @@ export function MatterBotHostUnavailable({ host }: { host: UnavailableBotHost })
         <ComputerUnavailable
           environment={environment}
           offline={gt`It may be asleep. Your bots and their chats are safe there.`}
-          none={gt`Connect the computer your bots run on.`}
+          none={gt`Connect the machine your bots run on.`}
         />
       </MatterInsetPage>
     );
@@ -39,7 +39,7 @@ export function MatterBotHostUnavailable({ host }: { host: UnavailableBotHost })
               ? gt`Connecting…`
               : host.status === "disabled"
                 ? gt`Matter Bots is turned off`
-                : gt`This computer is unavailable.`}
+                : gt`This machine is unavailable.`}
           </EmptyTitle>
           {host.label ? <EmptyDescription>{host.label}</EmptyDescription> : null}
         </EmptyHeader>

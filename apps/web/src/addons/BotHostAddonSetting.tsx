@@ -35,7 +35,7 @@ export function BotHostAddonSetting() {
     environments.find((env) => env.environmentId === primary)?.serverConfig?.environment.platform
       .os === "darwin"
       ? gt`This Mac`
-      : gt`This computer`;
+      : gt`This machine`;
   const label = (id: string) =>
     id === primary ? local : (environments.find((env) => env.environmentId === id)?.label ?? id);
   return (
@@ -64,10 +64,10 @@ export function BotHostAddonSetting() {
       </Select>
       <p className="max-w-prose text-xs text-muted-foreground">
         {current === primary ? (
-          <T>New bots run here and pause while this computer sleeps.</T>
+          <T>New bots run here and pause while this machine sleeps.</T>
         ) : (
           <T>
-            New bots run on a computer that stays on, so routines keep going while this one sleeps.
+            New bots run on a machine that stays on, so routines keep going while this one sleeps.
           </T>
         )}{" "}
         <T>Bots you already have stay where they are. Move one from its settings.</T>

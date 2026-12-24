@@ -135,7 +135,7 @@ export function MessageDraftCard({
           setNotice({
             revision: outcome.card.revision,
             tone: "danger",
-            text: gt`Couldn't reach the bot's computer. Check the card before you try again.`,
+            text: gt`Couldn't reach the bot's machine. Check the card before you try again.`,
           });
       }
       setSending(false);

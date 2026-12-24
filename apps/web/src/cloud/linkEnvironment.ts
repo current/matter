@@ -82,7 +82,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
     if (status.status === "unsupported") {
       return yield* new CloudEnvironmentLinkError({
         message: m(
-          msg("Matter can’t install cloudflared, Cloudflare’s connection tool, on this computer."),
+          msg("Matter can’t install cloudflared, Cloudflare’s connection tool, on this machine."),
         ),
       });
     }
@@ -123,7 +123,7 @@ const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientA
           installedStatus.status === "unsupported"
             ? m(
                 msg(
-                  "Matter can’t install cloudflared, Cloudflare’s connection tool, on this computer.",
+                  "Matter can’t install cloudflared, Cloudflare’s connection tool, on this machine.",
                 ),
               )
             : m(msg("The relay client is still unavailable after installation.")),

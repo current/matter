@@ -24,7 +24,7 @@ export async function readFunnelStatus(run: RunTailscale): Promise<PhoneFunnelSt
       available: false,
       on: false,
       url: null,
-      detail: "Tailscale isn't running on this computer.",
+      detail: "Tailscale isn't running on this machine.",
     };
   let dnsName = "";
   try {

@@ -105,7 +105,7 @@ export function MatterBotComputer(props: ComputerProps) {
             <EmptyTitle>{gt`Set up a bot computer`}</EmptyTitle>
             <EmptyDescription>
               {unsupported
-                ? gt`Update Matter on this computer or choose a Linux server to run a bot while this computer sleeps.`
+                ? gt`Update Matter on this machine or choose a Linux server to run a bot while this machine sleeps.`
                 : gt`Browser setup is incomplete on this server. Other bot tools are still available.`}
             </EmptyDescription>
           </EmptyHeader>

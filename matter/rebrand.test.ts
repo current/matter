@@ -278,7 +278,7 @@ describe("matter/rebrand", () => {
       ["Environment variables override these settings.", undefined],
       ["Remove CURSOR_API_KEY from this provider's environment.", undefined],
       ["Hello {environment}", undefined],
-      ["Turn off local environment?", "Turn off agents on this computer?"],
+      ["Turn off local environment?", "Turn off agents on this machine?"],
     ] as const) {
       expect(shown(upstream)).toBe(matter ?? upstream);
     }
@@ -364,8 +364,8 @@ describe("matter/rebrand", () => {
       ["environmentId"],
       " не подключён.",
     ]);
-    expect(translated("de", "Turn off agents on this computer?")).toBe(
-      "Agenten auf diesem Computer ausschalten?",
+    expect(translated("de", "Turn off agents on this machine?")).toBe(
+      "Agenten auf diesem Rechner ausschalten?",
     );
   });
 
@@ -386,15 +386,14 @@ describe("matter/rebrand", () => {
     expect(account).toContain("Your other devices can no longer reach it through Matter Connect.");
     expect(account).not.toMatch(/managed tunnel|host space/i);
     const access = source("components/settings/ConnectionsSettings.tsx");
-    expect(access).not.toMatch(/Only this machine|this machine's local/);
+    expect(access).not.toMatch(/\b(?:this|your) computer/i);
 
-    const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/de.json");
-    const german = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
-    const url = ["Give this URL to an agent running on this computer: ", ["url"]];
-    expect(german[gtHashCatalogEntry({ source: url, dataFormat: "MESSAGE_TREE" })]).toEqual([
-      "Gib diese URL einem Agenten, der auf diesem Computer läuft: ",
-      ["url"],
-    ]);
+    const empty = source("components/HostedEmptyState.tsx");
+    expect(empty).toContain("<T>No machine connected</T>");
+    const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/fr.json");
+    const french = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+    const off = gtHashCatalogEntry({ source: "This machine is off", dataFormat: "JSX" });
+    expect(french[off]).toBe("Cette machine est éteinte");
   });
 
   it("rewords upstream copy that reads badly, with its translations", () => {

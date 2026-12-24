@@ -157,7 +157,7 @@ export function TasksPage() {
           <ComputerUnavailable
             environment={primaryEnvironment}
             offline={gt`It may be asleep. Your tasks are safe there.`}
-            none={gt`Connect a computer to see your tasks.`}
+            none={gt`Connect a machine to see your tasks.`}
           />
         ) : !loaded && error ? (
           <Empty className="flex-1">

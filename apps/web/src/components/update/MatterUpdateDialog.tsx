@@ -300,8 +300,8 @@ function Update({
                       : gt`${plural(
                           { count: running },
                           {
-                            one: part`${{ count: running }} chat is running on this computer.`,
-                            other: part`${{ count: running }} chats are running on this computer.`,
+                            one: part`${{ count: running }} chat is running on this machine.`,
+                            other: part`${{ count: running }} chats are running on this machine.`,
                           },
                         )}`}
                   </strong>
@@ -594,7 +594,7 @@ function Progress({
               says={downloading || run.phase !== "updating" ? "working" : "idle"}
               {...(downloading ? { percent: state.downloadPercent } : {})}
             />
-            <span className="mud-name">{onMac ? gt`This Mac` : gt`This computer`}</span>
+            <span className="mud-name">{onMac ? gt`This Mac` : gt`This machine`}</span>
             <span className="mud-says">
               {active || downloading || run.phase !== "updating"
                 ? localStatusLabel(run, local, now, m)
@@ -799,7 +799,7 @@ function Waiting({
           </ul>
           <p className="mud-quiet">
             {chats === null
-              ? gt`Matter can’t see this computer’s chats right now, so it waits.`
+              ? gt`Matter can’t see this machine’s chats right now, so it waits.`
               : othersUpdate && quiet
                 ? gt`The other machines are still updating. This one restarts after them.`
                 : quiet

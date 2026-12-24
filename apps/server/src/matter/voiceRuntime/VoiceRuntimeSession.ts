@@ -528,7 +528,7 @@ export class VoiceRuntimeSession {
           ttsReadyAt,
           model: [...deps.availableRoutes][0] ?? "none",
         }),
-      () => this.fail("Can't reach ElevenLabs. Check this computer's connection and try again."),
+      () => this.fail("Can't reach ElevenLabs. Check this machine's connection and try again."),
     );
     deps.log("voice runtime session started", {
       mode: start.mode,

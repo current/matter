@@ -242,8 +242,8 @@ function NewBotForm({
     platform?.alwaysOn === true
       ? gt`Usually online. Routines run here even when you close Matter.`
       : platform?.capabilities.serverSelfUpdate === "boot-service"
-        ? gt`Matter starts at boot. Routines run while this computer is online.`
-        : gt`Routines pause when this computer sleeps. Choose a server for overnight work.`;
+        ? gt`Matter starts at boot. Routines run while this machine is online.`
+        : gt`Routines pause when this machine sleeps. Choose a server for overnight work.`;
   const scratchWorkspaceRoot = host?.serverConfig?.scratchWorkspaceRoot;
   const requiresProject = role === "lead" || !scratchWorkspaceRoot;
   const projects = newBotProjects(useProjects(), hostId, scratchWorkspaceRoot);
@@ -299,17 +299,17 @@ function NewBotForm({
   let issue: string | null = null;
   // What is missing sits under More options, which stays closed until asked for.
   let fixInOptions = false;
-  if (!host || !config) issue = gt`Connect to a computer to create a bot.`;
+  if (!host || !config) issue = gt`Connect to a machine to create a bot.`;
   else if (!canOperate) issue = gt`Read-only`;
-  else if (status.loading) issue = gt`Checking computer…`;
+  else if (status.loading) issue = gt`Checking machine…`;
   else if (info?.writable === false)
-    issue = gt`Matter can’t save bots on this computer. Check its storage permissions.`;
+    issue = gt`Matter can’t save bots on this machine. Check its storage permissions.`;
   else if (
     status.error &&
     (!isMatterBotRouteMissing(status.error) ||
       (isApiError(status.error) && status.error.code === "disabled"))
   )
-    issue = gt`This computer is unavailable.`;
+    issue = gt`This machine is unavailable.`;
   else if (supported && (!canRead || !sessionId)) issue = gt`Read-only`;
   else if (supported && !review && !model) {
     issue = preference.loading ? gt`Checking default…` : gt`Retry or choose a model for this bot.`;
@@ -560,8 +560,8 @@ function NewBotForm({
         {projects.length === 0 && requiresProject ? (
           <p role="status" className="pe-2 text-sm text-muted-foreground">
             {scratchWorkspaceRoot
-              ? gt`Add a project on this computer or choose another job.`
-              : gt`Add a project on this computer before creating a bot.`}
+              ? gt`Add a project on this machine or choose another job.`
+              : gt`Add a project on this machine before creating a bot.`}
           </p>
         ) : (
           <Select value={projectId ?? ""} onValueChange={changeProject}>
@@ -595,7 +595,7 @@ function NewBotForm({
           <T>New bot</T>
         </DialogTitle>
         <DialogDescription>
-          <T>Give it a name, a job and a computer to run on.</T>
+          <T>Give it a name, a job and a machine to run on.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -681,7 +681,7 @@ function NewBotForm({
               </div>
               {status.error && !status.loading && canOperate && config ? (
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm text-muted-foreground">{gt`Check that Matter Bots is enabled and up to date on this computer.`}</p>
+                  <p className="text-sm text-muted-foreground">{gt`Check that Matter Bots is enabled and up to date on this machine.`}</p>
                   <Button
                     type="button"
                     size="xs"
@@ -806,7 +806,7 @@ function NewBotForm({
                         <p
                           className="text-sm text-muted-foreground"
                           id="matter-browser-note"
-                        >{gt`Give this bot a browser on the selected computer. You can watch or take control.`}</p>
+                        >{gt`Give this bot a browser on the selected machine. You can watch or take control.`}</p>
                       </div>
                       <Switch
                         id="matter-bot-browser"

@@ -24,7 +24,7 @@ const matterBotGrants: ReadonlyArray<{
   {
     key: "messageBots",
     title: msg({ context: "bot permission" })`Message other bots`,
-    description: msg`Message bots on this computer and return assignment results to them. Assigning work also requires Delegate work.`,
+    description: msg`Message bots on this machine and return assignment results to them. Assigning work also requires Delegate work.`,
   },
   {
     key: "browser",

@@ -620,7 +620,7 @@ export function IssuesPage() {
 
   const listBody: ReactNode = !capabilityKnown ? (
     <ComputerUnavailable
-      none={gt`Connect a computer to see your issues.`}
+      none={gt`Connect a machine to see your issues.`}
       loading={<PullRequestListGhost ariaLabel={gt`Loading issues`} />}
     />
   ) : !issuesSupported ? (

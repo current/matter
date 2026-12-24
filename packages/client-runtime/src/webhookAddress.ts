@@ -32,10 +32,8 @@ export function webhookAddress(
     copyable: true,
     note: isLocalLoopbackHost(url.hostname)
       ? connect
-        ? resolve(
-            msg("Only this computer can call this address. Link T3 Connect for a public URL."),
-          )
-        : resolve(msg("Only this computer can call this address."))
+        ? resolve(msg("Only this machine can call this address. Link T3 Connect for a public URL."))
+        : resolve(msg("Only this machine can call this address."))
       : connect
         ? resolve(
             msg(

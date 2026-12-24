@@ -191,7 +191,7 @@ export function NeedsYouPage({ focusKey }: { readonly focusKey?: string | undefi
       return (
         <ComputerUnavailable
           offline={gt`It may be asleep. What needs you shows once it is back.`}
-          none={gt`Connect a computer to see what needs you.`}
+          none={gt`Connect a machine to see what needs you.`}
         />
       );
     return (
@@ -200,9 +200,9 @@ export function NeedsYouPage({ focusKey }: { readonly focusKey?: string | undefi
           <MatterContentUnavailableGlyph kind="inbox" />
           <EmptyTitle>
             {loading
-              ? gt`Checking your computers…`
+              ? gt`Checking your machines…`
               : problems.length > 0
-                ? gt`Couldn't check every computer`
+                ? gt`Couldn't check every machine`
                 : gt`Nothing needs you`}
           </EmptyTitle>
           {loading ? null : (
@@ -313,7 +313,7 @@ export function NeedsYouPage({ focusKey }: { readonly focusKey?: string | undefi
             {waiting.length === 0
               ? gt`Nothing waiting`
               : waitingHosts > 1
-                ? gt`${{ count: waiting.length }} waiting on ${{ hosts: waitingHosts }} computers`
+                ? gt`${{ count: waiting.length }} waiting on ${{ hosts: waitingHosts }} machines`
                 : gt`${{ count: waiting.length }} waiting`}
           </p>
           <p data-mbi-keys="" aria-hidden>

@@ -81,7 +81,7 @@ export function MatterLiveUiSettingsRow() {
     <SettingsRow
       {...setting("matter-live-ui")}
       devicePreference
-      description={gt`Serve the interface from a local server on this computer after you reload.`}
+      description={gt`Serve the interface from a local server on this machine after you reload.`}
       control={
         <Switch
           checked={state.enabled}

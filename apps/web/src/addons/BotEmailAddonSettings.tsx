@@ -94,7 +94,7 @@ export function BotEmailAddonSettings({ canWrite }: { canWrite: boolean }) {
               <T>AgentMail API key</T>
             </span>
             <span className="text-xs text-muted-foreground">
-              <T>Saved on this computer. Matter never shows it again.</T>
+              <T>Saved on this machine. Matter never shows it again.</T>
             </span>
           </span>
           <span className="flex items-center gap-2">

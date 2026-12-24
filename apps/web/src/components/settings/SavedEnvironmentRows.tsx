@@ -936,10 +936,10 @@ function ConfiguredCloudLinkRow({
               accountMayBeGone ? (
                 gt`Matter Connect is still on here from a sign-in that ended. Sign in again, or turn it off.`
               ) : (
-                gt`Matter Connect is still on. Devices you paired can reach this computer until you turn it off.`
+                gt`Matter Connect is still on. Devices you paired can reach this machine until you turn it off.`
               )
             ) : otherAccount && managedTunnelActive ? (
-              gt`Matter Connect is on here for another account. Turn it off, or move this computer to yours.`
+              gt`Matter Connect is on here for another account. Turn it off, or move this machine to yours.`
             ) : signedOut ? (
               gt`Sign in to make this environment available to your other devices through T3 Connect.`
             ) : linkRevoked ? (

@@ -284,7 +284,7 @@ function ReviewTemplate({ name, onApply }: ImportProps) {
             </>
           )}
           <p data-mns-form-note="" className="text-sm text-muted-foreground">
-            {gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the computer, project and model. Routines arrive paused until you turn them on.`}
+            {gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the machine, project and model. Routines arrive paused until you turn them on.`}
           </p>
           {template && name && name !== template.name && (
             <p data-mns-form-note="warning" className="text-sm" role="status">

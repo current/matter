@@ -305,7 +305,7 @@ export const make = Effect.gen(function* () {
       const registered = target.transport.type === "http" && target.transport.oauth?.clientId;
       if (!registered && (preset.id === "gmail" || preset.id === "google-calendar"))
         return {
-          problem: `${preset.name} needs your own Google key on this computer. Follow ${MATTER_GOOGLE_GUIDE_URL}`,
+          problem: `${preset.name} needs your own Google key on this machine. Follow ${MATTER_GOOGLE_GUIDE_URL}`,
         };
       const result = yield* oauth.start(target, { publicOnly: true }).pipe(Effect.result);
       if (result._tag === "Failure")

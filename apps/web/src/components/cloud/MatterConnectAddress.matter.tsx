@@ -69,7 +69,7 @@ export function MatterConnectAddress({
             size={116}
             level="M"
             marginSize={2}
-            title={gt`Code that opens this computer on another device`}
+            title={gt`Code that opens this machine on another device`}
           />
         ) : null}
       </div>

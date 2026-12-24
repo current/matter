@@ -197,7 +197,7 @@ function NewRoomForm({ initialHost, onDone }: { initialHost: EnvironmentId; onDo
           ) : null}
           {!config || (bots.error && !bots.loading) ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {config ? matterBotErrorMessage(bots.error) : gt`This computer is unavailable.`}
+              {config ? matterBotErrorMessage(bots.error) : gt`This machine is unavailable.`}
             </p>
           ) : (
             <MemberPicker

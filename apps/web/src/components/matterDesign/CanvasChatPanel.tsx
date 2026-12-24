@@ -72,7 +72,7 @@ export function CanvasChatPanel({
   const error =
     failure?.attempt === attempt
       ? (failure.message ??
-        gt`Could not open a chat for this design. Retry when the computer is connected.`)
+        gt`Could not open a chat for this design. Retry when the machine is connected.`)
       : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the layout which chat the tab shows, for its status and the composer chip.
   useEffect(() => onActiveThreadChange?.(active), [active, onActiveThreadChange]);

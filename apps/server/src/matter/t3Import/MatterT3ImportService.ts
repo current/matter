@@ -46,7 +46,7 @@ export const MatterT3SourceBaseDir = Context.Reference<string | undefined>(
 
 // Server logs and the HTTP body carry these; clients word the status themselves.
 const REASON_MESSAGES: Readonly<Record<MatterT3ImportErrorCode, string>> = {
-  not_found: "No T3 Code data folder was found on this computer.",
+  not_found: "No T3 Code data folder was found on this machine.",
   same_install: "Matter is already using this data folder.",
   empty: "The T3 Code data folder has no projects or chats to copy.",
   destination_not_empty: "Matter already has projects or chats of its own.",

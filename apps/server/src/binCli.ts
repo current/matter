@@ -244,7 +244,7 @@ function makeSubcommandEntries(
     {
       name: "feedback",
       description:
-        "Matter sends no feedback reports. List the ones saved on this computer with `t3 feedback list`, and report bugs at https://github.com/current/matter/issues.",
+        "Matter sends no feedback reports. List the ones saved on this machine with `t3 feedback list`, and report bugs at https://github.com/current/matter/issues.",
       load: () => import("./cli/feedback.ts").then((m) => m.feedbackCommand),
     },
     {

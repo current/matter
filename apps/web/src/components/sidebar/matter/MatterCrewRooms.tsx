@@ -41,7 +41,7 @@ function useRoomHostLabel(hosts: RoomHosts) {
     hosts.length > 1 || !host.primary
       ? (host.label ??
         environments.find((item) => item.environmentId === host.environmentId)?.label ??
-        gt`This computer`)
+        gt`This machine`)
       : null;
 }
 

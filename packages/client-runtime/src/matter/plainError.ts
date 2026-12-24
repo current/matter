@@ -14,24 +14,24 @@ interface ErrorLike {
 }
 
 const GENERIC = msg("Something went wrong. Try again.");
-const DISK_FULL = msg("The computer is out of disk space. Free some up, then try again.");
+const DISK_FULL = msg("The machine is out of disk space. Free some up, then try again.");
 /** The request may have gone through, so this never says it failed. */
 const NO_ANSWER = msg("No answer yet. It may still be working, so check before you try again.");
-const UNREACHABLE = msg("Could not reach the computer. It may be asleep or offline.");
-const FORBIDDEN = msg("This device isn't allowed to do that on this computer.");
-const SIGN_IN = msg("Your sign-in to this computer has ended. Connect to it again.");
-const OLDER_SERVER = msg("Update Matter on that computer to use this.");
+const UNREACHABLE = msg("Could not reach the machine. It may be asleep or offline.");
+const FORBIDDEN = msg("This device isn't allowed to do that on this machine.");
+const SIGN_IN = msg("Your sign-in to this machine has ended. Connect to it again.");
+const OLDER_SERVER = msg("Update Matter on that machine to use this.");
 const NOT_FOUND = msg("This is no longer there. Reload to see what changed.");
 const TURNED_OFF = msg(
-  "This is turned off on that computer. Turn it on in Settings → Bots and add-ons.",
+  "This is turned off on that machine. Turn it on in Settings → Bots and add-ons.",
 );
 const CONFLICT = msg("Something changed before this was saved. Reload and try again.");
 const TOO_LARGE = msg("That is too large to send.");
 const TOO_MANY = msg("Too many requests. Wait a moment and try again.");
-const BUSY = msg("The computer can't answer right now. Try again in a moment.");
-const COMPUTER_ERROR = msg("Something went wrong on that computer. Try again.");
-const NOT_SAVED = msg("The computer could not save that. Try again.");
-const NEEDS_SETUP = msg("This needs setup first. Check its settings on that computer.");
+const BUSY = msg("The machine can't answer right now. Try again in a moment.");
+const COMPUTER_ERROR = msg("Something went wrong on that machine. Try again.");
+const NOT_SAVED = msg("The machine could not save that. Try again.");
+const NEEDS_SETUP = msg("This needs setup first. Check its settings on that machine.");
 const SERVICE = msg("The connected service did not complete that. Try again in a moment.");
 
 /** The bare codes Matter's own routes answer with. A detail, when there is one, says more. */
@@ -39,7 +39,7 @@ const CODE_TEXT: Readonly<Record<string, string>> = {
   addon_disabled: TURNED_OFF,
   busy: BUSY,
   cli_failed: msg("The tool this needs stopped before it finished. Try again."),
-  cli_missing: msg("The tool this needs isn't installed on that computer."),
+  cli_missing: msg("The tool this needs isn't installed on that machine."),
   conflict: CONFLICT,
   consent_required: msg("Accept the terms in Settings → Bots and add-ons first."),
   disabled: TURNED_OFF,

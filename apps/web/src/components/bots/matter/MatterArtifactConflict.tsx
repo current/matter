@@ -228,7 +228,7 @@ export function useArtifactRecovery({
       if (review === "invalid") {
         onError(gt`Couldn’t verify the latest version. Try again.`);
       } else if (review === "unsupported") {
-        onError(gt`Update Matter on the bot’s computer to save your draft as a new version.`);
+        onError(gt`Update Matter on the bot’s machine to save your draft as a new version.`);
       } else if ("loaded" in review) {
         if (typeof action === "object" && draft) {
           const source = review.loaded;

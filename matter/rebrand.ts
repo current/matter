@@ -450,7 +450,7 @@ export function rewriteMessageTemplates(
 }
 
 const TERMINOLOGY_WORD =
-  /archiv|settl|routine|schedul|environment|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new/i;
+  /archiv|settl|routine|schedul|environment|computer|Live Processes|project (?:grouping|order)|deregister|mobile clients|agent activity|(?:T3|Matter) Connect|approval for new/i;
 
 const RUNTIME_SERVER_ERROR_HELPER = `
 import { rebrandMachineServerText as __matterMachineText } from "../../../../matter/machineCopy.ts";
@@ -586,7 +586,7 @@ export function rebrandCopy(text: string, options?: { readonly skipServerName?: 
 
 const TRANSLATION_CATALOG_FILE = /\/i18n\/translations\/(?!en\.json$)[^/]+\.json$/;
 const REBRANDABLE_CATALOG_ENTRY =
-  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|environment|hidden characters, it|"this thread/i;
+  /T3|t3\.json|t3\.chat|settl|archiv|routine|\btasks?\b|environment|computer|hidden characters, it|"this thread/i;
 const SOURCE_CONTEXT_LITERAL = /\bcontext\s*(?::|=)\s*"([^"]+)"/g;
 
 function gtStableStringify(node: unknown): string | undefined {

@@ -36,7 +36,7 @@ export function MatterDesignLocked({ locked }: { locked: boolean }) {
         ) : (
           <ComputerUnavailable
             environment={null}
-            none={gt`Connect a computer to open Matter Design.`}
+            none={gt`Connect a machine to open Matter Design.`}
             loading={<p className="text-sm text-muted-foreground">{gt`Loading canvas…`}</p>}
           />
         )}

@@ -5,7 +5,7 @@ const voiceKeyRefused = (provider: string) => `${provider} didn't accept its key
 const voiceOutOfCredit = (provider: string) =>
   `${provider} has no credit left. Top it up, then try again.`;
 const voiceUnreachable = (provider: string) =>
-  `Can't reach ${provider}. Check this computer's connection and try again.`;
+  `Can't reach ${provider}. Check this machine's connection and try again.`;
 
 /**
  * Why Deepgram's socket failed. A refused key and a dead network look the same there (the upgrade

@@ -238,7 +238,7 @@ export function EmailDraftCard({
       setNotice({
         revision: card.revision,
         tone: "danger",
-        text: gt`Couldn't get ${{ name: file.name }} from the bot's computer.`,
+        text: gt`Couldn't get ${{ name: file.name }} from the bot's machine.`,
       });
   };
 
@@ -365,7 +365,7 @@ export function EmailDraftCard({
             setNotice({
               revision: outcome.card.revision,
               tone: "danger",
-              text: gt`Couldn't reach the bot's computer. Check the card before you try again.`,
+              text: gt`Couldn't reach the bot's machine. Check the card before you try again.`,
             });
         }
       }

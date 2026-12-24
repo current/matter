@@ -15,7 +15,7 @@ export function MatterAgentFeedbackRow() {
       {...searchableSetting("agent-feedback")}
       description={
         <T>
-          Kept on this computer. Report bugs on{" "}
+          Kept on this machine. Report bugs on{" "}
           <a
             href={MATTER_ISSUES_URL}
             target="_blank"

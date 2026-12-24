@@ -179,7 +179,7 @@ export function MatterNewBotModelField({
               ? gt`Unavailable default · ${{ model: savedLabel }}`
               : manual
                 ? gt`Default · ${{ model: savedLabel }}`
-                : gt`Default for new bots on this computer`}
+                : gt`Default for new bots on this machine`}
           </span>
           {manual && savedAvailable ? (
             <Button

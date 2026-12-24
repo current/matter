@@ -75,11 +75,11 @@ function useAccessCopy(): Record<MatterBotCalendarAccess, { label: string; descr
 function calendarErrorText(gt: ReturnType<typeof useGT>, error: unknown, action: CalendarAction) {
   switch (calendarErrorCode(error)) {
     case "disabled":
-      return gt`Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.`;
+      return gt`Matter Bots is off on this machine. Turn it on in Settings → Bots and add-ons.`;
     case "forbidden":
       return action === "access"
         ? gt`That calendar doesn't allow this access.`
-        : gt`This device isn't allowed to change calendar access on this computer.`;
+        : gt`This device isn't allowed to change calendar access on this machine.`;
     case "not_found":
       return gt`That calendar or bot no longer exists.`;
     case "sign_in":
@@ -93,11 +93,11 @@ function calendarErrorText(gt: ReturnType<typeof useGT>, error: unknown, action:
         ? gt`That address isn't a calendar (.ics) feed.`
         : action === "connect"
           ? gt`Remove this calendar before connecting it through another connector.`
-          : gt`This computer didn't accept the request. Matter there may need an update.`;
+          : gt`This machine didn't accept the request. Matter there may need an update.`;
     case "storage":
-      return gt`Couldn't save the change on this computer. Try again.`;
+      return gt`Couldn't save the change on this machine. Try again.`;
     case "missing_route":
-      return gt`Matter on this computer is too old for calendars. Update it, then try again.`;
+      return gt`Matter on this machine is too old for calendars. Update it, then try again.`;
     default:
       return matterBotErrorMessage(error);
   }

@@ -11,7 +11,7 @@ const isRequestTimeout = Schema.is(ManagedRelay.ManagedRelayRequestTimeoutError)
 export function relayFailureReason(cause: unknown, m: M): string | null {
   for (let current = cause, depth = 0; current instanceof Error && depth < 4; depth += 1) {
     if (isComputerTimeout(current)) {
-      return m(msg("This computer took too long to answer. Try again."));
+      return m(msg("This machine took too long to answer. Try again."));
     }
     if (isRequestTimeout(current)) return m(msg("T3 Connect timed out. Try again."));
     if (isRequestFailed(current)) {

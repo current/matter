@@ -81,10 +81,10 @@ export function ComputerUnavailable({
   }
   const label = environment?.label ?? "";
   const copy = {
-    none: { title: gt`No computer connected`, text: none ?? gt`Connect one to continue.` },
+    none: { title: gt`No machine connected`, text: none ?? gt`Connect one to continue.` },
     "this-device": {
       title: gt`This device is offline`,
-      text: gt`Check its internet connection. Your work is safe on your computer.`,
+      text: gt`Check its internet connection. Your work is safe on your machine.`,
     },
     off: {
       title: gt`${{ label }} is turned off here`,

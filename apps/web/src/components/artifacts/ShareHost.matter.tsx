@@ -48,7 +48,7 @@ export function ShareHostField({
           }}
           options={[
             { value: "matter", label: shareHostName(hosting.origin) },
-            { value: "computer", label: gt`Your computer` },
+            { value: "computer", label: gt`Your machine` },
           ]}
         />
       )}
@@ -97,7 +97,7 @@ export function ShareSignIn(props: SignInProps) {
         {environmentId && hasCloudPublicConfig() ? (
           <SignInButton {...props} environmentId={environmentId} />
         ) : (
-          <p>{gt`Sign in from the Matter app on that computer.`}</p>
+          <p>{gt`Sign in from the Matter app on that machine.`}</p>
         )}
         <Button
           size="compact"
@@ -121,7 +121,7 @@ export function SignInButton({
 }: Pick<SignInProps, "onSignedIn"> & { environmentId: EnvironmentId }) {
   const gt = useGT();
   const { signIn, pending, failed, canLink } = useShareSignIn(environmentId, onSignedIn);
-  if (!canLink) return <p>{gt`Sign in from the Matter app on that computer.`}</p>;
+  if (!canLink) return <p>{gt`Sign in from the Matter app on that machine.`}</p>;
   return (
     <>
       <Button size="compact" disabled={pending} onClick={signIn}>
@@ -130,7 +130,7 @@ export function SignInButton({
       </Button>
       {failed ? (
         <p role="alert" className="order-last w-full text-destructive-foreground">
-          {gt`Couldn’t sign this computer in. Try again.`}
+          {gt`Couldn’t sign this machine in. Try again.`}
         </p>
       ) : null}
     </>

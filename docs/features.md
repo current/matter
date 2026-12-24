@@ -18,7 +18,7 @@ Matter adds these to [T3 Code](https://github.com/pingdotgg/t3code). For the fea
 
 ## Coming from T3 Code
 
-A new Matter on a computer with T3 Code offers to import from it during setup and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
+A new Matter on a machine with T3 Code offers to import from it during setup and in Settings → Projects. It copies your projects, chats, accounts, preferences and shortcuts, and T3 Code keeps everything it has. Saved keys, MCP servers and schedules are not copied. Import before you start your first chat in Matter, because it only fills an empty one.
 
 ## Threads that need you
 
@@ -32,7 +32,7 @@ A new Matter on a computer with T3 Code offers to import from it during setup an
 
 The sidebar opens with Needs you: questions, approvals, plans and failed runs you haven't opened. Pinned and active threads come next, then the rest by day, with snoozed and archived threads folded at the end. The view menu can group threads by project, status or machine instead, or show one plain list. Projects go by recent activity, by name, or in an order you drag them into, and a folded project still shows when something in it is working or waiting on you. A run that goes quiet says so. When you close the sidebar, a column of icons stays on the window's edge.
 
-The Needs you page gathers everything waiting on you, from every connected computer: chats with a question, an approval or a failed run, your bots' cards and sign-ins, decisions, and workflows that ask or are paused. You can answer most of it right there. The count is the same in the sidebar, on the page and on the Dock or tab badge.
+The Needs you page gathers everything waiting on you, from every connected machine: chats with a question, an approval or a failed run, your bots' cards and sign-ins, decisions, and workflows that ask or are paused. You can answer most of it right there. The count is the same in the sidebar, on the page and on the Dock or tab badge.
 
 - `Cmd+Shift+U` jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - Agent questions arrive as lettered options. Press a letter or number to pick one, or type your own answer.
@@ -88,7 +88,7 @@ Tasks is a list and Kanban board shared by every device connected to the same ma
 - Recap summarizes a long chat: the goal, what is done, where it stands and what is next. It is made only when you ask.
 - Merging a pull request doesn't archive its thread. The open thread asks you first.
 - Artifacts are documents and app previews you can open from a chat, edit, compare across versions and share with a link. They can hold pictures and sound, keep what you fill in on your device, and add your answer to the chat draft.
-- With a Matter account, a shared link opens on share.matter.pm for anyone, also while your computer is off. Links can open from your computer or your own domain instead, and Settings lists everything you share.
+- With a Matter account, a shared link opens on share.matter.pm for anyone, also while your machine is off. Links can open from your machine or your own domain instead, and Settings lists everything you share.
 
 ## Appearance
 
@@ -110,7 +110,7 @@ The iOS app is a preview you [build yourself](./build-from-source.md#iphone-and-
 
 Matter Island uses the Mac's notch to show what your agents are doing. Hover to answer an approval, click to type a prompt or a task, or drop files on it. Turn it on during setup or in Settings → General → Notifications.
 
-Voice mode lets you talk about the open chat or bot on a Mac or iPhone. Its button appears once your computer has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. The voice and ElevenLabs key you set there also read replies aloud. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
+Voice mode lets you talk about the open chat or bot on a Mac or iPhone. Its button appears once your machine has the ElevenLabs, Deepgram and OpenRouter keys it needs, which Settings → Voice walks you through. The voice and ElevenLabs key you set there also read replies aloud. On a Mac, turn on global voice mode to double-tap Right Option in any app for a hands-free session, or hold the key to talk. Voice starts a thread only when you ask for one. On iPhone it also has a Live Activity, a Control Center control and Siri support.
 
 ## Bots
 

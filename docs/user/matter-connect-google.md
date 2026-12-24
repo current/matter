@@ -1,6 +1,6 @@
 # Connect Gmail and Google Calendar
 
-Matter has no Google key of its own. To let a bot use Gmail or Google Calendar, you make a key in Google Cloud and save it on the computer the bot runs on. It is free and you do it once. The same key works for both apps and for every bot on that computer.
+Matter has no Google key of its own. To let a bot use Gmail or Google Calendar, you make a key in Google Cloud and save it on the machine the bot runs on. It is free and you do it once. The same key works for both apps and for every bot on that machine.
 
 If a bot only has to see your events, you can skip all of this. Open the bot's settings, go to **Calendar**, click **Add subscription** and paste the calendar's private `.ics` address.
 
@@ -39,7 +39,7 @@ You can leave out the one you don't want.
 
 Treat this file like a password. Don't send it to anyone or put it in a project folder.
 
-## 5. Save the key on the bot's computer
+## 5. Save the key on the bot's machine
 
 On a Mac, open Terminal and run this command. Change the first path to the file you downloaded.
 
@@ -51,7 +51,7 @@ On a Linux machine set up with the [Linux host guide](../../matter/bot-computer/
 
 `-m 600` makes the file readable only by you. Matter ignores the file without it.
 
-Then restart Matter on that computer, because it reads the key when it starts. Restarting stops agents that are working, so wait until they are done. Delete the downloaded copy.
+Then restart Matter on that machine, because it reads the key when it starts. Restarting stops agents that are working, so wait until they are done. Delete the downloaded copy.
 
 ## 6. Sign in
 
@@ -62,7 +62,7 @@ Then restart Matter on that computer, because it reads the key when it starts. R
 
 The bot can only read at first. To let it draft mail or add events, click the connected app in **Connections**, choose **Read and write**, click **Add another account** and sign in with the same account. Matter still asks you before a bot changes anything, unless you allow a tool yourself.
 
-If you sign in from your phone or another computer, the last page can't load, because its address points to the bot's computer. Copy the full address of that page and paste it where Matter asks for the callback.
+If you sign in from your phone or another device, the last page can't load, because its address points to the bot's machine. Copy the full address of that page and paste it where Matter asks for the callback.
 
 ## The 7-day limit
 
@@ -79,10 +79,10 @@ An **Internal** app has no testing status to publish.
 
 ## If something goes wrong
 
-- **Matter still says Set up.** Check that the file has exactly the name above, is in the right folder on the bot's computer and was saved with `install -m 600`. Then restart Matter.
+- **Matter still says Set up.** Check that the file has exactly the name above, is in the right folder on the bot's machine and was saved with `install -m 600`. Then restart Matter.
 - **Google says redirect_uri_mismatch.** The address in step 4 must match exactly, with `http`, `127.0.0.1` and no slash at the end. If you change it, download the file again and repeat step 5.
 - **Google says access is blocked or the app is being tested.** Add the account under **Test users** in step 3.
-- **The page after signing in doesn't load on the bot's own computer.** Another app may be using port 3773, and Matter then moves to the next free one. Paste the address of that page into Matter to finish.
+- **The page after signing in doesn't load on the bot's own machine.** Another app may be using port 3773, and Matter then moves to the next free one. Paste the address of that page into Matter to finish.
 - **Matter connects but can't read anything.** Check that the API is enabled in step 2, in the same project as the key.
 
 To remove access, disconnect the account in **Connections**. You can also remove the app in your [Google Account](https://myaccount.google.com/connections).

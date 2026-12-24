@@ -133,7 +133,7 @@ export function useMatterRoutineInputs({
   });
   const change = (next: readonly MatterRoutineInput[]) => update(files, next);
   const message = !supported
-    ? gt`Update this computer to edit saved inputs.`
+    ? gt`Update this machine to edit saved inputs.`
     : stale
       ? gt`This routine changed. Reopen it to edit the latest settings.`
       : !ready

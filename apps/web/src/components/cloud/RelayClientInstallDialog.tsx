@@ -80,7 +80,7 @@ export function RelayClientInstallDialog() {
                 : gt`Download Cloudflare’s connection tool?`}
             </DialogTitle>
             <DialogDescription>
-              {gt`Matter Connect uses cloudflared to give this computer its web address. Version ${{ version: view.status === "idle" ? "" : view.version }}.`}
+              {gt`Matter Connect uses cloudflared to give this machine its web address. Version ${{ version: view.status === "idle" ? "" : view.version }}.`}
             </DialogDescription>
           </DialogHeader>
           {isInstalling ? (

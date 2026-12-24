@@ -135,7 +135,7 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
         ? gt`Add the other token to connect.`
         : gt`Not connected. Create the Slack app, then add its two tokens.`
       : data.state === "connecting" && bots.data !== undefined && live.length === 0
-        ? gt`Off while this computer hosts no bots. Slack connects when one is added.`
+        ? gt`Off while this machine hosts no bots. Slack connects when one is added.`
         : data.state === "connecting"
           ? gt`Connecting to Slack…`
           : data.state === "connected"
@@ -167,7 +167,7 @@ export function BotSlackAddonSettings({ canWrite }: { canWrite: boolean }) {
           </p>
           {stale ? (
             <span className="shrink-0 text-xs text-muted-foreground" role="status">
-              <T>Can't reach this computer. Retrying…</T>
+              <T>Can't reach this machine. Retrying…</T>
             </span>
           ) : null}
           {data.state === "error" ? (
@@ -387,7 +387,7 @@ function TokenField({
             </span>
           ) : (
             <span className="text-xs text-muted-foreground">
-              <T>Saved on this computer. Matter never shows it again.</T>
+              <T>Saved on this machine. Matter never shows it again.</T>
             </span>
           )}
         </span>

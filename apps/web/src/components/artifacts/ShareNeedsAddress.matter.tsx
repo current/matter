@@ -12,7 +12,7 @@ export function ShareNeedsAddress({ environmentId }: { environmentId: Environmen
     <div className="grid justify-items-start gap-2">
       <div>
         <p className="font-medium text-foreground">{gt`Share needs a public address`}</p>
-        <p>{gt`A link made here would only open on this computer. Set up an address others can reach, or send a copy.`}</p>
+        <p>{gt`A link made here would only open on this machine. Set up an address others can reach, or send a copy.`}</p>
       </div>
       <Button
         size="compact"

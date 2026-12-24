@@ -15,7 +15,7 @@ export function ClaudeCloudTerminalNote({
   if (!useIsClaudeCloudThread(threadRef)) return null;
   return (
     <p className={cn("min-w-0 text-xs text-muted-foreground", className)}>
-      <T>This computer’s copy, not the cloud machine</T>
+      <T>This machine’s copy, not the cloud machine’s</T>
     </p>
   );
 }
