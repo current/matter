@@ -498,7 +498,7 @@ export function ServerSettingsScreen() {
     const failures = outcomes.filter((outcome) => outcome !== null);
     if (failures.length === 0) return true;
     // Each machine answers on its own, so one's failure joins the other's.
-    setError((shown) => [...(shown === null ? [] : [shown]), ...failures].join("\n"));
+    setError((shown) => [...new Set([...(shown?.split("\n") ?? []), ...failures])].join("\n"));
     return false;
   };
   const revoke = async (entries: typeof rememberedApprovals) => {

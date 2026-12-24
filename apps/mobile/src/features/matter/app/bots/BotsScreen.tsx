@@ -315,12 +315,21 @@ export function BotsScreen() {
     reach,
     addonsLoading: addons.loading,
   });
+  const loadingRows = (
+    <MSkeletonSection
+      rows={4}
+      face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
+      title="rowTitle"
+      detail="rowDetail"
+    />
+  );
   const empty = (() => {
     if (state === "away") {
       return (
         <MachinesAway
           none={gt`Connect a machine to see its bots.`}
           offline={gt`It may be asleep. Its bots come back when it is on.`}
+          loading={loadingRows}
         />
       );
     }
@@ -335,14 +344,7 @@ export function BotsScreen() {
       );
     }
     if (state === "loading") {
-      return (
-        <MSkeletonSection
-          rows={4}
-          face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
-          title="rowTitle"
-          detail="rowDetail"
-        />
-      );
+      return loadingRows;
     }
     if (state === "failed") {
       return (

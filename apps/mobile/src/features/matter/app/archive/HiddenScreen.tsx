@@ -48,6 +48,7 @@ export function HiddenScreen() {
       <MachinesAway
         none={gt`Connect a machine to see its chats.`}
         offline={gt`It may be asleep. Its chats come back when it is on.`}
+        loading={<ChatRowsLoading margins={margins} />}
       />
     ) : reach.connecting || (unanswered && hidden.loading) ? (
       <ChatRowsLoading margins={margins} />

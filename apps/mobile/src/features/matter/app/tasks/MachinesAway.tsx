@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { environmentCatalog } from "../../../../connection/catalog";
@@ -70,6 +70,8 @@ export function MachinesAway(props: {
   readonly none: string;
   /** Under "My Laptop Is Offline": what is safe there, or what comes back with it. */
   readonly offline: string;
+  /** The page's own rows still loading, so a machine connecting and its list arriving look alike. */
+  readonly loading?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -86,7 +88,9 @@ export function MachinesAway(props: {
   const phase = only?.connection.phase;
 
   if (connecting)
-    return (
+    return props.loading !== undefined ? (
+      props.loading
+    ) : (
       <View accessible accessibilityLabel={gt`Connecting…`} style={styles.connecting}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
       </View>

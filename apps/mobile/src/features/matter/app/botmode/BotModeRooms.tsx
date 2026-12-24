@@ -80,15 +80,33 @@ export function BotModeRooms(props: {
   };
 
   const groups = roomGroups(rooms.rooms);
+  const loadingRows = (
+    <MSkeletonSection rows={3} face={{ size: CREW_FACE, radius: CREW_FACE / 2 }} />
+  );
   const body =
     context.empty === "away" ? (
       <MachinesAway
         none={gt`Connect a machine to see its rooms.`}
         offline={gt`It may be asleep. Its rooms come back when it is on.`}
+        loading={loadingRows}
       />
     ) : context.empty === "loading" ||
       (hosts.some((id) => online.has(id)) && !rooms.loaded && groups.length === 0) ? (
-      <MSkeletonSection rows={3} face={{ size: CREW_FACE, radius: CREW_FACE / 2 }} />
+      loadingRows
+    ) : context.empty === "failed" ? (
+      <BotModeEmptyState
+        underHeader={props.header !== undefined}
+        symbol="exclamationmark.triangle"
+        title={gt`Couldn’t Load Bots`}
+      >
+        <MButton
+          size="small"
+          variant="tinted"
+          title={gt`Try Again`}
+          loading={context.refreshing}
+          onPress={context.refresh}
+        />
+      </BotModeEmptyState>
     ) : context.empty === "unavailable" ? (
       <BotModeEmptyState
         underHeader={props.header !== undefined}

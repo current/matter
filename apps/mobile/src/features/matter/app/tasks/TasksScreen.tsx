@@ -234,12 +234,14 @@ export function TasksScreen() {
       })),
   ];
 
+  const loadingRows = <MSkeletonSection rows={5} face={{ size: 24, radius: 12 }} />;
   const empty = (() => {
     if (tasks.connectedCount === 0 && tasks.entries.length === 0) {
       return (
         <MachinesAway
           none={gt`Connect one to see your tasks.`}
           offline={gt`It may be asleep. Your tasks are safe there.`}
+          loading={loadingRows}
         />
       );
     }
@@ -254,7 +256,7 @@ export function TasksScreen() {
       );
     }
     if ((!tasks.loaded || tasks.settling) && tasks.entries.length === 0) {
-      return <MSkeletonSection rows={5} face={{ size: 24, radius: 12 }} />;
+      return loadingRows;
     }
     if (tasks.entries.length === 0 && tasks.errors.length > 0) {
       return (

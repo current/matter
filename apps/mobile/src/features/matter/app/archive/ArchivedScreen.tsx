@@ -88,6 +88,7 @@ export function ArchivedScreen() {
             <MachinesAway
               none={gt`Connect a machine to see its chats.`}
               offline={gt`It may be asleep. Its chats come back when it is on.`}
+              loading={<ChatRowsLoading margins={margins} />}
             />
           ) : archived.failed && reach.note === null ? (
             <View style={styles.empty}>

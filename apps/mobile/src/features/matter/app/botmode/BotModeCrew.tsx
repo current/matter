@@ -222,12 +222,18 @@ export function BotModeCrew(props: {
     }
   };
 
+  const loading = (
+    <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
+      <ActivityIndicator color={MatterColors.secondaryLabel} />
+    </View>
+  );
   const empty = (() => {
     if (context.empty === "away") {
       return (
         <MachinesAway
           none={gt`Connect a machine to see its bots.`}
           offline={gt`It may be asleep. Its bots come back when it is on.`}
+          loading={loading}
         />
       );
     }
@@ -242,11 +248,7 @@ export function BotModeCrew(props: {
       );
     }
     if (context.empty === "loading") {
-      return (
-        <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      );
+      return loading;
     }
     if (context.empty === "failed") {
       return (

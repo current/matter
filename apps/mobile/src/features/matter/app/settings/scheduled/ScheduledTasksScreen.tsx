@@ -263,6 +263,7 @@ export function ScheduledTasksScreen() {
         <MachinesAway
           none={gt`Connect a machine to view and create scheduled tasks.`}
           offline={gt`It may be asleep. Its scheduled tasks come back when it is on.`}
+          loading={<MSkeletonSection rows={4} />}
         />
       </MGroupedScreen>
     );
@@ -290,9 +291,6 @@ export function ScheduledTasksScreen() {
   }
   return (
     <MGroupedScreen>
-      {filtered || reach.note === null ? null : (
-        <MachineNotes notes={[{ key: "away", text: reach.note }]} />
-      )}
       {visibleEnvironments.map((environment) => (
         <EnvironmentTasks
           key={environment.environmentId}
@@ -311,6 +309,10 @@ export function ScheduledTasksScreen() {
           onEdit={(task) => editTask(environment, task)}
         />
       ))}
+      {/* Under the lists: a machine that drops out must not move the rows. */}
+      {filtered || reach.note === null ? null : (
+        <MachineNotes notes={[{ key: "away", text: reach.note }]} />
+      )}
     </MGroupedScreen>
   );
 }
