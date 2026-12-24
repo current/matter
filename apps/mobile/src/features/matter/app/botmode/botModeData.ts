@@ -78,6 +78,8 @@ export interface BotModeInput {
   readonly shellByKey: ReadonlyMap<string, EnvironmentThreadShell>;
   /** Connected, readable machines by id, as Zen groups chats. */
   readonly labels: ReadonlyMap<EnvironmentId, string>;
+  /** Every listed machine's name, connected or not. */
+  readonly machineNames: ReadonlyMap<EnvironmentId, string>;
   readonly replies: ReadonlyMap<string, LatestReply>;
   readonly rooms: readonly MachineRoom[];
   readonly pins: readonly string[];
@@ -164,8 +166,15 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
 
   const recents = chats.slice(0, RECENTS);
 
-  const rooms = roomGroups(input.rooms).map(({ main, target }): BotModeRoom => {
+  const nameOf = (title: string) => title.trim().normalize().toLowerCase();
+  const groups = roomGroups(input.rooms);
+  const rooms = groups.map(({ main, target }): BotModeRoom => {
     const { environmentId, room } = main;
+    const sharesName = groups.some(
+      (other) =>
+        other.main.environmentId !== environmentId &&
+        nameOf(other.main.room.title) === nameOf(room.title),
+    );
     return {
       key: `${environmentId}:${room.id}`,
       params: { environmentId: target.environmentId, roomId: target.room.id },
@@ -178,6 +187,7 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
           return member ? [member.bot.name] : [];
         })
         .join(", "),
+      machine: sharesName ? (input.machineNames.get(environmentId) ?? null) : null,
     };
   });
 
@@ -203,7 +213,7 @@ export function searchBotMode(data: BotModeData, query: string): BotModeResult[]
     .map((room): BotModeResult => ({
       key: `room:${room.key}`,
       title: room.title,
-      subtitle: room.members || null,
+      subtitle: [room.machine, room.members].filter(Boolean).join(" · ") || null,
       face: null,
       symbol: "bubble.left.and.bubble.right",
       target: { kind: "room", params: room.params },

@@ -62,6 +62,7 @@ function input(bots: readonly MachineBot[], overrides: Partial<BotModeInput> = {
     items: [],
     shellByKey: new Map(),
     labels: new Map([[host, "Host"]]),
+    machineNames: new Map([[host, "Host"]]),
     replies: new Map(),
     rooms: [],
     pins: [],

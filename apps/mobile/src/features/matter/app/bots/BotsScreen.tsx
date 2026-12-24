@@ -455,13 +455,7 @@ export function BotsScreen() {
                   );
                   return match ? [match.bot] : [];
                 })}
-                machine={
-                  several
-                    ? (roster.machines.find(
-                        (machine) => machine.environmentId === entry.environmentId,
-                      )?.label ?? null)
-                    : null
-                }
+                machine={several ? (labels.get(entry.environmentId) ?? null) : null}
                 nowMs={nowMs}
                 onAction={onRoomAction}
               />

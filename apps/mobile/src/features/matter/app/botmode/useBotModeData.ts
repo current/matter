@@ -115,6 +115,7 @@ export function useBotModeContext() {
         online.has(id) && readable.has(id) ? [[id, label] as const] : [],
       ),
     ),
+    machineNames: labels,
     replies,
     rooms: rooms.rooms,
     pins,

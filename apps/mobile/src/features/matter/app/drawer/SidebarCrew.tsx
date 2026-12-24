@@ -216,7 +216,7 @@ export function SidebarCrew({
           actions={availableRooms.map((room) => ({
             id: room.key,
             title: room.title,
-            subtitle: countLabel(room),
+            subtitle: [room.machine, countLabel(room)].filter(Boolean).join(" · ") || undefined,
           }))}
           onPressAction={({ nativeEvent }) => openRoom(nativeEvent.event)}
         >

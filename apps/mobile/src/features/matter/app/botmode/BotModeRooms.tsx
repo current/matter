@@ -33,7 +33,7 @@ export function BotModeRooms(props: {
 }) {
   const gt = useGT();
   const { context } = props;
-  const { roster, machines, online, writable, bots, hosts, rooms } = context;
+  const { roster, machines, labels, online, writable, bots, hosts, rooms } = context;
   const root = useMatterRootNavigation();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
@@ -140,13 +140,7 @@ export function BotModeRooms(props: {
                 );
                 return match ? [match.bot] : [];
               })}
-              machine={
-                several
-                  ? (roster.machines.find(
-                      (machine) => machine.environmentId === entry.environmentId,
-                    )?.label ?? null)
-                  : null
-              }
+              machine={several ? (labels.get(entry.environmentId) ?? null) : null}
               nowMs={nowMs}
               onAction={onRoomAction}
             />
