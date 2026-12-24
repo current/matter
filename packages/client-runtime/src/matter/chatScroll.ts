@@ -379,7 +379,11 @@ export function chatScroll(
     state.mode = "LIFTING";
     state.lift = {
       start: null,
-      from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
+      // From far off it starts a page away. From the end it starts where it stands, however tall
+      // the message: a photo over the keyboard is taller than the page.
+      from: follows
+        ? frame.top
+        : Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
       follows,

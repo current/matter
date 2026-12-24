@@ -181,6 +181,9 @@ describe("reading and streaming", () => {
       room: 0,
     });
     expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
+    // A photo over the keyboard is taller than the page, and rises from there all the same.
+    const photo = step(work, { ...folded, viewport: 206, end: 6974, now: 0 }, "dequeue");
+    expect(photo).toMatchObject({ mode: "LIFTING", top: work.top });
   });
   it("rises once to where it rests when the line it waited on leaves", () => {
     const line = (left: number) => ({ viewport: 600 - left, leaving: left });
