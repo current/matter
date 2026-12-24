@@ -13,6 +13,7 @@ import {
   moveInOrder,
   nextAttentionKey,
   timelineRowDensity,
+  tellThreadsApart,
   timelineRowState,
   withDescendantWork,
   withOrchestratorAsks,
@@ -457,5 +458,23 @@ describe("compactAge", () => {
     expect(compactAge(new Date(NOW_MS - 30_000).toISOString(), NOW_MS)).toBe("1m");
     expect(compactAge(new Date(NOW_MS - 3 * 86_400_000).toISOString(), NOW_MS)).toBe("3d");
     expect(compactAge("nope", NOW_MS)).toBe("");
+  });
+});
+
+describe("tellThreadsApart", () => {
+  it("names what only that chat has, and nothing for a title of its own", () => {
+    const tells = tellThreadsApart(
+      [
+        item("a", { title: "Fix login", projectName: "Aurora", createdAt: local(3, 9) }),
+        item("b", { title: "Fix login", projectName: "Borealis", createdAt: local(3, 10) }),
+        item("c", { title: "fix login ", projectName: "Borealis", createdAt: local(3, 11) }),
+        item("d", { title: "Alone" }),
+      ],
+      () => "Studio",
+    );
+    expect(tells.get("local:a")).toEqual({ kind: "name", name: "Aurora" });
+    expect(tells.get("local:b")).toEqual({ kind: "started", at: local(3, 10) });
+    expect(tells.get("local:c")).toEqual({ kind: "started", at: local(3, 11) });
+    expect(tells.has("local:d")).toBe(false);
   });
 });

@@ -15,7 +15,7 @@ import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
 import { type MessageResolver } from "../../../../i18n/messages";
-import { chatEntryFor, parentsWaitingOnChildren } from "../chats/chatsTimeline";
+import { chatEntries, parentsWaitingOnChildren } from "../chats/chatsTimeline";
 import { chatPreview, type ChatPreviewShell, type LatestReply } from "../drawer/chatPreview";
 import { chatPreviewText } from "../drawer/chatPreviewText";
 import { projectTile } from "../drawer/projectTile";
@@ -365,12 +365,10 @@ function finishedFeedActivity(
   if (previous.bot) {
     if (selectedChatKey !== previous.chatKey) return null;
     if (!item) return finishedRunActivity(previous.content, "done", null);
-    const entry = chatEntryFor(item, {
-      nowMs: state.nowMs,
-      childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
-      compact: true,
-      last: false,
-    });
+    const entry = chatEntries(state.items, state.nowMs, {
+      shells: state.shells,
+      replies: state.latestReplies,
+    }).entryFor(item, true);
     if (
       entry.state.tone === "running" ||
       entry.state.tone === "background" ||
@@ -386,19 +384,18 @@ function finishedFeedActivity(
     return finishedRunActivity(previous.content, failed ? "failed" : "done", null);
   }
   if (!item) return finishedRunActivity(previous.content, "done", null);
-  const entry = chatEntryFor(item, {
-    nowMs: state.nowMs,
-    childNeedsYou: parentsWaitingOnChildren(state.items).has(item.key),
-    compact: true,
-    last: false,
-  });
-  const preview = chatPreview({
-    state: entry.state,
-    item,
-    shell: state.shells.get(item.key),
-    reply: state.latestReplies.get(item.key) ?? null,
-  });
-  const failed = preview.kind === "failed" || preview.kind === "limited";
+  const entry = chatEntries(state.items, state.nowMs, {
+    shells: state.shells,
+    replies: state.latestReplies,
+  }).entryFor(item, true);
+  const { preview } = entry;
+  const shell = state.shells.get(item.key);
+  const failed =
+    preview.kind === "failed" ||
+    (preview.kind === "needs" && preview.needs === "limited") ||
+    // A failure already opened rests like any other chat.
+    shell?.latestRun?.status === "failed" ||
+    shell?.runtime?.status === "failed";
   return finishedRunActivity(
     previous.content,
     failed ? "failed" : "done",
@@ -514,9 +511,9 @@ export function createRunActivityFeed(deps: RunActivityFeedDeps): RunActivityFee
           reply: null,
         });
         const entries = deps.readEntries();
-        // The phase replaces only the generic "responding": starting, queued or waiting say more.
+        // The phase replaces only the plain "Working": setting up or waiting say more.
         let phaseLabel = null;
-        if (preview.kind === "responding" && entries.length > 0) {
+        if (preview.kind === "working" && entries.length > 0) {
           const runId = shell?.runtime?.activeRunId ?? shell?.latestRun?.runId;
           const summary = runId
             ? deriveLiveActivitySummary(

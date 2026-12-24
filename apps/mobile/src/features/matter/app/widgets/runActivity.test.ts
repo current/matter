@@ -473,7 +473,6 @@ function previewShell(status: "running" | "failed", error: string | null = null)
     },
     hasActionableProposedPlan: false,
     pendingBackgroundTasks: [],
-    blockedOnThreadWait: false,
   };
 }
 

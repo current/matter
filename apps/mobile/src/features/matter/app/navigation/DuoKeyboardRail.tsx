@@ -10,11 +10,10 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import type { KeyboardRailItem } from "../../../../native/header-shell-items";
-import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GLASS_PLATTER, GlassLayer } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterColors, MatterSpace } from "../ui/tokens";
+import { MatterColors, MatterSpace, menuTint } from "../ui/tokens";
 
 // Matches ComposerCard's KEYBOARD_GAP so the pill's bottom aligns with the composer above the keys.
 const KEYBOARD_GAP = 8;

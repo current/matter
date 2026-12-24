@@ -3,7 +3,8 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
-import { chatEntryFor, type ChatsListEntry } from "../chats/chatsTimeline";
+import { chatRowTime } from "../chats/chatRowTime";
+import { chatEntries, type ChatsListEntry } from "../chats/chatsTimeline";
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 export type ArchivedPageEntry = ChatEntry | Extract<ChatsListEntry, { type: "more" }>;
@@ -63,19 +64,14 @@ export function hiddenChatEntries(input: {
         timestamp(hiddenAt.get(right.key)) - timestamp(hiddenAt.get(left.key)) ||
         left.title.localeCompare(right.title),
     );
-  return items.map((item, index) => {
-    const entry = chatEntryFor(
-      { ...item, settled: false },
-      {
-        nowMs: input.nowMs,
-        childNeedsYou: false,
-        compact: true,
-        last: index === items.length - 1,
-      },
-    );
+  const { entryFor } = chatEntries(items, input.nowMs);
+  return items.map((item) => {
+    const hidden = hiddenAt.get(item.key) ?? null;
     return {
-      ...entry,
-      state: { tone: "idle", age: compactAge(hiddenAt.get(item.key) ?? null, input.nowMs) },
+      ...entryFor({ ...item, settled: false }, true),
+      state: { tone: "idle", age: compactAge(hidden, input.nowMs) },
+      preview: { kind: "none" },
+      time: chatRowTime(hidden, input.nowMs),
     };
   });
 }

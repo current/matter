@@ -1,18 +1,20 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { Pressable, StyleSheet, Text, View, useColorScheme } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   CONVERSATION_PRESSED,
   ConversationContent,
-  RunningBadge,
   conversationRow,
   landscapeConversationRow,
   useConversationSelectionFill,
 } from "./DrawerRows";
-import { chatRowTime } from "./chatPreview";
+import { botRowLine, botState } from "./botRowLine";
 import { useBotModeContext } from "../botmode/useBotModeData";
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
+import { useBotRestingText } from "../bots/useBotRestingText";
+import { chatRowTime } from "../chats/chatRowTime";
+import { RowLine } from "../chats/ChatRowLine";
 import { chatKey } from "../navigation/chatPlacement";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useShellChrome } from "../navigation/shellChrome";
@@ -20,10 +22,12 @@ import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
+import { MGlyph } from "../ui/MGlyph";
+import { MStateMark } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
-import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../ui/tokens";
+import { MatterColors, MatterRadius, useAccessibilityTextSize, useMatterTint } from "../ui/tokens";
 import type { SidebarNav } from "./SidebarRail";
 
 export function SidebarCrew({
@@ -52,8 +56,8 @@ export function SidebarCrew({
   const selectedFill = useConversationSelectionFill(landscape);
   const ground = useSidebarSurface(landscape).ground;
   const accessibilitySize = useAccessibilityTextSize();
-  const dark = useColorScheme() === "dark";
   const { data, rooms, online, labels } = useBotModeContext();
+  const restingText = useBotRestingText();
   const root = useMatterRootNavigation();
   const chrome = useShellChrome();
   const open = useOpenChat();
@@ -94,9 +98,8 @@ export function SidebarCrew({
           (other) => other.name === bot.name && other.key !== bot.key,
         );
         const machine = labels.get(bot.entry.environmentId) ?? bot.entry.machineLabel;
-        const { detail } = bot;
-        const attention = bot.online && bot.activity === "needs-you";
-        const running = bot.online && (bot.activity === "working" || bot.activity === "waiting");
+        const line = botRowLine(bot, restingText(bot.entry));
+        const mark = botState(bot) ?? (item?.unread ? "unread" : null);
         // Each computer has a primary bot of its own; the first alone heads the list.
         const tile =
           landscape && !accessibilitySize && index === 0 && bot.entry.bot.primary === true;
@@ -104,7 +107,16 @@ export function SidebarCrew({
           <Pressable
             key={bot.key}
             accessibilityRole="button"
-            accessibilityLabel={tile ? [bot.name, gt`Primary bot`, detail].join(", ") : undefined}
+            accessibilityLabel={[
+              bot.name,
+              tile ? gt`Primary bot` : null,
+              duplicate ? machine : null,
+              line.state?.word,
+              mark === "unread" ? gt`Unread` : null,
+              line.text,
+            ]
+              .filter(Boolean)
+              .join(", ")}
             accessibilityState={{ selected }}
             onPressIn={() => {
               if (chat) preloadChat(chat);
@@ -138,19 +150,12 @@ export function SidebarCrew({
                     // The working row's face, whose expression the two share.
                     activity={bot.activity === "waiting" ? "working" : bot.activity}
                   />
-                  <View style={[styles.star, { borderColor: dark ? "#3A3A3C" : "#F8F8FA" }]}>
+                  <View style={[styles.star, { borderColor: ground }]}>
                     <MSymbol name="star.fill" size={11} weight="semibold" color="white" />
                   </View>
-                  {attention ? (
-                    <View style={[styles.attention, styles.tileAttention]} />
-                  ) : running ? (
-                    <View style={styles.tileRunning}>
-                      <RunningBadge
-                        ground={selected ? (dark ? "#3A3A3C" : "#F8F8FA") : ground}
-                        waiting={bot.activity === "waiting"}
-                      />
-                    </View>
-                  ) : null}
+                  <View style={styles.tileMark}>
+                    <MStateMark state={mark} ground={ground} />
+                  </View>
                 </View>
                 <MText variant="footnote" numberOfLines={1} style={styles.tileName}>
                   {bot.name}
@@ -158,7 +163,6 @@ export function SidebarCrew({
               </>
             ) : (
               <ConversationContent
-                landscape={landscape}
                 avatar={
                   <MatterBotAvatar
                     avatar={bot.entry.bot.avatar}
@@ -166,23 +170,23 @@ export function SidebarCrew({
                     size={landscape ? 45 : 46}
                     bleed={landscape}
                     // The badge says a run goes; a still face would freeze its typing dots.
-                    activity={running ? "idle" : bot.activity}
+                    activity={mark === "running" || mark === "background" ? "idle" : bot.activity}
                     motion="static"
                   />
                 }
-                status={
-                  attention ? (
-                    <View style={[styles.attention, { borderColor: ground }]} />
-                  ) : running ? (
-                    <RunningBadge ground={ground} waiting={bot.activity === "waiting"} />
-                  ) : null
-                }
+                mark={mark}
+                ground={ground}
                 title={bot.name}
                 unread={item?.unread ?? false}
-                preview={duplicate ? machine + " · " + detail : detail}
-                detailColor={attention ? (dark ? "#ffbe38" : "#794300") : undefined}
                 time={item ? chatRowTime(item.activityAt, nowMs) : null}
-              />
+              >
+                <RowLine
+                  variant="rowDetail"
+                  stacked={accessibilitySize}
+                  text={duplicate ? machine + " · " + line.text : line.text}
+                  state={line.state}
+                />
+              </ConversationContent>
             )}
           </Pressable>
         );
@@ -200,10 +204,8 @@ export function SidebarCrew({
             { paddingRight: edge, opacity: pressed ? 0.55 : 1 },
           ]}
         >
-          <MText variant="subheadline" color="secondaryLabel" style={styles.allBotsLabel}>
-            {gt`All Bots`}
-          </MText>
-          <MSymbol name="chevron.right" size={11} weight="semibold" color="tertiaryLabel" />
+          <MText variant="rowDetail">{gt`All Bots`}</MText>
+          <MSymbol name="chevron.right" size={11} weight="semibold" color="secondaryLabel" />
         </Pressable>
       ) : null}
       {availableRooms.length > 1 ? (
@@ -219,9 +221,9 @@ export function SidebarCrew({
           onPressAction={({ nativeEvent }) => openRoom(nativeEvent.event)}
         >
           <View style={[styles.line, styles.rooms, { paddingHorizontal: edge }]}>
-            <MSymbol name="bubble.left.and.bubble.right" size={19} color="label" />
-            <Text style={styles.room}>{gt`Rooms`}</Text>
-            <Text style={styles.detail}>{availableRooms.length}</Text>
+            <MGlyph name="rooms" size={20} />
+            <MText variant="subheadline" style={styles.room}>{gt`Rooms`}</MText>
+            <MText variant="rowTime">{availableRooms.length}</MText>
             <MSymbol name="chevron.up.chevron.down" size={12} color="secondaryLabel" />
           </View>
         </AccessibleMenuView>
@@ -231,11 +233,11 @@ export function SidebarCrew({
           style={[styles.line, styles.rooms, { paddingHorizontal: edge }]}
           onPress={() => openRoom(firstRoom.key)}
         >
-          <MSymbol name="bubble.left.and.bubble.right" size={19} color="label" />
-          <Text numberOfLines={1} style={styles.room}>
+          <MGlyph name="rooms" size={20} />
+          <MText variant="subheadline" numberOfLines={1} style={styles.room}>
             {firstRoom.title}
-          </Text>
-          <Text style={styles.detail}>{countLabel(firstRoom)}</Text>
+          </MText>
+          <MText variant="rowTime">{countLabel(firstRoom)}</MText>
           <MSymbol name="chevron.right" size={12} color="secondaryLabel" />
         </Pressable>
       ) : null}
@@ -315,12 +317,11 @@ const styles = StyleSheet.create({
     paddingBottom: 7,
     paddingHorizontal: 6,
     marginBottom: 9.5,
-    borderRadius: 16,
+    borderRadius: MatterRadius.card,
     borderCurve: "continuous",
   },
   tileName: { marginTop: 9.6 },
-  tileRunning: { position: "absolute", top: 0, right: 0 },
-  tileAttention: { position: "absolute", top: 2, right: 2 },
+  tileMark: { position: "absolute", top: 2, right: 2 },
   star: {
     position: "absolute",
     right: -3.7,
@@ -331,7 +332,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FF8D01",
+    backgroundColor: MatterColors.orange,
   },
   line: { flexDirection: "row", alignItems: "center", minHeight: 44, gap: 7 },
   allBotsRow: {
@@ -341,17 +342,7 @@ const styles = StyleSheet.create({
     gap: 5,
     paddingLeft: 84,
   },
-  allBotsLabel: { fontSize: 14, lineHeight: 19 },
-  attention: {
-    width: 13,
-    height: 13,
-    borderRadius: 7,
-    backgroundColor: "#F58C00",
-    borderWidth: 2,
-    borderColor: "transparent",
-  },
-  detail: { fontSize: 12, color: MatterColors.secondaryLabel },
-  room: { flex: 1, fontSize: 15, color: MatterColors.label },
+  room: { flex: 1 },
   rooms: { marginTop: 8, gap: 10 },
   bar: { flexDirection: "row", paddingHorizontal: 5, paddingVertical: 3, minHeight: 50 },
   action: {

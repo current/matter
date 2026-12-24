@@ -13,14 +13,13 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from "react-native-reanimated";
 
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
-import { menuTint } from "../chats/chatRowActions";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterSpace, useLayoutMargin } from "../ui/tokens";
+import { MatterSpace, menuTint, useLayoutMargin } from "../ui/tokens";
 import { tabletopBarOpacity } from "./shellLayout";
 import { useTabletopCrease, useTabletopDeck } from "./useShellLayout";
 

@@ -1,7 +1,7 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeList, homeAccountSymbol, homeBotItems, homeRowDay } from "./homeList";
+import { buildHomeList, homeAccountSymbol, homeBotItems } from "./homeList";
 
 function item(overrides: Partial<MatterThreadItem> & { readonly threadId: string }) {
   const { threadId, ...rest } = overrides;
@@ -86,17 +86,6 @@ describe("homeBotItems", () => {
         [rex],
       ),
     ).toEqual([]);
-  });
-});
-
-describe("homeRowDay", () => {
-  const now = new Date(2026, 11, 16, 15, 0).getTime();
-  it("dates rows as Messages does", () => {
-    expect(homeRowDay(new Date(2026, 11, 16, 0, 5).toISOString(), now)).toBe("today");
-    expect(homeRowDay(new Date(2026, 11, 15, 23, 55).toISOString(), now)).toBe("yesterday");
-    expect(homeRowDay(new Date(2026, 11, 10, 9, 0).toISOString(), now)).toBe("week");
-    expect(homeRowDay(new Date(2026, 11, 9, 9, 0).toISOString(), now)).toBe("year");
-    expect(homeRowDay(new Date(2025, 11, 20, 9, 0).toISOString(), now)).toBe("older");
   });
 });
 

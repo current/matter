@@ -1,7 +1,7 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { matterBotMainThreadId } from "@t3tools/contracts";
 
-import { buildChatsList, type ChatsListEntry } from "../chats/chatsTimeline";
+import { buildChatsList, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
 
 /** A bot as the home page lists it: once, as itself. */
 export interface HomeBotRef {
@@ -70,6 +70,7 @@ export function buildHomeList(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
   readonly nowMs: number;
   readonly archived?: { readonly limit: number; readonly total: number };
+  readonly sources?: ChatRowSources;
 }): ReadonlyArray<ChatsListEntry> {
   return buildChatsList({ ...input, folds: "open" }).flatMap((entry): ChatsListEntry[] => {
     if (entry.type === "section") return [];
@@ -84,25 +85,4 @@ export function buildHomeList(input: {
 export function homeAccountSymbol(firstName: string | null): string {
   const initial = firstName?.trim().normalize("NFD").charAt(0).toLowerCase() ?? "";
   return /^[a-z]$/.test(initial) ? `${initial}.circle` : "person.crop.circle";
-}
-
-export type HomeRowDay = "today" | "yesterday" | "week" | "year" | "older";
-
-/**
- * How Messages dates a row: the time today, then Yesterday, the weekday within a week, the month
- * and day this year, then a full date.
- */
-export function homeRowDay(activityAt: string, nowMs: number): HomeRowDay {
-  const then = new Date(activityAt);
-  const now = new Date(nowMs);
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const at = then.getTime();
-  if (at >= startOfToday) return "today";
-  const day = 24 * 60 * 60 * 1000;
-  // Calendar days, so a change to or from summer time never moves a row a day.
-  const startOfThen = new Date(then.getFullYear(), then.getMonth(), then.getDate()).getTime();
-  const days = Math.round((startOfToday - startOfThen) / day);
-  if (days <= 1) return "yesterday";
-  if (days < 7) return "week";
-  return then.getFullYear() === now.getFullYear() ? "year" : "older";
 }

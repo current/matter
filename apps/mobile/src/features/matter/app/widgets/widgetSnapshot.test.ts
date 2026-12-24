@@ -95,7 +95,7 @@ describe("buildWidgetActivity", () => {
     expect(ask).toMatchObject({
       id: "env:ask",
       state: "needs",
-      line: "Needs your approval",
+      line: "Approval",
       tile: { symbol: "folder.fill", tint: "systemPurple" },
       url: "t3code://threads/env/ask",
       at: Date.parse(hoursAgo(1)),

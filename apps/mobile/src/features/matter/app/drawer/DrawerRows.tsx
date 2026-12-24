@@ -1,12 +1,11 @@
-import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
-import { Atom } from "effect/reactivity";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
 import type { SFSymbol } from "expo-symbols";
-import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
+import { part, plural, useGT, useMessages } from "gt-react-native";
 import { memo, useState, type ReactNode } from "react";
 import {
-  ActivityIndicator,
   DynamicColorIOS,
   PlatformColor,
   Pressable,
@@ -16,29 +15,34 @@ import {
   type ColorValue,
 } from "react-native";
 
-import { ProjectFavicon } from "../../../../components/ProjectFavicon";
-import { projectFaviconUrlAtom } from "../../../../state/assets";
-import type { ChatRowActionSet } from "../chats/chatRowActions";
+import {
+  ChatRowLine,
+  chatMark,
+  ChatTitleMarks,
+  hasTitleMarks,
+  useChatRowLabel,
+} from "../chats/ChatRowLine";
+import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
+import { useChatRowTimeLabel, type ChatRowTime } from "../chats/chatRowTime";
+import type { ChatRowActionSet, ChatRowState } from "../chats/chatRowActions";
 import { useSidebarSurface } from "../navigation/shellPalette";
 import { preloadChat } from "../navigation/useOpenChat";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
-import { MatterStatusText } from "../ui/MatterStatusText";
+import { MGlyph } from "../ui/MGlyph";
+import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import {
   MatterColors,
+  MatterRadius,
   useAccessibilityTextSize,
   useMatterGlyphScale,
   useMatterTint,
 } from "../ui/tokens";
-import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
-import type { ChatPreview, ChatRowTime } from "./chatPreview";
-import { chatPreviewText, subagentCountText } from "./chatPreviewText";
+import { subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
 import { ProjectFace } from "./ProjectFace";
-import { projectTileSymbol, projectTileTint } from "./projectTile";
-import { useNestedLiveStep } from "./useNestedLiveStep";
 
 export type DrawerChat = Extract<DrawerChatsEntry, { type: "chat" }>;
 
@@ -60,17 +64,14 @@ const CHAT_TILE = 22;
 const TILE_GAP = 10;
 const GUTTER = 14;
 const GUTTER_GAP = 8;
-const DOT = 8;
 /** Subheadline's line: the gutter's height, centred on the row or on the title's first line. */
 const TITLE_LINE = 20;
 /** A pill's padding before the gutter. Its trailing padding ends the row on the content edge. */
 const PILL_PAD = 8;
-const PILL_RADIUS = 12;
 /** Trailing times, counts and chevrons carry ~1pt of side bearing; this lands their ink on the edge. */
 const TRAILING_INK = 1;
 /** The Rooms row's glyph, whose lane the rows beside it share. */
 const FLUSH_LANE = 19;
-const NAV_PILL_RADIUS = 10;
 /** Gap between a project tile and its name. */
 const FOLDER_GAP = 8;
 /** How far a subagent's title steps in under its parent's, in a project's outline. */
@@ -91,22 +92,10 @@ const PRESSED = PlatformColor("quaternarySystemFill");
 const CONVERSATION_SELECTED_LIGHT = "rgba(0, 0, 0, 0.06)";
 const CONVERSATION_SELECTED_DARK = "rgba(255, 255, 255, 0.09)";
 const CONVERSATION_SELECTED_LANDSCAPE = "rgba(0, 0, 0, 0.09)";
-/** The flat Duo's landscape sidebar in light mode, set for its cooler ground. */
-const LANDSCAPE_INK = { preview: "#6C6F75", time: "#A2A5AB" } as const;
 export const CONVERSATION_PRESSED = DynamicColorIOS({
   light: "rgba(0, 0, 0, 0.035)",
   dark: "rgba(255, 255, 255, 0.055)",
 });
-/** Quiet timestamp tone — noticeably softer than secondaryLabel while staying legible on pills. */
-const CONVERSATION_TIME_INK = DynamicColorIOS({
-  light: "rgba(60, 60, 67, 0.46)",
-  dark: "rgba(235, 235, 245, 0.44)",
-});
-
-/** Accessible status inks (4.5:1+ on light and dark sidebar grounds). */
-function needsInk(dark: boolean): string {
-  return dark ? "#FFBE38" : "#9A5200";
-}
 /** The selection pill's fill: a step stronger in light, so it reads on the sidebar there too. */
 export function useSelectionFill() {
   return useColorScheme() === "dark" ? SELECTED_DARK : SELECTED_LIGHT;
@@ -140,17 +129,10 @@ function outlineStatusWidth(scale: number): number {
 /** Compact pill showing live working subagents (never truncated on narrow folded Duo drawers). */
 function LiveSubagentCount(props: { readonly count: number }) {
   const scale = useMatterGlyphScale();
-  const ink = MatterColors.secondaryLabel;
   return (
     <View accessible={false} style={styles.subagentCount}>
-      <MSymbol name="person.2.fill" size={11 * Math.min(1.35, scale)} tintColor={ink} />
-      <MText
-        variant="caption2"
-        weight="600"
-        tabular
-        numberOfLines={1}
-        style={{ color: ink, fontSize: 12, lineHeight: 14 }}
-      >
+      <MGlyph name="subagent" size={13 * Math.min(1.35, scale)} color="secondaryLabel" />
+      <MText variant="rowTime" numberOfLines={1}>
         {props.count}
       </MText>
     </View>
@@ -264,11 +246,16 @@ export function SidebarSectionHeader(props: {
   const faded = { opacity: pressed ? 0.6 : 1 };
   const margin = chatPillMargin(props.edge);
   const showCollapsedSelected = Boolean(props.project && collapsed && props.selected);
-  const showNeedsDot = Boolean(props.project && (props.needsCount ?? 0) > 0 && collapsed);
-  const showActiveDot = Boolean(
-    props.project && !showNeedsDot && collapsed && (props.activeCount ?? 0) > 0,
-  );
-  const showUnreadDot = Boolean(!props.project && collapsed && (props.unreadCount ?? 0) > 0);
+  // A folded header shows the loudest state it hides, as the Mac Timeline's does.
+  const hidden: MatterState | null = !collapsed
+    ? null
+    : (props.needsCount ?? 0) > 0
+      ? "needs"
+      : (props.activeCount ?? 0) > 0
+        ? "running"
+        : (props.unreadCount ?? 0) > 0
+          ? "unread"
+          : null;
   const showSubagentPill = Boolean(props.project && collapsed && (props.workingSubagents ?? 0) > 0);
   const showCount =
     props.count !== undefined &&
@@ -293,7 +280,6 @@ export function SidebarSectionHeader(props: {
   ]
     .filter(Boolean)
     .join(", ");
-  const headerToneColor = props.tone === "needs" ? needsInk(dark) : undefined;
   const moves = [
     { id: "up", title: gt`Move Up`, image: "arrow.up", run: props.moves?.up },
     { id: "down", title: gt`Move Down`, image: "arrow.down", run: props.moves?.down },
@@ -353,16 +339,14 @@ export function SidebarSectionHeader(props: {
           props.project ? { flexDirection: "row", alignItems: "center", gap: FOLDER_GAP } : null,
         ]}
       >
-        {props.project ? <ChatTile project={props.projectData} size={folderWidth(scale)} /> : null}
+        {props.project ? (
+          <ProjectFace project={props.projectData} size={folderWidth(scale)} />
+        ) : null}
         <MText
-          variant={props.project ? "footnote" : "caption1"}
+          variant="sectionHeader"
           numberOfLines={props.project ? (stacked ? 2 : 1) : undefined}
-          style={[
-            props.project ? styles.projectTitle : styles.sectionTitle,
-            headerToneColor ? { color: headerToneColor } : undefined,
-          ]}
-          weight="600"
-          color={props.project ? "label" : "secondaryLabel"}
+          style={styles.headerTitle}
+          color={props.tone === "needs" ? "needsInk" : "label"}
           accessibilityRole={toggles ? undefined : "header"}
         >
           {props.title}
@@ -370,25 +354,15 @@ export function SidebarSectionHeader(props: {
       </View>
       {props.trailing}
       <View pointerEvents="none" accessibilityElementsHidden style={[styles.headerMeta, faded]}>
-        {showNeedsDot ? (
-          <View style={[styles.headerDot, { backgroundColor: MatterColors.orange }]} />
-        ) : showActiveDot ? (
-          <View style={[styles.headerDot, { backgroundColor: MatterColors.green }]} />
-        ) : showUnreadDot ? (
-          <View style={[styles.headerDot, { backgroundColor: MatterColors.ink }]} />
-        ) : null}
+        <MStateMark state={hidden} />
         {showSubagentPill ? <LiveSubagentCount count={props.workingSubagents ?? 0} /> : null}
-        {showCount ? (
-          <MText variant="caption2" color="tertiaryLabel" tabular style={styles.headerCount}>
-            {props.count}
-          </MText>
-        ) : null}
+        {showCount ? <MText variant="rowTime">{props.count}</MText> : null}
         {toggles ? (
           <MSymbol
             name={props.open ? "chevron.down" : "chevron.right"}
             size={10 * Math.min(1.4, scale)}
             weight="semibold"
-            color="tertiaryLabel"
+            color="secondaryLabel"
           />
         ) : null}
       </View>
@@ -447,291 +421,15 @@ export function ProjectMoreRow(props: {
       ]}
     >
       <View pointerEvents="none" style={[styles.branch, styles.branchEnd, { left: guide }]} />
-      <MText variant="caption1" weight="500" style={{ color: tint }} numberOfLines={1}>
+      <MText variant="footnote" weight="500" style={{ color: tint }} numberOfLines={1}>
         {label}
       </MText>
     </Pressable>
   );
 }
 
-const NO_FAVICON = Atom.make<string | null>(null);
-
-const TILE_GLYPH = "#FFFFFF";
-const NO_PROJECT_TINT = PlatformColor("systemGray");
-
-function projectTint(project: EnvironmentProject): ColorValue {
-  return PlatformColor(projectTileTint(project));
-}
-
-export function ChatTile(props: {
-  readonly project: EnvironmentProject | undefined;
-  readonly size: number;
-}) {
-  const { project, size } = props;
-  const icon = project?.projectIcon ?? null;
-  const url = useAtomValue(
-    project === undefined || project.workspaceRoot == null || icon !== null
-      ? NO_FAVICON
-      : projectFaviconUrlAtom({
-          environmentId: project.environmentId,
-          cwd: project.workspaceRoot,
-          faviconPath: project.faviconPath,
-        }),
-  );
-  const hasFavicon = url !== null && !isProjectFaviconFallbackUrl(url);
-  const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
-  const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  if (project && (picked || hasFavicon)) {
-    // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
-    return (
-      <View style={[tile, styles.faviconRim]}>
-        <ProjectFavicon
-          environmentId={project.environmentId}
-          faviconPath={project.faviconPath}
-          projectIcon={project.projectIcon}
-          projectTitle={project.title}
-          workspaceRoot={project.workspaceRoot}
-          size={size}
-        />
-      </View>
-    );
-  }
-  const glyph = Math.round(size * 0.58);
-  if (!project) {
-    return (
-      <View style={[tile, { backgroundColor: NO_PROJECT_TINT }]}>
-        <MSymbol name="bubble.left.fill" size={glyph} weight="semibold" tintColor={TILE_GLYPH} />
-      </View>
-    );
-  }
-  const name = projectTileSymbol(project) as SFSymbol;
-  // Filled in the project's colour with a white glyph, as Settings' and Reminders' list icons.
-  return (
-    <View style={[tile, { backgroundColor: projectTint(project) }]}>
-      <MSymbol name={name} size={glyph} weight="semibold" tintColor={TILE_GLYPH} />
-    </View>
-  );
-}
-
-/**
- * The leading gutter's mark, where Messages puts its unread dot: orange while the chat waits on
- * you, red when its run failed unseen, a green spinner while it runs, a green ring while it waits
- * on its own background work, ink while unread. Line two, when there is one, says what it needs or does.
- */
-export function ChatStatusMark(props: {
-  readonly entry: Pick<DrawerChat, "state"> & { readonly item: { readonly unread: boolean } };
-  /** The dot's diameter; the spinner and ring take a step more. */
-  readonly size: number;
-  /** The row's ground, for a badge on an icon's corner: every state stands on a rim of it. */
-  readonly ground?: ColorValue;
-}) {
-  const { state, item } = props.entry;
-  const { size } = props;
-  const dot = (color: ColorValue) =>
-    props.ground ? (
-      <View style={[styles.runningBadge, styles.dotBadge, { backgroundColor: props.ground }]}>
-        <View style={[styles.badgeDot, { backgroundColor: color }]} />
-      </View>
-    ) : (
-      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
-    );
-  switch (state.tone) {
-    case "needs":
-      return dot(MatterColors.orange);
-    case "failed":
-      return dot(MatterColors.red);
-    case "running": {
-      // UIKit's spinner has one small size (20pt); scaled to stay crisp and unmistakable.
-      const box = Math.max(14, size + 5);
-      return props.ground ? (
-        <RunningBadge ground={props.ground} />
-      ) : (
-        <View style={[styles.spinner, { width: box, height: box }]}>
-          <ActivityIndicator
-            size="small"
-            color={MatterColors.green}
-            style={{ transform: [{ scale: box / 20 }] }}
-          />
-        </View>
-      );
-    }
-    case "background": {
-      if (props.ground) return <RunningBadge ground={props.ground} waiting />;
-      const ring = Math.max(10, size + 2);
-      return (
-        <View
-          style={{
-            width: ring,
-            height: ring,
-            borderRadius: ring / 2,
-            borderWidth: 1.75,
-            borderColor: MatterColors.green,
-          }}
-        />
-      );
-    }
-    case "idle":
-      return item.unread ? dot(MatterColors.ink) : null;
-  }
-}
-
-/** The running spinner on a disc of the row's ground, legible over an avatar of any colour. */
-export function RunningBadge(props: { readonly ground: ColorValue; readonly waiting?: boolean }) {
-  return (
-    <View style={[styles.runningBadge, { backgroundColor: props.ground }]}>
-      {props.waiting ? (
-        <View style={styles.waitingRing} />
-      ) : (
-        <ActivityIndicator
-          size="small"
-          color={MatterColors.green}
-          style={{ transform: [{ scale: 0.8 }] }}
-        />
-      )}
-    </View>
-  );
-}
-
-/** Line two's words for a chat; null leaves the row one line, its mark carrying the state. */
-export function useChatPreviewText(preview: ChatPreview): string | null {
-  return chatPreviewText(preview, useMessages());
-}
-
-/** Strips the trailing `· N subagents` suffix when the row already renders the live badge pill. */
-function previewForRowLine(preview: ChatPreview, hasBadge: boolean): ChatPreview {
-  if (!hasBadge) return preview;
-  switch (preview.kind) {
-    case "waiting":
-      return preview.commands || preview.other ? { ...preview, subagents: 0 } : preview;
-    case "starting":
-      return { kind: "starting" };
-    case "queued":
-      return { kind: "queued" };
-    case "finishing":
-      return { kind: "finishing" };
-    case "responding":
-      return { kind: "responding", provider: preview.provider };
-    default:
-      return preview;
-  }
-}
-
-function previewAlreadyNamesSubagents(preview: ChatPreview): boolean {
-  switch (preview.kind) {
-    case "waiting":
-      return preview.subagents > 0;
-    case "starting":
-    case "queued":
-    case "finishing":
-    case "responding":
-      return (preview.subagents ?? 0) > 0;
-    default:
-      return false;
-  }
-}
-
-/** The trailing time: today's clock time, Yesterday, the weekday, then the short date. */
-export function useChatRowTimeText(time: ChatRowTime | null): string | null {
-  const gt = useGT();
-  const locale = useLocale();
-  // The sidebar is narrow: a short weekday leaves the title its room, as Mail's iPad sidebar does.
-  return chatRowTimeLabel(
-    time,
-    locale,
-    gt({ context: "when a chat last moved" })`Yesterday`,
-    "short",
-  );
-}
-
-/** `useChatRowTimeText` for a list of times, with "Yesterday" passed in already localized. */
-export function chatRowTimeLabel(
-  time: ChatRowTime | null,
-  locale: string,
-  yesterday: string,
-  weekday: "long" | "short" = "long",
-): string | null {
-  if (time === null) return null;
-  switch (time.kind) {
-    case "time":
-      return formatDate(locale, time.ms, { hour: "numeric", minute: "2-digit" });
-    case "yesterday":
-      return yesterday;
-    case "weekday":
-      return formatDate(locale, time.ms, { weekday });
-    case "date":
-      return formatDate(locale, time.ms, { day: "numeric", month: "numeric", year: "2-digit" });
-  }
-}
-
-function formatDate(locale: string, ms: number, options: Intl.DateTimeFormatOptions): string {
-  try {
-    return new Intl.DateTimeFormat(locale, options).format(new Date(ms));
-  } catch {
-    return new Intl.DateTimeFormat(undefined, options).format(new Date(ms));
-  }
-}
-
-/** The state VoiceOver names after the time; the preview already says the detail. */
-function useChatStateWords(entry: DrawerChat): string | null {
-  const gt = useGT();
-  switch (entry.state.tone) {
-    case "needs":
-      return gt({ context: "chat state" })`Needs you`;
-    case "failed":
-      return gt({ context: "chat state" })`Failed`;
-    case "running":
-      return gt({ context: "chat state, its agent is answering now" })`In progress`;
-    case "background":
-      return gt({ context: "chat state, it resumes once its background work ends" })`Waiting`;
-    case "idle":
-      return entry.item.unread ? gt({ context: "chat state" })`Unread` : null;
-  }
-}
-
-/** What VoiceOver reads for a chat, in the sidebar and its icon rail: title, preview, time, state. */
-function useChatAccessibilityLabel(entry: DrawerChat, step?: string | null): string {
-  const gt = useGT();
-  const messages = useMessages();
-  const said = useChatPreviewText(entry.preview);
-  const preview = step ?? said;
-  const time = useChatRowTimeText(entry.time);
-  const state = useChatStateWords(entry);
-  const orchestrate = useOrchestrateLabel();
-  const subagents =
-    entry.workingSubagents > 0 && !previewAlreadyNamesSubagents(entry.preview)
-      ? subagentCountText(entry.workingSubagents, messages)
-      : null;
-  return [
-    entry.item.title,
-    entry.item.orchestrator === true ? orchestrate : null,
-    preview && firstSentence(preview),
-    subagents,
-    time,
-    state,
-    entry.pinned ? gt`Pinned` : null,
-    entry.nested
-      ? gt({ context: "a chat row nested under the chat that started it" })`Subagent`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-/** VoiceOver reads a reply's opening, as Mail reads a message's first line, not all of it. */
-function firstSentence(text: string): string {
-  const end = text.search(/[.!?](\s|$)/);
-  // Without its full stop, which VoiceOver would read as a pause before the time.
-  return (end === -1 ? text : text.slice(0, end)).replace(/[.!?…]+$/, "");
-}
-
-function previewInk(entry: DrawerChat, dark: boolean, tint: string): ColorValue | undefined {
-  if (entry.preview.kind === "failed" || entry.state.tone === "failed") {
-    return MatterColors.errorInk;
-  }
-  if (entry.state.tone === "needs") return needsInk(dark);
-  if (entry.preview.kind === "plan") return tint;
-  return undefined;
-}
+/** A project's icon beside a title or in a list: one drawing of it everywhere. */
+export { ProjectFace as ChatTile } from "./ProjectFace";
 
 /** The flat Duo's landscape rows stand further apart, their words on the bot tile's margins. */
 export const landscapeConversationRow = {
@@ -755,92 +453,52 @@ export const conversationRow = {
   borderCurve: "continuous",
 } as const;
 
+/** The roomy sidebar's row, for a chat and a bot alike: Messages' face, a title and one line. */
 export function ConversationContent(props: {
-  title: string;
-  preview: string;
-  /** Draws the preview in place of plain words, where they change live. */
-  live?: LiveStep | null;
-  time: ChatRowTime | null;
-  unread?: boolean;
-  avatar: ReactNode;
-  status?: ReactNode;
-  badge?: ReactNode;
-  detailColor?: ColorValue | undefined;
-  landscape: boolean;
+  readonly title: string;
+  readonly unread: boolean;
+  /** What follows the title's words. */
+  readonly marks?: ReactNode;
+  readonly time: ChatRowTime | null;
+  readonly avatar: ReactNode;
+  readonly mark: MatterState | null;
+  readonly ground: ColorValue;
+  /** Line two. */
+  readonly children: ReactNode;
 }) {
   const stacked = useAccessibilityTextSize();
-  const light = useColorScheme() !== "dark";
-  const ink = props.landscape && light ? LANDSCAPE_INK : null;
-  const detailColor = props.detailColor ?? ink?.preview;
-  const time = useChatRowTimeText(props.time);
-  const meta = (
-    <>
-      {props.badge}
-      {time ? (
-        <MText
-          variant="footnote"
-          tabular
-          numberOfLines={1}
-          style={[styles.conversationTime, ink && { color: ink.time }]}
-        >
-          {time}
-        </MText>
-      ) : null}
-    </>
-  );
+  const said = useChatRowTimeLabel()(props.time);
+  const time = said ? (
+    <MText variant="rowTime" numberOfLines={1} style={styles.time}>
+      {said}
+    </MText>
+  ) : null;
   return (
     <>
       <View>
         {props.avatar}
-        {props.status ? <View style={styles.conversationStatus}>{props.status}</View> : null}
+        <View style={styles.conversationMark}>
+          <MStateMark state={props.mark} ground={props.ground} />
+        </View>
       </View>
-      <View style={styles.body}>
-        <View style={styles.conversationTitleLine}>
+      <View style={[styles.body, styles.conversationBody]}>
+        <View style={styles.titleLine}>
           <MText
-            variant="body"
-            weight={props.unread ? "600" : "400"}
+            variant="rowTitle"
+            weight={props.unread ? "600" : undefined}
             numberOfLines={stacked ? 3 : 1}
-            style={[styles.label, styles.conversationTitle]}
+            style={props.marks ? styles.titleHug : styles.label}
           >
             {props.title}
           </MText>
-          {!stacked ? meta : null}
+          {props.marks}
+          {stacked ? null : time}
         </View>
-        {props.live && !stacked ? (
-          <View style={styles.liveLine}>
-            <MatterStatusText
-              text={props.preview}
-              variant="subheadline"
-              color={detailColor ?? MatterColors.secondaryLabel}
-              glint={MatterColors.label}
-              style={styles.conversationPreview}
-              animate={props.live.shows}
-              live={props.live.runs}
-            />
-          </View>
-        ) : (
-          <MText
-            variant="subheadline"
-            color="secondaryLabel"
-            numberOfLines={stacked ? 3 : 1}
-            style={[styles.conversationPreview, detailColor ? { color: detailColor } : undefined]}
-          >
-            {props.preview}
-          </MText>
-        )}
-        {stacked ? <View style={styles.stackedMeta}>{meta}</View> : null}
+        {props.children}
+        {stacked ? time : null}
       </View>
     </>
   );
-}
-
-interface LiveStep {
-  /** What the subagent does now; null keeps the row's own words. */
-  readonly phrase: string | null;
-  /** Whether the sidebar shows, so a change is worth drawing. */
-  readonly shows: boolean;
-  /** Whether it still works: any other state shows without waiting. */
-  readonly runs: boolean;
 }
 
 interface DrawerChatRowProps {
@@ -853,44 +511,39 @@ interface DrawerChatRowProps {
   readonly edge: number;
   readonly project: EnvironmentProject | undefined;
   readonly selecting: boolean;
-  readonly actionSet: ChatRowActionSet | undefined;
-  readonly act: (id: string) => void;
+  /** Absent where the row only opens. Read in the row, so the memo holds across list updates. */
+  readonly shell: EnvironmentThreadShell | undefined;
+  readonly actionsFor: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
+  readonly onAction: (thread: EnvironmentThreadShell, id: string) => void;
+  /** Off where a sideways drag moves the sidebar, whose rows keep their actions in the menu. */
+  readonly swipes: boolean;
   readonly onOpen: (entry: DrawerChat) => void;
 }
 
-/** A subagent's row, whose second line says what it is doing. */
-function NestedChatRow(props: DrawerChatRowProps) {
-  return <DrawerChatRowView {...props} live={useNestedLiveStep(props.entry)} />;
-}
-
-function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep | null }) {
-  const { live } = props;
+function DrawerChatRowView(props: DrawerChatRowProps) {
   const dark = useColorScheme() === "dark";
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const tint = useMatterTint();
   const selectedFill = useSelectionFill();
   const landscape = props.landscape === true;
   const conversationSelectedFill = useConversationSelectionFill(landscape);
   const ground = useSidebarSurface(landscape).ground;
   const [menuOpen, setMenuOpen] = useState(false);
-  const accessibilityLabel = useChatAccessibilityLabel(props.entry, live?.phrase);
-  const hasSubagentPill =
-    props.entry.workingSubagents > 0 &&
-    !(
-      props.entry.preview.kind === "waiting" &&
-      props.entry.preview.subagents === props.entry.workingSubagents &&
-      !props.entry.preview.commands &&
-      !props.entry.preview.other
-    );
-  const said = useChatPreviewText(previewForRowLine(props.entry.preview, hasSubagentPill));
-  const detail = live?.phrase ?? said;
-  const preview = props.outline && props.entry.preview.kind === "reply" ? null : detail;
-  const timedDetail = preview !== null && !stacked;
-  const time = useChatRowTimeText(props.entry.time);
-  const { item, grouped, nested, lastInGroup } = props.entry;
   const gt = useGT();
-  const { actionSet, act } = props;
+  const { preview, state, tell } = props.entry;
+  const time = useChatRowTimeLabel()(props.entry.time);
+  const { item, grouped, nested, lastInGroup } = props.entry;
+  const accessibilityLabel = useChatRowLabel(props.entry, {
+    place: nested
+      ? gt({ context: "a chat row nested under the chat that started it" })`Subagent`
+      : null,
+  });
+  const { shell } = props;
+  const actionSet = shell && !props.selecting ? props.actionsFor(shell, item) : undefined;
+  const act = (id: string) => {
+    closeOpenChatRow();
+    if (shell) props.onAction(shell, id);
+  };
   // VoiceOver reaches what a long press offers through the rotor.
   const accessibilityActions = actionSet
     ? [...actionSet.leading, ...actionSet.trailing].flatMap((action) =>
@@ -898,8 +551,14 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
       )
     : undefined;
   const margin = chatPillMargin(props.edge);
-  // Without a second line the title centres in the row, which keeps its height.
-  const oneLine = preview === null && !stacked;
+  // Under its project's header a chat at rest has only its title to say, and centres on it.
+  const oneLine =
+    !stacked &&
+    state.tone === "idle" &&
+    tell === null &&
+    (props.outline
+      ? preview.kind === "reply" || preview.kind === "none"
+      : (grouped || nested) && preview.kind === "none" && item.pullRequest === null);
   const gutter = gutterWidth(scale);
   const tile = tileSize(scale);
   const tiled = !props.outline && !nested && !grouped;
@@ -907,15 +566,11 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
   const guide = props.edge - margin + folderWidth(scale) / 2;
   const pillLeft = guide + 5;
   const outlineSpacer = pillLeft - PILL_PAD + 5 + (nested ? OUTLINE_STEP : 0);
-  const activeSelected = props.selected && !props.selecting;
-  const detailColor = previewInk(props.entry, dark, tint);
+  const mark = chatMark(props.entry);
   const timeText = time ? (
-    <MText variant="caption1" color="secondaryLabel" tabular numberOfLines={1} style={styles.time}>
+    <MText variant="rowTime" numberOfLines={1} style={styles.time}>
       {time}
     </MText>
-  ) : null;
-  const subagentPill = hasSubagentPill ? (
-    <LiveSubagentCount count={props.entry.workingSubagents} />
   ) : null;
   const row = (
     <Pressable
@@ -951,8 +606,13 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
             <View
               style={[
                 styles.chatPill,
-                props.messenger && { borderRadius: 19 },
-                props.outline && { left: pillLeft, top: 1.5, bottom: 1.5, borderRadius: 10 },
+                props.messenger && { borderRadius: conversationRow.borderRadius },
+                props.outline && {
+                  left: pillLeft,
+                  top: 1.5,
+                  bottom: 1.5,
+                  borderRadius: MatterRadius.control,
+                },
                 {
                   backgroundColor: props.messenger
                     ? pressed && !props.selected
@@ -989,7 +649,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
                   },
                 ]}
               >
-                <ChatStatusMark entry={props.entry} size={Math.round(8 * Math.min(1.5, scale))} />
+                <MStateMark state={mark} />
               </View>
             </>
           ) : (
@@ -1006,94 +666,60 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
                   tiled && !stacked && styles.centred,
                 ]}
               >
-                <ChatStatusMark entry={props.entry} size={Math.round(DOT * Math.min(1.5, scale))} />
+                <MStateMark state={mark} />
               </View>
             </>
           )}
           {props.messenger ? (
             <ConversationContent
               title={item.title}
-              preview={preview ?? props.project?.title ?? gt`No Project`}
-              live={live}
-              time={props.entry.time}
               unread={item.unread}
+              marks={hasTitleMarks(item) ? <ChatTitleMarks item={item} /> : null}
+              time={props.entry.time}
               avatar={<ProjectFace project={props.project} size={landscape ? 45 : 46} />}
-              status={<ChatStatusMark entry={props.entry} size={10} ground={ground} />}
-              badge={
-                <>
-                  {item.orchestrator ? <OrchestrateMark /> : null}
-                  {subagentPill}
-                </>
-              }
-              detailColor={detailColor}
-              landscape={landscape}
-            />
+              mark={mark}
+              ground={ground}
+            >
+              <ChatRowLine
+                entry={props.entry}
+                variant="rowDetail"
+                stacked={stacked}
+                projectNamed={grouped || nested}
+              />
+            </ConversationContent>
           ) : (
             <>
               {tiled && !props.selecting ? (
                 <View style={stacked ? styles.rowTileTop : styles.rowTile}>
-                  <ChatTile project={props.project} size={tile} />
+                  <ProjectFace project={props.project} size={tile} />
                 </View>
               ) : null}
               <View style={styles.body}>
                 <View style={styles.titleLine}>
-                  {/* Semibold for the active open chat or unread chats so both scan immediately. */}
                   <MText
-                    variant={props.outline ? "footnote" : "subheadline"}
-                    weight={activeSelected || item.unread ? "600" : "400"}
+                    variant="subheadline"
+                    weight={item.unread ? "600" : undefined}
                     numberOfLines={stacked ? 3 : 1}
                     style={[
-                      styles.label,
-                      props.outline ? styles.outlineTitle : styles.recentTitle,
-                      nested && !activeSelected && { color: MatterColors.secondaryLabel },
-                      item.orchestrator === true && styles.titleHug,
+                      hasTitleMarks(item) ? styles.titleHug : styles.label,
+                      nested && { color: MatterColors.secondaryLabel },
                     ]}
                   >
                     {item.title}
                   </MText>
-                  {item.orchestrator === true ? (
-                    <>
-                      <OrchestrateMark />
-                      <View style={styles.titleFill} />
-                    </>
-                  ) : null}
-                  {!stacked && subagentPill ? subagentPill : null}
-                  {stacked || timedDetail ? null : timeText}
+                  <ChatTitleMarks item={item} />
+                  {stacked ? null : timeText}
                 </View>
-                {preview === null ? null : (
-                  <View style={timedDetail ? styles.detailLine : undefined}>
-                    {live && !stacked ? (
-                      <MatterStatusText
-                        text={preview}
-                        variant="caption1"
-                        color={detailColor ?? MatterColors.secondaryLabel}
-                        glint={MatterColors.label}
-                        animate={live.shows}
-                        live={live.runs}
-                      />
-                    ) : (
-                      <MText
-                        style={[
-                          timedDetail ? styles.label : undefined,
-                          detailColor ? { color: detailColor } : undefined,
-                        ]}
-                        variant="caption1"
-                        color="secondaryLabel"
-                        numberOfLines={stacked ? 3 : 1}
-                      >
-                        {preview}
-                      </MText>
-                    )}
-                    {timedDetail ? timeText : null}
-                  </View>
+                {oneLine ? null : (
+                  <ChatRowLine
+                    entry={props.entry}
+                    variant="footnote"
+                    stacked={stacked}
+                    projectNamed={grouped || nested}
+                  />
                 )}
-                {/* At accessibility sizes the badge and time take their own line so titles keep width. */}
-                {stacked && (subagentPill || timeText) ? (
-                  <View style={styles.stackedMeta}>
-                    {subagentPill}
-                    {timeText}
-                  </View>
-                ) : null}
+                {/* At accessibility sizes the time takes its own line so titles keep their width. */}
+                {stacked ? timeText : null}
               </View>
             </>
           )}
@@ -1102,7 +728,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
     </Pressable>
   );
   if (!actionSet) return row;
-  return (
+  const withMenu = (
     <AccessibleMenuView
       accessible
       accessibilityRole="button"
@@ -1129,38 +755,42 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
       {row}
     </AccessibleMenuView>
   );
+  if (!props.swipes) return withMenu;
+  return (
+    <ChatSwipe ground={ground} actionSet={actionSet} act={act}>
+      {withMenu}
+    </ChatSwipe>
+  );
 }
 
 /** What the row draws; the list rebuilds every entry on each thread update. */
 function looks(entry: DrawerChat) {
   const { item } = entry;
   return JSON.stringify([
-    entry.state,
+    entry.state.tone,
     entry.pinned,
     entry.grouped,
     entry.nested,
     entry.preview,
     entry.time,
+    entry.tell,
     entry.workingSubagents,
     entry.lastInGroup,
     item.title,
     item.orchestrator,
+    item.interactionMode,
     item.unread,
+    item.pinned,
     item.settled,
     item.snoozed,
+    item.pullRequest,
     item.projectKey,
+    item.projectName,
+    item.runningSince,
   ]);
 }
 
-function DrawerChatRowSwitch(props: DrawerChatRowProps) {
-  return props.entry.nested ? (
-    <NestedChatRow {...props} />
-  ) : (
-    <DrawerChatRowView {...props} live={null} />
-  );
-}
-
-export const DrawerChatRow = memo(DrawerChatRowSwitch, (before, after) => {
+export const DrawerChatRow = memo(DrawerChatRowView, (before, after) => {
   for (const name of Object.keys({ ...before, ...after }) as Array<keyof typeof before>) {
     if (name === "entry") continue;
     if (!Object.is(before[name], after[name])) return false;
@@ -1179,15 +809,14 @@ const styles = StyleSheet.create({
   navRowFlush: { gap: 10 },
   navPill: {
     ...StyleSheet.absoluteFill,
-    borderRadius: NAV_PILL_RADIUS,
+    borderRadius: MatterRadius.control,
     borderCurve: "continuous",
   },
   lane: { alignItems: "center", justifyContent: "center" },
   laneTop: { alignSelf: "flex-start", paddingTop: 4 },
   label: { flex: 1, minWidth: 0 },
-  /** The Orchestrate mark follows the title's words, so the title hugs them. */
+  /** The marks follow the title's words, so the title hugs them. */
   titleHug: { flex: 0, flexShrink: 1 },
-  titleFill: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
   chatRow: {
     flexDirection: "row",
@@ -1200,15 +829,12 @@ const styles = StyleSheet.create({
   outlineRow: { minHeight: OUTLINE_ROW, paddingVertical: 5 },
   oneLine: { alignItems: "center" },
   time: { flexShrink: 0 },
-  outlineTitle: { fontSize: 14, lineHeight: 19, letterSpacing: -0.15 },
-  recentTitle: { fontSize: 14.5, lineHeight: 20, letterSpacing: -0.15 },
   branch: {
     position: "absolute",
     top: 0,
     bottom: 0,
-    width: 1,
+    width: StyleSheet.hairlineWidth,
     backgroundColor: MatterColors.separator,
-    opacity: 0.45,
   },
   branchLast: { bottom: 9 },
   branchEnd: { bottom: 14 },
@@ -1218,13 +844,12 @@ const styles = StyleSheet.create({
     marginRight: OUTLINE_STATUS_GAP,
   },
   projectHeader: { paddingTop: 0, paddingBottom: 0, minHeight: PROJECT_HEADER },
-  projectTitle: { flexShrink: 1, fontSize: 14, lineHeight: 19, letterSpacing: -0.1 },
-  sectionTitle: { fontSize: 12, lineHeight: 16, letterSpacing: 0.2 },
+  headerTitle: { flexShrink: 1 },
   projectSelectedPill: {
     position: "absolute",
     top: 2,
     bottom: 2,
-    borderRadius: 10,
+    borderRadius: MatterRadius.control,
     borderCurve: "continuous",
     overflow: "hidden",
   },
@@ -1236,7 +861,7 @@ const styles = StyleSheet.create({
   },
   chatPill: {
     ...StyleSheet.absoluteFill,
-    borderRadius: PILL_RADIUS,
+    borderRadius: MatterRadius.item,
     borderCurve: "continuous",
     overflow: "hidden",
   },
@@ -1245,49 +870,9 @@ const styles = StyleSheet.create({
   rowTile: { alignSelf: "center", marginRight: TILE_GAP },
   rowTileTop: { marginRight: TILE_GAP },
   titleLine: { flexDirection: "row", alignItems: "center", gap: 6 },
-  conversationTitleLine: { flexDirection: "row", alignItems: "center", gap: 8 },
-  conversationTitle: { fontSize: 17, lineHeight: 21 },
-  conversationPreview: { fontSize: 15, lineHeight: 20, marginTop: 3.5 },
-  conversationTime: {
-    flexShrink: 0,
-    fontSize: 13,
-    lineHeight: 18,
-    paddingTop: 1,
-    color: CONVERSATION_TIME_INK,
-  },
-  conversationStatus: { position: "absolute", bottom: -1, right: -1 },
-  detailLine: { flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: 1 },
-  liveLine: { flexDirection: "row" },
-  stackedMeta: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 },
+  conversationBody: { gap: 3 },
+  conversationMark: { position: "absolute", right: -1, bottom: -1 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   headerMeta: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
-  headerDot: { width: 7, height: 7, borderRadius: 3.5 },
-  headerCount: { fontSize: 11.5, lineHeight: 14 },
   subagentCount: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
-  tile: {
-    overflow: "hidden",
-    borderCurve: "continuous",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  faviconRim: { borderWidth: StyleSheet.hairlineWidth, borderColor: MatterColors.separator },
-  spinner: { alignItems: "center", justifyContent: "center" },
-  runningBadge: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    margin: -3,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  // Every badge centres on one point, whatever its size.
-  dotBadge: { width: 18, height: 18, borderRadius: 9, margin: -1 },
-  badgeDot: { width: 13, height: 13, borderRadius: 6.5 },
-  waitingRing: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: 1.75,
-    borderColor: MatterColors.green,
-  },
 });

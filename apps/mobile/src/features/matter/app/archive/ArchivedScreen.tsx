@@ -1,22 +1,27 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
+import { useCallback } from "react";
 import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
+import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { CHAT_ROW_LEAD, ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, usePageMargins, useUnderBarReach, type PageMargins } from "../ui/tokens";
 import { archivedPageEntries } from "./archivedChats";
 import type { ArchivePagesParamList } from "./routes";
+
+type ActionsFor = ReturnType<typeof useChatRowActions>["actionsFor"];
 
 /**
  * Archived chats, newest first, as the Timeline's Archived section lists them: older ones page in
@@ -34,21 +39,25 @@ export function ArchivedScreen() {
   const { entries, archived, shellByKey, projectByKey } = timeline;
   const { rows } = archivedPageEntries(entries);
   const rowActions = useChatRowActions();
+  const { actionsFor: rowActionsFor } = rowActions;
   // Rows draw at full strength here (`archivedPageEntries`), but every one is archived.
-  const actionsFor: typeof rowActions.actionsFor = (thread, state) =>
-    rowActions.actionsFor(thread, { ...state, settled: true });
-  const open = (chat: ChatEntry) => {
+  const actionsFor = useCallback<ActionsFor>(
+    (thread, state) => rowActionsFor(thread, { ...state, settled: true }),
+    [rowActionsFor],
+  );
+  const runAction = useStableCallback(rowActions.run);
+  const open = useStableCallback((chat: ChatEntry) => {
     const { environmentId, threadId } = chat.item.ref;
     startOpeningEnvironmentThread(environmentId as EnvironmentId, threadId as ThreadId);
     openChat({ environmentId, threadId });
-  };
+  });
 
   return (
     <View style={styles.fill}>
       <LegendList
         renderScrollComponent={NativeScrollView}
         data={rows}
-        estimatedItemSize={66}
+        estimatedItemSize={48}
         extraData={`${archived.loading}:${archived.failed}`}
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
@@ -74,7 +83,7 @@ export function ArchivedScreen() {
             </View>
           ) : undefined
         }
-        renderItem={({ item: entry }) =>
+        renderItem={({ item: entry, index }) =>
           entry.type === "more" ? (
             <ShowMoreRow
               hidden={entry.hidden}
@@ -85,6 +94,7 @@ export function ArchivedScreen() {
             />
           ) : (
             <ChatRow
+              separator={rows[index + 1]?.type === "chat"}
               entry={entry}
               margins={margins}
               ground={MatterColors.groupedBackground}
@@ -93,7 +103,7 @@ export function ArchivedScreen() {
               onOpen={open}
               shell={shellByKey.get(entry.key)}
               actionsFor={actionsFor}
-              onAction={rowActions.run}
+              onAction={runAction}
             />
           )
         }
@@ -125,7 +135,7 @@ function HiddenChatsRow(props: {
             />
           ) : null}
           <View style={styles.hiddenGlyph}>
-            <MSymbol name="eye.slash" size={18} color="secondaryLabel" />
+            <MGlyph name="hide" size={20} color="secondaryLabel" />
           </View>
           <MText style={styles.fill} numberOfLines={1}>
             {props.title}
@@ -142,11 +152,11 @@ const styles = StyleSheet.create({
   hiddenRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    minHeight: 44,
+    gap: CHAT_ROW_LEAD.gap,
+    minHeight: 48,
     marginBottom: 16,
   },
   // The chat rows' icon column, so the title starts on their text edge.
-  hiddenGlyph: { width: 30, alignItems: "center" },
+  hiddenGlyph: { width: CHAT_ROW_LEAD.width, alignItems: "center" },
   empty: { paddingTop: 80 },
 });
