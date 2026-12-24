@@ -175,6 +175,7 @@ import {
 import { withVoiceEntries } from "../voice/voiceChatEntries";
 import { useVoiceChatEntries } from "../voice/voiceTranscriptStore";
 import { MButton } from "../ui/MButton";
+import { HIDES_KEYBOARD } from "../ui/keyboardGround";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
@@ -1266,7 +1267,7 @@ export function ChatTranscript({
                     sent: metadata.steered ? null : metadata.user,
                   }}
                 >
-                  <View style={styles.flex} onLayout={handleLayout}>
+                  <View {...HIDES_KEYBOARD} style={styles.flex} onLayout={handleLayout}>
                     <Animated.View
                       style={[
                         styles.flex,

@@ -43,6 +43,7 @@ import { COMPOSER_REDUCED_FADE_MS } from "../../composer/composerMotion";
 import { botPillMetrics } from "../../composer/composerLogic";
 import {
   ComposerCircle,
+  ComposerHideKeyboard,
   ComposerMic,
   ComposerPlus,
   useComposerQuietInk,
@@ -56,6 +57,7 @@ import { selectionHaptic, tapHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useMatterTint } from "../../ui/tokens";
+import { useComposerKeyboardButton } from "../../ui/useSoftwareKeyboard";
 import type { RoomDraftContext } from "../../api/matterBotRooms";
 import { RoomFileStrip, useRoomFileActions, useRoomFiles } from "./RoomFiles";
 import { roomStopShortcut, type RoomSubmission } from "./roomSubmission";
@@ -140,6 +142,8 @@ export function RoomComposer({
   ...props
 }: {
   readonly initial: DiscussionDraft | undefined;
+  /** False while the screen keeps the composer mounted but out of sight. */
+  readonly shown: boolean;
   readonly acceptsContext: boolean;
   readonly onJump: (source: MatterBotRoomMessage) => void;
   readonly ref: Ref<RoomReplyHandle>;
@@ -220,6 +224,7 @@ export function RoomComposer({
   const body = text.trim();
   const messageLabel = props.discussion ? gt`Message the discussion` : gt`Message the room`;
   const metrics = useComposerMetrics(true);
+  const keyboardUp = useComposerKeyboardButton(props.shown);
   const pill = botPillMetrics(metrics.target);
   const fileActions = useRoomFileActions();
   const quietInk = useComposerQuietInk();
@@ -930,6 +935,7 @@ export function RoomComposer({
                 />
               </View>
               <View style={styles.actions}>
+                {keyboardUp ? <ComposerHideKeyboard pill metrics={metrics} /> : null}
                 {dictation.available && !dictation.active ? (
                   <ComposerMic
                     pill

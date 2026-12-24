@@ -15,6 +15,7 @@ import {
 } from "react";
 import { PlatformColor, StyleSheet, Text, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
+import { useComposerHidesKeyboard } from "../features/matter/app/ui/useSoftwareKeyboard";
 import { isDuoDevice } from "../lib/device-type";
 import { deriveSharedTopBand } from "../lib/reserved-regions";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
@@ -302,6 +303,7 @@ export function V5StackHeader(props: {
     ...(options.unstable_headerCenterItems?.() ?? []),
     ...(options.unstable_headerRightItems?.(itemProps) ?? []),
   ];
+  const composerHidesKeyboard = useComposerHidesKeyboard();
   const wantsVerticalDismiss =
     keyboardVisible &&
     nativeMetrics !== null &&
@@ -391,14 +393,21 @@ export function V5StackHeader(props: {
   const keyboardRailItems: KeyboardRailItem[] | null =
     usesShellKeyboardRail && focused
       ? [
-          {
-            type: "button",
-            identifier: "dismiss-keyboard",
-            label: "",
-            accessibilityLabel: gt`Dismiss keyboard`,
-            icon: { type: "sfSymbol", name: "keyboard.chevron.compact.down" },
-            onPress: () => void KeyboardController.dismiss(),
-          },
+          ...(composerHidesKeyboard
+            ? []
+            : [
+                {
+                  type: "button" as const,
+                  identifier: "dismiss-keyboard",
+                  label: "",
+                  accessibilityLabel: gt`Dismiss keyboard`,
+                  icon: {
+                    type: "sfSymbol" as const,
+                    name: "keyboard.chevron.compact.down" as const,
+                  },
+                  onPress: () => void KeyboardController.dismiss(),
+                },
+              ]),
           // UIKit lays right items out from the trailing edge, so reversing keeps More at the foot.
           ...[...railTrailing].reverse(),
         ]
@@ -412,7 +421,7 @@ export function V5StackHeader(props: {
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
   // primary column draws a horizontal bar beside the detail column's vertical one. The first
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
-  if (wantsVerticalDismiss && !usesShellKeyboardRail) {
+  if (wantsVerticalDismiss && !usesShellKeyboardRail && !composerHidesKeyboard) {
     trailing.unshift(
       {
         type: "item",

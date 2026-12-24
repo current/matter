@@ -32,6 +32,7 @@ import { ChatFoldBody } from "../ChatMotionHeight";
 import { chatWorkLabel } from "../chatWorkLabel";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import { selectionHaptic } from "../../ui/haptics";
+import { KEEPS_KEYBOARD } from "../../ui/keyboardGround";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, useAccessibilityTextSize, useMatterTint } from "../../ui/tokens";
@@ -668,7 +669,11 @@ function ToolDetail(props: {
 
 function Well(props: { readonly children: ReactNode }) {
   const card = useChatGround().card;
-  return <View style={[styles.well, { backgroundColor: card }]}>{props.children}</View>;
+  return (
+    <View {...KEEPS_KEYBOARD} style={[styles.well, { backgroundColor: card }]}>
+      {props.children}
+    </View>
+  );
 }
 
 function OutputText(props: { readonly text: string; readonly tone?: "red" }) {

@@ -16,6 +16,7 @@ import * as Path from "effect/Path";
 import * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 
+import { sharperProjectIcon } from "../matter/projectIcons/sharperProjectIcon.ts";
 import * as WorkspacePaths from "../workspace/WorkspacePaths.ts";
 import * as T3ProjectFileLoader from "./T3ProjectFileLoader.ts";
 
@@ -578,6 +579,14 @@ const make = Effect.gen(function* () {
     return null;
   });
 
+  // A name says nothing of an icon's size, so one found by name gives way to a sharper one.
+  const sharpest = (projectCwd: string, found: string) =>
+    sharperProjectIcon(projectCwd, found).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.orElseSucceed(() => found),
+    );
+
   const resolvePathUncached = Effect.fn("ProjectFaviconResolver.resolvePathUncached")(function* (
     cwd: string,
     faviconPath?: string,
@@ -615,17 +624,18 @@ const make = Effect.gen(function* () {
       findExistingFile(projectCwd, [candidate], "workspace"),
     );
     if (wellKnown) {
-      return wellKnown;
+      return yield* sharpest(projectCwd, wellKnown);
     }
 
     const sourceDeclared = yield* firstInOrder(ICON_SOURCE_FILES, (sourceFile) =>
       findIconFromSource(projectCwd, sourceFile),
     );
     if (sourceDeclared) {
-      return sourceDeclared;
+      return yield* sharpest(projectCwd, sourceDeclared);
     }
 
-    return yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    const fallback = yield* findExistingFile(projectCwd, FALLBACK_FAVICON_CANDIDATES, "workspace");
+    return fallback === null ? null : yield* sharpest(projectCwd, fallback);
   });
 
   const faviconCache = yield* Cache.makeWith<string, string | null, ProjectFaviconResolutionError>(

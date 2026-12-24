@@ -36,6 +36,7 @@ import { OrchestrateMark, useOrchestrateLabel } from "../orchestrate/Orchestrate
 import type { ChatPreview, ChatRowTime } from "./chatPreview";
 import { chatPreviewText, subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
+import { ProjectFace } from "./ProjectFace";
 import { projectTileSymbol, projectTileTint } from "./projectTile";
 import { useNestedLiveStep } from "./useNestedLiveStep";
 
@@ -458,123 +459,6 @@ const NO_FAVICON = Atom.make<string | null>(null);
 const TILE_GLYPH = "#FFFFFF";
 const NO_PROJECT_TINT = PlatformColor("systemGray");
 
-interface SoftTileTone {
-  readonly lightBg: string;
-  readonly lightInk: string;
-  readonly lightBorder: string;
-  readonly darkBg: string;
-  readonly darkInk: string;
-  readonly darkBorder: string;
-}
-
-/** Calm soft-tinted circular badge tones for 46pt conversation rows (avoiding loud neon fills). */
-const ROUND_TILE_TONES: Readonly<Record<string, SoftTileTone>> = {
-  systemBlue: {
-    lightBg: "rgba(0, 122, 255, 0.11)",
-    lightInk: "#0066D6",
-    lightBorder: "rgba(0, 122, 255, 0.10)",
-    darkBg: "rgba(10, 132, 255, 0.20)",
-    darkInk: "#64B5FF",
-    darkBorder: "rgba(100, 181, 255, 0.16)",
-  },
-  systemTeal: {
-    lightBg: "rgba(48, 176, 199, 0.13)",
-    lightInk: "#0E7C90",
-    lightBorder: "rgba(48, 176, 199, 0.12)",
-    darkBg: "rgba(64, 200, 224, 0.20)",
-    darkInk: "#6ED8EC",
-    darkBorder: "rgba(110, 216, 236, 0.16)",
-  },
-  systemIndigo: {
-    lightBg: "rgba(88, 86, 214, 0.12)",
-    lightInk: "#4B48C4",
-    lightBorder: "rgba(88, 86, 214, 0.10)",
-    darkBg: "rgba(94, 92, 230, 0.22)",
-    darkInk: "#9390FF",
-    darkBorder: "rgba(147, 144, 255, 0.16)",
-  },
-  systemPurple: {
-    lightBg: "rgba(175, 82, 222, 0.12)",
-    lightInk: "#8F38BC",
-    lightBorder: "rgba(175, 82, 222, 0.10)",
-    darkBg: "rgba(191, 90, 242, 0.21)",
-    darkInk: "#D183FF",
-    darkBorder: "rgba(209, 131, 255, 0.16)",
-  },
-  systemGreen: {
-    lightBg: "rgba(52, 199, 89, 0.13)",
-    lightInk: "#1F8A3B",
-    lightBorder: "rgba(52, 199, 89, 0.12)",
-    darkBg: "rgba(48, 209, 88, 0.20)",
-    darkInk: "#62E082",
-    darkBorder: "rgba(98, 224, 130, 0.16)",
-  },
-  systemMint: {
-    lightBg: "rgba(0, 199, 190, 0.13)",
-    lightInk: "#0A857E",
-    lightBorder: "rgba(0, 199, 190, 0.12)",
-    darkBg: "rgba(99, 230, 226, 0.18)",
-    darkInk: "#7CEBE7",
-    darkBorder: "rgba(124, 235, 231, 0.15)",
-  },
-  systemCyan: {
-    lightBg: "rgba(50, 173, 230, 0.13)",
-    lightInk: "#0E78A8",
-    lightBorder: "rgba(50, 173, 230, 0.12)",
-    darkBg: "rgba(100, 210, 255, 0.19)",
-    darkInk: "#78D6FF",
-    darkBorder: "rgba(120, 214, 255, 0.16)",
-  },
-  systemOrange: {
-    lightBg: "rgba(255, 149, 0, 0.13)",
-    lightInk: "#B86200",
-    lightBorder: "rgba(255, 149, 0, 0.12)",
-    darkBg: "rgba(255, 159, 10, 0.20)",
-    darkInk: "#FFB84D",
-    darkBorder: "rgba(255, 184, 77, 0.16)",
-  },
-  systemYellow: {
-    lightBg: "rgba(235, 180, 0, 0.14)",
-    lightInk: "#996F00",
-    lightBorder: "rgba(235, 180, 0, 0.14)",
-    darkBg: "rgba(255, 214, 10, 0.19)",
-    darkInk: "#FFE066",
-    darkBorder: "rgba(255, 224, 102, 0.16)",
-  },
-  systemRed: {
-    lightBg: "rgba(255, 59, 48, 0.11)",
-    lightInk: "#C92A20",
-    lightBorder: "rgba(255, 59, 48, 0.10)",
-    darkBg: "rgba(255, 69, 58, 0.20)",
-    darkInk: "#FF7A70",
-    darkBorder: "rgba(255, 122, 112, 0.16)",
-  },
-  systemPink: {
-    lightBg: "rgba(255, 45, 85, 0.11)",
-    lightInk: "#C81E46",
-    lightBorder: "rgba(255, 45, 85, 0.10)",
-    darkBg: "rgba(255, 55, 95, 0.20)",
-    darkInk: "#FF7A96",
-    darkBorder: "rgba(255, 122, 150, 0.16)",
-  },
-  systemBrown: {
-    lightBg: "rgba(162, 132, 94, 0.14)",
-    lightInk: "#7A5B36",
-    lightBorder: "rgba(162, 132, 94, 0.14)",
-    darkBg: "rgba(172, 142, 104, 0.22)",
-    darkInk: "#D4B48C",
-    darkBorder: "rgba(212, 180, 140, 0.16)",
-  },
-  systemGray: {
-    lightBg: "rgba(142, 142, 147, 0.13)",
-    lightInk: "#636366",
-    lightBorder: "rgba(142, 142, 147, 0.12)",
-    darkBg: "rgba(142, 142, 147, 0.22)",
-    darkInk: "#AEAEB2",
-    darkBorder: "rgba(174, 174, 178, 0.16)",
-  },
-};
-
 function projectTint(project: EnvironmentProject): ColorValue {
   return PlatformColor(projectTileTint(project));
 }
@@ -582,11 +466,8 @@ function projectTint(project: EnvironmentProject): ColorValue {
 export function ChatTile(props: {
   readonly project: EnvironmentProject | undefined;
   readonly size: number;
-  /** A circle, as Messages draws a contact, in place of the rounded square. */
-  readonly round?: boolean;
 }) {
   const { project, size } = props;
-  const dark = useColorScheme() === "dark";
   const icon = project?.projectIcon ?? null;
   const url = useAtomValue(
     project === undefined || project.workspaceRoot == null || icon !== null
@@ -598,73 +479,8 @@ export function ChatTile(props: {
         }),
   );
   const hasFavicon = url !== null && !isProjectFaviconFallbackUrl(url);
-  const tile = [
-    styles.tile,
-    props.round
-      ? { width: size, height: size, borderRadius: size / 2, borderCurve: "circular" as const }
-      : { width: size, height: size, borderRadius: size / 4 },
-  ];
+  const tile = [styles.tile, { width: size, height: size, borderRadius: size / 4 }];
   const picked = icon?.kind === "emoji" || icon?.kind === "monogram";
-  if (props.round) {
-    if (project && picked) {
-      return (
-        <View style={[tile, styles.faviconRim]}>
-          <ProjectFavicon
-            environmentId={project.environmentId}
-            faviconPath={project.faviconPath}
-            projectIcon={project.projectIcon}
-            projectTitle={project.title}
-            workspaceRoot={project.workspaceRoot}
-            size={size}
-          />
-        </View>
-      );
-    }
-    if (project && hasFavicon) {
-      // Frame real favicons inside a crisp soft circular badge so small favicons stay sharp
-      // and light favicons never wash out into the sidebar ground.
-      return (
-        <View
-          style={[
-            tile,
-            styles.faviconRim,
-            { backgroundColor: dark ? "rgba(255, 255, 255, 0.08)" : "rgba(255, 255, 255, 0.88)" },
-          ]}
-        >
-          <ProjectFavicon
-            environmentId={project.environmentId}
-            faviconPath={project.faviconPath}
-            projectIcon={project.projectIcon}
-            projectTitle={project.title}
-            workspaceRoot={project.workspaceRoot}
-            size={Math.round(size * 0.6)}
-          />
-        </View>
-      );
-    }
-    const tintName = project ? projectTileTint(project) : "systemGray";
-    const tone = ROUND_TILE_TONES[tintName] ?? ROUND_TILE_TONES.systemGray!;
-    const name: SFSymbol = project ? (projectTileSymbol(project) as SFSymbol) : "bubble.left.fill";
-    return (
-      <View
-        style={[
-          tile,
-          {
-            backgroundColor: dark ? tone.darkBg : tone.lightBg,
-            borderWidth: StyleSheet.hairlineWidth,
-            borderColor: dark ? tone.darkBorder : tone.lightBorder,
-          },
-        ]}
-      >
-        <MSymbol
-          name={name}
-          size={Math.round(size * 0.44)}
-          weight="medium"
-          tintColor={dark ? tone.darkInk : tone.lightInk}
-        />
-      </View>
-    );
-  }
   if (project && (picked || hasFavicon)) {
     // A favicon draws its own ground; the rim keeps a white one from melting into the light sidebar.
     return (
@@ -706,14 +522,19 @@ export function ChatStatusMark(props: {
   readonly entry: Pick<DrawerChat, "state"> & { readonly item: { readonly unread: boolean } };
   /** The dot's diameter; the spinner and ring take a step more. */
   readonly size: number;
-  /** The row's ground, for a mark over an avatar: a spinner's thin strokes need it behind them. */
+  /** The row's ground, for a badge on an icon's corner: every state stands on a rim of it. */
   readonly ground?: ColorValue;
 }) {
   const { state, item } = props.entry;
   const { size } = props;
-  const dot = (color: ColorValue) => (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
-  );
+  const dot = (color: ColorValue) =>
+    props.ground ? (
+      <View style={[styles.runningBadge, styles.dotBadge, { backgroundColor: props.ground }]}>
+        <View style={[styles.badgeDot, { backgroundColor: color }]} />
+      </View>
+    ) : (
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: color }} />
+    );
   switch (state.tone) {
     case "needs":
       return dot(MatterColors.orange);
@@ -1196,7 +1017,7 @@ function DrawerChatRowView(props: DrawerChatRowProps & { readonly live: LiveStep
               live={live}
               time={props.entry.time}
               unread={item.unread}
-              avatar={<ChatTile project={props.project} size={landscape ? 45 : 46} round />}
+              avatar={<ProjectFace project={props.project} size={landscape ? 45 : 46} />}
               status={<ChatStatusMark entry={props.entry} size={10} ground={ground} />}
               badge={
                 <>
@@ -1459,6 +1280,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  // Every badge centres on one point, whatever its size.
+  dotBadge: { width: 18, height: 18, borderRadius: 9, margin: -1 },
+  badgeDot: { width: 13, height: 13, borderRadius: 6.5 },
   waitingRing: {
     width: 12,
     height: 12,

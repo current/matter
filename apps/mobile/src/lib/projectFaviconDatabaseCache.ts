@@ -5,12 +5,17 @@ import {
   PROJECT_FAVICON_THUMBNAIL_SIZE,
   type ProjectFaviconEntry,
 } from "@t3tools/client-runtime/project-favicon-cache";
+import * as Base64 from "effect/encoding/Base64";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 
 import * as MobileDatabase from "../persistence/mobile-database";
+import { eightBitPng } from "./matterPng";
 
 const CACHE_KIND = "project-favicon";
 const CACHE_SCHEMA_VERSION = 1;
+/** Fills a 44pt slot at 3x (132 pixels) without being scaled up. */
+const THUMBNAIL_PIXELS = 144;
 
 let database: MobileDatabase.MobileDatabase["Service"] | undefined;
 
@@ -25,6 +30,12 @@ const runDatabase = <A, E>(
     ? Effect.runPromise(use(database))
     : Promise.reject(new Error("Project icon storage is not attached."));
 
+function eightBitBase64(png: string): string {
+  const bytes = Base64.decode(png);
+  const smaller = Result.isSuccess(bytes) ? eightBitPng(bytes.success) : null;
+  return smaller === null ? png : Base64.encode(smaller);
+}
+
 /** expo-image encodes only through disk cache; remove the temporary frame after reading bytes. */
 export async function downscaleProjectFavicon(
   image: { readonly url: string },
@@ -34,7 +45,13 @@ export async function downscaleProjectFavicon(
     import("expo-image"),
     import("expo-file-system"),
   ]);
-  for (const size of [PROJECT_FAVICON_THUMBNAIL_SIZE, PROJECT_FAVICON_THUMBNAIL_SIZE / 2]) {
+  for (const size of [
+    THUMBNAIL_PIXELS,
+    // All but fills the slot, for an icon whose gradients just miss the limit.
+    128,
+    PROJECT_FAVICON_THUMBNAIL_SIZE,
+    PROJECT_FAVICON_THUMBNAIL_SIZE / 2,
+  ]) {
     signal.throwIfAborted();
     const decoded = await Image.loadAsync(image.url, { maxWidth: size, maxHeight: size });
     const cacheKey = `t3-favicon-thumbnail:${size}:${image.url}`;
@@ -48,8 +65,9 @@ export async function downscaleProjectFavicon(
       if (!path) throw new Error("Project icon thumbnail was not written.");
       const file = new File(path.startsWith("file:") ? path : `file://${path}`);
       try {
-        if (file.size > PROJECT_FAVICON_MAX_DATA_URL_LENGTH) continue;
-        const base64 = await file.base64();
+        const encoded = await file.base64();
+        // iOS keeps a 16-bit PNG at 16 bits, twice the bytes and more.
+        const base64 = encoded.startsWith("iVBORw0KGgo") ? eightBitBase64(encoded) : encoded;
         // SDWebImage chooses JPEG for opaque images and PNG for transparency; Glide always writes PNG.
         const mimeType = base64.startsWith("/9j/")
           ? "image/jpeg"
@@ -77,7 +95,9 @@ export const projectFaviconDatabaseCache = createSharedProjectFaviconCache({
           Effect.map((payloads) =>
             payloads.flatMap((payload): Array<unknown> => {
               try {
-                return [JSON.parse(payload)];
+                const entry = JSON.parse(payload);
+                // One saved at an older, smaller size still shows, and loads again once connected.
+                return [entry.pixels === THUMBNAIL_PIXELS ? entry : { ...entry, revision: "" }];
               } catch {
                 return [];
               }
@@ -92,7 +112,7 @@ export const projectFaviconDatabaseCache = createSharedProjectFaviconCache({
           CACHE_KIND,
           key,
           CACHE_SCHEMA_VERSION,
-          JSON.stringify(entry),
+          JSON.stringify({ ...entry, pixels: THUMBNAIL_PIXELS }),
         ),
       ),
     remove: (key, entry) =>

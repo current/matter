@@ -12,6 +12,8 @@ import type {
   ViewStyle,
 } from "react-native";
 
+import { KEEPS_KEYBOARD } from "../ui/keyboardGround";
+
 export interface ChatMessageMenuItem {
   readonly id: string;
   readonly title: string;
@@ -77,6 +79,7 @@ export function ChatMessageMenu(props: {
   const { items } = props;
   return (
     <NativeMessageMenu
+      {...KEEPS_KEYBOARD}
       style={props.style}
       items={items.map((item) => ({
         id: item.id,

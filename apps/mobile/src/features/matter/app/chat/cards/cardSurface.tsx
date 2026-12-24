@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { useChatGround } from "../chatColors";
+import { KEEPS_KEYBOARD } from "../../ui/keyboardGround";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import {
@@ -34,6 +35,7 @@ export function CardSurface(props: {
   const card = useChatGround().card;
   return (
     <View
+      {...KEEPS_KEYBOARD}
       accessibilityLabel={props.accessibilityLabel}
       style={[styles.surface, { backgroundColor: card }, props.style]}
     >

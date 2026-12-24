@@ -23,6 +23,7 @@ import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useLayoutMargin } from "../ui/tokens";
+import { useComposerKeyboardButton } from "../ui/useSoftwareKeyboard";
 import { ComposerAttachments } from "./ComposerAttachments";
 import { ComposerDictation } from "./ComposerDictation";
 import { ComposerPad } from "./ComposerPad";
@@ -37,6 +38,7 @@ import { ComposerNotices } from "./ComposerNotices";
 import {
   ComposerCircle,
   ComposerCompactChip,
+  ComposerHideKeyboard,
   ComposerMic,
   ComposerPlus,
   ComposerQuietChip,
@@ -195,7 +197,12 @@ export function ComposerCard(props: {
                   onType={() => props.editorRef.current?.focus()}
                 />
               ) : null}
-              <ControlRow controller={controller} metrics={metrics} padMic={props.grow === true} />
+              <ControlRow
+                controller={controller}
+                metrics={metrics}
+                padMic={props.grow === true}
+                hidden={props.hidden}
+              />
             </>
           )}
         </ComposerSurface>
@@ -313,6 +320,7 @@ function BotPillBody(props: {
   const pill = botPillMetrics(metrics.target);
   const dictationShown = isDictationShown(controller);
   const rowMic = voice.showsMic && !props.grow;
+  const keyboardUp = useComposerKeyboardButton(!props.hidden);
   return (
     <>
       {chips.mode !== null ? (
@@ -376,6 +384,7 @@ function BotPillBody(props: {
               replying={props.replying}
             />
             <View style={[styles.pillTrailing, { paddingRight: pill.pad / 2 }]}>
+              {keyboardUp ? <ComposerHideKeyboard pill metrics={metrics} /> : null}
               {rowMic ? (
                 <ComposerMic
                   pill
@@ -619,6 +628,7 @@ function ControlRow(props: {
   readonly controller: ComposerController;
   readonly metrics: ComposerMetrics;
   readonly padMic: boolean;
+  readonly hidden: boolean;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -629,7 +639,8 @@ function ControlRow(props: {
   const rowMic = voice.showsMic && !props.padMic;
   const dictationShown = isDictationShown(controller);
   const voiceBeside = controller.voiceBesideStop;
-  const rowTargets = 2 + (rowMic ? 1 : 0) + (voiceBeside ? 1 : 0);
+  const keyboardUp = useComposerKeyboardButton(!props.hidden);
+  const rowTargets = 2 + (rowMic ? 1 : 0) + (voiceBeside ? 1 : 0) + (keyboardUp ? 1 : 0);
   const freeWidth = rowWidth - metrics.edgeInset * 2 - metrics.target * rowTargets;
   const fitted = composerRowChips({
     freeWidth,
@@ -746,6 +757,7 @@ function ControlRow(props: {
             ) : null}
           </View>
           <View style={styles.controlTrailing}>
+            {keyboardUp ? <ComposerHideKeyboard metrics={metrics} /> : null}
             {rowMic ? (
               <ComposerMic
                 metrics={metrics}
