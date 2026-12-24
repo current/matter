@@ -23,6 +23,7 @@ import {
   MatterColors,
   MatterRadius,
   MatterSpace,
+  useAccessibilityTextSize,
   useMatterGlyphScale,
   useMatterTint,
 } from "../../ui/tokens";
@@ -48,6 +49,7 @@ function PlanOverview(props: { readonly item: PlanItem }) {
   const structure = useQuietThreadStructure(thread);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [allSteps, setAllSteps] = useState(false);
+  const stacked = useAccessibilityTextSize();
   const { item } = props;
   const artifact = structure?.projection.plans.find(
     (plan) => plan.kind === "proposed_plan" && plan.id === item.planId,
@@ -132,9 +134,9 @@ function PlanOverview(props: { readonly item: PlanItem }) {
           ) : null}
         </View>
       ) : null}
-      <View style={styles.actions}>
+      <View style={stacked ? styles.actionsStacked : styles.actions}>
         <CapsuleButton
-          style={styles.slot}
+          style={stacked ? undefined : styles.slot}
           title={gt`View Plan`}
           variant="tinted"
           disabled={status === "writing"}
@@ -185,8 +187,9 @@ function PlanApproveButton(props: {
   const [approving, setApproving] = useState(false);
   const [failed, setFailed] = useState(false);
   const approve = useMatterProposedPlanApprove(props);
+  const stacked = useAccessibilityTextSize();
   return (
-    <View style={[styles.slot, styles.approve]}>
+    <View style={[stacked ? null : styles.slot, styles.approve]}>
       <CapsuleButton
         title={gt({ context: "approve a plan" })`Approve`}
         variant="filled"
@@ -231,6 +234,7 @@ export function PlanSheet(props: {
   const insets = useSafeAreaInsets();
   const transcript = useChatTranscript();
   const reduced = useReducedMotion();
+  const stacked = useAccessibilityTextSize();
   return (
     <Modal
       visible={props.open}
@@ -264,7 +268,11 @@ export function PlanSheet(props: {
               textStyle={transcript.markdownStyle}
               {...transcript.links}
             />
-            {props.approve ? <View style={styles.sheetApprove}>{props.approve}</View> : null}
+            {props.approve ? (
+              <View style={[styles.sheetApprove, stacked ? null : styles.sheetApproveRow]}>
+                {props.approve}
+              </View>
+            ) : null}
           </ScrollView>
         </SheetSides>
       </View>
@@ -287,6 +295,8 @@ const styles = StyleSheet.create({
   step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   stepText: { flex: 1 },
   actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  // Approve on top, as an alert stacks its buttons.
+  actionsStacked: { flexDirection: "column-reverse", gap: 8 },
   /** Each action shares the row, wrapping under the other when the text is large. */
   slot: { flexGrow: 1, flexBasis: 120 },
   approve: { gap: 6 },
@@ -299,5 +309,6 @@ const styles = StyleSheet.create({
   },
   sheetDone: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
   sheetBody: { paddingHorizontal: 20, gap: 16 },
-  sheetApprove: { flexDirection: "row", paddingTop: 8 },
+  sheetApprove: { paddingTop: 8 },
+  sheetApproveRow: { flexDirection: "row" },
 });

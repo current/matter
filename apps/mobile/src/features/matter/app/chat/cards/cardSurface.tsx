@@ -231,6 +231,7 @@ const styles = StyleSheet.create({
   capsule: {
     minHeight: MatterSpace.hit,
     paddingHorizontal: 20,
+    paddingVertical: 10,
     borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",

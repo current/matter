@@ -60,6 +60,8 @@ export type ChatScrollFrame = {
   enabled?: boolean | undefined;
   anchorDelta?: number | undefined;
   card?: Box | undefined;
+  /** The reader types in that card, so its field and buttons matter more than its first line. */
+  typing?: boolean | undefined;
   /** How much of the end is room that folded steps left for the turn's next rows. */
   kept?: number | undefined;
 };
@@ -97,7 +99,18 @@ export type ChatScrollState = {
   working: boolean;
   kind: ChatScrollFrame["kind"];
   cardVisible: boolean;
-  lift: { start: number | null; from: number; target: number; forward: boolean } | null;
+  /** Enough of that card is on the page to be what the reader is at. */
+  cardShows: boolean;
+  /** The least the rows have reached since a card left; null once the end is followed again. */
+  answeredEnd: number | null;
+  lift: {
+    start: number | null;
+    from: number;
+    target: number;
+    forward: boolean;
+    /** It rises to the chat's end, which is followed again from there. */
+    follows: boolean;
+  } | null;
 };
 
 export function initialChatScroll(): ChatScrollState {
@@ -118,6 +131,8 @@ export function initialChatScroll(): ChatScrollState {
     working: false,
     kind: undefined,
     cardVisible: false,
+    cardShows: false,
+    answeredEnd: null,
     lift: null,
   };
 }
@@ -170,6 +185,7 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
   const cardShows = !!f.card && s.top + f.viewport - f.card.top > chatScrollTuning.cardShown;
+  s.cardShows = cardShows;
   s.pill =
     s.mode === "LIFTING" ||
     cardShows ||
@@ -203,6 +219,8 @@ export function chatScroll(
   const spare = message ? viewport - tuning.replyRoom - message.height : 0;
   const rest = message ? Math.max(0, message.top - Math.max(0, Math.min(peek, spare))) : 0;
   const words = frame.kind === "answer" || frame.kind === "prose";
+  const rowsEnd = frame.end - (frame.kept ?? 0);
+  const least = previous.cardVisible ? rowsEnd : previous.answeredEnd;
   const state: ChatScrollState = {
     ...previous,
     top: Math.max(0, (first ? frame.top : previous.top) + delta),
@@ -211,6 +229,20 @@ export function chatScroll(
     kind: frame.kind ?? previous.kind,
     working: frame.working ?? previous.working,
     cardVisible: !!frame.card,
+    answeredEnd:
+      least === null || frame.card || (event !== "layout" && event !== "queue")
+        ? null
+        : Math.min(least + (previous.cardVisible ? 0 : delta), rowsEnd),
+  };
+  // An answered card folds and the composer comes back over it. Neither moves the page: only rows
+  // that grow after it do, once they pass its end.
+  const follow = () => {
+    "worklet";
+    if (state.answeredEnd === null) return bottom;
+    const grew = rowsEnd > state.answeredEnd + 0.5;
+    const top = grew ? Math.max(state.top, rowsEnd - viewport) : state.top;
+    if (grew && top === bottom) state.answeredEnd = null;
+    return top;
   };
   if (first && frame.working && message && !words) {
     // The turn's answer is still to come, so it is held like one the reader sent here.
@@ -270,12 +302,6 @@ export function chatScroll(
     state.unread = true;
     return present(state, frame);
   }
-  if (event === "dequeue" && frame.steered && message && state.mode === "FOLLOW") {
-    state.messageId = message.id;
-    state.explicitFollow = false;
-    state.top = bottom;
-    return present(state, frame);
-  }
   const repeat = event === "send" && message?.id === previous.messageId;
   if ((own || remote || event === "unread") && message && !repeat) {
     const visible =
@@ -290,17 +316,21 @@ export function chatScroll(
     state.explicitFollow = false;
     state.unread = false;
     state.kind = frame.kind;
-    if (frame.enabled === false) {
-      state.mode = wasAtEnd ? "FOLLOW" : "FREE";
-      state.explicitFollow = wasAtEnd;
-      state.top = wasAtEnd ? bottom : state.top;
-      state.unread = !wasAtEnd;
+    if (frame.enabled === false && !wasAtEnd) {
+      state.mode = "FREE";
+      state.unread = true;
       return present(state, frame);
     }
+    state.explicitFollow = frame.enabled === false;
     state.quietUntil = 0;
-    const target = rest;
+    // Steered into a turn whose end is followed, or never brought to the top, it stops at the end.
+    const follows =
+      state.explicitFollow ||
+      (event === "dequeue" && frame.steered === true && state.mode === "FOLLOW");
+    const target = follows ? bottom : rest;
     if (
       visible &&
+      !follows &&
       frame.top + viewport - message.top - message.height > viewport / 2 &&
       event !== "unread" &&
       event !== "open"
@@ -315,6 +345,7 @@ export function chatScroll(
       from: Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
+      follows,
     };
   }
   if (state.mode === "LIFTING" && frame.card) {
@@ -324,7 +355,11 @@ export function chatScroll(
   if (state.mode === "LIFTING" && state.lift) {
     const lift = state.lift;
     const forward = lift.forward;
-    const nextTarget = message && message.id === state.messageId ? rest : lift.target + delta;
+    const nextTarget = lift.follows
+      ? bottom
+      : message && message.id === state.messageId
+        ? rest
+        : lift.target + delta;
     const from = lift === previous.lift ? lift.from + delta : lift.from;
     const instant =
       frame.reducedMotion ||
@@ -347,12 +382,21 @@ export function chatScroll(
     const eased = frame.liftMs === undefined ? 1 - (1 - progress) ** 3 : chatLiftEase(progress);
     const current = from + (nextTarget - from) * eased;
     const limit = lift === previous.lift ? state.top : from;
-    state.top = Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
+    // The end itself comes down while the queued line over the composer folds away.
+    state.top = lift.follows
+      ? current
+      : Math.max(0, forward ? Math.max(current, limit) : Math.min(current, limit));
     state.room = Math.max(0, Math.max(state.top, nextTarget) + viewport - frame.end);
-    state.lift = { start, from, target: nextTarget, forward };
+    state.lift = { ...lift, start, from, target: nextTarget };
     if (progress === 1 || state.top === nextTarget) {
       state.mode = "HOLD";
-      if (frame.kind === "work" && frame.working && bottom > state.top && spare >= 0) {
+      if (lift.follows) {
+        state.mode = "FOLLOW";
+      } else if (
+        frame.kind === "work" &&
+        bottom > state.top &&
+        ((frame.working === false && event !== "unread") || (frame.working && spare >= 0))
+      ) {
         state.mode = "FOLLOW";
         state.top = bottom;
       } else if (words) {
@@ -370,6 +414,9 @@ export function chatScroll(
     viewport - previous.viewport > tuning.replyRoom
   )
     state.top = Math.min(state.top, bottom);
+  // Answering a card is the reader's own act, like a send: they are at the end again, and the next
+  // card or step may come into view.
+  if (state.mode === "FREE" && previous.cardShows && !frame.card) state.mode = "HOLD";
   if (state.mode === "FREE" || event === "restore" || event === "queue")
     return present(state, frame);
   const answerRest = chatAnswerRest(frame);
@@ -378,10 +425,10 @@ export function chatScroll(
       state.mode = "HOLD";
       if (answerRest < Infinity) state.top = Math.max(state.top, Math.min(bottom, answerRest));
     }
-    return present(state, frame);
+    if (words) return present(state, frame);
   }
   if (frame.now < state.quietUntil && !first) {
-    if (state.mode === "FOLLOW" && viewport !== previous.viewport) state.top = bottom;
+    if (state.mode === "FOLLOW" && viewport !== previous.viewport) state.top = follow();
     return present(state, frame);
   }
   if (frame.card) {
@@ -389,7 +436,7 @@ export function chatScroll(
     const over = card.height - viewport;
     state.top =
       over > 0
-        ? card.top + (over <= tuning.cardSlip ? over : 0)
+        ? card.top + (frame.typing || over <= tuning.cardSlip ? over : 0)
         : card.top < state.top
           ? card.top
           : Math.max(state.top, card.top + over);
@@ -409,21 +456,22 @@ export function chatScroll(
     // The composer growing over a live line (a queued message, the keyboard) counts as it growing.
     const covered =
       viewport < previous.viewport && previous.end - previous.top <= previous.viewport;
+    // A reader at the end sees the next row whole, one that says why the turn failed included. With
+    // the end already below the page, only work follows, and never past a message this tall.
     if (
-      state.mode === "HOLD" &&
+      (state.mode === "HOLD" || (state.mode === "ANSWER_HOLD" && wasAtEnd)) &&
       frame.kind === "work" &&
-      frame.working !== false &&
       bottom > state.top &&
-      spare >= 0 &&
+      (wasAtEnd || (frame.working !== false && spare >= 0)) &&
       (frame.end > previous.end + delta || covered)
     )
       state.mode = "FOLLOW";
-    if (state.mode === "FOLLOW" && bottom >= answerRest) {
+    if (state.mode === "FOLLOW" && follow() >= answerRest) {
       state.top = Math.max(state.top, answerRest);
       state.mode = "ANSWER_HOLD";
     }
   }
-  if (state.mode === "FOLLOW") state.top = bottom;
+  if (state.mode === "FOLLOW") state.top = follow();
   return present(state, frame);
 }
 

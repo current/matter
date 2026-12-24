@@ -11,6 +11,7 @@ import {
   SCHEDULED_TASK_FILE,
   translateAutomationTerms,
 } from "./automationTerms.ts";
+import { CHAT_WORDING } from "./chatTerms.ts";
 import { rebrandLinks } from "./linkRules.ts";
 import {
   machineTerms,
@@ -884,7 +885,9 @@ function getCatalogKeyAliases(translationsDir: string): {
     const rebrandable =
       REBRANDABLE_CATALOG_ENTRY.test(JSON.stringify(enValue)) ||
       (typeof enValue === "string" &&
-        (SENTENCE_CASE.has(enValue) || Object.hasOwn(OWN_WORDING, enValue))) ||
+        (SENTENCE_CASE.has(enValue) ||
+          Object.hasOwn(OWN_WORDING, enValue) ||
+          Object.hasOwn(CHAT_WORDING, enValue))) ||
       // A sentence that ends in a value: "Give this URL to an agent running on this machine: {url}".
       (Array.isArray(enValue) &&
         typeof enValue[0] === "string" &&
@@ -920,6 +923,10 @@ function getCatalogKeyAliases(translationsDir: string): {
     }
     if (dataFormat === null || (!rebrandable && !context)) continue;
     const newContext = context && rebrandCopy(context);
+    const chat =
+      typeof enValue === "string" && Object.hasOwn(CHAT_WORDING, enValue)
+        ? CHAT_WORDING[enValue]
+        : undefined;
 
     const seen = new Set<string>([oldKey]);
     const emitVariant = (variant: unknown, terms: CatalogTerms, list = aliases) => {
@@ -941,6 +948,7 @@ function getCatalogKeyAliases(translationsDir: string): {
       return text;
     };
     if (rebrandable) rebrandCatalogNode(enValue, dataFormat, hides);
+    if (chat) emitVariant(chat.en, { automation: null, machine: chat });
     const named = termsIn(enValue, dataFormat, false);
     for (const transform of transforms) {
       // The last one is copy no terminology reaches, so it keeps upstream's word.

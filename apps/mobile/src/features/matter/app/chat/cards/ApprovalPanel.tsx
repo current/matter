@@ -20,6 +20,7 @@ import {
   MatterColors,
   MatterRadius,
   MatterSpace,
+  useAccessibilityTextSize,
   useMatterFillInk,
   useMatterGlyphScale,
   useMatterTintFill,
@@ -61,6 +62,7 @@ export function ApprovalPanel(props: {
   const m = useMessages();
   const tint = useMatterTintFill();
   const [explained, setExplained] = useState(false);
+  const stacked = useAccessibilityTextSize();
   const { approval } = props;
   const options = approvalOptions(approval.options, m);
   const layout = approvalLayout(options);
@@ -179,12 +181,18 @@ export function ApprovalPanel(props: {
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       {layout.kind === "pair" ? (
-        <View style={styles.pair}>
+        <View style={stacked ? styles.pairStacked : styles.pair}>
           {layout.more.length > 0 ? (
-            <MoreAnswers options={layout.more} disabled={disabled} onRespond={props.onRespond} />
+            <MoreAnswers
+              options={layout.more}
+              stacked={stacked}
+              disabled={disabled}
+              onRespond={props.onRespond}
+            />
           ) : null}
           <ApprovalButton
             option={layout.deny}
+            stacked={stacked}
             role="deny"
             disabled={disabled}
             responding={props.responding === layout.deny.decision}
@@ -193,6 +201,7 @@ export function ApprovalPanel(props: {
           />
           <ApprovalButton
             option={layout.allow}
+            stacked={stacked}
             role="allow"
             disabled={disabled}
             responding={props.responding === layout.allow.decision}
@@ -223,6 +232,7 @@ export function ApprovalPanel(props: {
 /** The answers beside Decline and Approve, behind the Mac's "⋯". */
 function MoreAnswers(props: {
   readonly options: ReadonlyArray<ProviderApprovalOption>;
+  readonly stacked: boolean;
   readonly disabled: boolean;
   readonly onRespond: (decision: ProviderApprovalDecision) => void;
 }) {
@@ -230,7 +240,14 @@ function MoreAnswers(props: {
   const scale = useMatterGlyphScale();
   const dark = useColorScheme() === "dark";
   const face = (
-    <View style={[styles.button, styles.more, { opacity: props.disabled ? 0.45 : 1 }]}>
+    <View
+      style={[
+        styles.button,
+        styles.more,
+        props.stacked ? null : styles.moreBeside,
+        { opacity: props.disabled ? 0.45 : 1 },
+      ]}
+    >
       <MSymbol name="ellipsis" size={17 * Math.min(scale, 1.6)} weight="semibold" />
     </View>
   );
@@ -285,7 +302,7 @@ function ApprovalButton(props: {
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.button,
-        props.stacked ? null : styles.buttonFlex,
+        props.stacked ? styles.buttonStacked : styles.buttonFlex,
         { backgroundColor: filled ? fill : MatterColors.fill },
         { opacity: props.disabled && !props.responding && !props.sent ? 0.45 : pressed ? 0.7 : 1 },
       ]}
@@ -355,6 +372,8 @@ const styles = StyleSheet.create({
   gapNote: { paddingVertical: 6 },
   explained: { paddingTop: 4 },
   pair: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
+  // The default answer on top, as an alert stacks its buttons.
+  pairStacked: { flexDirection: "column-reverse", gap: 8 },
   stack: { gap: 8 },
   button: {
     minHeight: MatterSpace.hit,
@@ -366,8 +385,10 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 12,
   },
-  more: { width: MatterSpace.hit, paddingHorizontal: 0, backgroundColor: MatterColors.fill },
+  more: { backgroundColor: MatterColors.fill },
+  moreBeside: { width: MatterSpace.hit, paddingHorizontal: 0 },
   buttonFlex: { flexGrow: 1, flexBasis: 120 },
+  buttonStacked: { paddingHorizontal: 12 },
   sent: { flexDirection: "row", alignItems: "center", gap: 6 },
   buttonLabel: { flexShrink: 1, flexGrow: 1 },
 });

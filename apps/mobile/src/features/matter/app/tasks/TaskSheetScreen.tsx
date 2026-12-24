@@ -39,6 +39,7 @@ import { useStartMatterTask } from "../../tasks/useStartMatterTask";
 import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { projectFolderHint } from "../projectFolder";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -513,12 +514,7 @@ function DetailsSection(props: {
       description:
         several && props.pickEnvironment
           ? environmentLabel(project.environmentId)
-          : distinguishingFolder(
-              project.workspaceRoot,
-              candidates
-                .filter((other) => other !== project && other.title === project.title)
-                .map((other) => other.workspaceRoot),
-            ),
+          : projectFolderHint(project, candidates),
     })),
   ];
   const due = props.value.dueDate === null ? null : parseLocalIsoDate(props.value.dueDate);
@@ -835,16 +831,3 @@ const styles = StyleSheet.create({
   // A disabled row's glyph fades as MRow's does.
   dimmed: { opacity: 0.45 },
 });
-
-/** The nearest folder of a project's path that sets it apart from same-titled projects. */
-function distinguishingFolder(path: string, others: readonly string[]): string | undefined {
-  if (others.length === 0) return undefined;
-  const parts = path.split("/").filter(Boolean);
-  const otherParts = others.map((other) => other.split("/").filter(Boolean));
-  for (let count = 1; count <= parts.length; count += 1) {
-    const suffix = parts.slice(-count).join("/");
-    if (otherParts.every((other) => other.slice(-count).join("/") !== suffix))
-      return parts[parts.length - count];
-  }
-  return path;
-}

@@ -37,7 +37,13 @@ import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, useMatterGlyphScale, useMatterTint } from "../../ui/tokens";
+import {
+  MatterColors,
+  MatterSpace,
+  useAccessibilityTextSize,
+  useMatterGlyphScale,
+  useMatterTint,
+} from "../../ui/tokens";
 import { CapsuleButton, CardHeader, CardNote, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useOperateAccess } from "./operateAccess";
@@ -97,6 +103,7 @@ function PendingSecretForm(props: {
   const m = useMessages();
   const tint = useMatterTint();
   const scale = useMatterGlyphScale();
+  const stacked = useAccessibilityTextSize();
   const { item } = props;
   const access = useOperateAccess(props.environmentId);
   const answer = useAtomCommand(serverEnvironment.answerSecretRequest, {
@@ -300,7 +307,7 @@ function PendingSecretForm(props: {
           {error}
         </MText>
       ) : null}
-      <View style={styles.actions}>
+      <View style={stacked ? styles.actionsStacked : styles.actions}>
         <Pressable
           accessibilityRole="button"
           disabled={disabled}
@@ -311,6 +318,7 @@ function PendingSecretForm(props: {
           }}
           style={({ pressed }) => [
             styles.decline,
+            stacked ? styles.declineStacked : null,
             { opacity: disabled ? 0.45 : pressed ? 0.6 : 1 },
           ]}
         >
@@ -318,7 +326,7 @@ function PendingSecretForm(props: {
             {gt({ context: "verb, refuses the secret request" })`Decline`}
           </MText>
         </Pressable>
-        <View style={styles.flex} />
+        {stacked ? null : <View style={styles.flex} />}
         <CapsuleButton
           variant="filled"
           title={gt`Save securely`}
@@ -506,6 +514,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
+  actionsStacked: { flexDirection: "column-reverse", gap: 4 },
   decline: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
+  declineStacked: { alignItems: "center" },
   privacy: { flexDirection: "row", alignItems: "center", gap: 6 },
 });
