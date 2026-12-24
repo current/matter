@@ -456,6 +456,26 @@ export function ChatTranscript({
   const queued = new Set<string>(queue?.queuedRuns.map((run) => run.messageId));
   for (const message of pending) if (message.queued) queued.add(message.messageId);
   const queuedKeys = Array.from(queued, (id) => "msg:" + id);
+  // A turn's end never moves the line being read: where the page can't take the height its steps
+  // give up, they stay until the next message, until they are off the top, or until the chat reopens.
+  const prompt =
+    entries.findLast(({ item }) => item.type === "user_message" && !queued.has(item.messageId))
+      ?.item.id ?? null;
+  const [turnEnd, setTurnEnd] = useState<{ working: boolean; held: string | null }>({
+    working,
+    held: null,
+  });
+  if (turnEnd.working !== working)
+    setTurnEnd({ working, held: working || end.takesFold.get() ? null : prompt });
+  const holdsSteps = !working && turnEnd.held !== null && turnEnd.held === prompt;
+  const foldSteps = () => setTurnEnd((current) => ({ ...current, held: null }));
+  useAnimatedReaction(
+    () => holdsSteps && end.stepsAbove.get(),
+    (above, before) => {
+      if (above && before !== true) runOnJS(foldSteps)();
+    },
+    [holdsSteps, end],
+  );
   const built = buildChatTranscriptRows(
     queued.size
       ? entries.filter(
@@ -467,6 +487,7 @@ export function ChatTranscript({
       hasCard,
       folds,
       working,
+      holdsSteps,
       hideWork,
       queued,
       artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,

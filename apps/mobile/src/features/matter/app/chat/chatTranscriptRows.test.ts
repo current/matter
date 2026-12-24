@@ -321,6 +321,33 @@ describe("buildChatRows", () => {
       "work:c1",
       "item:a2",
     ]);
+    // Ended with no room above to take the fold, its steps stay as they ran until a new message.
+    const held = { ...idle, holdsSteps: true };
+    const heldRows = buildChatRows(entries(turn), [], held);
+    expect(heldRows.map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:r1",
+      "item:a1",
+      "work:c1",
+      "item:a2",
+    ]);
+    expect(heldRows.at(-1)).toMatchObject({ final: true });
+    const sent = {
+      messageId: "m-sent",
+      text: "Next",
+      context: undefined,
+      attachmentCount: 0,
+      createdAtMs: 5_000,
+      acknowledged: false,
+      queued: false,
+    };
+    expect(buildChatRows(entries(turn), [sent], held).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:r1",
+      "item:a2",
+      "msg:m-sent",
+    ]);
+
     const next = { ...user("next", 5), runId: RunId.make("next") };
     expect(buildChatRows(entries([...turn, next]), [], running).map((row) => row.key)).toEqual([
       "msg:m-u",

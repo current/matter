@@ -264,18 +264,22 @@ const isNotice = (item: Item) => item.type === "notification" || item.type === "
  * The folds of every settled turn, by the id of each item they hold. As on the Mac, a turn keeps
  * its answer (and the replies `selectRetainedTurnFoldAssistantIds` names) and folds the rest; work
  * after a steer folds under that steer. A running turn has none, nor has a stopped one while it is
- * the newest. `stays` names the items a client always draws as rows of their own.
+ * the newest, nor the newest one while `holdsNewest`. `stays` names the items a client always draws as rows of their own.
  */
 export function foldMatterTurnSteps(
   entries: ReadonlyArray<Entry>,
-  options: { readonly working: boolean; readonly stays: (entry: Entry) => boolean },
+  options: {
+    readonly working: boolean;
+    readonly holdsNewest?: boolean;
+    readonly stays: (entry: Entry) => boolean;
+  },
 ): ReadonlyMap<string, MatterTurnSteps> {
   const byItem = new Map<string, MatterTurnSteps>();
   const { turns, newest } = splitTurns(entries, options.working);
   for (const turn of turns) {
     const items = turn.entries.map(({ entry }) => entry.item);
     const stopped = items.some((item) => item.type === "run_interrupt_result");
-    if (turn === newest && (options.working || stopped)) continue;
+    if (turn === newest && (options.working || options.holdsNewest || stopped)) continue;
     if (items.some((item) => item.type === "assistant_message" && item.streaming)) continue;
     const { kept, replyId } = keptReplies(turn);
     for (let part = 0; part <= turn.steerStarts.length; part += 1) {
