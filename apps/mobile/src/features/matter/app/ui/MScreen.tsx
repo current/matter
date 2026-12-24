@@ -30,6 +30,8 @@ export function MGroupedScreen({
     <NativeScrollView
       ref={scrollRef}
       scrollsToTop={!suppressScrollToTop}
+      // A form goes back to its start, whose offset is above the content by the bar's height.
+      scrollToOverflowEnabled={scrollRef !== undefined}
       onTouchStart={noteMenusShut}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={props.keyboard}

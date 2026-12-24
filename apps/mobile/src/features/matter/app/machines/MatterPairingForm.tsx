@@ -266,11 +266,11 @@ function MatterPairingFormContent(
   const { height: windowHeight } = useWindowDimensions();
   const typing = useTypingHere();
   const scannerShut = typing && windowHeight < SHORT_PAGE && !props.spread;
-  const toStart = reveal?.toStart;
+  const toStart = useEffectEvent(() => reveal?.toStart());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native list scrolled the field over the keys with the scanner still open; without it the fields fit from the page's start
   useEffect(() => {
-    if (scannerShut) toStart?.();
-  }, [scannerShut, toStart]);
+    if (scannerShut) toStart();
+  }, [scannerShut]);
   const connectSection = props.routeFor ? null : <MatterConnectSection onConnected={onPaired} />;
   const scanner = (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>

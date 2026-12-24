@@ -1,15 +1,17 @@
-/** The view's padding above the form (`MGroupedScreen`), and the air an error keeps over the keys. */
+/** The page's padding above and below the form (`MGroupedScreen`), and an error's air over the keys. */
 const FORM_TOP = 8;
+const FORM_BOTTOM = 24;
 const ERROR_GAP = 12;
 
 /**
  * How far the list scrolls to show an error. All in points: the error's foot and the first thing to
- * fix from the form's top, and the window's height, the bar's foot and the keyboard's top from the
+ * fix from the form's top, the form's height, and the window's height, the bar's foot and the keyboard's top from the
  * list's own top edge. Null rests the list at its start.
  */
 export function errorOffset(input: {
   readonly errorFoot: number;
   readonly firstTop: number;
+  readonly formHeight: number;
   readonly windowHeight: number;
   readonly barFoot: number;
   readonly keysTop: number;
@@ -23,6 +25,8 @@ export function errorOffset(input: {
     ),
     // and never so far down that the field itself is under the bar.
     input.firstTop - input.barFoot - 16,
+    // nor past the form's end.
+    FORM_TOP + input.formHeight + FORM_BOTTOM - input.keysTop,
   );
   // At rest the start sits under the bar's foot, at an offset of minus that.
   const atRest = input.errorFoot + FORM_TOP + ERROR_GAP + input.barFoot;
