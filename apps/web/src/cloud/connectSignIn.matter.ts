@@ -24,7 +24,7 @@ export function noteConnectSignedOut() {
   }
 }
 
-/** Call before a sign-out the person asked for. */
+/** Call before a sign-out the person asked for, or once they have read that theirs ended. */
 export const expectConnectSignOut = () => save("none");
 
 export function useConnectSignInEnded() {

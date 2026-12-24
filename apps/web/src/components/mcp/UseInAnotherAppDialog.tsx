@@ -53,6 +53,7 @@ import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { CommandBlock } from "../CommandBlock";
 import { AccessOption, accessConfig } from "../auth/ConnectAgentSurface";
 import { useAccessEnvironment } from "../settings/useAccessEnvironment";
+import { MatterComputerLimit } from "../cloud/MatterComputerLimit.matter";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { RadioGroup } from "../ui/radio-group";
@@ -468,9 +469,7 @@ function GateScreen({
               ) : null}
               {tunnelLimit !== null ? (
                 <>
-                  <p className="text-sm text-destructive-foreground">
-                    <T>Your T3 Connect account is out of tunnels.</T>
-                  </p>
+                  <MatterComputerLimit limit={tunnelLimit} />
                   <ManageAccessButton environment={environment} label={gt`Manage tunnels`} />
                 </>
               ) : null}

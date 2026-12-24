@@ -55,9 +55,14 @@ function EndedAccount() {
         title={signedOut}
         description={signInEndedText(useMessages())}
         control={
-          <Button size="sm" variant="outline" onClick={openAuthPrompt}>
-            <T>Sign in</T>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={expectConnectSignOut}>
+              <T>Dismiss</T>
+            </Button>
+            <Button size="sm" variant="outline" onClick={openAuthPrompt}>
+              <T>Sign in</T>
+            </Button>
+          </div>
         }
       />
     </SettingsSection>
