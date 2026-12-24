@@ -327,6 +327,8 @@ export function useChatScroll(options: {
   holdsDock?: boolean;
   /** What follows the last message is rows of bots at work, as in a room. */
   typingRows?: boolean;
+  /** Older rows are still to join above, so rows that don't fill the page stand at its foot. */
+  earlier?: boolean;
   /** The flat Duo's sidebar rewraps the rows while they show. */
   rewraps?: boolean;
   /**
@@ -372,6 +374,7 @@ export function useChatScroll(options: {
     anchored,
     holdsDock = false,
     typingRows = false,
+    earlier = false,
     rewraps = false,
     folds = NO_FOLDS,
     column = 0,
@@ -407,7 +410,14 @@ export function useChatScroll(options: {
   const head = useAnimatedRef<View>();
   const marker = useAnimatedRef<View>();
   const spacer = useAnimatedRef<View>();
+  const headroom = useAnimatedRef<View>();
+  /** What the rows of a chat with older ones to come leave of its page, kept above them. */
+  const above = useSharedValue(0);
   const keptCut = useSharedValue(false);
+  const abovePage = useSharedValue({ width: 0, height: 0 });
+  const aboveWait = useSharedValue(0);
+  const aboveMoves = useSharedValue(false);
+  const aboveTail = useSharedValue(0);
   const pending = useSharedValue<ChatScrollEvent>("layout");
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
   /** How far a lift's clock runs behind, for the mount of its own commit that held its first frames. */
@@ -461,6 +471,7 @@ export function useChatScroll(options: {
   const dockRoom = useSharedValue<number | null>(null);
   const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
+  const headroomStyle = useAnimatedStyle(() => ({ height: above.get() }));
   // As tall as the dock the room was worked out for, so UIKit never finds the content short between
   // the two and pulls the page down.
   const dockStyle = useAnimatedStyle(
@@ -519,7 +530,55 @@ export function useChatScroll(options: {
     const viewport = list.height - contentTop.get() - composer.get() - end.insetBottom.get();
     if (viewport <= 0) return;
     const top = offset ?? list.pageY + contentTop.get() - start.pageY;
-    const before = state.get();
+    let before = state.get();
+    // Rows that leave some of the page empty with older ones to come stand at its foot, so those
+    // join over them without moving them. The room above is set as the chat opens, takes another
+    // page or gets other rows, and goes once it is out of sight over rows that fill the page.
+    const stands = earlier || above.get() > 0 || aboveMoves.get();
+    const over = stands ? (measure(headroom)?.height ?? 0) : 0;
+    const page = viewport + end.insetBottom.get();
+    const lacks = Math.max(0, page - (last.pageY - start.pageY - over));
+    const height = list.height - contentTop.get();
+    const sized = abovePage.get();
+    const heldBefore = anchor.get();
+    // The composer still growing in as the chat opens scrolls it, as it does any chat at its end.
+    const opens =
+      Math.abs(sized.width - list.width) > 1 ||
+      Math.abs(sized.height - height) > 1 ||
+      (heldBefore !== null && !registry.value[heldBefore.key]);
+    if (stands && !input && end.relayoutTail.get() === 0 && before.mode !== "LIFTING") {
+      const placed =
+        opens && (above.get() > 0 || (earlier && before.mode === "FOLLOW"))
+          ? lacks
+          : lacks === 0 && before.top >= over && !end.dragging.get() && !momentum.get()
+            ? 0
+            : above.get();
+      if (Math.abs(placed - above.get()) > 0.5) {
+        // Taken away over a page at its end, UIKit would clamp the offset on top of the anchor's move.
+        const goes = Math.max(0, over - placed);
+        end.shrinking.set(end.shrinking.get() + goes - aboveTail.get());
+        aboveTail.set(goes);
+        above.set(placed);
+      } else if (aboveTail.get() > 0 && Math.abs(above.get() - over) < 0.5) {
+        end.shrinking.set(Math.max(0, end.shrinking.get() - aboveTail.get()));
+        aboveTail.set(0);
+      }
+      if (above.get() > 0.5 && over < 0.5 && aboveWait.get() < ROOM_FRAMES) {
+        aboveWait.set(aboveWait.get() + 1);
+        wake();
+        return;
+      }
+      aboveWait.set(0);
+      if (opens) abovePage.set({ width: list.width, height });
+      // A chat at its end takes it afresh as that room changes, whatever it held the page still for.
+      const changes = Math.abs(above.get() - over) > 0.5;
+      if (before.mode === "FOLLOW" && (changes || aboveMoves.get())) {
+        before = { ...before, answeredEnd: null, dock: undefined };
+        anchor.set(null);
+      }
+      aboveMoves.set(changes);
+      if (changes) wake();
+    }
     const event = input ?? pending.get();
     if (event === "latest") {
       end.dragging.set(false);
@@ -569,10 +628,14 @@ export function useChatScroll(options: {
     // end it adds is left alone until then, or the chat would jump to it instead of rising.
     if (
       event === "layout" &&
+      before.viewport > 0 &&
       queued.length > 0 &&
       (before.mode === "FOLLOW" || before.mode === "HOLD") &&
       end.relayoutTail.get() === 0 &&
-      last.pageY - start.pageY - before.end >= WHOLE_MESSAGE &&
+      // Older rows joining above move the end as well, and the row held with it.
+      !aboveMoves.get() &&
+      !(held && !old) &&
+      last.pageY - start.pageY - before.end - moved >= WHOLE_MESSAGE &&
       messageWait.get() < ROOM_FRAMES
     ) {
       messageWait.set(messageWait.get() + 1);
@@ -712,7 +775,9 @@ export function useChatScroll(options: {
         !answerNears &&
         !frame.card &&
         !before.cardVisible &&
-        bottom > end.shrinking.get()
+        // With older rows to come it stands at the page's foot however short it is. The load that
+        // brings them can also make its first row anew, which would leave UIKit nothing to hold.
+        (bottom > end.shrinking.get() || above.get() > 0)
         ? "end"
         : "first",
     );
@@ -1018,6 +1083,8 @@ export function useChatScroll(options: {
     head,
     marker,
     spacer,
+    headroom,
+    headroomStyle,
     roomStyle,
     dockStyle,
     onScroll,

@@ -198,6 +198,8 @@ import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from ".
 const WINDOW_ROWS = 40;
 /** Long enough for an opening chat's rows to measure, so none of them springs into place. */
 const OPENING_MS = 600;
+/** Loads in a row a page that isn't full makes by itself. */
+const FILL_LOADS = 4;
 /** How long after its first page draws a chat's window starts to grow: past the drawer's slide. */
 const GROW_AFTER_MS = 550;
 /** Rows that join the window per step: few, so no step holds UIKit for long. */
@@ -839,6 +841,9 @@ export function ChatTranscript({
     reportFailure: false,
   });
   const hasEarlier = firstIndex > 0 || history.hasMoreHistory;
+  // Its room stays once the first message has joined, so nothing under it moves then.
+  const [hadEarlier, setHadEarlier] = useState(hasEarlier);
+  if (hasEarlier && !hadEarlier) setHadEarlier(true);
   const showEarlier = () => {
     if (firstIndex > 0) {
       setFirstKey(rows[Math.max(0, firstIndex - WINDOW_ROWS)]!.key);
@@ -1072,6 +1077,8 @@ export function ChatTranscript({
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
+    headroom: headroomRef,
+    headroomStyle,
     roomStyle,
     dockStyle,
   } = useChatScroll({
@@ -1092,6 +1099,7 @@ export function ChatTranscript({
     scrollRef,
     momentum,
     anchored: true,
+    earlier: hasEarlier,
     rewraps: paned,
     folds,
     column: laidWidth,
@@ -1224,6 +1232,54 @@ export function ChatTranscript({
   }, [activeRequestFocus, focusRequestIndex, focusIsPendingFooter, opened]);
   const keptStyle = useAnimatedStyle(() => ({ height: end.kept.get() }));
 
+  // A page its rows don't fill takes older ones by itself, one load at a time as each is laid out,
+  // until they do. Past `FILL_LOADS` in a row, or after a failure, the button asks for the rest.
+  const [fills, setFills] = useState(0);
+  const canFill =
+    visible &&
+    drawn &&
+    source === null &&
+    detailRef !== null &&
+    jumpTo === null &&
+    rows.length > 0 &&
+    (status === "live" || firstIndex > 0) &&
+    hasEarlier &&
+    history.error === null &&
+    !history.loading;
+  const fill = useStableCallback((boundary: string | null) => {
+    if (!canFill || boundary !== leading || fills >= FILL_LOADS) return;
+    setFills(fills + 1);
+    showEarlier();
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rows once UIKit has mounted them, since only native layout knows whether they fill the page
+  useLayoutEffect(() => {
+    if (!canFill || fills >= FILL_LOADS) return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => {
+          const start = measure(headRef);
+          const over = measure(headroomRef);
+          const last = measure(markerRef);
+          if (!start || !over || !last) return;
+          const page = viewport.height - topClearance - contentInsetEndAdjustment.get();
+          if (last.pageY - start.pageY - over.height < page) runOnJS(fill)(leading);
+        });
+      })(),
+    );
+  }, [
+    canFill,
+    fills,
+    leading,
+    viewport.height,
+    topClearance,
+    contentInsetEndAdjustment,
+    headRef,
+    headroomRef,
+    markerRef,
+    fill,
+  ]);
+
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
   // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go. So does
   // the drawer while any of it shows, and the Duo's sidebar as it folds.
@@ -1312,12 +1368,16 @@ export function ChatTranscript({
     [liveFactsKey],
   );
   const { reduced } = useMatterMotion();
+  // Older rows can bring the newest message too, above what is on the page: that one never rises.
+  const [sent, setSent] = useState(metadata.user);
+  if (metadata.user !== sent && metadata.user !== null && arrival.arrived.has(metadata.user))
+    setSent(metadata.user);
   const rises = (row: ChatRow) => !reduced && (row.kind === "pending" || row.kind === "user");
 
   const historyHeader =
-    hasEarlier || history.error !== null ? (
+    hadEarlier || history.error !== null ? (
       <View style={styles.history}>
-        {hasEarlier ? (
+        {history.error !== null || (hasEarlier && !history.loading && fills >= FILL_LOADS) ? (
           <MButton
             title={gt`Load Earlier Messages`}
             variant="tinted"
@@ -1325,6 +1385,8 @@ export function ChatTranscript({
             loading={history.loading}
             onPress={showEarlier}
           />
+        ) : history.loading ? (
+          <ActivityIndicator accessibilityLabel={gt`Loading`} />
         ) : null}
         {history.error !== null ? (
           <MText variant="footnote" color="secondaryLabel" align="center">
@@ -1354,7 +1416,7 @@ export function ChatTranscript({
                       rowAt: (key) => shown.findIndex((item) => item.row.key === key) + 1,
                       reply: heldReply,
                       folds,
-                      sent: metadata.user,
+                      sent,
                     }}
                   >
                     <View {...HIDES_KEYBOARD} style={styles.flex} onLayout={handleLayout}>
@@ -1402,6 +1464,11 @@ export function ChatTranscript({
                           scrollEventThrottle={8}
                         >
                           <View ref={headRef} collapsable={false}>
+                            <Animated.View
+                              ref={headroomRef}
+                              collapsable={false}
+                              style={headroomStyle}
+                            />
                             <ChatRowPage paned={paned} inset={margin}>
                               <ChatSlideRow>{historyHeader}</ChatSlideRow>
                             </ChatRowPage>
@@ -1602,7 +1669,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   clip: { overflow: "hidden" },
   list: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  history: { alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 4 },
+  history: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
   empty: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   content: { flexGrow: 1 },
   endMarker: { height: 0 },
