@@ -241,11 +241,10 @@ export function chatScroll(
     state.quietUntil = frame.now + tuning.quietMs;
     state.mode = "FREE";
     state.explicitFollow = false;
-    if (
-      event === "scroll" &&
-      state.top >= previous.top + delta &&
-      bottom - state.top <= tuning.bottom
-    ) {
+    // UIKit rests on whole pixels, so the end can read a fraction short of where the rows end.
+    const atEnd = Math.abs(bottom - state.top) <= 1;
+    const reaches = state.top >= previous.top + delta && bottom - state.top <= tuning.bottom;
+    if (event === "scroll" && (atEnd || reaches)) {
       state.mode = state.top - bottom > 0.5 ? "HOLD" : "FOLLOW";
       state.explicitFollow = state.mode === "FOLLOW";
     }
@@ -264,8 +263,7 @@ export function chatScroll(
     (remote &&
       (previous.mode === "FREE" ||
         !wasAtEnd ||
-        (message && message.top > frame.top + viewport + tuning.remote) ||
-        frame.now < state.quietUntil)) ||
+        (message && message.top > frame.top + viewport + tuning.remote))) ||
     (event === "dequeue" && (frame.queuedIds ? moved : previous.queued === "moved"))
   ) {
     state.mode = "FREE";
