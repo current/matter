@@ -1,6 +1,6 @@
 import { reflowShare } from "./replyReflow";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
+import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
@@ -14,7 +14,6 @@ import {
   CHAT_SCROLL_VIEW,
   MeasuredRow,
   ScrollRowsContext,
-  SENT_RISE_MS,
   chatScrollKey,
   handedFolds,
   savedAnchor,
@@ -141,6 +140,7 @@ import {
 } from "./chatHistoryPrefetch";
 import { chatProseStyle, useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
+import { SentRise } from "./SentRise";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
@@ -1435,7 +1435,10 @@ export function ChatTranscript({
                                 }}
                               >
                                 <MeasuredRow id={row.key}>
-                                  <SentRise rises={arrival.arrived.has(row.key) && rises(row)}>
+                                  <SentRise
+                                    rises={arrival.arrived.has(row.key) && rises(row)}
+                                    fromEnd={end.fromEnd}
+                                  >
                                     <ChatRowView row={row} />
                                   </SentRise>
                                 </MeasuredRow>
@@ -1577,38 +1580,6 @@ export function ChatTranscript({
 
 /** Taller than any page: the list's height, whatever the window does. */
 const LIST_HEIGHT = 1400;
-
-/**
- * A sent message rises from the composer, as in Messages. Below a full page the list's scroll does
- * it: the row joins behind the composer and the lift carries it. On a page with room to spare it
- * lands higher, so it starts that far down.
- */
-function SentRise(props: { readonly rises: boolean; readonly children: ReactNode }) {
-  const end = use(ChatEndContext);
-  const entering = () => {
-    "worklet";
-    const room = end === null ? 0 : Math.max(0, -end.fromEnd.get());
-    return {
-      initialValues: { transform: [{ translateY: room }] },
-      animations: {
-        transform: [
-          {
-            translateY: withTiming(0, {
-              duration: SENT_RISE_MS,
-              easing: chatLiftEase,
-              reduceMotion: ReduceMotion.Never,
-            }),
-          },
-        ],
-      },
-    };
-  };
-  return (
-    <Animated.View collapsable={false} {...(props.rises ? { entering } : {})}>
-      {props.children}
-    </Animated.View>
-  );
-}
 
 /** A quick load shows nothing in place of its rows; a slower one fades this in. */
 function FadesInLate(props: { readonly children: ReactNode }) {

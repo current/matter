@@ -39,11 +39,9 @@ import { endAnchorMove, NO_END_ANCHOR_MOVE } from "./chatEndAnchor";
 import { afterCommitMount, type ChatEndState } from "./ChatMotionHeight";
 import { startStall } from "../ui/startStall";
 import { useMatterMotion } from "./chatMotion";
+import { SENT_RISE_MS } from "./SentRise";
 import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
-
-/** How long a sent message takes to rise from the composer to its place, as in Messages. */
-export const SENT_RISE_MS = 290;
 
 // The title carries its own material. A second UIKit edge would blur the lines below it.
 const CHAT_SCROLL_EDGES = {
