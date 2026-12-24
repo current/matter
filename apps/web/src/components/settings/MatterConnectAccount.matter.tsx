@@ -7,9 +7,11 @@ import { useState } from "react";
 
 import { useCloudLinkState, usePrimaryCloudLinkState } from "../../cloud/cloudLinkState";
 import { expectConnectSignOut, useConnectSignInEnded } from "../../cloud/connectSignIn.matter";
+import { unlinkEnvironment } from "../../cloud/linkEnvironmentAtoms";
 import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { clerkModalWindow } from "../clerk/clerkModalWindow.matter";
 import { useT3ConnectAccountPage } from "../clerk/T3ConnectAccountPages";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
@@ -76,7 +78,9 @@ function SignedInAccount() {
   const clerk = useClerk();
   const { user } = useUser();
   const accountPage = useT3ConnectAccountPage();
-  const tunnelOn = usePrimaryCloudLinkState().data?.managedTunnelActive === true;
+  const link = usePrimaryCloudLinkState();
+  const tunnelOn = link.data?.managedTunnelActive === true;
+  const unlink = useAtomCommand(unlinkEnvironment, { reportFailure: false });
   const [deleting, setDeleting] = useState(false);
   const deleteAccount = useReverification(() => user?.delete() ?? Promise.resolve(), {
     onNeedsReverification: ({ complete, cancel, level }) =>
@@ -119,6 +123,11 @@ ${deleteAccountText(m)}`,
     setDeleting(false);
     if (result._tag === "Success") {
       expectConnectSignOut();
+      // The relay drops the link with the account, so this computer lets go of its dead address.
+      if (link.target !== null && link.data?.cloudUserId === user.id) {
+        await unlink({ target: link.target, clerkToken: null });
+        link.refresh();
+      }
       await clerk.signOut(() => undefined);
       toastManager.add({
         type: "success",
