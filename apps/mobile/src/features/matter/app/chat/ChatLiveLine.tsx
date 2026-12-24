@@ -208,8 +208,10 @@ export function ChatBand(props: {
 const REST_FADE = 14;
 /** How far up words begin to dissolve while more of the chat lies under the dock. */
 const SCROLL_FADE = 28;
+/** Scrolled up, the ground reaches this far over the dock, past the pill standing in the line's room. */
+const SCROLL_SOLID = 10;
 /** Where the jump pill floats over a dock: past the fade, so it never sits across half-gone words. */
-export const JUMP_LIFT = SCROLL_FADE + 4;
+export const JUMP_LIFT = SCROLL_SOLID + SCROLL_FADE + 4;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 const FADE_STOPS = [
@@ -238,7 +240,18 @@ export function DockGround(props: { readonly fromEnd: SharedValue<number> | null
       <Animated.View
         style={[
           styles.fade,
-          { top: -SCROLL_FADE, height: SCROLL_FADE, experimental_backgroundImage: gradient },
+          {
+            top: -SCROLL_SOLID - SCROLL_FADE,
+            height: SCROLL_FADE,
+            experimental_backgroundImage: gradient,
+          },
+          scrolled,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.fade,
+          { top: -SCROLL_SOLID, height: SCROLL_SOLID, backgroundColor: `rgb(${rgb})` },
           scrolled,
         ]}
       />
