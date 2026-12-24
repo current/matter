@@ -2,6 +2,7 @@ import { computeGroupSlots } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { MatterBotActivity, MatterBotWithActivity } from "@t3tools/contracts";
 import { View } from "react-native";
 
+import type { AvatarMotionMode } from "../avatar/spec";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 
 type Face = Pick<MatterBotWithActivity, "id" | "avatar">;
@@ -12,6 +13,7 @@ export function RoomFaces(props: {
   /** The surface behind the faces, for the ring between them. */
   readonly ground: string;
   readonly activity?: MatterBotActivity;
+  readonly motion?: AvatarMotionMode;
 }) {
   const { size, ground } = props;
   return (
@@ -26,6 +28,7 @@ export function RoomFaces(props: {
               size={side}
               activity={props.activity ?? "idle"}
               ground={ground}
+              {...(props.motion ? { motion: props.motion } : {})}
             />
           </View>
         ) : null;

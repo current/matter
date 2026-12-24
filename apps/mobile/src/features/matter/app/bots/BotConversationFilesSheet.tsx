@@ -608,11 +608,11 @@ function ThreadFiles({
 }
 
 function fileIcon(mimeType: string): MRowProps["icon"] {
-  if (mimeType.startsWith("image/")) return { name: "photo.fill", tile: MatterColors.green };
-  if (mimeType.startsWith("video/")) return { name: "video.fill", tile: MatterColors.indigo };
-  if (mimeType.startsWith("audio/")) return { name: "waveform", tile: MatterColors.orange };
-  if (mimeType === "application/pdf") return { name: "doc.richtext.fill", tile: MatterColors.red };
-  return { name: "doc.text.fill", tile: MatterColors.blue };
+  if (mimeType.startsWith("image/")) return { glyph: "image" };
+  if (mimeType.startsWith("video/")) return { name: "video" };
+  if (mimeType.startsWith("audio/")) return { glyph: "sound" };
+  if (mimeType === "application/pdf") return { name: "doc.richtext" };
+  return { glyph: "file" };
 }
 
 async function shareCopy(file: BotConversationFile, signal: AbortSignal, allowed: () => boolean) {

@@ -240,7 +240,7 @@ function MemoryFileList(props: {
                 hour: "numeric",
                 minute: "2-digit",
               })}
-              icon={{ name: "doc.text.fill", tile: MatterColors.gray }}
+              icon={{ glyph: "file" }}
               onPress={() => props.onOpen(file.path, "personal")}
             />
           ))}

@@ -347,14 +347,9 @@ export function BotMoveForm({
 
   const header = (
     <MSection iconInset>
+      <MRow icon={{ glyph: "machine" }} title={gt`From`} subtitle={label} accessory="none" />
       <MRow
-        icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
-        title={gt`From`}
-        subtitle={label}
-        accessory="none"
-      />
-      <MRow
-        icon={{ name: "arrow.right", tile: MatterColors.indigo }}
+        icon={{ name: "arrow.right" }}
         title={gt`To`}
         subtitle={target.label}
         {...(resume || plan || busy || result
@@ -378,7 +373,7 @@ export function BotMoveForm({
             <MRow
               title={gt`Both bots are paused.`}
               subtitle={gt`The copy of @${{ handle }} has a new Main chat and no permissions.`}
-              icon={{ name: "checkmark", tile: MatterColors.green }}
+              icon={{ glyph: "done", tone: "running" }}
             />
             <MRow
               title={gt`Open Destination Settings`}

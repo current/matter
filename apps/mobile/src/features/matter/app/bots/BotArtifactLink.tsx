@@ -434,7 +434,7 @@ export function BotArtifactLink() {
           title={title}
           subtitle={gt`Version ${{ version }}`}
           detailColor="secondaryInk"
-          icon={{ name: "doc.fill", tile: MatterColors.indigo }}
+          icon={{ glyph: "file" }}
         />
         {hosting && grant && read ? (
           <ShareHostRow

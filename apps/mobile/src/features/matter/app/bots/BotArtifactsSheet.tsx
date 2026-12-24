@@ -28,6 +28,7 @@ import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { matterSymbol } from "../ui/matterGlyphs";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { artifactIcons } from "./artifactIcons";
@@ -40,11 +41,11 @@ import { setBotPinned, useBotPins } from "./botPins";
 
 type Kind = MatterBotArtifact["kind"];
 const starterIcons = {
-  brief: { name: "briefcase.fill", tile: MatterColors.orange },
-  bugs: { name: "ladybug.fill", tile: MatterColors.red },
-  review: { name: "list.clipboard.fill", tile: MatterColors.green },
-  release: { name: "checklist", tile: MatterColors.blue },
-  lookup: { name: "magnifyingglass", tile: MatterColors.indigo },
+  brief: { name: "briefcase" },
+  bugs: { name: "ladybug" },
+  review: { name: "list.clipboard" },
+  release: { glyph: "tasks" },
+  lookup: { glyph: "search" },
 } as const;
 
 export type ArtifactStackParams = {
@@ -261,7 +262,10 @@ function ArtifactLibrary() {
                   type: "action" as const,
                   label: row.title,
                   ...(row.subtitle ? { description: labels[row.kind] } : {}),
-                  icon: { type: "sfSymbol" as const, name: row.icon.name },
+                  icon: {
+                    type: "sfSymbol" as const,
+                    name: "glyph" in row.icon ? matterSymbol(row.icon.glyph) : row.icon.name,
+                  },
                   onPress: row.onPress,
                 })),
               })),

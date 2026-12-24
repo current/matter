@@ -5,6 +5,7 @@ import {
   roomNeedsDiscussionArchive,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import {
   botNamesakes,
@@ -25,13 +26,13 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
+import { useNowMinuteMs } from "../../../../lib/clock";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useThreadShells } from "../../../../state/entities";
 import { useEnvironmentsWithScope } from "../../../../state/session";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import {
-  botNeedsYouReason,
   liveBotActivity,
   matterBotsActions,
   useMatterBots,
@@ -64,6 +65,8 @@ export function BotsScreen() {
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
   const resting = useBotRestingText();
+  const digests = botDigests(shells);
+  const nowMs = useNowMinuteMs();
   const [query, setQuery] = useState("");
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
@@ -283,7 +286,6 @@ export function BotsScreen() {
       activity: online.has(entry.environmentId)
         ? liveBotActivity(entry, shells, inbox)
         : ("offline" as const),
-      reason: botNeedsYouReason(entry, shells),
     }))
     .sort(
       (left, right) =>
@@ -356,7 +358,7 @@ export function BotsScreen() {
     >
       {empty ?? (
         <MSection>
-          {rows.map(({ key, entry, activity, reason, pinned }) => (
+          {rows.map(({ key, entry, activity, pinned }) => (
             <BotRow
               key={key}
               pinned={pinned}
@@ -368,7 +370,8 @@ export function BotsScreen() {
               namesake={duplicates.has(key)}
               compactMachine={shortLabels.size === labels.size}
               activity={activity}
-              reason={reason}
+              digest={digests.get(key) ?? NO_BOT_DIGEST}
+              nowMs={nowMs}
               resting={resting(entry)}
               machine={several ? (labels.get(entry.environmentId) ?? entry.machineLabel) : null}
               onAction={onAction}
@@ -425,6 +428,7 @@ export function BotsScreen() {
                       )?.label ?? null)
                     : null
                 }
+                nowMs={nowMs}
                 onAction={onRoomAction}
               />
             );

@@ -14,17 +14,11 @@ import {
   type MatterBotCardKind,
   type MatterBotCardRef,
 } from "@t3tools/contracts";
+import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  DynamicColorIOS,
-  Pressable,
-  StyleSheet,
-  View,
-  type ColorValue,
-} from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { actOnBotCard, useBotCard } from "../../../api/matterBotCards";
 import { errorHaptic, successHaptic } from "../../../ui/haptics";
@@ -41,7 +35,7 @@ import {
   CardNotice,
   KIND_SYMBOL,
   kindLabel,
-  kindTint,
+  kindTile,
   StatusPill,
   statusLabel,
   type BotCardViewProps,
@@ -94,7 +88,7 @@ export function BotCard(props: {
     <CardSurface style={styles.card} accessibilityLabel={kindLabel(props.cardRef.kind, gt)}>
       <CardHeader
         symbol={KIND_SYMBOL[props.cardRef.kind]}
-        tint={kindTint(props.cardRef.kind)}
+        soft={kindTile(props.cardRef.kind)}
         title={kindLabel(props.cardRef.kind, gt)}
       />
       {note ? (
@@ -147,14 +141,10 @@ function LiveCard({
       <CardHeader
         symbol={
           card.kind === "message_draft"
-            ? CHANNEL_GLYPH[card.payload.channel].symbol
+            ? CHANNEL_SYMBOL[card.payload.channel]
             : KIND_SYMBOL[card.kind]
         }
-        tint={
-          card.kind === "message_draft"
-            ? CHANNEL_GLYPH[card.payload.channel].tint
-            : kindTint(card.kind)
-        }
+        soft={kindTile(card.kind)}
         title={title}
         caption={subtitle(card, gt)}
         trailing={
@@ -291,8 +281,12 @@ function defaultTitle(card: Card, gt: Gt): string | null {
   switch (card.kind) {
     case "link":
       return card.payload.title ?? card.payload.siteName ?? null;
-    case "connect":
-      return card.payload.server;
+    case "connect": {
+      const { server } = card.payload;
+      return connectCardTarget(server).kind === "calendar"
+        ? gt`Connect your calendar`
+        : gt`Connect ${{ server }}`;
+    }
     case "weather":
       return card.payload.place;
     case "place":
@@ -325,18 +319,15 @@ function defaultTitle(card: Card, gt: Gt): string | null {
   }
 }
 
-/** A message draft wears its channel's glyph: only iMessage takes Messages' green bubble. */
-const CHANNEL_GLYPH: Record<
+/** A message draft wears its channel's glyph. */
+const CHANNEL_SYMBOL: Record<
   Extract<Card, { kind: "message_draft" }>["payload"]["channel"],
-  { readonly symbol: SFSymbol; readonly tint: ColorValue }
+  SFSymbol
 > = {
-  slack: { symbol: "number", tint: DynamicColorIOS({ light: "#611F69", dark: "#A25AA8" }) },
-  telegram: {
-    symbol: "paperplane.fill",
-    tint: DynamicColorIOS({ light: "#0088CC", dark: "#2AABEE" }),
-  },
-  discord: { symbol: "bubble.left.and.bubble.right.fill", tint: MatterColors.indigo },
-  imessage: { symbol: "message.fill", tint: MatterColors.green },
+  slack: "number",
+  telegram: "paperplane",
+  discord: "bubble.left.and.bubble.right",
+  imessage: "message",
 };
 
 const ITEM_PICKED: ReadonlySet<MatterBotCardKind> = new Set(["product", "places", "comparison"]);
@@ -387,6 +378,19 @@ function subtitle(card: Card, gt: Gt): string | null {
       return card.payload.league ?? null;
     case "reservation":
       return reservationTypeLabel(card.payload.type, gt);
+    case "learned": {
+      const lines = card.payload.items.length + (card.payload.more ?? 0);
+      const left = card.payload.items.filter((item) => item.state === "open").length;
+      if (left > 0 && left < card.payload.items.length)
+        return gt({ context: "memory lines the user has not kept or forgotten yet" })`${{
+          count: left,
+        }} left to review`;
+      return lines === 1
+        ? gt({ context: "what memory upkeep did" })`1 line from memory upkeep`
+        : gt({ context: "what memory upkeep did" })`${{ count: lines }} lines from memory upkeep`;
+    }
+    case "memory":
+      return card.payload.query.trim() ? `“${card.payload.query.trim()}”` : null;
     default:
       return null;
   }
@@ -398,11 +402,11 @@ function reservationTypeLabel(
 ): string | null {
   switch (type) {
     case "restaurant":
-      return gt({ context: "a restaurant booking" })`Table Reservation`;
+      return gt({ context: "a restaurant booking" })`Table reservation`;
     case "hotel":
-      return gt({ context: "a hotel booking" })`Hotel Stay`;
+      return gt({ context: "a hotel booking" })`Hotel stay`;
     case "car":
-      return gt`Rental Car`;
+      return gt`Rental car`;
     case "event":
       return gt({ context: "a booking for a show or game" })`Tickets`;
     case "activity":
@@ -514,11 +518,6 @@ function MemoryLines({ card, actions, busy, act }: BotCardViewProps<"memory" | "
   const single = card.payload.items.length === 1;
   return (
     <View style={{ gap: 16 }}>
-      {card.kind === "memory" ? (
-        <MText variant="footnote" color="secondaryInk">
-          {card.payload.query}
-        </MText>
-      ) : null}
       {card.payload.items.map((item) => {
         const open = item.state === "open";
         const run = async (action: "keep" | "forget" | "undo") => {

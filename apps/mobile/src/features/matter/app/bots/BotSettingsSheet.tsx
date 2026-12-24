@@ -233,31 +233,31 @@ function BotSettingsForm(props: {
       <MSection iconInset>
         <MRow
           title={gt`Permissions`}
-          icon={{ name: "hand.raised.fill", tile: MatterColors.indigo }}
+          icon={{ glyph: "permission" }}
           onPress={() => navigation.push("BotPermissions", { environmentId, botId: bot.id })}
         />
         <MRow
           title={gt`Connections`}
           subtitle={gt`Apps, Google accounts, MCP servers and APIs`}
-          icon={{ name: "link", tile: MatterColors.blue }}
+          icon={{ glyph: "connection" }}
           onPress={() => navigation.push("BotConnections", { environmentId, botId: bot.id })}
         />
         {bot.enabled && bot.grants.browser ? (
           <MRow
             title={gt`Computer`}
-            icon={{ name: "display", tile: MatterColors.blue }}
+            icon={{ glyph: "machine" }}
             onPress={() => navigation.push("BotComputer", { environmentId, botId: bot.id })}
           />
         ) : null}
         <MRow
           title={gt`Artifacts`}
-          icon={{ name: "doc.on.doc.fill", tile: MatterColors.indigo }}
+          icon={{ glyph: "copy" }}
           onPress={() => navigation.push("BotArtifacts", { environmentId, botId: bot.id })}
         />
         {bot.mainThreadId ? (
           <MRow
             title={gt`Files`}
-            icon={{ name: "folder.fill", tile: MatterColors.blue }}
+            icon={{ glyph: "project" }}
             onPress={() =>
               navigation.push("BotConversationFiles", { environmentId, botId: bot.id })
             }
@@ -306,7 +306,7 @@ function BotSettingsForm(props: {
       <MSection footer={gt`Check in once a day on unfinished work in this bot’s scratchpad.`}>
         <MSwitchRow
           title={gt`Daily Check-Ins`}
-          icon={{ name: "checkmark.circle.fill", tile: MatterColors.blue }}
+          icon={{ glyph: "done" }}
           value={bot.dailyCheckIns === true}
           disabled={!canOperate || saving > 0 || bot.archivedAt !== null}
           onValueChange={(dailyCheckIns) => void save({ dailyCheckIns })}
@@ -317,7 +317,7 @@ function BotSettingsForm(props: {
       >
         <MSwitchRow
           title={gt({ context: "a bot is switched on" })`Active`}
-          icon={{ name: "power", tile: MatterColors.green }}
+          icon={{ name: "power" }}
           {...(props.computer ? { subtitle: props.computer } : {})}
           value={bot.enabled}
           disabled={!canOperate}
@@ -335,7 +335,7 @@ function BotSettingsForm(props: {
       >
         <MSwitchRow
           title={gt`Primary Bot`}
-          icon={{ name: "star.fill", tile: MatterColors.orange }}
+          icon={{ glyph: "primary" }}
           value={bot.primary === true}
           disabled={!canOperate || saving > 0}
           onValueChange={setPrimary}
@@ -353,7 +353,7 @@ function BotSettingsForm(props: {
       >
         <MRow
           title={gt`Share as Template…`}
-          icon={{ name: "square.and.arrow.up", tile: MatterColors.blue }}
+          icon={{ glyph: "share" }}
           disabled={!connected || sharing || !profileSaved}
           accessory="none"
           onPress={shareTemplate}
@@ -366,7 +366,7 @@ function BotSettingsForm(props: {
         >
           <MRow
             title={gt`Move to Another Computer`}
-            icon={{ name: "arrow.right.arrow.left", tile: MatterColors.indigo }}
+            icon={{ name: "arrow.right.arrow.left" }}
             disabled={!profileSaved}
             onPress={openMove}
           />

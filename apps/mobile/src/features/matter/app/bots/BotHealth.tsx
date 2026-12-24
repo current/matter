@@ -5,14 +5,13 @@ import { ScheduledTaskId } from "@t3tools/contracts";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import * as Dialog from "../../../../components/ui/Dialog";
-import {
-  matterBotsActions,
-  isMatterBotsRequestError,
-  isMatterBotsUnreachable,
-} from "../api/matterBots";
+import { matterBotsActions, isMatterBotsRequestError } from "../api/matterBots";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { MatterColors } from "../ui/tokens";
 import { MRow, MSection } from "../ui/MList";
+import { useNowMinuteMs } from "../../../../lib/clock";
+import { StatusPill } from "../chat/cards/bot/botCardParts";
+import { formatTime } from "./BotDayBrief";
 import { BotActionConfirmation } from "./BotActionConfirmation";
 import { describeBotError } from "./botErrors";
 import { useBotRequest } from "./useBotRequest";
@@ -33,7 +32,6 @@ export function BotHealth({
   return machines.map((machine) => (
     <MachineHealth
       key={machine.value}
-      several={machines.length > 1}
       environmentId={machine.value}
       label={machine.label}
       listed={hasBots(machine.value)}
@@ -43,13 +41,11 @@ export function BotHealth({
 }
 
 function MachineHealth({
-  several,
   environmentId,
   label,
   listed,
   generation,
 }: {
-  several: boolean;
   environmentId: EnvironmentId;
   label: string;
   listed: boolean;
@@ -57,6 +53,7 @@ function MachineHealth({
 }) {
   const gt = useGT();
   const root = useMatterRootNavigation();
+  const nowMs = useNowMinuteMs();
   const [expanded, setExpanded] = useState(false);
   const [reviewCap, setReviewCap] = useState<{
     id: string;
@@ -74,6 +71,19 @@ function MachineHealth({
   const problems = botHealthProblems(bots);
   const retired = value?.restore?.environmentId === environmentId ? value.restore.bots : [];
   if (!listed && bots.length === 0 && retired.length === 0) return null;
+  const runs = (bot: MatterBotHealth) =>
+    [
+      bot.lastRun ? gt`Last run ${{ time: formatTime(bot.lastRun.at, nowMs) }}` : gt`No runs yet`,
+      bot.cap === null
+        ? gt`${plural(
+            { count: bot.turns },
+            {
+              one: part`${{ count: bot.turns }} turn today`,
+              other: part`${{ count: bot.turns }} turns today`,
+            },
+          )}`
+        : gt`${plural({ cap: bot.cap }, { one: part`${{ count: bot.turns }} of ${{ cap: bot.cap }} turn today`, other: part`${{ count: bot.turns }} of ${{ cap: bot.cap }} turns today` })}`,
+    ].join(" · ");
   const review = (id: string) =>
     root.navigate("BotRoutine", {
       screen: "ScheduledTask",
@@ -83,65 +93,44 @@ function MachineHealth({
     <>
       <MSection
         captionInk={MatterColors.secondaryInk}
-        header={[gt({ context: "whether the bots are well" })`Health`, several && label]
-          .filter(Boolean)
-          .join(" · ")}
+        header={gt({ context: "whether the bots are well" })`Health`}
       >
         <MRow
+          title={label}
+          subtitle={error ? describeBotError(error, gt) : undefined}
           detailColor="secondaryInk"
-          title={
-            error
-              ? isMatterBotsUnreachable(error)
-                ? gt`Host unreachable`
-                : gt`Couldn’t Load Health`
-              : !value
-                ? gt`Checking host…`
-                : problems.length === 0
-                  ? gt`All Healthy`
-                  : gt`${plural(
-                      { count: problems.length },
-                      {
-                        one: part`${{ count: problems.length }} thing to look into`,
-                        other: part`${{ count: problems.length }} things to look into`,
-                      },
-                    )}`
+          value={!error && !value ? gt`Checking…` : undefined}
+          accessory={
+            error ? (
+              <StatusPill label={gt`Health unavailable`} tone="warning" />
+            ) : value && problems.length === 0 ? (
+              <StatusPill label={gt`All healthy`} tone="success" />
+            ) : undefined
           }
-          subtitle={error ? describeBotError(error, gt) : several ? undefined : label}
-          icon={
-            value && problems.length === 0
-              ? { name: "checkmark", tile: MatterColors.green }
-              : {
-                  name: "heart.fill",
-                  tile: error || value ? MatterColors.orange : MatterColors.gray,
-                }
-          }
-          value={error ? gt`Try Again` : bots.length ? (expanded ? gt`Hide` : gt`Show`) : undefined}
-          accessory="none"
-          {...(error
-            ? { onPress: reload }
-            : bots.length
-              ? { onPress: () => setExpanded(!expanded) }
-              : {})}
         />
+        {error ? <MRow title={gt`Retry`} onPress={reload} action accessory="none" /> : null}
         {problems.map((problem) => {
           const { bot } = problem;
           switch (problem.kind) {
             case "failures":
               return (
                 <MRow
-                  detailColor="secondaryInk"
                   key={`failures:${bot.botId}`}
                   title={bot.name}
+                  icon={{ glyph: "error", tone: "failed" }}
+                  detailColor="secondaryInk"
                   subtitle={gt`${{ count: problem.count }} failed in 24 hours`}
                 />
               );
             case "cap":
               return (
                 <MRow
-                  detailColor="secondaryInk"
                   key={`cap:${bot.botId}`}
-                  title={gt`Raise the daily cap`}
-                  subtitle={gt`${plural({ cap: problem.cap }, { one: part`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turn.`, other: part`${{ name: bot.name }} reached its daily cap of ${{ cap: problem.cap }} turns.` })}`}
+                  title={bot.name}
+                  icon={{ glyph: "usageLimits", tone: "needs" }}
+                  detailColor="secondaryInk"
+                  subtitle={gt`Reached its daily cap of ${{ cap: problem.cap }}. It resets at midnight UTC.`}
+                  accessibilityHint={gt`Raise Cap`}
                   onPress={() =>
                     setReviewCap({
                       id: bot.botId,
@@ -156,9 +145,10 @@ function MachineHealth({
               return (
                 <MRow
                   detailColor="secondaryInk"
+                  icon={{ glyph: "usageLimits", tone: "needs" }}
                   key={`parked:${problem.routineId}`}
                   title={gt`${{ name: bot.name }} · ${{ routine: problem.routine }}`}
-                  subtitle={gt`Waiting for a usage reset. Resumes ${{ time: new Date(problem.resume).toLocaleString() }}`}
+                  subtitle={gt`Waiting for a usage reset. Resumes ${{ time: formatTime(problem.resume, nowMs) }}`}
                   onPress={() => review(problem.routineId)}
                 />
               );
@@ -168,13 +158,31 @@ function MachineHealth({
           <MRow
             detailColor="secondaryInk"
             key={id}
-            title={gt`Review paused routine`}
-            subtitle={[bot.name, title].join(" · ")}
+            icon={{ glyph: "automations" }}
+            title={gt`${{ name: bot.name }} · ${{ routine: title }}`}
+            subtitle={gt`Paused routine`}
             onPress={() => review(id)}
           />
         ))}
+        {expanded
+          ? bots.map((bot) => (
+              <MRow
+                key={`runs:${bot.botId}`}
+                title={bot.name}
+                subtitle={runs(bot)}
+                detailColor="secondaryInk"
+              />
+            ))
+          : null}
+        {bots.length > 0 ? (
+          <MRow
+            title={expanded ? gt`Show less` : gt`Show more`}
+            onPress={() => setExpanded(!expanded)}
+            action
+            accessory="none"
+          />
+        ) : null}
       </MSection>
-      {expanded ? bots.map((bot) => <HealthRows key={bot.botId} bot={bot} />) : null}
       {retired.length > 0 ? (
         <RetiredBots environmentId={environmentId} label={label} bots={retired} reload={reload} />
       ) : null}
@@ -270,58 +278,4 @@ function RetiredBots({
       )}
     </>
   );
-}
-
-function HealthRows({ bot }: { bot: MatterBotHealth }) {
-  const gt = useGT();
-  const { cap } = bot;
-  return (
-    <MSection captionInk={MatterColors.secondaryInk} header={bot.name}>
-      <MRow
-        detailColor="secondaryInk"
-        title={gt`Last run`}
-        subtitle={bot.lastRun ? new Date(bot.lastRun.at).toLocaleString() : undefined}
-        value={bot.lastRun ? runOutcome(bot.lastRun.outcome, gt) : gt`No runs yet`}
-      />
-      <MRow
-        detailColor="secondaryInk"
-        title={gt`Failures in 24 hours`}
-        value={String(bot.failures24h)}
-      />
-      <MRow
-        detailColor="secondaryInk"
-        title={gt`Turns today (UTC)`}
-        value={
-          cap === null
-            ? gt`${{ count: bot.turns }} · No cap`
-            : gt`${{ count: bot.turns }} of ${{ cap }}`
-        }
-      />
-    </MSection>
-  );
-}
-
-function runOutcome(status: string, gt: ReturnType<typeof useGT>) {
-  switch (status) {
-    case "preparing":
-      return gt`Preparing`;
-    case "starting":
-      return gt`Starting`;
-    case "running":
-      return gt`Running`;
-    case "waiting":
-      return gt`Waiting`;
-    case "completed":
-      return gt`Completed`;
-    case "interrupted":
-      return gt`Interrupted`;
-    case "failed":
-      return gt`Failed`;
-    case "cancelled":
-      return gt`Cancelled`;
-    case "rolled_back":
-      return gt`Rolled back`;
-    default:
-      return status;
-  }
 }

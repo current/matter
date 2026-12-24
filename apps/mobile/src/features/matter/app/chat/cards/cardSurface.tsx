@@ -50,6 +50,8 @@ export function CardHeader(props: {
   readonly symbol: SFSymbol;
   /** The tile's colour, under a white glyph; without one it takes the accent and its ink. */
   readonly tint?: ColorValue;
+  /** A quiet tile in place of the solid one: a wash under a glyph in its own ink. */
+  readonly soft?: { readonly fill: ColorValue; readonly ink: ColorValue };
   readonly title: string;
   readonly caption?: string | null;
   /** Why the card can't be answered, or that an answer failed: up here nothing covers it. */
@@ -71,7 +73,8 @@ export function CardHeader(props: {
             width: tile,
             height: tile,
             borderRadius: tile * 0.27,
-            backgroundColor: props.tint === undefined ? accent : tileFill(props.tint),
+            backgroundColor:
+              props.soft?.fill ?? (props.tint === undefined ? accent : tileFill(props.tint)),
           },
         ]}
       >
@@ -79,7 +82,7 @@ export function CardHeader(props: {
           name={props.symbol}
           size={15 * Math.min(scale, 1.5)}
           weight="semibold"
-          tintColor={props.tint === undefined ? accentInk : MatterColors.white}
+          tintColor={props.soft?.ink ?? (props.tint === undefined ? accentInk : MatterColors.white)}
         />
       </View>
       <View style={styles.headerText} accessibilityRole="header">

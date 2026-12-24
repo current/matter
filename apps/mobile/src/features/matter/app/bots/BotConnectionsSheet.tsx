@@ -59,7 +59,6 @@ import {
 } from "../settings/kit/MSettingsRows";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors } from "../ui/tokens";
 import { BotPresetApps } from "./BotPresetApps";
 import { BotConnectionsStatus } from "./BotConnectionsStatus";
 import { useConnectionResource } from "./BotConnectionsResource";
@@ -246,7 +245,7 @@ function ConnectionStack({
                   <MRow
                     title={gt`Apps`}
                     subtitle={gt`Gmail, Google Calendar, Notion, Linear and more`}
-                    icon={{ name: "square.grid.2x2.fill", tile: MatterColors.blue }}
+                    icon={{ glyph: "addons" }}
                     onPress={() => {
                       Keyboard.dismiss();
                       stack.push(
@@ -263,7 +262,7 @@ function ConnectionStack({
                   <MRow
                     title={gt`Add HTTP / API Connector`}
                     subtitle={gt`REST, OpenAPI, or GraphQL with encrypted credentials`}
-                    icon={{ name: "globe", tile: MatterColors.indigo }}
+                    icon={{ glyph: "browser" }}
                     onPress={() => {
                       Keyboard.dismiss();
                       stack.push("ApiSetup");

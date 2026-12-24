@@ -808,7 +808,7 @@ export function RoomComposer({
                 style={[
                   styles.to,
                   // Label, not secondary: this is the line read before sending.
-                  { color: nobody && !needsMention ? MatterColors.orange : MatterColors.label },
+                  { color: nobody && !needsMention ? MatterColors.needsInk : MatterColors.label },
                 ]}
               >
                 {replaces ? `${to} · ${gt`replaces the waiting replies`}` : to}
