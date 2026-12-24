@@ -191,6 +191,7 @@ import { useVoiceChatEntries } from "../voice/voiceTranscriptStore";
 import { MButton } from "../ui/MButton";
 import { HIDES_KEYBOARD } from "../ui/keyboardGround";
 import { useMachineAway } from "../machines/useMachineAway";
+import { unsentSendsAtom } from "./unsentSends";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
@@ -451,9 +452,12 @@ export function ChatTranscript({
     projectedMessages: undefined,
   });
   // A message for the running turn stays over the composer until the server's own row takes over:
-  // drawn as sent meanwhile, it would lift the chat to a place the next update moves.
+  // drawn as sent meanwhile, it would lift the chat to a place the next update moves. One sent while
+  // its machine was away has no such update to come, so it is a bubble from the start.
+  const unsent = useAtomValue(unsentSendsAtom);
   const waits = (message: QueuedThreadMessage) =>
     isQueuedChatSend(working, message.dispatchMode) &&
+    !unsent.has(message.messageId) &&
     !entries.some(
       ({ item }) => item.type === "user_message" && item.messageId === message.messageId,
     );

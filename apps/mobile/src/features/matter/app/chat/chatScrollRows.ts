@@ -100,6 +100,7 @@ export function scrollArrival(
     return row === "end" ? "latest" : row ? "unread" : "layout";
   }
   if (before.user !== next.user) {
+    if (before.user !== null && next.queued.includes(before.user)) return "queue";
     if (before.local && !next.local) return "failed";
     if (elsewhere) return "layout";
     if (next.user && before.queued.includes(next.user)) return "dequeue";

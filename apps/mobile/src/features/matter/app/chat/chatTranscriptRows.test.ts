@@ -1248,6 +1248,12 @@ describe("native scroll events", () => {
     expect(scrollArrival(before, after, false, "page:thread")).toBe("send");
     expect(scrollArrival(after, after, false, "page:thread")).toBe("layout");
   });
+  it("holds still when the server queues a message that waited in the chat", () => {
+    const start = rows([user("ask", 1)]);
+    const waiting = { ...start, user: "msg:m-sent", local: true };
+    expect(scrollArrival(start, waiting, false)).toBe("send");
+    expect(scrollArrival(waiting, { ...start, queued: ["msg:m-sent"] }, false)).toBe("queue");
+  });
   it("chooses the first queued prompt in a combined run and ignores queue reordering", () => {
     const start = rows([]);
     const queued = rows([], ["msg:m-a", "msg:m-b"]);
