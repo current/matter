@@ -1587,8 +1587,8 @@ export const layer = Layer.effect(
         }
         const { task: active, pendingMessageId } = found;
         if (requestId !== undefined) {
-          yield* sql`DELETE FROM matter_routine_run_requests WHERE task_id = ${task.id}
-            AND started_at < ${iso(DateTime.subtract(startedAt, { days: 1 }))}`;
+          yield* sql`DELETE FROM matter_routine_run_requests
+            WHERE started_at < ${iso(DateTime.subtract(startedAt, { days: 1 }))}`;
           yield* sql`INSERT OR REPLACE INTO matter_routine_run_requests(task_id, request_id, command_id, started_at)
             VALUES(${task.id}, ${requestId}, ${commandId}, ${startedAtIso})`;
         }

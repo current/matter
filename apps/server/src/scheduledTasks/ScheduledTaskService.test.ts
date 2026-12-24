@@ -1380,23 +1380,27 @@ it.effect("a repeated Run now request runs once, unless the first try sent nothi
       }),
     });
     const id = ScheduledTaskId.make("task:run-once");
+    const idle = ScheduledTaskId.make("task:idle");
     const request = { id, clientRequestId: "tap-1" };
     yield* Effect.gen(function* () {
       yield* seedThread(threadId, projectId);
       const service = yield* ScheduledTaskService.ScheduledTaskService;
-      yield* service.upsert({
-        id,
-        title: "Check in",
-        prompt: "Check progress",
-        enabled: true,
-        schedule: { type: "interval", everyMs: 60_000 },
-        projectId,
-        threadId,
-        workspaceStrategy: { type: "root" },
-        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
-        runtimeMode: "full-access",
-        interactionMode: "default",
-      });
+      for (const taskId of [id, idle])
+        yield* service.upsert({
+          id: taskId,
+          title: "Check in",
+          prompt: "Check progress",
+          enabled: true,
+          schedule: { type: "interval", everyMs: 60_000 },
+          projectId,
+          threadId,
+          workspaceStrategy: { type: "root" },
+          modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+          runtimeMode: "full-access",
+          interactionMode: "default",
+        });
+      yield* sql`INSERT INTO matter_routine_run_requests(task_id, request_id, command_id, started_at)
+        VALUES(${idle}, 'old', 'old', '1960-01-01T00:00:00.000Z')`;
       const dropped = yield* service.runNow(request).pipe(Effect.forkChild);
       yield* Deferred.await(started);
       assert.equal((yield* service.runNow(request)).task.lastRunStatus, "running");
@@ -1414,6 +1418,9 @@ it.effect("a repeated Run now request runs once, unless the first try sent nothi
       assert.equal(repeated.threadId, threadId);
       assert.equal(yield* Ref.get(sends), 2);
       yield* service.runNow({ id, clientRequestId: "tap-2" });
+      const kept =
+        yield* sql`SELECT request_id FROM matter_routine_run_requests ORDER BY request_id`;
+      assert.deepEqual(kept, [{ request_id: "tap-1" }, { request_id: "tap-2" }]);
       assert.equal(yield* Ref.get(sends), 3);
       yield* TestClock.adjust("1 second");
       yield* service.runNow({ id });
