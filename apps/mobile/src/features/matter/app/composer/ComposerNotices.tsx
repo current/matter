@@ -5,7 +5,7 @@ import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { createContext, use, useEffect, useState, type ReactNode } from "react";
+import { use, useEffect, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Linking,
@@ -21,6 +21,7 @@ import {
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { voiceInputAtom } from "../../../voice-input/VoiceInputProvider";
+import { CrampedChatContext, SHORT_PAGE } from "../chat/crampedChat";
 import { useMachineAway } from "../machines/useMachineAway";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -33,7 +34,6 @@ import type { ComposerController } from "./useComposerController";
 const NOTICE_RADIUS = 20;
 const WELL = 28;
 const USAGE_MAX_HEIGHT = 280;
-const SHORT_PAGE = 500;
 // The fold clips while it opens; this much room either side keeps a notice's shadow whole.
 const SHADOW_ROOM = 16;
 
@@ -229,9 +229,6 @@ function UsageLimitsPanel(props: {
     </ComposerSurface>
   );
 }
-
-/** A card waiting for an answer needs the whole page, and says itself that its machine is away. */
-export const CrampedChatContext = createContext(false);
 
 /**
  * The machine this composer writes to can't be reached, and what happens to a message sent now.

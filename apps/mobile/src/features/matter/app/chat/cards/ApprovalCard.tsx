@@ -15,7 +15,7 @@ import { useChatTranscript } from "../ChatTranscriptContext";
 import { APPROVAL_TITLES, approvalOutcome } from "./approvalOptions";
 import { ApprovalPanel } from "./ApprovalPanel";
 import type { MatterChatCardProps } from "./index";
-import { useOperateAccess } from "./operateAccess";
+import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 import { useApprovalResponder } from "./useApprovalResponder";
 
@@ -52,6 +52,7 @@ export function PendingApproval(props: {
   const thread = useChatThread();
   const transcript = useChatTranscript();
   const access = useOperateAccess(thread.environmentId);
+  const away = useCardAway(thread.environmentId);
   const approval = useSelectedThreadPendingRequests()?.approvals.find(
     (entry) => entry.requestId === props.requestId,
   );
@@ -67,7 +68,13 @@ export function PendingApproval(props: {
     runId: resolvedRunId,
   });
   return (
-    <ApprovalPanel approval={approval} access={access} highlighted={highlighted} {...responder} />
+    <ApprovalPanel
+      approval={approval}
+      access={access}
+      away={away}
+      highlighted={highlighted}
+      {...responder}
+    />
   );
 }
 

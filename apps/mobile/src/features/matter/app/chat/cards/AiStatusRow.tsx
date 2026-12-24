@@ -14,7 +14,7 @@ import { Atom } from "effect/reactivity";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useState } from "react";
-import { Pressable, StyleSheet, View, type ColorValue } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -59,6 +59,7 @@ import { useChatCreationDetail } from "../chatCreation";
 import { ChatShell, useHoldWhileRevealing } from "../ChatMotionHeight";
 import { ChatLiveWorkContext } from "../ChatTranscriptContext";
 import type { ChatTurnEntry } from "../chatTranscriptRows";
+import { CrampedChatContext, SHORT_PAGE } from "../crampedChat";
 import { DisclosureChevron } from "../DisclosureChevron";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, useMatterMotion } from "../chatMotion";
 import {
@@ -334,6 +335,9 @@ export function AiStatusRow(props: {
   ) {
     setShown({ awaitingUser, startedAt });
   }
+  // On a page the card fills, the line would show as a sliver between the card and the composer.
+  const cramped = use(CrampedChatContext);
+  const short = useWindowDimensions().height < SHORT_PAGE;
   // The line a chat opens with is part of its first paint; one a later turn starts unfolds.
   const [atRest, setAtRest] = useState(live);
   if (shown === null || (direct && !shown.awaitingUser)) return null;
@@ -355,6 +359,7 @@ export function AiStatusRow(props: {
         waitingForAccount={external === null && shell?.source.activityRunWaitingForAccount === true}
         startedAt={shown.startedAt}
         settling={!live}
+        covered={shown.awaitingUser && (cramped || short)}
       />
     </ChatShell>
   );
@@ -369,6 +374,8 @@ function LiveStatus(props: {
   readonly startedAt: string | null;
   /** The turn ended: the row holds its last phase and time while it folds. */
   readonly settling: boolean;
+  /** A waiting card says it all: the line keeps its place unseen, so answering moves nothing. */
+  readonly covered: boolean;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -428,7 +435,9 @@ function LiveStatus(props: {
     // The row's own shell fades the first phase in; only later phases swap.
     <LayoutAnimationConfig skipEntering>
       <Pressable
-        accessible
+        accessible={!props.covered}
+        accessibilityElementsHidden={props.covered}
+        disabled={props.covered}
         accessibilityLabel={elapsed ? gt`${{ status: label }}, ${{ elapsed }}` : label}
         {...(steps === null
           ? {}
@@ -442,7 +451,7 @@ function LiveStatus(props: {
             })}
         style={({ pressed }) => [
           styles.row,
-          { gap, opacity: steps !== null && pressed ? 0.55 : 1 },
+          { gap, opacity: props.covered ? 0 : steps !== null && pressed ? 0.55 : 1 },
         ]}
       >
         {bot === null ? null : continuesGroup ? (

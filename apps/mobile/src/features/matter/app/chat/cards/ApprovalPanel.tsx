@@ -31,7 +31,7 @@ import {
 } from "./approvalOptions";
 import { CardHeader, CardNote, CardSurface } from "./cardSurface";
 import { MONO_MAX_SCALE, ScrollWell } from "./ScrollWell";
-import type { OperateAccess } from "./operateAccess";
+import type { CardAway, OperateAccess } from "./operateAccess";
 
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 
@@ -44,6 +44,8 @@ export function ApprovalPanel(props: {
   /** The subagent asking, for an approval raised in a child thread. */
   readonly from?: string | null;
   readonly access: OperateAccess;
+  /** Why the asking chat's machine can't take an answer now. */
+  readonly away: CardAway;
   /** The decision on its way to the server, if one is. */
   readonly responding: ProviderApprovalDecision | null;
   /** The decision the server took; the buttons stay down until the request goes. */
@@ -64,7 +66,11 @@ export function ApprovalPanel(props: {
   const live = approval.responseCapability === "live";
   const sent = props.sent ?? null;
   const disabled =
-    !live || props.access !== "granted" || props.responding !== null || sent !== null;
+    !live ||
+    props.away !== null ||
+    props.access !== "granted" ||
+    props.responding !== null ||
+    sent !== null;
   const title =
     (approval.pushHooks
       ? m(PUSH_HOOKS_APPROVAL_QUESTION)
@@ -79,6 +85,7 @@ export function ApprovalPanel(props: {
         tint={MatterColors.orange}
         title={title}
         caption={caption}
+        problem={props.away ? props.away.words : props.error}
       />
       {approval.pushHooks ? (
         <View style={styles.hooks}>
@@ -166,7 +173,7 @@ export function ApprovalPanel(props: {
         </CardNote>
       ) : props.access === "denied" ? (
         <CardNote>{gt`This connection can't answer approvals.`}</CardNote>
-      ) : props.access === "connecting" ? (
+      ) : props.access === "connecting" && props.away === null ? (
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       {layout.kind === "pair" ? (
@@ -204,16 +211,6 @@ export function ApprovalPanel(props: {
           ))}
         </View>
       )}
-      {props.error ? (
-        <MText
-          variant="footnote"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{ color: MatterColors.red }}
-        >
-          {props.error}
-        </MText>
-      ) : null}
     </CardSurface>
   );
 }
