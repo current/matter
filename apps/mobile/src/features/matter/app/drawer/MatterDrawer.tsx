@@ -70,7 +70,7 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { SidebarCallButton } from "../phone/SidebarCallButton";
 import { NeedsYouMenu } from "../ui/NeedsYouMenu";
-import { MATTER_HAIRLINE, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { MATTER_HAIRLINE, menuTint, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { usePublishChatOrder } from "../keyboard/chatOrderStore";
 import {
@@ -567,6 +567,8 @@ export function MatterDrawer() {
             id: nav.key,
             title: nav.title,
             image: nav.icon,
+            // Without one the native menu draws the symbol clear.
+            imageColor: menuTint(dark),
             ...(nav.alert ? { subtitle: nav.alert } : {}),
           }))}
         onPressAction={({ nativeEvent }) =>

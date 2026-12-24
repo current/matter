@@ -44,6 +44,7 @@ import {
   tileFill,
   type PageMargins,
   useAccessibilityTextSize,
+  menuTint,
 } from "../ui/tokens";
 import {
   ChatRowLine,
@@ -266,6 +267,7 @@ function ChatRowView(props: ChatRowProps) {
                   id: "select-thread",
                   title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
                   image: "checkmark.circle",
+                  imageColor: menuTint(dark),
                 },
                 ...actionSet.menu,
               ]

@@ -167,7 +167,13 @@ export function chatsFilterName(filter: ChatsFilter): string {
   return [filter.project?.title, machine].filter(Boolean).join(" · ");
 }
 
-/** The filter's pull-down: Show (all projects or one), then Machine while there is more than one. */
+/** The all-projects choice; a project's own is `project:<key>`. */
+const ALL_PROJECTS = "all-projects";
+
+/**
+ * The filter's pull-down: Show (all projects or one), then Machine while there is more than one.
+ * Projects open a list of their own, which starts at All Projects however many there are.
+ */
 export function useChatsFilterMenu(filter: ChatsFilter) {
   const gt = useGT();
   const choice = (id: string, title: string, on: boolean, subtitle?: string): MenuAction => ({
@@ -191,9 +197,9 @@ export function useChatsFilterMenu(filter: ChatsFilter) {
     {
       id: "projects",
       title: gt`Show`,
-      displayInline: true,
+      subtitle: filter.project?.title ?? gt`All Projects`,
       subactions: [
-        choice("project:", gt`All Projects`, filter.project === null),
+        choice(ALL_PROJECTS, gt`All Projects`, filter.project === null),
         ...filter.projectScopes.map((scope) =>
           choice(
             `project:${scope.key}`,
@@ -227,7 +233,8 @@ export function useChatsFilterMenu(filter: ChatsFilter) {
   ];
   const onPick = (id: string) => {
     selectionHaptic();
-    if (id.startsWith("project:")) filter.setProject(id.slice("project:".length) || null);
+    if (id === ALL_PROJECTS) filter.setProject(null);
+    else if (id.startsWith("project:")) filter.setProject(id.slice("project:".length));
     else if (id.startsWith("machine:")) {
       const environment = filter.environments.find(
         (candidate) => candidate.environmentId === id.slice("machine:".length),

@@ -41,6 +41,7 @@ import {
   useAccessibilityTextSize,
   useMatterGlyphScale,
   useMatterTint,
+  menuTint,
 } from "../ui/tokens";
 import { subagentCountText } from "./chatPreviewText";
 import type { DrawerChatsEntry } from "./drawerChats";
@@ -395,7 +396,12 @@ export function SidebarSectionHeader(props: {
   if (moves.length === 0) return header;
   return (
     <AccessibleMenuView
-      actions={moves.map(({ id, title, image }) => ({ id, title, image }))}
+      actions={moves.map(({ id, title, image }) => ({
+        id,
+        title,
+        image,
+        imageColor: menuTint(dark),
+      }))}
       title={props.title}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress
@@ -769,6 +775,7 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
           id: "select-thread",
           title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
           image: "checkmark.circle",
+          imageColor: menuTint(dark),
         },
         ...actionSet.menu,
       ]}
