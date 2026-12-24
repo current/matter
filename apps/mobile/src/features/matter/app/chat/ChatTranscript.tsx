@@ -1260,7 +1260,7 @@ export function ChatTranscript({
             title={history.loading ? gt`Loading Earlier Messages…` : gt`Load Earlier Messages`}
             variant="tinted"
             size="small"
-            disabled={history.loading}
+            loading={history.loading}
             onPress={showEarlier}
           />
         ) : null}

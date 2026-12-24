@@ -21,6 +21,7 @@ import { useComposerQuietInk } from "../composer/ComposerRow";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
@@ -126,16 +127,13 @@ export function NewAsideChatSheet() {
         },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: starting
-            ? gt`Starting…`
-            : gt({ context: "header button, launches a new Aside chat" })`Start`,
-          variant: canStart ? "done" : "plain",
-          tintColor: canStart ? tintFill : undefined,
-          disabled: !canStart,
+        confirmBarItem({
+          title: gt({ context: "header button, launches a new Aside chat" })`Start`,
+          enabled: canStart,
+          busy: starting,
+          fill: tintFill,
           onPress: () => start(),
-        },
+        }),
       ],
     });
   }, [navigation, gt, canStart, starting, start, tintFill]);

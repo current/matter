@@ -55,13 +55,12 @@ export function MButton(props: {
       : tint;
   const filledColor = props.destructive ? MatterColors.dangerFill : fill;
   const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
-  const inactive = props.disabled === true || props.loading === true;
-  const off = inactive || props.held === true;
+  // A working button keeps its fill and its words, beside a spinner, as UIKit's does.
+  const dimmed = props.disabled === true && props.loading !== true;
+  const off = props.disabled === true || props.loading === true || props.held === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
   const press = usePressScale({ disabled: off || nativeGlass });
   const iconSize = (large ? 19 : 15) * scale;
-  // UIKit's button keeps its size while it works: the spinner takes the icon's place, or the words'.
-  const spinnerOverWords = props.loading === true && !props.icon;
   const label = (
     <View style={styles.label}>
       {props.icon ? (
@@ -74,20 +73,17 @@ export function MButton(props: {
             <MSymbol name={props.icon} size={iconSize} weight="semibold" tintColor={ink} />
           )}
         </View>
+      ) : props.loading ? (
+        <ActivityIndicator color={ink} />
       ) : null}
       <MText
         variant={large ? "headline" : "subheadline"}
         weight="600"
         align="center"
-        style={{ color: ink, flexShrink: 1, opacity: spinnerOverWords ? 0 : 1 }}
+        style={{ color: ink, flexShrink: 1 }}
       >
         {props.title}
       </MText>
-      {spinnerOverWords ? (
-        <View style={styles.spinner}>
-          <ActivityIndicator color={ink} />
-        </View>
-      ) : null}
     </View>
   );
   const shape = [styles.base, large ? styles.large : styles.small];
@@ -102,7 +98,7 @@ export function MButton(props: {
       onPressIn={press.onPressIn}
       onPressOut={press.onPressOut}
       onPress={props.onPress}
-      style={{ maxWidth: "100%", opacity: inactive ? 0.4 : 1 }}
+      style={{ maxWidth: "100%", opacity: dimmed ? 0.4 : 1 }}
     >
       <Animated.View style={press.style}>
         {variant === "glass" ? (

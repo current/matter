@@ -24,6 +24,7 @@ import {
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
 import { MMenuRow } from "../../settings/kit/MSettingsRows";
+import { confirmBarItem } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MSection } from "../../ui/MList";
@@ -123,17 +124,16 @@ export function NewRoomSheet() {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: gt({ context: "header button, create a new room" })`Create`,
-          variant: canCreate ? "done" : "plain",
-          tintColor: canCreate ? tintFill : undefined,
-          disabled: !canCreate,
+        confirmBarItem({
+          title: gt({ context: "header button, create a new room" })`Create`,
+          enabled: canCreate,
+          busy: saving,
+          fill: tintFill,
           onPress: () => create(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canCreate, create, tintFill]);
+  }, [navigation, gt, canCreate, saving, create, tintFill]);
 
   usePreventRemove(dirty, ({ data }) => {
     if (saved.current) {

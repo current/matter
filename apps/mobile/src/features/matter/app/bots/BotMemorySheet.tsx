@@ -23,6 +23,7 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -287,6 +288,7 @@ function MemoryFileEditor(props: {
   } | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const loaded =
     base ??
     (file.value
@@ -354,6 +356,7 @@ function MemoryFileEditor(props: {
       destructive: true,
       onConfirm: () => {
         setSaving(true);
+        setRemoving(true);
         matterBotsActions
           .sharedMemoryDelete(entry.environmentId, path, {
             ...(loaded.revision !== null ? { expectedRevision: loaded.revision } : {}),
@@ -367,6 +370,7 @@ function MemoryFileEditor(props: {
             },
             (error: unknown) => {
               setSaving(false);
+              setRemoving(false);
               errorHaptic();
               Dialog.alert(gt`Couldn’t Delete the File`, describeBotError(error, gt));
             },
@@ -412,14 +416,15 @@ function MemoryFileEditor(props: {
             onPress: () => remove(),
           });
         }
-        items.push({
-          type: "button",
-          label: gt({ context: "save a memory file" })`Save`,
-          variant: dirty ? "done" : "plain",
-          tintColor: dirty ? tintFill : undefined,
-          disabled: !dirty || saving,
-          onPress: () => save(),
-        });
+        items.push(
+          confirmBarItem({
+            title: gt({ context: "save a memory file" })`Save`,
+            enabled: dirty && !saving,
+            busy: saving && !removing,
+            fill: tintFill,
+            onPress: () => save(),
+          }),
+        );
         return items;
       },
     });
@@ -430,6 +435,7 @@ function MemoryFileEditor(props: {
     isShared,
     dirty,
     saving,
+    removing,
     save,
     remove,
     canDelete,

@@ -21,6 +21,7 @@ import {
   useDesignWork,
 } from "../api/matterDesign";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
@@ -161,14 +162,13 @@ export function CommentSheetScreen() {
           { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
         ],
         unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-          {
-            type: "button",
-            label: gt({ context: "header button, post a new design comment" })`Post`,
-            variant: canSend ? "done" : "plain",
-            tintColor: canSend ? tintFill : undefined,
-            disabled: !canSend,
+          confirmBarItem({
+            title: gt({ context: "header button, post a new design comment" })`Post`,
+            enabled: canSend,
+            busy: saving,
+            fill: tintFill,
             onPress: () => send(),
-          },
+          }),
         ],
       });
       return;
@@ -185,19 +185,18 @@ export function CommentSheetScreen() {
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         trimmed.length > 0
           ? [
-              {
-                type: "button",
-                label:
+              confirmBarItem({
+                title:
                   ask && askChat !== null
                     ? gt({
                         context: "header button, reply to a design comment and ask its agent",
                       })`Send & Ask`
                     : gt({ context: "header button, reply to a design comment" })`Send`,
-                variant: canSend ? "done" : "plain",
-                tintColor: canSend ? tintFill : undefined,
-                disabled: !canSend,
+                enabled: canSend,
+                busy: saving,
+                fill: tintFill,
                 onPress: () => send(),
-              },
+              }),
             ]
           : thread
             ? [

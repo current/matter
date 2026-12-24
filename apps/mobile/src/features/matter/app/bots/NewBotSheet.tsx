@@ -48,6 +48,7 @@ import { matterBotsActions, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
@@ -376,19 +377,18 @@ function NewBotForm({
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: created ? gt`Open Chat` : gt({ context: "header button, save a new bot" })`Add`,
-          variant: canAdd ? "done" : "plain",
-          tintColor: canAdd ? tintFill : undefined,
-          disabled: !canAdd,
+        confirmBarItem({
+          title: created ? gt`Open Chat` : gt({ context: "header button, save a new bot" })`Add`,
+          enabled: canAdd,
+          busy: saving,
+          fill: tintFill,
           onPress: () => {
             if (canAdd) void add(binding, selection, option);
           },
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canAdd, add, tintFill, created, binding, selection, option]);
+  }, [navigation, gt, canAdd, saving, add, tintFill, created, binding, selection, option]);
 
   usePreventRemove(
     model.writing || (created ? attachments.length > 0 || saving : dirty),

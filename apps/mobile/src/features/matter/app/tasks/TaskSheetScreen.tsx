@@ -41,6 +41,7 @@ import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes"
 import { useOpenChat } from "../navigation/useOpenChat";
 import { projectFolderHint } from "../projectFolder";
 import type { MChoice } from "../settings/kit/MSettingsRows";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MRowTile, MSection, useMatterRowText, type MRowIcon } from "../ui/MList";
@@ -190,18 +191,16 @@ function NewTaskForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: gt({ context: "header button, save a new task" })`Add`,
-          // A disabled done-style item still reads as enabled in dark, so it stays plain until valid.
-          variant: canAdd ? "done" : "plain",
-          tintColor: canAdd ? tintFill : undefined,
-          disabled: !canAdd,
+        confirmBarItem({
+          title: gt({ context: "header button, save a new task" })`Add`,
+          enabled: canAdd,
+          busy: saving,
+          fill: tintFill,
           onPress: () => add(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canAdd, add, tintFill]);
+  }, [navigation, gt, canAdd, saving, add, tintFill]);
 
   usePreventRemove(dirty, ({ data }) => {
     if (saved.current) {

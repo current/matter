@@ -68,6 +68,7 @@ export function OnboardingPairScreen() {
         key={route.params?.pairingUrl ?? ""}
         pairingUrl={route.params?.pairingUrl}
         onPaired={() => undefined}
+        page
         spread={book ? spread : null}
       />
     </PairingGroupedScreen>
