@@ -11,7 +11,6 @@ import {
 } from "@t3tools/contracts";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { useAppActive } from "../../../../lib/appState";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -48,6 +47,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { describeSchedule } from "../settings/scheduled/scheduledTaskFormat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../ui/tokens";
@@ -349,9 +349,9 @@ export function BotRoutinesSheet() {
     (!rows.length && canStart && (!routines.value || (!live.isSuccess && live.isPending)))
   ) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   if (review) {
@@ -558,12 +558,3 @@ export function BotRoutinesSheet() {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
-});

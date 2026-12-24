@@ -1108,7 +1108,7 @@ function Editor(
         captionInk={MatterColors.secondaryInk}
         footer={
           comparison === "unsupported"
-            ? gt`This computer can’t verify bot access. You can still save a separate copy or load the latest version.`
+            ? gt`This machine can’t verify bot access. You can still save a separate copy or load the latest version.`
             : undefined
         }
       >

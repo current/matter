@@ -4,15 +4,7 @@ import type { EnvironmentId, PlanId } from "@t3tools/contracts";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -30,13 +22,10 @@ import {
   MatterColors,
   MatterRadius,
   MatterSpace,
-  useMatterFillInk,
   useMatterGlyphScale,
   useMatterTint,
-  useMatterTintFill,
-  useMatterTintOnFill,
 } from "../../ui/tokens";
-import { CardHeader, CardSurface } from "./cardSurface";
+import { CapsuleButton, CardHeader, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 
 const SHOWN_STEPS = 5;
@@ -228,49 +217,6 @@ function PlanApproveButton(props: {
   );
 }
 
-function CapsuleButton(props: {
-  readonly title: string;
-  readonly variant: "filled" | "tinted";
-  readonly loading?: boolean;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-  readonly style?: ViewStyle;
-}) {
-  const fill = useMatterTintFill();
-  const fillInk = useMatterFillInk();
-  const tintOnFill = useMatterTintOnFill();
-  const filled = props.variant === "filled";
-  const inactive = props.disabled === true || props.loading === true;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.title}
-      accessibilityState={{ disabled: inactive, busy: props.loading === true }}
-      disabled={inactive}
-      onPress={props.onPress}
-      style={({ pressed }) => [
-        styles.capsule,
-        { backgroundColor: filled ? fill : MatterColors.fill },
-        { opacity: props.disabled ? 0.4 : pressed ? 0.7 : 1 },
-        props.style,
-      ]}
-    >
-      {props.loading ? (
-        <ActivityIndicator color={filled ? fillInk : tintOnFill} />
-      ) : (
-        <MText
-          variant="body"
-          weight="600"
-          align="center"
-          style={{ color: filled ? fillInk : tintOnFill }}
-        >
-          {props.title}
-        </MText>
-      )}
-    </Pressable>
-  );
-}
-
 /** The whole plan on a page sheet: Done to close, Approve at its end, once it has been read. */
 export function PlanSheet(props: {
   readonly open: boolean;
@@ -338,13 +284,6 @@ const styles = StyleSheet.create({
   step: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   stepText: { flex: 1 },
   actions: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
-  capsule: {
-    minHeight: MatterSpace.hit,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    alignItems: "center",
-    justifyContent: "center",
-  },
   /** Each action shares the row, wrapping under the other when the text is large. */
   slot: { flexGrow: 1, flexBasis: 120 },
   approve: { gap: 6 },

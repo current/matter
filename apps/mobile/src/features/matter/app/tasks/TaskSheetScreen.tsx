@@ -768,7 +768,7 @@ function AgentSection(props: {
     : project === null
       ? gt`Pick a project for the agent to work in.`
       : choice === null
-        ? gt`No agent is ready. Sign in to a provider on your computer first.`
+        ? gt`No agent is ready. Sign in to a provider on your machine first.`
         : null;
   const run = () => {
     if (startingNow.current) return;

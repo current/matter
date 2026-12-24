@@ -85,6 +85,8 @@ export function MSkeletonSection(props: {
   readonly rows?: number;
   readonly face?: SkeletonFace | null;
   readonly lines?: 1 | 2;
+  readonly title?: MatterTextVariant;
+  readonly detail?: MatterTextVariant;
 }) {
   const { header, rows = 3, ...row } = props;
   return (

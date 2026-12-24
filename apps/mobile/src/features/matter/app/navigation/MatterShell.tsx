@@ -206,8 +206,6 @@ export function MatterShell() {
   const tabletop = useTabletopDeck() > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native cover: only the shell lifts it, so only the shell turns it on
   useEffect(() => enablePostureCover("#F4F4F4", "#000000"), []);
-  // The stored choice is read in a moment; until then the shell waits rather than flip.
-  if (!mode.loaded) return null;
   const tabs = !wide && !mode.zen && !mode.bot && mode.value === "tabs";
   // The Glass Bar lands on Chats, a section of its own; Home is its New Chat.
   const bar = mode.bot;

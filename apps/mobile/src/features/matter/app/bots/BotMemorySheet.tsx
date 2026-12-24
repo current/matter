@@ -11,7 +11,7 @@ import {
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, TextInput, View } from "react-native";
+import { StyleSheet, TextInput } from "react-native";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 
 import * as Dialog from "../../../../components/ui/Dialog";
@@ -25,6 +25,7 @@ import {
 } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
@@ -185,9 +186,9 @@ function MemoryFileList(props: {
   }
   if (files.value === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   const recent = recentFiles(files.value);
@@ -455,9 +456,9 @@ function MemoryFileEditor(props: {
   }
   if (loaded === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} />
+      </MGroupedScreen>
     );
   }
   return (
@@ -488,12 +489,6 @@ function MemoryFileEditor(props: {
 }
 
 const styles = StyleSheet.create({
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
   editor: { flex: 1, backgroundColor: MatterColors.background },
   input: {
     minHeight: 320,

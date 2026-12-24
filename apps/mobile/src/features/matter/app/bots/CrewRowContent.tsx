@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 
 import { chatRowTime, useChatRowTimeLabel } from "../chats/chatRowTime";
-import { useMatterRowTextEdge } from "../ui/MList";
+import { useMatterRowText } from "../ui/MList";
 import { MGlyph } from "../ui/MGlyph";
 import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MText } from "../ui/MText";
@@ -66,7 +66,7 @@ export function CrewRowContent(props: {
 }) {
   const scale = Math.min(1.5, useMatterGlyphScale());
   const stacked = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const text = useMatterRowText();
   const dark = useColorScheme() === "dark";
   const time = useChatRowTimeLabel()(chatRowTime(props.at, props.nowMs));
   const quiet = (text: string) => (
@@ -95,7 +95,7 @@ export function CrewRowContent(props: {
           />
         </View>
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...text}>
         <View style={styles.line}>
           <MText
             variant="rowTitle"

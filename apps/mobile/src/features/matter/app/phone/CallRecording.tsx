@@ -1,4 +1,4 @@
-import { Host, Slider } from "@expo/ui/swift-ui";
+import { Slider } from "@expo/ui/swift-ui";
 import { accessibilityLabel, accessibilityValue, disabled } from "@expo/ui/swift-ui/modifiers";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useAudioPlayerStatus } from "expo-audio";
@@ -10,6 +10,7 @@ import { createAudioPlaybackSession } from "../../../../lib/audioSession";
 import { usePlaybackAudioPlayer } from "../../../voice-input/usePlaybackAudioPlayer";
 import { matterPhoneActions } from "../api/matterPhone";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
+import { MNativeControl } from "../ui/MNativeControl";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useMatterFillInk, useMatterTintFill } from "../ui/tokens";
@@ -227,7 +228,7 @@ function Scrubber(props: {
   const [draft, setDraft] = useState<number | null>(null);
   const dragging = useRef(false);
   return (
-    <Host matchContents={{ vertical: true }} seedColor={tint}>
+    <MNativeControl kind="slider" seedColor={tint}>
       <Slider
         value={draft ?? Math.min(1, Math.max(0, props.fraction))}
         min={0}
@@ -249,7 +250,7 @@ function Scrubber(props: {
           setDraft(null);
         }}
       />
-    </Host>
+    </MNativeControl>
   );
 }
 

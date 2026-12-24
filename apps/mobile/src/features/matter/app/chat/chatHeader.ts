@@ -394,7 +394,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
       ? [
           {
             id: "recap",
-            title: gt`Recap Thread`,
+            title: gt`Recap Chat`,
             icon: "text.alignleft",
             onPress: () => classic.navigate("MatterThreadRecap", target),
           },

@@ -31,7 +31,6 @@ import { ChatEndContext } from "./ChatMotionHeight";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { ChatTile } from "../drawer/DrawerRows";
 import { ProjectFace } from "../drawer/ProjectFace";
 import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
@@ -179,7 +178,7 @@ export function RailChatTitle(props: {
               {centred ? (
                 <ProjectFace project={project ?? undefined} size={25} />
               ) : (
-                <ChatTile project={project ?? undefined} size={25} />
+                <ProjectFace project={project ?? undefined} size={25} />
               )}
               <MText
                 variant="subheadline"

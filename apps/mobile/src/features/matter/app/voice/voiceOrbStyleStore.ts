@@ -1,14 +1,11 @@
-import { useSyncExternalStore } from "react";
-
 import {
   isVoiceOrbStyle,
   type VoiceOrbStyle,
 } from "../../../../../../../matter/voice-assistant/voiceOrbState";
-import { writeFileAtomically } from "../../../../lib/atomic-file";
+import { createDeviceChoice } from "../ui/deviceChoice";
 
 /** The Voice Mode visual on this device; Cloud, as on desktop, until one is picked. */
 export const VOICE_ORB_STYLE_STORAGE_KEY = "mattr:voice-orb-style:v1";
-const FILE_NAME = "matter-voice-orb.json";
 const DEFAULT_STYLE: VoiceOrbStyle = "cloud";
 
 export function parseStoredVoiceOrbStyle(raw: string | null): VoiceOrbStyle {
@@ -23,57 +20,17 @@ export function parseStoredVoiceOrbStyle(raw: string | null): VoiceOrbStyle {
   }
 }
 
-let value: VoiceOrbStyle = DEFAULT_STYLE;
-let loaded = false;
-let loading: Promise<void> | null = null;
-let writing: Promise<void> = Promise.resolve();
-const listeners = new Set<() => void>();
+const orbStyle = createDeviceChoice<VoiceOrbStyle>({
+  fileName: "matter-voice-orb.json",
+  parse: parseStoredVoiceOrbStyle,
+  serialize: (value) => JSON.stringify({ [VOICE_ORB_STYLE_STORAGE_KEY]: value }),
+  fallback: DEFAULT_STYLE,
+});
 
-function emit(next: VoiceOrbStyle) {
-  value = next;
-  for (const listener of listeners) listener();
-}
-
-async function storeFile() {
-  const { File, Paths } = await import("expo-file-system");
-  return new File(Paths.document, FILE_NAME);
-}
-
-function load() {
-  loading ??= storeFile()
-    .then(async (file) => (file.exists ? parseStoredVoiceOrbStyle(await file.text()) : null))
-    .catch(() => null)
-    .then((stored) => {
-      // A pick made before the file was read wins over the file.
-      if (!loaded) {
-        loaded = true;
-        if (stored !== null) emit(stored);
-      }
-    });
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  load();
-  return () => listeners.delete(listener);
-}
-
-const getSnapshot = () => value;
-
-/** The style picked on this device, as far as it has been read. */
-export const currentVoiceOrbStyle = (): VoiceOrbStyle => value;
-
-export function setVoiceOrbStyle(next: VoiceOrbStyle) {
-  loaded = true;
-  if (next === value) return;
-  emit(next);
-  const text = JSON.stringify({ [VOICE_ORB_STYLE_STORAGE_KEY]: next });
-  writing = writing
-    .then(() => storeFile())
-    .then((file) => writeFileAtomically(file, text))
-    .catch(() => undefined);
-}
+/** The style picked on this device, outside React. */
+export const currentVoiceOrbStyle = (): VoiceOrbStyle => orbStyle.get().value;
+export const setVoiceOrbStyle = orbStyle.set;
 
 export function useVoiceOrbStyle(): VoiceOrbStyle {
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  return orbStyle.use().value;
 }

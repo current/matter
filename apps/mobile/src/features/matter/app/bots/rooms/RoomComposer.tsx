@@ -852,7 +852,7 @@ export function RoomComposer({
                 variant="footnote"
                 color="secondaryInk"
                 style={styles.inset}
-              >{gt`Update this computer or remove the reply and attachments to send.`}</MText>
+              >{gt`Update this machine or remove the reply and attachments to send.`}</MText>
             ) : null}
             <ComposerDictationError
               error={dictation.voice.state.error}

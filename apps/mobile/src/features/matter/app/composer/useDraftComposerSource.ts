@@ -209,7 +209,7 @@ export function useDraftComposerSource(input: {
     : cloneBlocksStart
       ? m(msg("Wait for the project clone to finish."))
       : flow.submitting
-        ? m(msg("Starting the thread…"))
+        ? m(msg("Starting the chat…"))
         : flow.workspaceMode === "worktree" &&
             (!flow.isGitRepoKnown || (flow.isGitRepo && !flow.selectedBranchName))
           ? m(msg("Choose a base branch before creating a worktree."))
@@ -324,7 +324,7 @@ export function useDraftComposerSource(input: {
         (environment) => environment.environmentId === strandedThread.environmentId,
       )?.environmentLabel;
       Dialog.alert(
-        m(msg("Attached thread unavailable")),
+        m(msg("Attached chat unavailable")),
         owner === undefined
           ? m(
               msg`"${{ title: strandedThread.title }}" is on another machine. Switch back to its machine or remove it from the draft.`,
@@ -405,7 +405,7 @@ export function useDraftComposerSource(input: {
     {
       scopes: flow.projectScopes,
       selectedProject,
-      projectLabel: projectLabel ?? m(msg("New thread")),
+      projectLabel: projectLabel ?? m(msg("New chat")),
       machineLabels,
       workspaceMode: flow.workspaceMode,
       canChooseWorkspace: flow.canChooseWorkspace && (flow.isGitRepo || flow.tracksGitRepositories),
@@ -436,7 +436,7 @@ export function useDraftComposerSource(input: {
     draftKey: flow.draftKey,
     environmentId,
     threadId: null,
-    title: projectLabel ?? m(msg("New thread")),
+    title: projectLabel ?? m(msg("New chat")),
     projectId: selectedProject?.id ?? null,
     projectCwd: flow.workspaceCwd,
     serverConfig,
@@ -471,7 +471,7 @@ export function useDraftComposerSource(input: {
       set: flow.setRuntimeMode,
     },
     project: {
-      label: projectLabel ?? m(msg("New thread")),
+      label: projectLabel ?? m(msg("New chat")),
       actions: projectActions,
       pick: pickProjectAction,
     },

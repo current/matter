@@ -248,7 +248,7 @@ export function TasksScreen() {
           page
           symbol="checklist"
           title={gt`Tasks Aren’t Available`}
-          description={gt`Your connected machines don’t keep tasks yet. Update Matter on your computer.`}
+          description={gt`Your connected machines don’t keep tasks yet. Update Matter on your machine.`}
         />
       );
     }

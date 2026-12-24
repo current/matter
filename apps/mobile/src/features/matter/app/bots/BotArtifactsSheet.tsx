@@ -5,7 +5,7 @@ import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useNowMinuteMs } from "../../../../lib/clock";
@@ -26,6 +26,7 @@ import { TabletopMenu } from "../navigation/TabletopDeck";
 import { selectionHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { matterSymbol } from "../ui/matterGlyphs";
@@ -298,14 +299,14 @@ function ArtifactLibrary() {
             unavailable && owner.botId === undefined
               ? gt`Check your connection and try again.`
               : unavailable
-                ? gt`Update Matter on the bot’s computer to use artifacts.`
+                ? gt`Update Matter on the bot’s machine to use artifacts.`
                 : describeArtifactError(error, gt)
           }
         >
           <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={list.reload} />
         </MEmptyState>
       ) : list.value === null ? (
-        <ActivityIndicator style={{ marginTop: 64 }} />
+        <MSkeletonSection rows={4} />
       ) : !populated && canAdd ? (
         choices.map(({ key, header, rows }) => (
           <MSection key={key} header={header} iconInset captionInk={MatterColors.secondaryInk}>
@@ -362,7 +363,7 @@ function ArtifactLibrary() {
                 const { id, kind, title, version, updatedAt } = item;
                 const togglePin = () => {
                   selectionHaptic();
-                  void setBotPinned(key, !pinned);
+                  setBotPinned(key, !pinned);
                 };
                 return (
                   <MRow

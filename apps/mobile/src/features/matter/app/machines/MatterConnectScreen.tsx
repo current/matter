@@ -261,10 +261,10 @@ function RegisteredServers(props: {
     const message =
       cause instanceof Error
         ? (errorDisplayMessage(cause, m) ?? cause.message)
-        : gt`Matter couldn’t remove the computer.`;
+        : gt`Matter couldn’t remove the machine.`;
     const traceId = findErrorTraceId(cause);
     Dialog.alert(
-      gt`Couldn’t Remove the Computer`,
+      gt`Couldn’t Remove the Machine`,
       traceId ? gt`${{ message }}\n\nTrace ID: ${{ traceId }}` : message,
       traceId
         ? [
@@ -296,7 +296,7 @@ function RegisteredServers(props: {
   );
   const loading = !servers.accountId || (servers.data === null && !servers.error);
   const header = gt`Registered Servers`;
-  const footer = gt`Computers linked to this account from their own Settings. Remove one to make room for another.`;
+  const footer = gt`Machines linked to this account from their own Settings. Remove one to make room for another.`;
   if (servers.error) {
     return (
       <MSection header={header} footer={servers.error}>

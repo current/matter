@@ -231,9 +231,9 @@ export function routineScheduleToSave(
 }
 
 export const EVENT_LABELS: Record<MatterRoutineEventType, string> = {
-  "thread.completed": msg("A thread finishes"),
-  "thread.failed": msg("A thread fails"),
-  "thread.needs_input": msg("A thread needs input"),
+  "thread.completed": msg("A chat finishes"),
+  "thread.failed": msg("A chat fails"),
+  "thread.needs_input": msg("A chat needs input"),
   "bot.message": msg("A bot gets a message from another bot"),
   "pull_request.changed": msg("A pull request changes state"),
   "email.received": msg("An email arrives"),

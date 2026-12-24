@@ -20,7 +20,6 @@ import { useAtomValue } from "@effect/atom-react";
 import { useGT, useMessages } from "gt-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   StyleSheet,
   TextInput,
@@ -38,15 +37,8 @@ import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import {
-  MatterColors,
-  MatterSpace,
-  useMatterFillInk,
-  useMatterGlyphScale,
-  useMatterTint,
-  useMatterTintFill,
-} from "../../ui/tokens";
-import { CardHeader, CardNote, CardSurface } from "./cardSurface";
+import { MatterColors, MatterSpace, useMatterGlyphScale, useMatterTint } from "../../ui/tokens";
+import { CapsuleButton, CardHeader, CardNote, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useOperateAccess } from "./operateAccess";
 import {
@@ -327,7 +319,8 @@ function PendingSecretForm(props: {
           </MText>
         </Pressable>
         <View style={styles.flex} />
-        <SaveButton
+        <CapsuleButton
+          variant="filled"
           title={gt`Save securely`}
           loading={submitting}
           disabled={!canSave}
@@ -482,37 +475,6 @@ function SecretField(props: {
   );
 }
 
-function SaveButton(props: {
-  readonly title: string;
-  readonly loading: boolean;
-  readonly disabled: boolean;
-  readonly onPress: () => void;
-}) {
-  const fill = useMatterTintFill();
-  const ink = useMatterFillInk();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={props.title}
-      accessibilityState={{ disabled: props.disabled, busy: props.loading }}
-      disabled={props.disabled || props.loading}
-      onPress={props.onPress}
-      style={({ pressed }) => [
-        styles.save,
-        {
-          backgroundColor: fill,
-          opacity: props.disabled && !props.loading ? 0.4 : pressed ? 0.75 : 1,
-        },
-      ]}
-    >
-      {props.loading ? <ActivityIndicator color={ink} /> : null}
-      <MText variant="body" weight="600" style={{ color: ink }}>
-        {props.title}
-      </MText>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   flexText: { flexShrink: 1 },
@@ -545,14 +507,5 @@ const styles = StyleSheet.create({
   },
   actions: { flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" },
   decline: { minHeight: MatterSpace.hit, justifyContent: "center", paddingHorizontal: 4 },
-  save: {
-    minHeight: MatterSpace.hit,
-    paddingHorizontal: 22,
-    borderRadius: 999,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
   privacy: { flexDirection: "row", alignItems: "center", gap: 6 },
 });

@@ -71,14 +71,14 @@ export function WelcomeScreen() {
         title={gt`Your machines, anywhere`}
         body={
           hasCloudPublicConfig()
-            ? gt`Pair with Matter on your computer over your network, tailnet or Matter Connect.`
-            : gt`Pair with Matter on your computer over your network or tailnet.`
+            ? gt`Pair with Matter on your machine over your network, tailnet or Matter Connect.`
+            : gt`Pair with Matter on your machine over your network or tailnet.`
         }
       />
       <Feature
         symbol="bubble.left.and.text.bubble.right"
         title={gt`Every chat in sync`}
-        body={gt`Pick up any thread, answer questions and approve work as it happens.`}
+        body={gt`Pick up any chat, answer questions and approve work as it happens.`}
       />
       <Feature
         symbol="lock.shield"

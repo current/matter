@@ -22,7 +22,6 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -45,13 +44,14 @@ import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matt
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors } from "../ui/tokens";
 import { setBotPinned, useBotPins } from "./botPins";
 import { useBotRestingText } from "./useBotRestingText";
 import { BotDayBrief } from "./BotDayBrief";
 import { BotHealth } from "./BotHealth";
+import { CREW_FACE } from "./CrewRowContent";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
 
@@ -201,7 +201,7 @@ export function BotsScreen() {
 
   const onAction = useStableCallback((entry: MachineBot, action: BotRowAction) => {
     if (action === "pin" || action === "unpin") {
-      void setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
+      setBotPinned(botPinKey(entry.environmentId, entry.bot.id), action === "pin");
       return;
     }
     if (action === "primary" || action === "unprimary") {
@@ -310,9 +310,12 @@ export function BotsScreen() {
     }
     if (!roster.loaded && bots.length === 0) {
       return (
-        <View accessible accessibilityLabel={gt`Loading Bots…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
+        <MSkeletonSection
+          rows={4}
+          face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
+          title="rowTitle"
+          detail="rowDetail"
+        />
       );
     }
     if (bots.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
@@ -469,7 +472,3 @@ const RANK: Record<MatterBotActivity, number> = {
   idle: 4,
   offline: 5,
 };
-
-const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
-});

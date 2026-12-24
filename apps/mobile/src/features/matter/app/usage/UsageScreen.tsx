@@ -1,7 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
 import { MaskedView } from "@expo/ui/community/masked-view";
-import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useIsFocused } from "@react-navigation/native";
 import { paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
@@ -14,7 +12,7 @@ import { useNowMinuteMs } from "../../../../lib/clock";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
-import { selectionHaptic } from "../ui/haptics";
+import { MSegmented } from "../ui/MNativeControl";
 import { MSkeletonSection } from "../ui/MSkeleton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
@@ -61,7 +59,6 @@ let lastView: UsageView = "limits";
 export function UsageScreen() {
   const gt = useGT();
   const margins = usePageMargins();
-  const tint = useMatterTint();
   const focused = useIsFocused();
   const [view, setView] = useState<UsageView>(lastView);
   const limits = useLimitsPage(focused, view === "limits");
@@ -82,25 +79,15 @@ export function UsageScreen() {
     >
       {page.refresh ? (
         <View style={[readableColumn(margins), styles.views]}>
-          <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-            <Picker
-              label={gt`Show`}
-              selection={view}
-              onSelectionChange={(value: UsageView | null) => {
-                if (value === null) return;
-                selectionHaptic();
-                lastView = value;
-                setView(value);
-              }}
-              modifiers={[pickerStyle("segmented")]}
-            >
-              {choices.map((choice) => (
-                <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
-                  {choice.label}
-                </SwiftText>
-              ))}
-            </Picker>
-          </Host>
+          <MSegmented
+            label={gt`Show`}
+            choices={choices}
+            selected={view}
+            onSelect={(value) => {
+              lastView = value;
+              setView(value);
+            }}
+          />
         </View>
       ) : null}
       {page.body}

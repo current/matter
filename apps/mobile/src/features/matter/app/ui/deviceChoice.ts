@@ -1,4 +1,3 @@
-import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
 
 import { writeFileAtomically } from "../../../../lib/atomic-file";
@@ -22,7 +21,11 @@ export function createDeviceChoice<T>(options: {
   let snapshot: DeviceChoice<T> | null = null;
   let writing: Promise<void> = Promise.resolve();
   const listeners = new Set<() => void>();
-  const file = () => new File(Paths.document, options.fileName);
+  const file = () => {
+    // Loaded at the first read, so the rules beside a choice run in tests without the native module.
+    const { File, Paths } = require("expo-file-system") as typeof import("expo-file-system");
+    return new File(Paths.document, options.fileName);
+  };
 
   const read = (): T => {
     try {
@@ -39,6 +42,7 @@ export function createDeviceChoice<T>(options: {
   };
 
   return {
+    get,
     set(value: T) {
       if (get().value === value) return;
       snapshot = { loaded: true, value };

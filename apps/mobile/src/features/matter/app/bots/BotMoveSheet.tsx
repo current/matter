@@ -65,8 +65,8 @@ function Reconnect() {
     <MGroupedScreen>
       <MEmptyState
         symbol="desktopcomputer"
-        title={gt`Computer Unavailable`}
-        description={gt`Reconnect both computers with permission to read and operate bots. Then reopen Move Bot to check for an unfinished move.`}
+        title={gt`Machine Unavailable`}
+        description={gt`Reconnect both machines with permission to read and operate bots. Then reopen Move Bot to check for an unfinished move.`}
       />
     </MGroupedScreen>
   );
@@ -164,7 +164,7 @@ function MovePicker({
   const discard = () => {
     Dialog.confirm({
       title: gt`Forget This Move?`,
-      message: gt`This removes retry information from this device. Neither bot will be changed or deleted. Check both computers before you start again.`,
+      message: gt`This removes retry information from this device. Neither bot will be changed or deleted. Check both machines before you start again.`,
       cancelText: gt`Cancel`,
       confirmText: gt`Forget Move`,
       destructive: true,
@@ -200,7 +200,7 @@ function MovePicker({
         <MSection>
           <MRow
             title={gt`Couldn’t read the saved move.`}
-            subtitle={gt`Check both computers for a paused copy before starting over.`}
+            subtitle={gt`Check both machines for a paused copy before starting over.`}
           />
           <MRow action title={gt`Try Again`} onPress={reload} accessory="none" />
         </MSection>
@@ -228,7 +228,7 @@ function MovePicker({
         header={owner}
         footer={
           resume
-            ? gt`Reconnect this computer to verify the paused copy. A different computer can’t resume this move.`
+            ? gt`Reconnect this machine to verify the paused copy. A different machine can’t resume this move.`
             : gt`Review the copy before moving. The original pauses only after the copy is verified.`
         }
       >
@@ -247,7 +247,7 @@ function MovePicker({
             />
           ))
         ) : (
-          <MRow title={gt`Connect another computer with Matter Bots enabled.`} />
+          <MRow title={gt`Connect another machine with Matter Bots enabled.`} />
         )}
       </MSection>
       {resume ? forget : null}
@@ -271,11 +271,11 @@ function ConnectedMove(props: ConnectedProps) {
       <MGroupedScreen>
         <MSection
           header={props.target.label}
-          footer={gt`Check the connection and your permissions on this computer.`}
+          footer={gt`Check the connection and your permissions on this machine.`}
         >
-          <MRow title={gt`Computer Unavailable`} />
+          <MRow title={gt`Machine Unavailable`} />
           {!props.resume ? (
-            <MRow title={gt`Choose Another Computer`} action onPress={props.change} />
+            <MRow title={gt`Choose Another Machine`} action onPress={props.change} />
           ) : null}
         </MSection>
         {props.forget}

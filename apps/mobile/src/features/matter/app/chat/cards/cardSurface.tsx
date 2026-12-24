@@ -12,7 +12,10 @@ import {
   MatterRadius,
   MatterSpace,
   useAccessibilityTextSize,
+  useMatterFillInk,
   useMatterGlyphScale,
+  useMatterTintFill,
+  useMatterTintOnFill,
 } from "../../ui/tokens";
 
 const CARD_PADDING = 16;
@@ -179,7 +182,60 @@ export function CardSeparator(props: { readonly inset: number }) {
   return <View style={[MATTER_HAIRLINE, { marginLeft: props.inset }]} />;
 }
 
+/** A card's action. While it works the spinner takes the words' place, so it keeps its size. */
+export function CapsuleButton(props: {
+  readonly title: string;
+  readonly variant: "filled" | "tinted";
+  readonly loading?: boolean;
+  readonly disabled?: boolean;
+  readonly onPress: () => void;
+  readonly style?: ViewStyle;
+}) {
+  const fill = useMatterTintFill();
+  const fillInk = useMatterFillInk();
+  const tintOnFill = useMatterTintOnFill();
+  const filled = props.variant === "filled";
+  const inactive = props.disabled === true || props.loading === true;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.title}
+      accessibilityState={{ disabled: inactive, busy: props.loading === true }}
+      disabled={inactive}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.capsule,
+        { backgroundColor: filled ? fill : MatterColors.fill },
+        { opacity: props.disabled && !props.loading ? 0.4 : pressed ? 0.7 : 1 },
+        props.style,
+      ]}
+    >
+      <MText
+        variant="body"
+        weight="600"
+        align="center"
+        style={{ color: filled ? fillInk : tintOnFill, opacity: props.loading ? 0 : 1 }}
+      >
+        {props.title}
+      </MText>
+      {props.loading ? (
+        <View style={styles.spinner}>
+          <ActivityIndicator color={filled ? fillInk : tintOnFill} />
+        </View>
+      ) : null}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  capsule: {
+    minHeight: MatterSpace.hit,
+    paddingHorizontal: 20,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spinner: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   surface: {
     borderRadius: MatterRadius.card,
     borderCurve: "continuous",

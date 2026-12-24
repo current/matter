@@ -52,12 +52,12 @@ const WORKSPACE_CHOICES: ReadonlyArray<{
   {
     mode: "local",
     label: msg("Current Checkout"),
-    description: msg("Start new threads in the existing workspace."),
+    description: msg("Start new chats in the existing workspace."),
   },
   {
     mode: "worktree",
     label: msg("New Worktree"),
-    description: msg("Give each new thread a separate checkout."),
+    description: msg("Give each new chat a separate checkout."),
   },
 ];
 
@@ -92,7 +92,7 @@ export function ThreadsScreen() {
   const { preferences, save } = useDevicePreferences();
   const settings = useMatterServerSettings(PROJECT_KEYS);
   const lastProject = (
-    <MSection footer={gt`Start new threads in the last project you used on this device.`}>
+    <MSection footer={gt`Start new chats in the last project you used on this device.`}>
       <MSwitchRow
         title={gt`Use Last Project`}
         value={preferences !== null && preferences.useLastProjectForNewThreads !== false}
@@ -123,7 +123,7 @@ export function ThreadsScreen() {
       {projectSelected ? null : <SettingsDestinations pages={["Hidden"]} />}
       {projectSelected ? null : (
         <MSection
-          header={gt`New Threads`}
+          header={gt`New Chats`}
           footer={gt`Spread parallel subagents across all signed-in subscriptions based on remaining usage.`}
         >
           <MRow
@@ -134,12 +134,12 @@ export function ThreadsScreen() {
         </MSection>
       )}
       <MSection
-        header={projectSelected ? gt`New Threads` : undefined}
+        header={projectSelected ? gt`New Chats` : undefined}
         footer={settings.managedSubtitle(
           "defaultRuntimeMode",
           projectSelected
-            ? gt`Permissions for new threads in this project.`
-            : gt`Default permissions for new threads. Projects can override them.`,
+            ? gt`Permissions for new chats in this project.`
+            : gt`Default permissions for new chats. Projects can override them.`,
         )}
       >
         <MMenuRow
@@ -159,8 +159,8 @@ export function ThreadsScreen() {
         footer={settings.managedSubtitle(
           "defaultThreadEnvMode",
           projectSelected
-            ? gt`Where new threads in this project start.`
-            : gt`Where new threads start. Projects and their matter.json can override it.`,
+            ? gt`Where new chats in this project start.`
+            : gt`Where new chats start. Projects and their matter.json can override it.`,
         )}
       >
         <MMenuRow
@@ -197,7 +197,7 @@ export function ThreadsScreen() {
           settings={settings}
           settingKey="matterLiveStatusNarrationEnabled"
           title={gt`AI Live Status Narration`}
-          description={gt`On the selected environment, sends a redacted thread title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
+          description={gt`On the selected environment, sends a redacted chat title and activity snippet to a fast account to summarize running agents (up to 60/day).`}
         />
       )}
       {projectSelected ? null : (
@@ -270,18 +270,18 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
     <>
       <MSection
         header={gt`Auto-Settle`}
-        footer={gt`Settle a thread when its pull request merges. Closed pull requests still settle automatically.`}
+        footer={gt`Settle a chat when its pull request merges. Closed pull requests still settle automatically.`}
       >
         <MSwitchRow
-          title={gt`Auto-Settle Merged Threads`}
+          title={gt`Auto-Settle Merged Chats`}
           value={reference.settings.sidebarAutoSettleOnMerge}
           disabled={disabledFor("sidebarAutoSettleOnMerge")}
           onValueChange={(value) => settings.write({ sidebarAutoSettleOnMerge: value })}
         />
       </MSection>
-      <MSection footer={gt`Sidebar threads with no activity for this long settle automatically.`}>
+      <MSection footer={gt`Sidebar chats with no activity for this long settle automatically.`}>
         <MSwitchRow
-          title={gt`Auto-Settle Inactive Threads`}
+          title={gt`Auto-Settle Inactive Chats`}
           value={afterDays !== null}
           disabled={disabledFor("sidebarAutoSettleAfterDays")}
           onValueChange={(value) =>
@@ -290,7 +290,7 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         />
       </MSection>
       {afterDays !== null ? (
-        <MSection footer={gt`Any new activity un-settles a thread automatically.`}>
+        <MSection footer={gt`Any new activity un-settles a chat automatically.`}>
           <MMenuRow
             title={gt`Days of Inactivity Before Auto-Settle`}
             choices={dayChoices}
@@ -304,8 +304,8 @@ function AutoArchiveSections(props: { readonly settings: MatterServerSettings })
         <MServerSwitchSection
           settings={settings}
           settingKey="sidebarAutoSettleKeepPullRequests"
-          title={gt`Keep Threads with a PR`}
-          description={gt`Inactivity does not settle threads with a pull request. Merge and close still do.`}
+          title={gt`Keep Chats with a PR`}
+          description={gt`Inactivity does not settle chats with a pull request. Merge and close still do.`}
         />
       ) : null}
       {!settings.pending && mismatches.length > 0 ? (

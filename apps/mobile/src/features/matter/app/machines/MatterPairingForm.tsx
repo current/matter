@@ -304,7 +304,7 @@ function MatterPairingFormContent(
           >
             {scanned
               ? gt`Tap to scan again`
-              : gt`On your computer: Matter → Settings → Sharing & access`}
+              : gt`On your machine: Matter → Settings → Sharing & access`}
           </MText>
         </View>
       </Pressable>

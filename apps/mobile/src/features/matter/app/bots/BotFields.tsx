@@ -27,7 +27,7 @@ import { buildModelOptions } from "../../../../lib/modelOptions";
 import { useEnvironmentServerConfig, useProjects } from "../../../../state/entities";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic } from "../ui/haptics";
-import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import type { MChoice } from "../settings/kit/MSettingsRows";
@@ -202,9 +202,9 @@ export function BotNameRoleSection(props: {
 }
 
 function TextRow(props: { readonly children: React.ReactNode }) {
-  const onLayout = useMatterRowTextEdge();
+  const text = useMatterRowText();
   return (
-    <View style={styles.textRow} onLayout={onLayout}>
+    <View style={styles.textRow} {...text}>
       {props.children}
     </View>
   );
@@ -457,8 +457,8 @@ export function BotPlacementSection(props: {
           : requiresProject
             ? candidates.length === 0
               ? config?.scratchWorkspaceRoot
-                ? gt`Add a project on this computer or choose another job.`
-                : gt`Add a project on this computer before creating a bot.`
+                ? gt`Add a project on this machine or choose another job.`
+                : gt`Add a project on this machine before creating a bot.`
               : needsProject && props.lead
                 ? gt`A project lead needs a project on this machine.`
                 : undefined

@@ -42,6 +42,7 @@ import { TabletopMenu } from "../navigation/TabletopDeck";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -497,7 +498,7 @@ function DocumentsPane({
             }
           />
         ) : !list.value ? (
-          <ActivityIndicator accessibilityLabel={gt`Loading Documents`} style={{ marginTop: 64 }} />
+          <MSkeletonSection rows={4} face={null} />
         ) : (
           <>
             {!allowUpload || list.value.truncated ? (

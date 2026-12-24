@@ -1463,7 +1463,7 @@ function RoomPage(props: {
           } else {
             Dialog.alert(
               gt`Delivery Unconfirmed`,
-              gt`Check the conversation before trying again. Update Matter on this computer to check delivery.`,
+              gt`Check the conversation before trying again. Update Matter on this machine to check delivery.`,
             );
           }
           return "failed";
@@ -1562,7 +1562,7 @@ function RoomPage(props: {
         files,
         names ? gt`To: ${{ names }}` : null,
         attempt.heldIds.length ? gt`Retrying replaces the waiting replies.` : null,
-        !detail.replyRevision ? gt`Update Matter on this computer to check delivery.` : null,
+        !detail.replyRevision ? gt`Update Matter on this machine to check delivery.` : null,
       ]
         .filter(Boolean)
         .join("\n\n"),
@@ -1844,7 +1844,7 @@ function RoomPage(props: {
           setPinSheet("closing");
           setPostJump({ id, revision: 0, fromQuote: false });
         }}
-        onUnpin={(id) => void setBotPinned(props.postPins.key(id), false)}
+        onUnpin={(id) => setBotPinned(props.postPins.key(id), false)}
       />
       <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
     </View>
@@ -2175,7 +2175,7 @@ function RoomLog(props: {
             symbol: pinned ? "pin.slash" : "pin",
             onPress: () => {
               tapHaptic();
-              void setBotPinned(props.postPins.key(message.id), !pinned);
+              setBotPinned(props.postPins.key(message.id), !pinned);
             },
           },
           {

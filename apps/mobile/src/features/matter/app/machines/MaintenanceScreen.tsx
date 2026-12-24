@@ -98,15 +98,15 @@ export function MaintenanceScreen() {
       <MServerSwitchSection
         settings={settings}
         settingKey="continueThreadsAfterServerUpdate"
-        title={gt`Continue Threads After Restarts`}
-        description={gt`Automatically resume interrupted threads after an update, crash, or computer restart on the selected machines.`}
+        title={gt`Continue Chats After Restarts`}
+        description={gt`Automatically resume interrupted chats after an update, crash, or machine restart on the selected machines.`}
       />
       <MServerSwitchSection
         header={gt`Background Activity`}
         settings={settings}
         settingKey="keepAwakeWhileAgentsWork"
         title={gt`Keep Awake While Agents Work`}
-        description={gt`Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
+        description={gt`Stop the machine from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.`}
       />
       <UnusedWorktreesSection targets={selectedTargets} />
       <DeviceSection />
@@ -123,7 +123,7 @@ function DeviceSection() {
         <SettingsDestination page="Storage" />
         <SettingsDestination page="Diagnostics" />
       </MSection>
-      <MSection footer={gt`Kept on your computer. Report bugs on GitHub.`}>
+      <MSection footer={gt`Kept on your machine. Report bugs on GitHub.`}>
         <MRow title={gt`Agent Feedback`} value={gt`Off`} />
         <MRow
           title={gt`Report a Bug`}

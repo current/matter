@@ -1,5 +1,4 @@
-import { Host, Picker, Slider, Text as SwiftText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { Slider } from "@expo/ui/swift-ui";
 import { MenuView, type MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
@@ -16,6 +15,7 @@ import {
 
 import { selectionHaptic } from "../../ui/haptics";
 import { MRowTile, type MRowIcon } from "../../ui/MList";
+import { MNativeControl, MSegmented } from "../../ui/MNativeControl";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -222,28 +222,16 @@ export function MSegmentedRow<Value extends string>(props: {
   readonly disabled?: boolean;
   readonly onSelect: (value: Value) => void;
 }) {
-  const tint = useMatterTint();
   return (
     <View style={styles.controlRow}>
       {props.title ? <MText>{props.title}</MText> : null}
-      <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-        <Picker
-          label={props.title}
-          selection={props.selected ?? null}
-          onSelectionChange={(value: Value | null) => {
-            if (value === null || props.disabled) return;
-            selectionHaptic();
-            props.onSelect(value);
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {props.choices.map((choice) => (
-            <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
-              {choice.label}
-            </SwiftText>
-          ))}
-        </Picker>
-      </Host>
+      <MSegmented
+        label={props.title}
+        choices={props.choices}
+        selected={props.selected}
+        disabled={props.disabled}
+        onSelect={props.onSelect}
+      />
     </View>
   );
 }
@@ -264,7 +252,6 @@ export function MSliderRow(props: {
   /** Called once the thumb is let go, so a write isn't sent for every step of a drag. */
   readonly onCommit: (value: number) => void;
 }) {
-  const tint = useMatterTint();
   const [draft, setDraft] = useState<number | null>(null);
   const shown = draft ?? props.value;
   return (
@@ -298,25 +285,27 @@ export function MSliderRow(props: {
         {props.minSymbol ? (
           <MSymbol name={props.minSymbol} size={15} color="secondaryLabel" />
         ) : null}
-        <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-          <Slider
-            value={shown}
-            min={props.min}
-            max={props.max}
-            step={props.step}
-            onValueChange={(value) => {
-              if (props.disabled) return;
-              if (props.step !== undefined && value !== shown) selectionHaptic();
-              setDraft(value);
-            }}
-            onEditingChanged={(editing) => {
-              if (editing || draft === null) return;
-              const value = draft;
-              setDraft(null);
-              if (value !== props.value) props.onCommit(value);
-            }}
-          />
-        </Host>
+        <View style={styles.stretch}>
+          <MNativeControl kind="slider">
+            <Slider
+              value={shown}
+              min={props.min}
+              max={props.max}
+              step={props.step}
+              onValueChange={(value) => {
+                if (props.disabled) return;
+                if (props.step !== undefined && value !== shown) selectionHaptic();
+                setDraft(value);
+              }}
+              onEditingChanged={(editing) => {
+                if (editing || draft === null) return;
+                const value = draft;
+                setDraft(null);
+                if (value !== props.value) props.onCommit(value);
+              }}
+            />
+          </MNativeControl>
+        </View>
         {props.maxSymbol ? (
           <MSymbol name={props.maxSymbol} size={21} color="secondaryLabel" />
         ) : null}

@@ -102,7 +102,7 @@ export function NewBotTemplateSection({
     <>
       <MSection
         header={gt`Template`}
-        footer={gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the computer, project and model.`}
+        footer={gt`Templates never include memory, the journal, chats, permissions, models, accounts or sign-ins. You choose the machine, project and model.`}
       >
         <MRow
           title={template.name}

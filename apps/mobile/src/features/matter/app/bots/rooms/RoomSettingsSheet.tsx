@@ -8,7 +8,6 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { type EnvironmentId, type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
@@ -22,9 +21,10 @@ import {
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
+import { MSkeletonSection } from "../../ui/MSkeleton";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors, useMatterTintFill } from "../../ui/tokens";
+import { useMatterTintFill } from "../../ui/tokens";
 import { describeBotError } from "../botErrors";
 import { useBotRequest } from "../useBotRequest";
 import { RoomFields, roomDraftReady, type RoomDraft } from "./RoomFields";
@@ -63,9 +63,7 @@ export function RoomSettingsSheet() {
             <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={room.reload} />
           </MEmptyState>
         ) : (
-          <View style={styles.loading}>
-            <ActivityIndicator color={MatterColors.secondaryLabel} />
-          </View>
+          <MSkeletonSection rows={4} face={{ size: 32, radius: 16 }} />
         )}
       </MGroupedScreen>
     );
@@ -247,7 +245,3 @@ function RoomSettingsForm(props: {
     </MGroupedScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
-});

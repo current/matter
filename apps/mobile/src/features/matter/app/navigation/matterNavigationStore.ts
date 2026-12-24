@@ -1,6 +1,4 @@
-import { useSyncExternalStore } from "react";
-
-import { writeFileAtomically } from "../../../../lib/atomic-file";
+import { createDeviceChoice } from "../ui/deviceChoice";
 
 /**
  * Sidebar: Home with the push-reveal drawer and no nav. Tabs: Dockside's nav, no drawer. Home: a
@@ -10,8 +8,6 @@ import { writeFileAtomically } from "../../../../lib/atomic-file";
 export type MatterNavigationMode = "sidebar" | "tabs" | "home";
 
 export const MATTER_NAVIGATION_STORAGE_KEY = "mattr:mobile-navigation:v1";
-// Its own file, like the other per-device Matter choices, so no upstream preferences field.
-const FILE_NAME = "matter-navigation.json";
 
 type NavigationChoice = {
   readonly value: MatterNavigationMode;
@@ -19,7 +15,6 @@ type NavigationChoice = {
   /** Bot Mode: the bots' own shell. Never on with Zen. */
   readonly bot: boolean;
 };
-type Snapshot = NavigationChoice & { readonly loaded: boolean };
 
 const DEFAULT: NavigationChoice = { value: "sidebar", zen: false, bot: false };
 
@@ -70,53 +65,26 @@ export function isHomeNavigation(
   );
 }
 
-let snapshot: Snapshot = { ...DEFAULT, loaded: false };
-let loading: Promise<void> | null = null;
-let writing: Promise<void> = Promise.resolve();
-const listeners = new Set<() => void>();
+const navigation = createDeviceChoice<NavigationChoice>({
+  fileName: "matter-navigation.json",
+  parse: parseStoredMatterNavigation,
+  serialize: ({ value, zen, bot }) =>
+    JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: value, zen, bot }),
+  fallback: DEFAULT,
+});
 
-function emit(next: Snapshot) {
-  snapshot = next;
-  for (const listener of listeners) listener();
-}
-
-async function storeFile() {
-  const { File, Paths } = await import("expo-file-system");
-  return new File(Paths.document, FILE_NAME);
-}
-
-export function loadMatterNavigation() {
-  loading ??= storeFile()
-    .then(async (file) => (file.exists ? parseStoredMatterNavigation(await file.text()) : DEFAULT))
-    .catch(() => DEFAULT)
-    .then((value) => {
-      // A choice made before the file was read wins over the file.
-      if (!snapshot.loaded) emit({ loaded: true, ...value });
-    });
-  return loading;
-}
-
-// Read at import, so the shell rarely waits on the file before its first frame.
-void loadMatterNavigation();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  void loadMatterNavigation();
-  return () => listeners.delete(listener);
-}
-
-export const getMatterNavigation = () => snapshot;
+export const getMatterNavigation = (): NavigationChoice => navigation.get().value;
 
 export function setMatterNavigationMode(value: MatterNavigationMode) {
   update({ value, zen: false, bot: false });
 }
 
 export function setZenMode(zen: boolean) {
-  update({ value: snapshot.value, zen, bot: zen ? false : snapshot.bot });
+  update({ value: getMatterNavigation().value, zen, bot: zen ? false : getMatterNavigation().bot });
 }
 
 export function setBotMode(bot: boolean) {
-  update({ value: snapshot.value, zen: bot ? false : snapshot.zen, bot });
+  update({ value: getMatterNavigation().value, zen: bot ? false : getMatterNavigation().zen, bot });
 }
 
 /** Turns a Labs style on; null returns to the sidebar or tab bar it stood in for. */
@@ -124,32 +92,29 @@ export function setLabsNavigation(style: LabsNavigation | null) {
   if (style === "zen") return setZenMode(true);
   if (style === "bar") return setBotMode(true);
   if (style === "home") return setMatterNavigationMode("home");
-  setMatterNavigationMode(snapshot.value === "home" ? "sidebar" : snapshot.value);
+  setMatterNavigationMode(
+    getMatterNavigation().value === "home" ? "sidebar" : getMatterNavigation().value,
+  );
 }
 
 function update({ value, zen, bot }: NavigationChoice) {
-  if (snapshot.loaded && snapshot.value === value && snapshot.zen === zen && snapshot.bot === bot)
-    return;
-  emit({ loaded: true, value, zen, bot });
-  const text = JSON.stringify({ [MATTER_NAVIGATION_STORAGE_KEY]: value, zen, bot });
-  // One write at a time, so quick switches land in order.
-  writing = writing
-    .then(() => storeFile())
-    .then((file) => writeFileAtomically(file, text))
-    .catch(() => undefined);
+  const now = getMatterNavigation();
+  if (now.value === value && now.zen === zen && now.bot === bot) return;
+  navigation.set({ value, zen, bot });
 }
 
-/** This device's navigation; `loaded` is false until the stored choice has been read. */
-export function useMatterNavigationMode(): Snapshot {
-  return useSyncExternalStore(subscribe, getMatterNavigation, getMatterNavigation);
+/** This device's navigation. */
+export function useMatterNavigationMode(): NavigationChoice {
+  return navigation.use().value;
 }
 
-/** The choice outside React; Sidebar until the stored one is read. */
+/** The choice outside React. */
 export function readMatterNavigationMode(): MatterNavigationMode {
-  return snapshot.zen ? "sidebar" : snapshot.value;
+  const { zen, value } = getMatterNavigation();
+  return zen ? "sidebar" : value;
 }
 
 /** Bot Mode outside React: its chats push over the shell at every width. */
 export function readBotMode(): boolean {
-  return snapshot.bot;
+  return getMatterNavigation().bot;
 }

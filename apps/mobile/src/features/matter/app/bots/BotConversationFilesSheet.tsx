@@ -12,7 +12,7 @@ import {
 } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useFormattingLocale } from "../../../../i18n/formattingLocale";
@@ -56,6 +56,7 @@ import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
 import { successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection, type MRowProps } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
@@ -187,7 +188,7 @@ function FilesSheet({
   return (
     <MGroupedScreen>
       {!isReady || phase === "connecting" || (connected && checkingAccess) ? (
-        <ActivityIndicator style={{ marginTop: 64 }} />
+        <MSkeletonSection rows={4} />
       ) : !connected ? (
         <MEmptyState
           page
@@ -325,7 +326,7 @@ function ThreadFiles({
             title={status === "deleted" ? gt`Chat Unavailable` : gt`Couldn’t Sync Messages`}
           />
         ) : (
-          <ActivityIndicator style={{ marginTop: 64 }} />
+          <MSkeletonSection rows={4} />
         )}
       </MGroupedScreen>
     );
@@ -408,9 +409,7 @@ function ThreadFiles({
         <MSection>
           <MRow
             title={unavailable ? gt`Artifacts Unavailable` : gt`Couldn’t Load Artifacts`}
-            subtitle={
-              unavailable ? gt`Update Matter on the bot’s computer to use artifacts.` : null
-            }
+            subtitle={unavailable ? gt`Update Matter on the bot’s machine to use artifacts.` : null}
             accessory={
               unavailable ? (
                 "none"
@@ -428,7 +427,7 @@ function ThreadFiles({
       ) : null}
       {matches.length === 0 && missingArtifacts ? (
         references.error === null ? (
-          <ActivityIndicator style={{ marginTop: 24 }} />
+          <MSkeletonSection rows={4} />
         ) : null
       ) : entries.length === 0 ? (
         <MEmptyState

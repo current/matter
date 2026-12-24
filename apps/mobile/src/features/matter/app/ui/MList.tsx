@@ -15,7 +15,6 @@ import {
 } from "react";
 import {
   ActivityIndicator,
-  type LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Switch,
@@ -50,7 +49,6 @@ type RowTexts = {
   /** A row's text column, whose leading edge the hairline under it starts at. */
   readonly set: (rowKey: string, text: ComponentRef<typeof View> | null) => void;
   readonly read: () => void;
-  readonly report: (rowKey: string, x: number) => void;
 };
 const RowTextEdges = createContext<(RowTexts & { readonly rowKey: string }) | null>(null);
 
@@ -82,16 +80,6 @@ export function useMatterRowText() {
     return () => edges.set(edges.rowKey, null);
   }, [edges]);
   return { ref, onLayout: edges?.read };
-}
-
-/**
- * The older form: an `onLayout` for the text column, which learns the edge a frame after the row
- * shows. `useMatterRowText` replaces it.
- */
-export function useMatterRowTextEdge(offset = 0): ((event: LayoutChangeEvent) => void) | undefined {
-  const edges = use(RowTextEdges);
-  if (!edges) return undefined;
-  return (event) => edges.report(edges.rowKey, offset + event.nativeEvent.layout.x);
 }
 
 /** Where a row's text starts as far as its props tell; what stands in `leading` is measured. */
@@ -144,7 +132,6 @@ export function MSection(props: {
         });
         if (found.length > 0) save(found);
       },
-      report: (rowKey, x) => save([[rowKey, x]]),
     };
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the native layout before it is drawn, so no hairline moves

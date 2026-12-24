@@ -1,53 +1,23 @@
 import { BOT_PINS_STORAGE_KEY, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import * as Schema from "effect/Schema";
-import { useSyncExternalStore } from "react";
 
-import { writeFileAtomically } from "../../../../lib/atomic-file";
+import { createDeviceChoice } from "../ui/deviceChoice";
 
 const decode = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Struct({ [BOT_PINS_STORAGE_KEY]: Schema.Array(Schema.String) })),
 );
-const listeners = new Set<() => void>();
-let pins: readonly string[] = [];
-let loading: Promise<void> | undefined;
-let writing = Promise.resolve();
 
-async function storeFile() {
-  const { File, Paths } = await import("expo-file-system");
-  return new File(Paths.document, "matter-bot-pins.json");
-}
-
-function publish(next: readonly string[]) {
-  pins = next;
-  for (const listener of listeners) listener();
-}
-
-function load() {
-  return (loading ??= storeFile()
-    .then(async (file) => {
-      if (file.exists) publish(decode(await file.text())[BOT_PINS_STORAGE_KEY]);
-    })
-    .catch(() => undefined));
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  void load();
-  return () => listeners.delete(listener);
-}
+const pins = createDeviceChoice<readonly string[]>({
+  fileName: "matter-bot-pins.json",
+  parse: (text) => (text === null ? [] : decode(text)[BOT_PINS_STORAGE_KEY]),
+  serialize: (value) => JSON.stringify({ [BOT_PINS_STORAGE_KEY]: value }),
+  fallback: [],
+});
 
 export function useBotPins() {
-  return useSyncExternalStore(subscribe, () => pins);
+  return pins.use().value;
 }
 
-export async function setBotPinned(key: string, pinned: boolean) {
-  // Keep other pins even if a long press completes before the first read.
-  await load();
-  publish(withBotPin(pins, key, pinned));
-  const text = JSON.stringify({ [BOT_PINS_STORAGE_KEY]: pins });
-  writing = writing
-    .then(storeFile)
-    .then((file) => writeFileAtomically(file, text))
-    .catch(() => undefined);
-  return writing;
+export function setBotPinned(key: string, pinned: boolean) {
+  pins.set(withBotPin(pins.get().value, key, pinned));
 }

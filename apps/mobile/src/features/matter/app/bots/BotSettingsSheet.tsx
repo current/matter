@@ -316,10 +316,10 @@ function BotSettingsForm(props: {
           title={gt`Primary bot`}
           subtitle={
             current && bot.primary !== true
-              ? gt`${{ name: current.name }} is the primary bot on this computer. Turning this on replaces it.`
+              ? gt`${{ name: current.name }} is the primary bot on this machine. Turning this on replaces it.`
               : props.computer
-                ? gt`Listed first and gets your questions by default on ${{ computer: props.computer }}. One bot per computer.`
-                : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
+                ? gt`Listed first and gets your questions by default on ${{ computer: props.computer }}. One bot per machine.`
+                : gt`Listed first and gets your questions by default on this machine. One bot per machine.`
           }
           icon={{ glyph: "primary" }}
           value={bot.primary === true}
@@ -359,7 +359,7 @@ function BotSettingsForm(props: {
           footer={!profileSaved ? gt`Finish saving the profile before moving this bot.` : undefined}
         >
           <MRow
-            title={gt`Move to Another Computer`}
+            title={gt`Move to Another Machine`}
             icon={{ name: "arrow.right.arrow.left" }}
             disabled={!profileSaved}
             onPress={openMove}

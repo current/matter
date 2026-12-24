@@ -24,7 +24,7 @@ import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineS
 import {
   MATTER_INTERFACE_AVAILABLE,
   useMatterInterface,
-  whenMatterInterfaceKnown,
+  matterInterfaceShowing,
 } from "./matterInterfaceStore";
 import {
   flushMatterLinks,
@@ -172,15 +172,11 @@ export function MatterApp() {
   );
 }
 
-/**
- * Shows the new app or the classic one (`children`) by this device's choice. Nothing renders
- * until the choice is read; the launch splash covers that read.
- */
+/** Shows the new app or the classic one (`children`) by this device's choice. */
 export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
-  const { loaded, value } = useMatterInterface();
+  const shown = useMatterInterface();
   if (!MATTER_INTERFACE_AVAILABLE) return props.children;
-  if (!loaded) return null;
-  return value === "matter" ? (
+  return shown === "matter" ? (
     <WindowSafeArea>
       <GlassSizeSettle>
         <MatterApp />
@@ -193,5 +189,6 @@ export function MatterInterfaceGate(props: { readonly children: ReactNode }) {
 
 /** In-app links (notification taps, quick actions) go to whichever interface is showing. */
 export function matterLinkToAppPath(href: string, classic: () => void) {
-  whenMatterInterfaceKnown((matter) => (matter ? linkToMatterPath(href) : classic()));
+  if (matterInterfaceShowing()) linkToMatterPath(href);
+  else classic();
 }

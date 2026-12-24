@@ -1,6 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { LegendList } from "@legendapp/list/react-native";
 import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -34,6 +32,7 @@ import {
   type SearchStackParamList,
 } from "../navigation/matterRoutes";
 import { selectionHaptic } from "../ui/haptics";
+import { MSegmented } from "../ui/MNativeControl";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -304,7 +303,6 @@ function ScopePicker(props: {
   readonly margins: PageMargins;
 }) {
   const gt = useGT();
-  const tint = useMatterTint();
   const choices: ReadonlyArray<{ readonly value: SearchScope; readonly label: string }> = [
     { value: "all", label: gt({ context: "search scope: chats and messages" })`All` },
     { value: "chats", label: gt({ context: "search scope: chat titles" })`Chats` },
@@ -314,24 +312,12 @@ function ScopePicker(props: {
     <View
       style={[styles.scope, { paddingLeft: props.margins.left, paddingRight: props.margins.right }]}
     >
-      <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-        <Picker
-          label={gt`Search in`}
-          selection={props.scope}
-          onSelectionChange={(value: SearchScope | null) => {
-            if (value === null) return;
-            selectionHaptic();
-            props.onChange(value);
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {choices.map((choice) => (
-            <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
-              {choice.label}
-            </SwiftText>
-          ))}
-        </Picker>
-      </Host>
+      <MSegmented
+        label={gt`Search in`}
+        choices={choices}
+        selected={props.scope}
+        onSelect={props.onChange}
+      />
     </View>
   );
 }
@@ -456,7 +442,7 @@ const styles = StyleSheet.create({
   stretch: { flex: 1, alignSelf: "stretch" },
   // Above the keyboard search keeps up, not the middle of the page.
   empty: { paddingTop: 120 },
-  scope: { flexDirection: "row", paddingTop: 4, paddingBottom: 8 },
+  scope: { paddingTop: 4, paddingBottom: 8 },
   header: {
     flexDirection: "row",
     alignItems: "center",

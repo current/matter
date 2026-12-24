@@ -21,8 +21,7 @@ export function describeBotError(error: unknown, gt: ReturnType<typeof useGT>): 
 export function describeArtifactError(error: unknown, gt: ReturnType<typeof useGT>): string {
   if (isMatterBotsRequestError(error)) {
     if (error.status === 404) return gt`This artifact is no longer available.`;
-    if (error.status === 403)
-      return gt`Check the connection and your permissions on this computer.`;
+    if (error.status === 403) return gt`Check the connection and your permissions on this machine.`;
   }
   return describeBotError(error, gt);
 }

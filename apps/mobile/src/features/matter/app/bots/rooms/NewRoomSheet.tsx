@@ -188,7 +188,7 @@ export function NewRoomSheet() {
       {!available ? (
         <MEmptyState
           symbol="desktopcomputer"
-          title={gt`This computer is unavailable.`}
+          title={gt`This machine is unavailable.`}
           description={gt`A room’s bots all live on one machine.`}
         />
       ) : (

@@ -66,7 +66,7 @@ export function useMatterForkFromRun(
         if (result._tag !== "Success") {
           Dialog.alert(
             gt`Could not confirm fork`,
-            gt`Reconnect and check the thread list before trying again.`,
+            gt`Reconnect and check the chat list before trying again.`,
           );
           return;
         }
@@ -76,7 +76,7 @@ export function useMatterForkFromRun(
         if (!targetThreadReady) {
           Dialog.alert(
             gt`Fork created`,
-            gt`Its thread data did not reach this client. Reconnect and try opening it from the thread list.`,
+            gt`Its chat data did not reach this client. Reconnect and try opening it from the chat list.`,
           );
           return;
         }

@@ -75,7 +75,7 @@ export function EmailDraftEditorSheet() {
           symbol="envelope"
           title={load === "loading" ? gt`Loading…` : gt`Draft Unavailable`}
           description={
-            load === "loading" ? undefined : gt`This draft is no longer on the bot’s computer.`
+            load === "loading" ? undefined : gt`This draft is no longer on the bot’s machine.`
           }
         />
       </View>

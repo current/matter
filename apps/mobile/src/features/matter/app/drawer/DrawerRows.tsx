@@ -430,7 +430,6 @@ export function ProjectMoreRow(props: {
 }
 
 /** A project's icon beside a title or in a list: one drawing of it everywhere. */
-export { ProjectFace as ChatTile } from "./ProjectFace";
 
 /** The flat Duo's landscape rows stand further apart, their words on the bot tile's margins. */
 export const landscapeConversationRow = {

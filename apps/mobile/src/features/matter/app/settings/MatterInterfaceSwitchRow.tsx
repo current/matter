@@ -10,14 +10,14 @@ import {
 /** The classic Settings' way back to the new interface (iOS only, where the new app exists). */
 export function MatterInterfaceSwitchRow() {
   const gt = useGT();
-  const { value } = useMatterInterface();
+  const shown = useMatterInterface();
   if (!MATTER_INTERFACE_AVAILABLE) return null;
   return (
     <SettingsSwitchRow
       icon="iphone"
       label={gt`New Interface`}
       subtitle={gt`The rebuilt, native iPhone and iPad app.`}
-      value={value === "matter"}
+      value={shown === "matter"}
       onValueChange={(on) => setMatterInterface(on ? "matter" : "classic")}
     />
   );

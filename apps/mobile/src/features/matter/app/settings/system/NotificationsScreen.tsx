@@ -521,7 +521,7 @@ function ConfiguredNotificationsScreen() {
           }
         >
           <MSwitchRow
-            title={gt`Thread Notifications`}
+            title={gt`Chat Notifications`}
             disabled={
               !pushAvailable ||
               notificationStatus === "checking" ||
@@ -535,7 +535,7 @@ function ConfiguredNotificationsScreen() {
       {signedOut ? null : (
         <MSection footer={gt`Approvals, questions and failures. Finished turns stay quiet.`}>
           <MSwitchRow
-            title={gt`Only When a Thread Needs You`}
+            title={gt`Only When a Chat Needs You`}
             disabled={!pushAvailable || !preferencesReady || savingOnlyWhenNeeded}
             value={notificationsOnlyWhenNeeded}
             onValueChange={(value) => void handleOnlyWhenNeededChange(value)}

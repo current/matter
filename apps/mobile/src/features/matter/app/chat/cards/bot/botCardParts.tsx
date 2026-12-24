@@ -25,6 +25,7 @@ import {
 } from "react-native";
 
 import { MButton } from "../../../ui/MButton";
+import { MMeasured } from "../../../ui/MMeasured";
 import { MSymbol } from "../../../ui/MSymbol";
 import { MText } from "../../../ui/MText";
 import {
@@ -313,7 +314,7 @@ export function CardButtons(props: {
     />
   );
   return (
-    <View style={styles.buttonsHost} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
+    <MMeasured style={styles.buttonsHost} onSize={(size) => setRoom(size.width)}>
       {large ? null : (
         // Each button at its own width, unseen, to tell whether the row fits.
         <View
@@ -323,17 +324,17 @@ export function CardButtons(props: {
           importantForAccessibility="no-hide-descendants"
         >
           {shown.map((spec) => (
-            <View
+            <MMeasured
               key={spec.key}
-              onLayout={(event) => {
-                const width = Math.ceil(event.nativeEvent.layout.width);
+              onSize={(size) => {
+                const width = Math.ceil(size.width);
                 setNatural((known) =>
                   known[spec.key] === width ? known : { ...known, [spec.key]: width },
                 );
               }}
             >
               {button(spec)}
-            </View>
+            </MMeasured>
           ))}
         </View>
       )}
@@ -353,7 +354,7 @@ export function CardButtons(props: {
           </View>
         ))}
       </View>
-    </View>
+    </MMeasured>
   );
 }
 
@@ -702,7 +703,7 @@ export function cardActNotice(
       return {
         revision,
         tone: "danger",
-        text: gt`Couldn’t reach the bot’s computer. Check the card before you try again.`,
+        text: gt`Couldn’t reach the bot’s machine. Check the card before you try again.`,
       };
   }
 }

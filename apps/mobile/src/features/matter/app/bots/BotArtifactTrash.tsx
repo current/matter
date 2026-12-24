@@ -4,7 +4,6 @@ import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3to
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
-import { ActivityIndicator } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { isAppActive } from "../../../../lib/appState";
@@ -27,6 +26,7 @@ import { TabletopMenu } from "../navigation/TabletopDeck";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MRow, MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors } from "../ui/tokens";
@@ -159,7 +159,7 @@ export function BotArtifactTrash() {
           ) : null}
         </MEmptyState>
       ) : list.value === null ? (
-        <ActivityIndicator accessibilityLabel={gt`Loading Trash`} style={{ marginTop: 64 }} />
+        <MSkeletonSection rows={4} />
       ) : list.value.length === 0 ? (
         <MEmptyState page symbol="trash" title={gt`Trash Is Empty`} />
       ) : (

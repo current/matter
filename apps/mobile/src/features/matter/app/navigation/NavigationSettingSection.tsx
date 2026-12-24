@@ -53,14 +53,12 @@ export function NavigationSettingSection() {
       <MCheckRow
         title={gt({ context: "navigation style: a side drawer" })`Sidebar`}
         checked={labs === null && mode.value === "sidebar"}
-        disabled={!mode.loaded}
         onPress={() => setMatterNavigationMode("sidebar")}
       />
       {HOME_NAVIGATION_SUPPORTED ? (
         <MCheckRow
           title={gt({ context: "navigation style: a bar of tabs" })`Tab Bar`}
           checked={labs === null && mode.value === "tabs"}
-          disabled={!mode.loaded}
           onPress={() => setMatterNavigationMode("tabs")}
         />
       ) : null}
@@ -105,7 +103,6 @@ export function LabsNavigationSection() {
       <MCheckRow
         title={gt`Off`}
         checked={selected === null}
-        disabled={!mode.loaded}
         onPress={() => setLabsNavigation(null)}
       />
       {choices.map((choice) => (
@@ -114,7 +111,6 @@ export function LabsNavigationSection() {
           title={names[choice.value]}
           subtitle={choice.description}
           checked={selected === choice.value}
-          disabled={!mode.loaded}
           onPress={() => setLabsNavigation(choice.value)}
         />
       ))}

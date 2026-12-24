@@ -35,14 +35,14 @@ export function UsageLimitsScreen() {
             settings={settings}
             settingKey="fallbackToAvailableAccounts"
             title={gt`Switch to an Account with Usage Left`}
-            description={gt`When usage runs out, continue on another account with the same model, then another provider. New threads try the fallback model first.`}
+            description={gt`When usage runs out, continue on another account with the same model, then another provider. New chats try the fallback model first.`}
           />
           {synced ? (
             <MServerSwitchSection
               settings={settings}
               settingKey="autoResumeLimitedThreads"
               title={gt`Resume After Usage Limits`}
-              description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
+              description={gt`Automatically resume chats when their usage limits reset. You can cancel auto-resume in each chat.`}
             />
           ) : null}
           {synced ? (
@@ -50,7 +50,7 @@ export function UsageLimitsScreen() {
               settings={settings}
               settingKey="snoozeLimitedThreads"
               title={gt`Snooze Until Limits Reset`}
-              description={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
+              description={gt`Snooze chats until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
             />
           ) : null}
           <MServerSwitchSection

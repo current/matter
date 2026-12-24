@@ -246,7 +246,7 @@ export function useChatRowActions() {
             },
             {
               id: "copy-thread-id",
-              title: gt`Copy Thread ID`,
+              title: gt`Copy Chat ID`,
               image: matterSymbol("copy"),
               imageColor: menuTint(dark),
             },
@@ -294,7 +294,7 @@ export function useChatRowActions() {
       "mark-unread": read,
       "copy-thread": {
         id: "copy-thread",
-        label: gt`Copy thread`,
+        label: gt`Copy Chat`,
         symbol: "text.bubble",
         color: "blue",
       },
@@ -348,7 +348,7 @@ export function useChatRowActions() {
           m,
         );
         return void copyThreadReference(target).then((copied) => {
-          if (!copied) Dialog.alert(target.failureTitle, gt`Try copying this thread again.`);
+          if (!copied) Dialog.alert(target.failureTitle, gt`Try copying this chat again.`);
         });
       }
       case "snooze":
@@ -377,7 +377,7 @@ export function useChatRowActions() {
       void actions.snoozeThread(thread, selection.preset.snoozedUntil);
     } else if (selection._tag === "expired") {
       Dialog.alert(
-        gt`Could not snooze thread`,
+        gt`Could not snooze chat`,
         gt`That snooze time has passed. Choose another time.`,
       );
     }

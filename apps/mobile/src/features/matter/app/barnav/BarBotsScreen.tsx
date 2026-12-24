@@ -1,5 +1,3 @@
-import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
-import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useGT } from "gt-react-native";
 import { StyleSheet, View } from "react-native";
 
@@ -8,8 +6,8 @@ import { BotModeRooms } from "../botmode/BotModeRooms";
 import { setBotModePage, useBotModeState } from "../botmode/botModeStore";
 import type { BotModePage } from "../botmode/botModeTypes";
 import { useBotModeContext } from "../botmode/useBotModeData";
-import { selectionHaptic } from "../ui/haptics";
-import { useMatterTint, usePageMargins } from "../ui/tokens";
+import { MSegmented } from "../ui/MNativeControl";
+import { usePageMargins } from "../ui/tokens";
 
 /**
  * The Glass Bar's Bots: the crew with its day and health, and its rooms, under one large title,
@@ -19,7 +17,6 @@ export function BarBotsScreen() {
   const gt = useGT();
   const context = useBotModeContext();
   const { page } = useBotModeState();
-  const tint = useMatterTint();
   const margins = usePageMargins();
   const choices: { readonly value: BotModePage; readonly label: string }[] = [
     { value: "crew", label: gt`Bots` },
@@ -27,24 +24,7 @@ export function BarBotsScreen() {
   ];
   const header = (
     <View style={[styles.header, { paddingLeft: margins.left, paddingRight: margins.right }]}>
-      <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
-        <Picker
-          label={gt`Bots`}
-          selection={page}
-          onSelectionChange={(value: BotModePage | null) => {
-            if (value === null) return;
-            selectionHaptic();
-            setBotModePage(value);
-          }}
-          modifiers={[pickerStyle("segmented")]}
-        >
-          {choices.map((choice) => (
-            <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
-              {choice.label}
-            </SwiftText>
-          ))}
-        </Picker>
-      </Host>
+      <MSegmented label={gt`Bots`} choices={choices} selected={page} onSelect={setBotModePage} />
     </View>
   );
   switch (page) {
@@ -57,5 +37,4 @@ export function BarBotsScreen() {
 
 const styles = StyleSheet.create({
   header: { paddingTop: BOT_PAGE_HEADER.top, paddingBottom: BOT_PAGE_HEADER.bottom },
-  stretch: { alignSelf: "stretch" },
 });

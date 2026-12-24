@@ -8,7 +8,6 @@ import {
 } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
-import { ActivityIndicator } from "react-native";
 
 import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
@@ -16,6 +15,7 @@ import { appAtomRegistry } from "../../../../../state/atom-registry";
 import { environmentSession, readEnvironmentScope } from "../../../../../state/session";
 import { matterBotRoomsActions, newRoomNonce, usePolled } from "../../api/matterBotRooms";
 import { isMatterBotsRequestError } from "../../api/matterBots";
+import { MSkeletonSection } from "../../ui/MSkeleton";
 import { MRow, MSection } from "../../ui/MList";
 import { MatterColors } from "../../ui/tokens";
 import { describeBotError } from "../botErrors";
@@ -126,7 +126,7 @@ export function RoomDiscussions(props: {
           <MRow title={gt`Try Again`} action accessory="none" onPress={list.reload} />
         </MSection>
       ) : !source ? (
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
+        <MSkeletonSection rows={4} face={null} />
       ) : (
         <>
           {props.writable && source.controls && (
