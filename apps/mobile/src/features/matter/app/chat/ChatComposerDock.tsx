@@ -18,7 +18,7 @@ import {
   isProviderNativeSubagentThread,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
-import { use, useLayoutEffect, useRef, useState } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   KeyboardStickyView,
@@ -67,6 +67,7 @@ import { animateComposerValue } from "../composer/composerMotion";
 import { MachineAwayNotice } from "../composer/ComposerNotices";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { machinesAwayAtom } from "../machines/machinesAwayAtom";
+import { useMachineAway } from "../machines/useMachineAway";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane, useOpenAsks } from "../orchestrate/OrchestrateAsksLane";
@@ -97,6 +98,29 @@ import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
 
+const NO_ITEMS = Atom.make([]);
+const NO_IDS: ReadonlySet<string> = new Set();
+/** How long a message on its way into the running turn may take before it shows as waiting. */
+const LATE_MS = 1000;
+
+/** Of messages on their way (ids joined by spaces), the ones that have been for `LATE_MS`. */
+function useLateMessages(waiting: string): ReadonlySet<string> {
+  const [late, setLate] = useState(NO_IDS);
+  if (waiting === "" && late.size > 0) setLate(NO_IDS);
+  const since = useRef<ReadonlyMap<string, number>>(new Map());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- times each message on a real clock
+  useEffect(() => {
+    const now = Date.now();
+    const ids = waiting === "" ? [] : waiting.split(" ");
+    since.current = new Map(ids.map((id) => [id, since.current.get(id) ?? now]));
+    const timers = Array.from(since.current, ([id, from]) =>
+      setTimeout(() => setLate((ids) => new Set(ids).add(id)), from + LATE_MS - now),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [waiting]);
+  return late;
+}
+
 function useQueuedMessage(thread: ScopedThreadRef, busy: boolean) {
   const { detailRef } = useChatCreationDetail(thread);
   const queue = useAtomValue(
@@ -108,19 +132,43 @@ function useQueuedMessage(thread: ScopedThreadRef, busy: boolean) {
   const acknowledged = useAtomValue(acknowledgedThreadMessagesAtom).filter(
     (message) => scopedThreadKey(message.environmentId, message.threadId) === threadKey,
   );
-  const pending = [...acknowledged, ...outbox].filter((message) =>
+  const sent = [...acknowledged, ...outbox].filter((message) =>
     isQueuedChatSend(busy, message.dispatchMode),
+  );
+  // Their list lets go a commit after the message's own row has joined the chat.
+  const joined = useAtomValue(
+    detailRef && sent.length > 0
+      ? environmentThreadDetails.timelineVisibleTurnItemsAtom(detailRef)
+      : NO_ITEMS,
+    (entries) =>
+      entries
+        .flatMap(({ item }) =>
+          item.type === "user_message" && sent.some(({ messageId }) => messageId === item.messageId)
+            ? item.messageId
+            : [],
+        )
+        .join(" "),
+  ).split(" ");
+  const waiting = sent.filter((message) => !joined.includes(message.messageId));
+  const away = useMachineAway(thread.environmentId) !== null;
+  // One on its way into the running turn mostly joins it within moments: shown at once, it would
+  // flash. While the machine is away it isn't on its way yet.
+  const late = useLateMessages(
+    away
+      ? ""
+      : waiting
+          .filter((message) => message.dispatchMode === "steer")
+          .map((message) => message.messageId)
+          .join(" "),
+  );
+  const pending = waiting.filter(
+    (message) => message.dispatchMode === "queue" || late.has(message.messageId),
   );
   const runs = queue?.queuedRuns ?? [];
   return {
     text: runs[0]?.text ?? pending[0]?.text ?? null,
     opens: runs.length > 0,
-    // One on its way into the running turn waits for a moment only: a count would flash.
-    count: new Set(
-      [...runs, ...pending.filter((message) => message.dispatchMode === "queue")].map(
-        (message) => message.messageId,
-      ),
-    ).size,
+    count: new Set([...runs, ...pending].map((message) => message.messageId)).size,
   };
 }
 
