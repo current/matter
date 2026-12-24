@@ -1184,7 +1184,8 @@ export function ChatTranscript({
   const composerStyle = useAnimatedStyle(() => ({ height: contentInsetEndAdjustment.get() }));
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
-  // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go.
+  // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go. So does
+  // the drawer while any of it shows, and the Duo's sidebar as it folds.
   const floorIndex = Math.max(0, rows.length - WINDOW_ROWS);
   const grows = growing && visible && firstIndex > floorIndex;
   const [growStep, setGrowStep] = useState(0);
@@ -1193,14 +1194,20 @@ export function ChatTranscript({
     setGrownStep(growStep);
     if (grows) setFirstKey(rows[Math.max(floorIndex, firstIndex - GROW_ROWS)]!.key);
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces the window's growth by UIKit's mounts and the reader's scrolling, both on the UI thread
+  const drawerReveal = chrome?.drawer?.reveal ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces the window's growth by UIKit's mounts, the reader's scrolling and the drawer, all outside React
   useLayoutEffect(() => {
     if (!grows) return;
     let live = true;
     const next = grownStep + 1;
+    let stopWaiting: (() => void) | undefined;
     const step = () => {
+      stopWaiting?.();
+      stopWaiting = undefined;
       if (!live) return;
-      if (end.dragging.get() || momentum.get()) setTimeout(step, GROW_RETRY_MS);
+      if (drawerReveal?.get()) stopWaiting = drawerReveal.subscribe(step);
+      else if (end.dragging.get() || momentum.get() || isRelaying(end))
+        setTimeout(step, GROW_RETRY_MS);
       else setGrowStep(next);
     };
     afterCommitMount(() =>
@@ -1211,8 +1218,9 @@ export function ChatTranscript({
     );
     return () => {
       live = false;
+      stopWaiting?.();
     };
-  }, [grows, grownStep, end, momentum]);
+  }, [grows, grownStep, end, momentum, drawerReveal]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const next = {
