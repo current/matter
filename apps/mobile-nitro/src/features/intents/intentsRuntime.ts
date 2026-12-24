@@ -1,4 +1,5 @@
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { runScheduledTaskOnce } from "../../state/scheduledTaskRun.ts";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
@@ -204,10 +205,7 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
     }
     case "runScheduledTask": {
       if (expired()) return expiredReply();
-      const outcome = await runAtomCommand(appAtomRegistry, serverEnvironment.runScheduledTaskNow, {
-        environmentId: request.environmentId,
-        input: { id: request.taskId },
-      });
+      const outcome = await runScheduledTaskOnce(request.environmentId, request.taskId);
       if (outcome._tag === "Failure") {
         return { ok: false, message: String(squashAtomCommandFailure(outcome)) };
       }

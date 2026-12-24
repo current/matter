@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { runScheduledTaskOnce } from "~/lib/matterRunNow";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { useNavigate } from "@tanstack/react-router";
@@ -139,10 +140,7 @@ export function ThreadAutomationsPanel(props: {
     )
       return;
     setBusyTaskId(task.id);
-    const result = await runTaskNow({
-      environmentId: props.environmentId,
-      input: { id: task.id },
-    });
+    const result = await runScheduledTaskOnce(runTaskNow, props.environmentId, task.id);
     setBusyTaskId(null);
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));

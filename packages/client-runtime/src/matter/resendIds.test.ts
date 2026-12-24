@@ -3,13 +3,14 @@ import {
   EnvironmentId,
   OrchestrationV2ThreadLaunchError,
   ProjectId,
+  ScheduledTaskId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
-import { expect, it } from "vite-plus/test";
+import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
-import { createChatResendIds, createResendIds } from "./resendIds.ts";
+import { createChatResendIds, createResendIds, createRunNow } from "./resendIds.ts";
 
 it("sends the same ids after a lost answer, a new command after a refusal, new ids after a send", () => {
   let made = 0;
@@ -70,4 +71,30 @@ it("keeps a chat's id until the tap is done, and finds the chat an earlier tap m
 
   ids.done("task");
   expect(ids.take("task").threadId).not.toBe(next);
+});
+
+afterEach(() => void vi.useRealTimers());
+
+it("repeats a run's id until it is answered, and for a while only", async () => {
+  vi.useFakeTimers();
+  let made = 0;
+  const sent: Array<string | undefined> = [];
+  const runNow = createRunNow(() => `id-${++made}`);
+  const tap = (result: "lost" | "ok") =>
+    runNow(
+      async ({ input }) => {
+        sent.push(input.clientRequestId);
+        return result === "ok"
+          ? AsyncResult.success(undefined)
+          : AsyncResult.failure(Cause.fail(new Error("No answer.")));
+      },
+      EnvironmentId.make("env"),
+      ScheduledTaskId.make("task"),
+    );
+  await tap("lost");
+  await tap("ok");
+  await tap("lost");
+  vi.advanceTimersByTime(60 * 60_000);
+  await tap("ok");
+  expect(sent).toEqual(["id-1", "id-1", "id-2", "id-3"]);
 });

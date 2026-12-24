@@ -53,6 +53,19 @@ describe("MatterTasksService", () => {
     }).pipe(Effect.provide(layer)),
   );
 
+  it.effect("adds a repeated request once, also after a restart", () =>
+    Effect.gen(function* () {
+      const service = yield* MatterTasksService.MatterTasksService;
+      const input = { title: "Buy milk", clientRequestId: "request" };
+      const first = yield* service.create(input);
+      assert.equal(first.id, "request");
+      yield* service.update(first.id, { status: "done" });
+      const again = yield* (yield* restarted).create(input);
+      assert.equal(again.status, "done");
+      assert.lengthOf(yield* service.list, 1);
+    }).pipe(Effect.provide(layer)),
+  );
+
   it.effect("fills defaults and appends each new task to the end of its column", () =>
     Effect.gen(function* () {
       const service = yield* MatterTasksService.MatterTasksService;

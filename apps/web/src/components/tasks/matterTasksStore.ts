@@ -1,3 +1,4 @@
+import { createRequestIds } from "@t3tools/client-runtime/matter/resend-ids";
 import type {
   MatterTask,
   MatterTaskCreateRequest,
@@ -10,6 +11,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiRequest, type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";
 import { matterErrorText } from "../../addons/matterErrorText";
+import { randomUUID } from "../../lib/utils";
 import { applyTaskMoves, sortTasks } from "./matterTasks.logic";
 
 export interface MatterTasksState {
@@ -17,6 +19,8 @@ export interface MatterTasksState {
   readonly loaded: boolean;
   readonly error: string | null;
 }
+
+const additions = createRequestIds(randomUUID);
 
 const EMPTY: MatterTasksState = { tasks: [], loaded: false, error: null };
 let state: MatterTasksState = EMPTY;
@@ -68,10 +72,12 @@ export function createMatterTasksActions(config: MatterApiConfig) {
   return {
     reload: () => reloadMatterTasks(config),
     create: async (input: MatterTaskCreateRequest) => {
+      const key = JSON.stringify([config.baseUrl, input]);
       const { task } = await matterApiRequest<MatterTaskResponse>(config, "/api/mattr/tasks", {
         method: "POST",
-        body: input,
+        body: { ...input, clientRequestId: additions.take(key) },
       });
+      additions.done(key);
       replaceTask(task);
       return task;
     },

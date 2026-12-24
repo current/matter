@@ -54,6 +54,10 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_reminders_due ON matter_bot_reminders(check_at) WHERE check_at IS NOT NULL`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routines (task_id TEXT PRIMARY KEY NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, bot_id TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_routine_meta(task_id TEXT PRIMARY KEY REFERENCES matter_bot_routines(task_id) ON DELETE CASCADE, in_chat INTEGER NOT NULL DEFAULT 0)`;
+        // The command each Run now request sent, whose receipt tells whether a repeat has already run.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_run_requests(
+          task_id TEXT NOT NULL REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
+          request_id TEXT NOT NULL, command_id TEXT NOT NULL, started_at TEXT NOT NULL, PRIMARY KEY(task_id,request_id))`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_notify (bot_id TEXT PRIMARY KEY, level TEXT NOT NULL)`;
         // SQLite cannot extend the original status CHECK in place.
         const [legacy] = yield* sql`SELECT 1 FROM pragma_table_info('matter_bot_scratchpad')

@@ -1357,6 +1357,71 @@ it.effect("a bound run follows its thread when promotion moves it mid-send", () 
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
+it.effect("a repeated Run now request runs once, unless the first try sent nothing", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const projectId = ProjectId.make("project:test");
+    const threadId = ThreadId.make("thread:run-once");
+    const sends = yield* Ref.make(0);
+    const started = yield* Deferred.make<void>();
+    const release = yield* Deferred.make<void>();
+    const layer = makeScheduledTaskServiceLayer({
+      sql,
+      scheduler: { register: () => Effect.void },
+      decorateThreadManagement: (real) => ({
+        ...real,
+        sendToThread: (input) =>
+          Ref.updateAndGet(sends, (n) => n + 1).pipe(
+            Effect.tap(() => Deferred.succeed(started, undefined)),
+            // The first try waits, and its connection drops before it sends.
+            Effect.tap((n) => (n === 1 ? Deferred.await(release) : Effect.void)),
+            Effect.andThen(real.sendToThread(input)),
+          ),
+      }),
+    });
+    const id = ScheduledTaskId.make("task:run-once");
+    const request = { id, clientRequestId: "tap-1" };
+    yield* Effect.gen(function* () {
+      yield* seedThread(threadId, projectId);
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      yield* service.upsert({
+        id,
+        title: "Check in",
+        prompt: "Check progress",
+        enabled: true,
+        schedule: { type: "interval", everyMs: 60_000 },
+        projectId,
+        threadId,
+        workspaceStrategy: { type: "root" },
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" },
+        runtimeMode: "full-access",
+        interactionMode: "default",
+      });
+      const dropped = yield* service.runNow(request).pipe(Effect.forkChild);
+      yield* Deferred.await(started);
+      assert.equal((yield* service.runNow(request)).task.lastRunStatus, "running");
+      assert.equal(yield* Ref.get(sends), 1);
+      yield* Fiber.interrupt(dropped);
+
+      assert.equal((yield* service.runNow(request)).threadId, threadId);
+      assert.equal(yield* Ref.get(sends), 2);
+      yield* TestClock.adjust("1 second");
+    }).pipe(Effect.provide(layer));
+    // After a restart too.
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const repeated = yield* service.runNow(request);
+      assert.equal(repeated.threadId, threadId);
+      assert.equal(yield* Ref.get(sends), 2);
+      yield* service.runNow({ id, clientRequestId: "tap-2" });
+      assert.equal(yield* Ref.get(sends), 3);
+      yield* TestClock.adjust("1 second");
+      yield* service.runNow({ id });
+      assert.equal(yield* Ref.get(sends), 4);
+    }).pipe(Effect.provide(layer));
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+);
+
 it.effect("a fresh-session task launches one thread, then starts each later run fresh in it", () =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;

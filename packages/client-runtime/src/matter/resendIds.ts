@@ -1,4 +1,12 @@
-import { CommandId, MessageId, ThreadId } from "@t3tools/contracts";
+// oxlint-disable effecttsgo/global-date -- Buttons take their ids outside an Effect runtime.
+import {
+  CommandId,
+  type EnvironmentId,
+  MessageId,
+  type ScheduledTaskId,
+  type ScheduledTaskRunNowInput,
+  ThreadId,
+} from "@t3tools/contracts";
 
 import { wasLaunchThreadIdTaken } from "../errors/orchestration.ts";
 import {
@@ -43,6 +51,45 @@ export function createResendIds(newId: () => string) {
         shouldRetryThreadOutboxDelivery(squashAtomCommandFailure(result));
       if (ids && !lost) unsent.set(key, { ...ids, commandId: CommandId.make(newId()) });
     },
+  };
+}
+
+/** Long enough to see the connection drop, come back and tap again. */
+const REPEAT_MS = 10 * 60_000;
+
+/**
+ * An id for a tap whose host ignores a repeat of it and never remembers a refusal, so a failed tap
+ * keeps its id. After a while without another tap the same press means a new one.
+ */
+export function createRequestIds(newId: () => string) {
+  const unsent = new Map<string, { readonly id: string; readonly at: number }>();
+  return {
+    take: (key: string): string => {
+      const at = Date.now();
+      const last = unsent.get(key);
+      const id = last !== undefined && at - last.at < REPEAT_MS ? last.id : newId();
+      unsent.set(key, { id, at });
+      return id;
+    },
+    done: (key: string) => void unsent.delete(key),
+  };
+}
+
+/** An automation's Run now: a tap repeated after a lost answer finds the run the first one started. */
+export function createRunNow(newId: () => string) {
+  const taps = createRequestIds(newId);
+  return async <A, E>(
+    run: (target: {
+      readonly environmentId: EnvironmentId;
+      readonly input: ScheduledTaskRunNowInput;
+    }) => Promise<AtomCommandResult<A, E>>,
+    environmentId: EnvironmentId,
+    id: ScheduledTaskId,
+  ) => {
+    const key = `${environmentId}:${id}`;
+    const result = await run({ environmentId, input: { id, clientRequestId: taps.take(key) } });
+    if (result._tag === "Success") taps.done(key);
+    return result;
   };
 }
 
