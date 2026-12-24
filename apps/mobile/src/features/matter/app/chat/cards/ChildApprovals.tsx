@@ -4,7 +4,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import { childThreadApprovalsAtom } from "../../../../../state/threads";
 import { ApprovalPanel } from "./ApprovalPanel";
-import { useOperateAccess } from "./operateAccess";
+import { useCardAway, useOperateAccess } from "./operateAccess";
 import { useApprovalResponder } from "./useApprovalResponder";
 
 /** Approvals a subagent or delegated child is waiting on, answered here without opening it. */
@@ -21,8 +21,15 @@ export function ChildApprovals(props: { readonly thread: ScopedThreadRef }) {
 function ChildApproval(props: { readonly entry: ChildThreadApproval }) {
   const { entry } = props;
   const access = useOperateAccess(entry.thread.environmentId);
+  const away = useCardAway(entry.thread.environmentId);
   const responder = useApprovalResponder(entry.thread, entry.approval.requestId);
   return (
-    <ApprovalPanel approval={entry.approval} from={entry.title} access={access} {...responder} />
+    <ApprovalPanel
+      approval={entry.approval}
+      from={entry.title}
+      access={access}
+      away={away}
+      {...responder}
+    />
   );
 }

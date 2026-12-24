@@ -49,6 +49,8 @@ export function CardHeader(props: {
   readonly tint?: ColorValue;
   readonly title: string;
   readonly caption?: string | null;
+  /** Why the card can't be answered, or that an answer failed: up here nothing covers it. */
+  readonly problem?: string | null;
   readonly trailing?: ReactNode;
 }) {
   const scale = useMatterGlyphScale();
@@ -82,6 +84,16 @@ export function CardHeader(props: {
         {props.caption ? (
           <MText variant="footnote" color="secondaryLabel">
             {props.caption}
+          </MText>
+        ) : null}
+        {props.problem ? (
+          <MText
+            variant="footnote"
+            color="errorInk"
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+          >
+            {props.problem}
           </MText>
         ) : null}
       </View>

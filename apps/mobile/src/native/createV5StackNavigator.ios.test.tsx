@@ -33,7 +33,7 @@ vi.mock("./NativeScrollViewMarker", () => ({
 }));
 
 import { V5CardStackView, type V5StackViewProps } from "./createV5StackNavigator.ios";
-import { NativeWorkspaceTabActivityContext } from "./v5-workspace-context";
+import { NativeWorkspaceTabActivityContext, RootStackContext } from "./v5-workspace-context";
 import { createDeferredNavigation } from "../features/layout/deferred-navigation";
 
 const home = { key: "home", name: "Home" };
@@ -56,7 +56,13 @@ function fire(
   act(() => handler(key));
 }
 
-function renderThreadStack(tabActive?: boolean, followNativePop?: (key: string | null) => void) {
+const ROOT_STACK = { mount: 0 };
+
+function renderThreadStack(
+  tabActive?: boolean,
+  followNativePop?: (key: string | null) => void,
+  rootStack = false,
+) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   screens.clear();
   let state: StackNavigationState<ParamListBase> = {
@@ -95,7 +101,9 @@ function renderThreadStack(tabActive?: boolean, followNativePop?: (key: string |
     );
     act(() =>
       root.render(
-        tabActive === undefined ? (
+        rootStack ? (
+          <RootStackContext value={ROOT_STACK}>{stack}</RootStackContext>
+        ) : tabActive === undefined ? (
           stack
         ) : (
           <NativeWorkspaceTabActivityContext
@@ -120,6 +128,7 @@ function renderThreadStack(tabActive?: boolean, followNativePop?: (key: string |
     unmount: () => act(() => root.unmount()),
     [Symbol.dispose]() {
       act(() => root.unmount());
+      vi.useRealTimers();
       vi.unstubAllGlobals();
     },
   };
@@ -182,4 +191,26 @@ it.each<[string, (stack: ReturnType<typeof renderThreadStack>) => void]>([
 
   end(stack);
   expect(stack.onNativePopChange).toHaveBeenLastCalledWith(null);
+});
+
+it("keeps a page back from the root stack until its first page has appeared, then for good", () => {
+  vi.useFakeTimers();
+  using stack = renderThreadStack(undefined, undefined, true);
+  expect([...screens.keys()]).toEqual(["home"]);
+  // Popped before it ever reached UIKit, it leaves nothing behind.
+  stack.showRoutes([home]);
+  stack.showRoutes([home, other]);
+  expect([...screens.keys()]).toEqual(["home"]);
+
+  fire("home", "onDidAppear");
+  expect([...screens.keys()]).toEqual(["home", "other"]);
+});
+
+it("gives a held page to the root stack after a while without the first page's event", () => {
+  vi.useFakeTimers();
+  using _stack = renderThreadStack(undefined, undefined, true);
+  act(() => vi.advanceTimersByTime(3_999));
+  expect([...screens.keys()]).toEqual(["home"]);
+  act(() => vi.advanceTimersByTime(1));
+  expect([...screens.keys()]).toEqual(["home", "thread"]);
 });

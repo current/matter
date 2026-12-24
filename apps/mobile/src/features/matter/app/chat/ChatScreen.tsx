@@ -60,7 +60,7 @@ import { useChatGround } from "./chatColors";
 import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
-import { CrampedChatContext } from "../composer/ComposerNotices";
+import { CrampedChatContext } from "./crampedChat";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -255,72 +255,72 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
           level above a message counts against the 64 XCTest reads. */}
         <PlainGlassContext value={stage !== null}>
           <BotChatContext value={botChat}>
-            <View style={styles.screen}>
-              <View
-                pointerEvents="none"
-                style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
-              />
-              <BotChatArtifacts
-                thread={thread}
-                bot={owner}
-                working={threadRuntimeIsActive(shell?.runtime ?? null)}
-              >
-                <BotChatAssignments thread={thread} owner={owner} shell={shell}>
-                  <ChatTranscript
-                    thread={thread}
-                    focusRequest={focusRequest}
-                    reactionBotId={
-                      owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
-                        ? owner.bot.id
-                        : null
-                    }
-                    workspaceRoot={workspaceRoot}
-                    canReply={canReply && !readOnly}
-                    chatArtifacts={canRead && canReply && !readOnly && !owner}
-                    discussionId={discussion}
-                    listRef={listRef}
-                    contentInsetEndAdjustment={contentInsetEndAdjustment}
-                    keyboardOffset={keyboardOffset}
-                    end={end}
-                    pane={props.placement}
-                    onPreview={setPreview}
-                    onPill={setPill}
-                    onCramped={setCramped}
-                  />
-                </BotChatAssignments>
-              </BotChatArtifacts>
-              {!showsRailTitle ? (
-                capsuleBar && chrome?.sidebarFold ? (
-                  <ChatHeaderEdge height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44} />
-                ) : (
-                  <ChatHeaderEdge />
-                )
-              ) : null}
-              <ChatFocusedReplyBackdrop
-                threadKey={scopedThreadKey(thread.environmentId, thread.threadId)}
-              />
-              {deck > 0 ? (
-                <ChatDeckBar
-                  chat={props.chat}
-                  placement={props.placement}
-                  pill={pill}
-                  onJumpToLatest={latest}
+            <CrampedChatContext value={cramped}>
+              <View style={styles.screen}>
+                <View
+                  pointerEvents="none"
+                  style={[StyleSheet.absoluteFill, { backgroundColor: ground }]}
                 />
-              ) : null}
-              {readOnly ? (
-                shell && (
-                  <ReadOnlyBotDock
-                    shell={shell}
-                    paused={owner?.bot.enabled === false}
-                    discussionId={discussion}
-                    pill={deck === 0 ? pill : null}
+                <BotChatArtifacts
+                  thread={thread}
+                  bot={owner}
+                  working={threadRuntimeIsActive(shell?.runtime ?? null)}
+                >
+                  <BotChatAssignments thread={thread} owner={owner} shell={shell}>
+                    <ChatTranscript
+                      thread={thread}
+                      focusRequest={focusRequest}
+                      reactionBotId={
+                        owner && shell?.id === thread.threadId && isBotConversation(owner, shell)
+                          ? owner.bot.id
+                          : null
+                      }
+                      workspaceRoot={workspaceRoot}
+                      canReply={canReply && !readOnly}
+                      chatArtifacts={canRead && canReply && !readOnly && !owner}
+                      discussionId={discussion}
+                      listRef={listRef}
+                      contentInsetEndAdjustment={contentInsetEndAdjustment}
+                      keyboardOffset={keyboardOffset}
+                      end={end}
+                      pane={props.placement}
+                      onPreview={setPreview}
+                      onPill={setPill}
+                      onCramped={setCramped}
+                    />
+                  </BotChatAssignments>
+                </BotChatArtifacts>
+                {!showsRailTitle ? (
+                  capsuleBar && chrome?.sidebarFold ? (
+                    <ChatHeaderEdge height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44} />
+                  ) : (
+                    <ChatHeaderEdge />
+                  )
+                ) : null}
+                <ChatFocusedReplyBackdrop
+                  threadKey={scopedThreadKey(thread.environmentId, thread.threadId)}
+                />
+                {deck > 0 ? (
+                  <ChatDeckBar
+                    chat={props.chat}
+                    placement={props.placement}
+                    pill={pill}
                     onJumpToLatest={latest}
-                    canOperate={canReply && (!reserved || discussion !== null)}
-                    onHeight={(height) => dockHeight.set(height)}
                   />
-                )
-              ) : (
-                <CrampedChatContext value={cramped}>
+                ) : null}
+                {readOnly ? (
+                  shell && (
+                    <ReadOnlyBotDock
+                      shell={shell}
+                      paused={owner?.bot.enabled === false}
+                      discussionId={discussion}
+                      pill={deck === 0 ? pill : null}
+                      onJumpToLatest={latest}
+                      canOperate={canReply && (!reserved || discussion !== null)}
+                      onHeight={(height) => dockHeight.set(height)}
+                    />
+                  )
+                ) : (
                   <ChatComposerDock
                     pane={props.placement}
                     thread={thread}
@@ -329,13 +329,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     pill={pill}
                     onJumpToLatest={latest}
                   />
-                </CrampedChatContext>
-              )}
-              {conversations && owner.bot.mainThreadId === thread.threadId ? (
-                <BotTopicUndo bottom={openingRoom + 8} />
-              ) : null}
-              <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
-            </View>
+                )}
+                {conversations && owner.bot.mainThreadId === thread.threadId ? (
+                  <BotTopicUndo bottom={openingRoom + 8} />
+                ) : null}
+                <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
+              </View>
+            </CrampedChatContext>
           </BotChatContext>
         </PlainGlassContext>
       </ChatRevealContext>

@@ -179,6 +179,8 @@ public final class T3NativeControlsModule: Module {
       T3PostureCover.shared.keepable = keepable
     }.runOnQueue(.main)
 
+    AsyncFunction("isRootPageMissing") { T3RootPage.isMissing() }.runOnQueue(.main)
+
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 
     AsyncFunction("dpopKeyMatches") { (privateKey: Data, publicKey: Data) in

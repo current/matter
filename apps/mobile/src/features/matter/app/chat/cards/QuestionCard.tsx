@@ -46,7 +46,7 @@ import {
 } from "../../ui/tokens";
 import { CardHeader, CardNote, CardRow, CardSeparator, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
-import { useOperateAccess } from "./operateAccess";
+import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 
 type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
@@ -89,6 +89,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
   const transcript = useChatTranscript();
   const requests = useSelectedThreadRequests();
   const access = useOperateAccess(transcript.environmentId);
+  const away = useCardAway(transcript.environmentId);
   const structure = useQuietThreadStructure(
     transcript.highlightedRequest && props.runId === undefined ? thread : null,
   );
@@ -133,7 +134,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
   const live = input.responseCapability !== "not_resumable";
   // Message-mode answers start a new turn or steer the running one.
   const messageReply = transcript.discussionId !== null && input.responseMode === "message";
-  const locked = !live || access !== "granted" || responding || sent;
+  const locked = !live || away !== null || access !== "granted" || responding || sent;
   const disabled = locked || messageReply;
   // An answer sent from this card waits out SENT_LABEL_DELAY_MS; one found already answered
   // (the row recycled, or answered by Skip) says Sent at once.
@@ -210,6 +211,13 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
         symbol="questionmark"
         title={title}
         caption={topic}
+        problem={
+          away
+            ? away.words
+            : failedRequestId === requestId
+              ? gt`Couldn't send your answer. Try again.`
+              : null
+        }
         trailing={
           progress.total > 1 ? (
             <QuestionStepper
@@ -325,7 +333,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
         <CardNote>{gt`Send your reply in the discussion.`}</CardNote>
       ) : access === "denied" ? (
         <CardNote>{gt`This connection can't answer questions.`}</CardNote>
-      ) : access === "connecting" ? (
+      ) : access === "connecting" && away === null ? (
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       <View style={styles.actions}>
@@ -384,16 +392,6 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
           onPress={() => void submit()}
         />
       </View>
-      {failedRequestId === requestId ? (
-        <MText
-          variant="footnote"
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          style={{ color: MatterColors.red }}
-        >
-          {gt`Couldn't send your answer. Try again.`}
-        </MText>
-      ) : null}
     </CardSurface>
   );
 }
