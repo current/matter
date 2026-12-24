@@ -332,6 +332,8 @@ export function useChatScroll(options: {
   folds?: Folds;
   column?: number;
   reflow?: (key: string, share: number, from: number, to: number) => number;
+  /** Whether a new width while the chat shows keeps the line at the top of the page. */
+  holdsLine?: boolean;
   onPill: (pill: ChatScrollState["pill"]) => void;
   /**
    * On the UI thread, once a layout has moved the chat: `by` a distance no row above explains, whether
@@ -365,6 +367,7 @@ export function useChatScroll(options: {
     folds = NO_FOLDS,
     column = 0,
     reflow,
+    holdsLine = false,
     onPill,
     onFollow,
     onCramped,
@@ -383,7 +386,7 @@ export function useChatScroll(options: {
   const place = useSharedValue<Place | null>(
     saved?.handed && saved.place ? { ...saved.place, relayout: -1 } : null,
   );
-  /** The line a chat handed over opens on, held until its rows have settled or the reader scrolls. */
+  /** The line held while the rows take a new width, or a chat handed over opens: until they settle. */
   const openingLine = useSharedValue<Place | null>(saved?.handed ? saved.place : null);
   const openingFrames = useSharedValue(0);
   const resizedAt = useSharedValue(0);
@@ -417,17 +420,23 @@ export function useChatScroll(options: {
   const mounted = useSharedValue(true);
   const previous = useRef<ScrollRows | null>(saved?.rows ?? null);
   const restoring = useRef(!!saved);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to open on, on the UI thread, wrapped to this pane's column before its rows are measured
+  const wrapped = useRef(saved?.handed ? null : column);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to hold through a new width, on the UI thread, wrapped to its column before the rows are measured
   useLayoutEffect(() => {
-    const from = saved?.handed ? saved.place : null;
-    if (!from || !reflow) return;
+    if (!reflow || wrapped.current === column) return;
+    const opens = wrapped.current === null;
+    wrapped.current = column;
+    // Read before the width changed: nothing notes a new one until the rows have settled in it.
+    const from = opens ? saved?.place : place.get();
+    if (!from || (!opens && (from.atEnd || !holdsLine))) return;
     const share = reflow(from.key, from.share, from.column, column);
     runOnUI(() => {
       "worklet";
-      const line = openingLine.get();
-      if (line) openingLine.set({ ...line, share });
+      if (opens && !openingLine.get()) return;
+      openingFrames.set(0);
+      openingLine.set({ ...from, share });
     })();
-  }, [saved, column, reflow, openingLine]);
+  }, [saved, column, reflow, holdsLine, place, openingLine, openingFrames]);
   const latestFolds = useRef(folds);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the open steps go with the chat's place when it moves to its other pane
   useLayoutEffect(() => {
