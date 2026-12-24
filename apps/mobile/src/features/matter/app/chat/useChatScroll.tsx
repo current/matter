@@ -63,14 +63,18 @@ export const NativeAnchorContext = createContext<{
   readonly holdsEnd: SharedValue<boolean>;
   /** The index of `EndAnchor` among the list's children. */
   readonly end: number;
+  /** The index of a row among the list's children. */
+  readonly rowAt: (key: string) => number;
   /**
-   * The index of the row the controller holds, beside the flat Duo's sidebar: the list reaches far
-   * above the page, and a rewrap changes the rows between its first one and the first in view.
+   * The row the controller holds. The list reaches far above the page, so UIKit's own first row in
+   * view is up there, and what changes between the two would move the page for a frame.
    */
-  readonly rowAt: ((key: string) => number) | null;
-  /** That row's key. */
   readonly row: SharedValue<string | null>;
-  /** The newest message, unless it steered the running turn: the lift carries it up from the composer. */
+  /** The reply being read, held while the steps above it fold as its turn ends. */
+  readonly reply: SharedValue<string | null>;
+  /** The open steps: the reader's own toggle lets the reply move in the commit that brings it. */
+  readonly folds: ReadonlyMap<string, boolean>;
+  /** The newest message: the lift carries it up from the composer. */
   readonly sent: string | null;
 } | null>(null);
 
@@ -78,6 +82,8 @@ export const NativeAnchorContext = createContext<{
 const REWRAP_FRAMES = 15;
 /** This far before an answer reaches the offset it stops at, the end lets go. */
 const ANSWER_NEAR = 80;
+/** With this much of a reply out from under the steps that made way for it, it is being read. */
+const REPLY_SHOWS = 20;
 
 /**
  * The child UIKit holds while the chat rests at its end. A message about to rise joins behind the
@@ -123,14 +129,28 @@ function useNativeAnchor() {
   const atEnd = held.place === "end" && (sent === null || held.sent === sent);
   const [rowKey, setRowKey] = useState<string | null>(null);
   const row = anchor?.row;
-  const rowAt = anchor?.rowAt ?? null;
-  const followsRow = rowAt !== null;
   useAnimatedReaction(
-    () => (followsRow ? (row?.get() ?? null) : null),
+    () => row?.get() ?? null,
     (next, before) => {
       if (next !== before) runOnJS(setRowKey)(next);
     },
-    [followsRow, row],
+    [row],
+  );
+  const folds = anchor?.folds;
+  const latestFolds = useRef(folds);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- read as the UI thread reports the reply to hold
+  useLayoutEffect(() => {
+    latestFolds.current = folds;
+  }, [folds]);
+  const [reply, setReply] = useState<{ key: string | null; folds: typeof folds }>();
+  const holdReply = (key: string | null) => setReply({ key, folds: latestFolds.current });
+  const landed = anchor?.reply;
+  useAnimatedReaction(
+    () => landed?.get() ?? null,
+    (next, before) => {
+      if (next !== before) runOnJS(holdReply)(next);
+    },
+    [landed],
   );
   const holdsEnd = anchor?.holdsEnd;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread's controller what the list was handed
@@ -148,7 +168,8 @@ function useNativeAnchor() {
       live = false;
     };
   }, [holdsEnd, atEnd]);
-  const first = rowAt !== null && rowKey !== null ? Math.max(1, rowAt(rowKey)) : 1;
+  const heldKey = (reply?.folds === folds ? reply?.key : null) ?? rowKey;
+  const first = anchor && heldKey != null ? Math.max(1, anchor.rowAt(heldKey)) : 1;
   return anchor ? { minIndexForVisible: atEnd ? anchor.end : first } : undefined;
 }
 
@@ -181,6 +202,8 @@ export const CHAT_SCROLL_VIEW = ChatScrollView as NonNullable<
 
 /** How long an opening list waits for its first offset before it shows anyway. */
 const LANDING_FRAMES = 10;
+/** How long a scroll waits for the room it needs. An opening chat is blank meanwhile, so never for good. */
+const ROOM_FRAMES = 30;
 /** How long after its page an opening list may land and still read as part of it. */
 const SEEN_EMPTY_MS = 150;
 /** Words that miss that show at once, faint, and take this long to reach full ink. */
@@ -289,6 +312,8 @@ export function useChatScroll(options: {
   selected: boolean;
   card: string | null;
   needsInput: boolean;
+  /** That card has a field of its own, which the keyboard is up for. */
+  fields?: boolean;
   padding: number;
   trailing: number;
   end: ChatEndState;
@@ -327,6 +352,7 @@ export function useChatScroll(options: {
     selected,
     card,
     needsInput,
+    fields = false,
     padding,
     trailing,
     end,
@@ -376,7 +402,11 @@ export function useChatScroll(options: {
   const holdsEnd = useSharedValue(false);
   const doubted = useSharedValue(false);
   const heldRow = useSharedValue<string | null>(null);
+  const heldReply = useSharedValue<string | null>(null);
+  /** When a finished turn's steps have folded for good, and its reply is a row like any other. */
+  const heldUntil = useSharedValue(0);
   const rewrapWait = useSharedValue(0);
+  const roomWait = useSharedValue(0);
   /** The page's height when a waiting card outgrew it; 0 while none does. */
   const cramped = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
@@ -529,7 +559,7 @@ export function useChatScroll(options: {
       });
     const frame = {
       now: clock - liftClock.get().behind,
-      mountedRoom: room.height,
+      mountedRoom: roomWait.get() > ROOM_FRAMES ? undefined : room.height,
       queuedIds: queued,
       top,
       viewport,
@@ -545,6 +575,7 @@ export function useChatScroll(options: {
       liftMs: SENT_RISE_MS,
       needsInput,
       card: box(card),
+      typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
       anchorDelta:
         readingTarget !== null
@@ -557,18 +588,25 @@ export function useChatScroll(options: {
       pending.set("layout");
     const next = chatScroll(before, frame, event);
     state.set(next);
-    if (
-      next.mode === "FOLLOW" &&
+    // The reader's own toggle moves the reply, so it lets go until those rows have settled.
+    const toggled = !!input && !end.dragging.get() && !momentum.get();
+    if (toggled) heldReply.set(null);
+    const ended = before.working && !next.working;
+    if (ended) heldUntil.set(frame.now + chatScrollTuning.quietMs);
+    const quiets =
+      (next.mode === "FOLLOW" || toggled) &&
       next.quietUntil > frame.now &&
-      next.quietUntil !== before.quietUntil
-    )
+      next.quietUntil !== before.quietUntil;
+    if (ended || quiets) {
+      const until = ended ? heldUntil.get() : next.quietUntil;
       resume.set(
         withDelay(
-          next.quietUntil - frame.now + 1,
-          withTiming(next.quietUntil, { duration: 0, reduceMotion: ReduceMotion.Never }),
+          until - frame.now + 1,
+          withTiming(until, { duration: 0, reduceMotion: ReduceMotion.Never }),
           ReduceMotion.Never,
         ),
       );
+    }
     end.fromEnd.set(frame.end - next.top - viewport);
     end.pinned.set(next.mode === "FOLLOW");
     end.lifting.set(next.mode === "LIFTING");
@@ -609,8 +647,8 @@ export function useChatScroll(options: {
         !reduced &&
         next.mode === "FOLLOW" &&
         bottom > 0 &&
-        !frame.card &&
-        !before.cardVisible,
+        // Kept from the commit that answers a card, whose first step up is as large as any.
+        !frame.card,
     );
     // The room a notice gives up must not bring it back, so only a taller page or the answer does.
     const wasCramped = cramped.get();
@@ -622,7 +660,25 @@ export function useChatScroll(options: {
     }
     if (next.pill !== before.pill || event === "restore" || event === "unread")
       runOnJS(onPill)(next.pill);
-    if (!held || !old || old.top + old.height <= next.top || old.top > next.top) {
+    // The steps above a reply fold as its turn ends. It is what is being read by then, not the
+    // message over them, so it is held from when it has landed until they have.
+    const reply = !anchored || kind === "work" || toggled ? undefined : box(answer);
+    const asked = reply && box(user);
+    const replyShows =
+      reply !== undefined &&
+      // A chat's first turn has nothing above it to bring down in the steps' place.
+      next.top >= reply.top - (asked ? asked.top + asked.height : 0) &&
+      next.mode !== "LIFTING" &&
+      (next.working || frame.now < heldUntil.get() || end.shrinking.get() > 0) &&
+      reply.top >= next.top &&
+      reply.top < next.top + viewport &&
+      (heldReply.get() === answer ||
+        (frame.end - reply.top > REPLY_SHOWS &&
+          end.shrinking.get() === 0 &&
+          frame.now >= next.quietUntil));
+    heldReply.set(replyShows ? answer : null);
+    if (replyShows && answer) anchor.set({ key: answer, top: reply.top });
+    else if (!held || !old || old.top + old.height <= next.top || old.top > next.top) {
       let first: Anchor | null = null;
       for (const key of Object.keys(registry.value)) {
         const item = box(key);
@@ -631,7 +687,7 @@ export function useChatScroll(options: {
       }
       anchor.set(first);
     } else if (old.top !== held.top) anchor.set({ key: held.key, top: old.top });
-    heldRow.set(anchor.get()?.key ?? null);
+    heldRow.set(replyShows ? null : (anchor.get()?.key ?? null));
     // A fold gives the list its new width before anything else hears of it, and the rows rewrap a
     // moment later. The place read last at the old one stays until they have.
     const known = place.get();
@@ -664,7 +720,9 @@ export function useChatScroll(options: {
         });
     }
     // Rows that rewrap have room below the end already, and a move back up needs none.
-    const waiting = next.room > room.height + 0.5 && end.relayoutTail.get() === 0 && next.top > top;
+    const lacking = next.room > room.height + 0.5 && end.relayoutTail.get() === 0;
+    roomWait.set(lacking ? roomWait.get() + 1 : 0);
+    const waiting = lacking && next.top > top && roomWait.get() <= ROOM_FRAMES;
     if (
       onFollow &&
       !carried &&
@@ -703,7 +761,8 @@ export function useChatScroll(options: {
           shown.set(withTiming(1, { duration: LATE_INK_MS, reduceMotion: ReduceMotion.Never }));
       }
     }
-    if ((next.mode === "LIFTING" && !waiting) || (waiting && next.room !== before.room)) wake();
+    // Looked for every frame here: the layout event comes through JS, which a chat mounting keeps busy.
+    if (next.mode === "LIFTING" || waiting) wake();
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- snapshot the mounted transcript for a later navigation back to this pane
   useLayoutEffect(() => {
@@ -805,6 +864,9 @@ export function useChatScroll(options: {
       if (moved && (end.dragging.get() || momentum.get())) {
         update("scroll", y);
         onHistory?.(event, false);
+      } else if (moved && (y < -state.get().viewport || y > state.get().end)) {
+        // UIKit followed a row through a layout that never showed, and left no row on the page.
+        wake();
       }
     },
     onEndDrag() {
@@ -845,6 +907,7 @@ export function useChatScroll(options: {
     jump,
     nativeAnchor,
     heldRow,
+    heldReply,
     holdsEnd,
     visibility,
     registry,

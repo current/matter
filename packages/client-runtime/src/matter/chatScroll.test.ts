@@ -169,10 +169,16 @@ describe("reading and streaming", () => {
       steered: true,
     } as const;
     expect(work.mode).toBe("FOLLOW");
-    expect(step(work, folded, "dequeue")).toMatchObject({
+    // It rises to the end from where the chat stood, while the queued line folds away under it.
+    const joins = step(work, { ...folded, viewport: 560, now: 0 }, "dequeue");
+    expect(joins).toMatchObject({ mode: "LIFTING", top: work.top, messageId: "b" });
+    const rising = step(joins, { ...folded, viewport: 580, now: 100 });
+    expect(rising.top).toBeGreaterThan(work.top);
+    expect(rising.top).toBeLessThan(6180);
+    expect(step(rising, { ...folded, now: 1000 })).toMatchObject({
       mode: "FOLLOW",
       top: 6160,
-      messageId: "b",
+      room: 0,
     });
     expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
   });
@@ -185,6 +191,31 @@ describe("reading and streaming", () => {
     expect(
       step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
     ).toMatchObject({ top: 5500, pill: "input" });
+  });
+  it("holds the page while an answered card folds and the composer comes back over it", () => {
+    const card = step(work, { card: { top: 6600, height: 250 }, end: 6900 });
+    expect(card.top).toBe(6300);
+    // The composer covers the card's foot before the card has begun to fold.
+    const covered = step(step(card, { end: 6900, viewport: 470 }), { end: 6900, viewport: 470 });
+    const folded = step(covered, { end: 6690, viewport: 470 });
+    expect([covered.top, folded.top]).toEqual([6300, 6300]);
+    // The next rows take the room the fold left, then carry the end with them.
+    expect(step(folded, { end: 6760, viewport: 470 }).top).toBe(6300);
+    const kept = step(folded, { end: 6900, kept: 100, viewport: 470 });
+    expect(kept.top).toBe(6330);
+    const past = step(kept, { end: 6950, viewport: 470 });
+    expect(past).toMatchObject({ mode: "FOLLOW", top: 6480, answeredEnd: null });
+  });
+  it("brings the next card into view once the reader answered the one on the page", () => {
+    const first = { card: { top: 6600, height: 250 }, end: 6900, kind: "work" } as const;
+    const next = { card: { top: 7300, height: 250 }, end: 7600, kind: "work", now: 9000 } as const;
+    const answered = (top: number) => {
+      const scrolled = step(step(work, first), { ...first, top }, "input");
+      return step(step(scrolled, { end: 6700, kind: "work", now: 8000 }), next);
+    };
+    expect(answered(6200).top).toBe(7000);
+    // With that card off the page the reader is somewhere else, and stays there.
+    expect(answered(5500)).toMatchObject({ mode: "FREE", top: 5500 });
   });
   it("keeps the line under a card in view as the chat opens and the composer takes its size", () => {
     const request = { card: { top: 6100, height: 300 }, end: 6440 };
@@ -205,6 +236,22 @@ describe("reading and streaming", () => {
     expect(step(work, { ...request, viewport: 300 }).pill).toBeNull();
     expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
     expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
+  });
+  it("opens at an unread answer even with a step under it", () => {
+    const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
+    expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
+  });
+  it("shows why a turn failed whole, on a page too short to follow its work", () => {
+    const short = { viewport: 160, kind: "work" } as const;
+    const sent = step(start, { ...short, end: 6070 }, "open");
+    expect(sent).toMatchObject({ mode: "HOLD", top: 6000 });
+    const running = step(sent, { ...short, working: true, end: 6110 });
+    const failed = step(running, { ...short, working: false, end: 6190 });
+    expect(failed).toMatchObject({ mode: "FOLLOW", top: 6030, pill: null });
+    expect(step(failed, { ...short, working: false, end: 6230 }).top).toBe(6070);
+    // With the end off the page the reader is elsewhere, and stays there.
+    const free = step(running, { ...short, working: true, end: 6500, top: 6000 }, "input");
+    expect(step(free, { ...short, working: false, end: 6600, now: 9000 }).top).toBe(6000);
   });
   it("bounds an answer so the end it is held by never passes its stop", () => {
     const answer = { kind: "answer", working: true, answerTop: 6200 } as const;
@@ -267,7 +314,8 @@ describe("reading and streaming", () => {
   it("honors the saved switch and the reader's previous position", () => {
     expect(parseStoredSendToTop(JSON.stringify({ [SEND_TO_TOP_STORAGE_KEY]: false }))).toBe(false);
     expect(parseStoredSendToTop(null)).toBe(true);
-    expect(step(start, { enabled: false }, "send").top).toBe(5460);
+    const sent = step(start, { enabled: false }, "send");
+    expect(step(sent, { enabled: false, now: 9000 })).toMatchObject({ mode: "FOLLOW", top: 5460 });
     expect(step(step(start, { top: 500 }, "input"), { enabled: false }, "send")).toMatchObject({
       mode: "FREE",
       top: 500,

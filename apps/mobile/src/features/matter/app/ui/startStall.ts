@@ -1,7 +1,7 @@
 const FRAME_MS = 1000 / 60;
 const STALL_MS = 2 * FRAME_MS;
 /** The commit that starts a motion mounts within this many of its first frames. */
-const START_FRAMES = 2;
+const START_FRAMES = 3;
 
 /**
  * How much of the `gap` before a motion's nth frame to leave off its clock. The commit that starts a
