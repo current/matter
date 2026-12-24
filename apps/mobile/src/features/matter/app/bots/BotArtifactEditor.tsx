@@ -67,6 +67,7 @@ import {
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { useChatMarkdownStyle } from "../chat/chatMarkdown";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -850,14 +851,15 @@ function Editor(
       });
     } else if (editing) {
       const done = !dirty && current !== null;
-      items.push({
-        type: "button",
-        label: done ? gt`Done` : busy ? gt`Saving…` : gt`Save`,
-        disabled: !done && !canSave,
-        variant: done || canSave ? "done" : "plain",
-        tintColor: done || canSave ? fill : undefined,
-        onPress: () => (done ? finishEditing(inputKey) : save(inputKey)),
-      });
+      items.push(
+        confirmBarItem({
+          title: done ? gt`Done` : gt`Save`,
+          enabled: done || canSave,
+          busy: busy && !done,
+          fill,
+          onPress: () => (done ? finishEditing(inputKey) : save(inputKey)),
+        }),
+      );
     } else {
       const history: NativeStackHeaderItemMenuAction[] =
         current && current.version > 1

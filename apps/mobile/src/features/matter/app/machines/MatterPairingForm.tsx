@@ -20,6 +20,7 @@ import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import * as Dialog from "../../../../components/ui/Dialog";
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { pairEnvironment } from "../../../../state/use-remote-environment-registry";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import {
@@ -34,6 +35,7 @@ import {
   parsePairingUrl,
 } from "../../../connection/pairing";
 import { useMatterNavigation } from "../navigation/matterRoutes";
+import { confirmBarItem } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -61,6 +63,8 @@ export interface MatterPairingFormProps {
   /** Adds the pairing as another route to this machine; pairing a different machine fails. */
   readonly routeFor?: EnvironmentId;
   readonly onPaired: () => void;
+  /** A pushed page, not a sheet, so its bar is the vertical one where the iPhone Duo has that. */
+  readonly page?: boolean;
   /**
    * Lays the form across the iPhone Duo's two halves, held as a book: the scanner on the left
    * half, the fields on the right. `start` and `end` are the crease's edges in the page.
@@ -167,23 +171,24 @@ function MatterPairingFormContent(
   const submitFromBar = useEffectEvent(() => void submit());
   const tintFill = useMatterTintFill();
   const tint = useMatterTint();
+  const barEdge = useNativeLayoutMetrics()?.verticalBarEdge ?? "none";
+  const verticalBar = props.page === true && barEdge !== "none";
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Connect is a native bar button, which only takes its state through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: () => [
-        {
-          type: "button",
-          label: connecting ? gt`Connecting…` : gt`Connect`,
-          // A disabled filled item still reads as enabled in dark, so it stays plain until valid.
-          variant: canConnect ? "done" : "plain",
-          tintColor: canConnect ? tintFill : undefined,
-          disabled: !canConnect,
+        confirmBarItem({
+          title: gt`Connect`,
+          enabled: canConnect,
+          busy: connecting,
+          fill: tintFill,
+          verticalBar,
           onPress: () => submitFromBar(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, connecting, canConnect, tintFill]);
+  }, [navigation, gt, connecting, canConnect, tintFill, verticalBar]);
 
   const scanPress = async () => {
     const result = await requestPermission();

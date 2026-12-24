@@ -100,6 +100,7 @@ export function BotSendRules(props: {
                   variant="tinted"
                   size="small"
                   destructive
+                  loading={revoking === rule.id}
                   disabled={!canManage || revoking !== null}
                   onPress={() => revoke(rule)}
                 />

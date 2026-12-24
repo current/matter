@@ -96,6 +96,7 @@ import { useVoiceInputController } from "../../../../voice-input/useVoiceInputCo
 import { isBotReadCurrent, useMatterBots } from "../../api/matterBots";
 import { routineAlreadyExists, routineChat } from "../../bots/botRoutineStarters";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
+import { confirmBarItem } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
@@ -981,18 +982,16 @@ function TaskForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: () => [
-        {
-          type: "button",
-          label: draft.task || routine ? gt`Save` : gt`Add`,
-          // A disabled done-style item still reads as enabled in dark, so it stays plain until valid.
-          variant: saveDisabled ? "plain" : "done",
-          tintColor: saveDisabled ? undefined : tintFill,
-          disabled: saveDisabled,
+        confirmBarItem({
+          title: draft.task || routine ? gt`Save` : gt`Add`,
+          enabled: !saveDisabled,
+          busy: saving,
+          fill: tintFill,
           onPress: () => onSave(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, title, draft.task, routine, saveDisabled, tintFill]);
+  }, [navigation, gt, title, draft.task, routine, saveDisabled, saving, tintFill]);
 
   const selectedProject = projects.find((project) => project.id === draft.projectId);
   const modelLabel =

@@ -18,6 +18,7 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
+import { confirmBarItem } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -105,6 +106,7 @@ function RoomSettingsForm(props: {
   };
   const [draft, setDraft] = useState<RoomDraft>(initial);
   const [saving, setSaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const done = useRef(false);
   const dirty =
     draft.title !== initial.title ||
@@ -167,6 +169,7 @@ function RoomSettingsForm(props: {
           destructive: true,
           onConfirm: () => {
             setSaving(true);
+            setArchiving(true);
             matterBotRoomsActions.archive(environmentId, room.id).then(
               () => {
                 done.current = true;
@@ -179,6 +182,7 @@ function RoomSettingsForm(props: {
               },
               (error: unknown) => {
                 setSaving(false);
+                setArchiving(false);
                 errorHaptic();
                 Dialog.alert(gt`Couldn’t Archive the Room`, describeBotError(error, gt));
               },
@@ -194,17 +198,16 @@ function RoomSettingsForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        {
-          type: "button",
-          label: gt`Save`,
-          variant: canSave ? "done" : "plain",
-          tintColor: canSave ? tintFill : undefined,
-          disabled: !canSave,
+        confirmBarItem({
+          title: gt`Save`,
+          enabled: canSave,
+          busy: saving && !archiving,
+          fill: tintFill,
           onPress: () => save(),
-        },
+        }),
       ],
     });
-  }, [navigation, gt, canSave, save, tintFill]);
+  }, [navigation, gt, canSave, saving, archiving, save, tintFill]);
 
   usePreventRemove(dirty, ({ data }) => {
     if (done.current) {

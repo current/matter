@@ -5,9 +5,13 @@ import {
   type NavigationState,
 } from "@react-navigation/native";
 import { useGT } from "gt-react-native";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
+import {
+  holdLaunchSplashForWelcome,
+  releaseLaunchSplashForWelcome,
+} from "../../../lib/launch-splash";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
 import { notePostureCoverPage } from "../../../native/posture-cover";
@@ -53,6 +57,8 @@ const Root = createV5StackNavigator<MatterRootParamList>();
 
 function handleReady() {
   settleLaunchSplashHomeRows();
+  // A link can open another page over Welcome, or in its place, which then has nothing to wait for.
+  if (matterNavigationRef.getCurrentRoute()?.name !== "Welcome") releaseLaunchSplashForWelcome();
   handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
 }
@@ -80,6 +86,11 @@ export function MatterApp() {
   const catalog = useAtomValue(environmentCatalog.catalogValueAtom);
   const large = useLargeTitle();
   const ground = useChatGround().hex;
+  const welcomes = catalog.isReady && catalog.entries.size === 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the native launch splash up until Welcome has drawn; nothing once it is gone
+  useLayoutEffect(() => {
+    if (welcomes) holdLaunchSplashForWelcome();
+  }, [welcomes]);
   // The launch splash stays up while the saved machines load.
   if (!catalog.isReady) return null;
   const hasMachines = catalog.entries.size > 0;
