@@ -10,6 +10,7 @@ import {
 import { bubbleMeasureRuns, canFitBubble } from "../../chat/bot/botChatRows";
 import { BubbleFit, fittedBubbleWidth, ProseFit } from "../../chat/bot/BubbleFit";
 import { useChatMarkdownStyle } from "../../chat/chatMarkdown";
+import { MMeasured } from "../../ui/MMeasured";
 import { MatterColors } from "../../ui/tokens";
 
 /** A bot chat's corners. */
@@ -65,10 +66,10 @@ export function RoomBubble(props: {
           {props.children}
         </BubbleFit>
       )}
-      <View
-        onLayout={(event) =>
-          setShown(Math.ceil(event.nativeEvent.layout.width) - 2 * BOT_BUBBLE_INSET_X)
-        }
+      <MMeasured
+        onSize={(size) => {
+          if (width === undefined) setShown(Math.ceil(size.width) - 2 * BOT_BUBBLE_INSET_X);
+        }}
         style={[
           styles.bubble,
           {
@@ -83,7 +84,7 @@ export function RoomBubble(props: {
       >
         {/* A point of room past the ink, so the text never wraps a line the measure fit. */}
         <View style={width === undefined ? null : styles.slack}>{props.children}</View>
-      </View>
+      </MMeasured>
     </View>
   );
 }

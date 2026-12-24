@@ -69,7 +69,6 @@ import {
   useColorScheme,
   useWindowDimensions,
   View,
-  type LayoutChangeEvent,
 } from "react-native";
 import {
   KeyboardChatScrollView,
@@ -154,6 +153,7 @@ import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { errorHaptic, selectionHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
 import { HIDES_KEYBOARD } from "../../ui/keyboardGround";
 import { MButton } from "../../ui/MButton";
+import { MMeasured } from "../../ui/MMeasured";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassControl, GlassLayer } from "../../ui/GlassMaterial";
 import { MSymbol } from "../../ui/MSymbol";
@@ -1119,9 +1119,12 @@ function RoomPage(props: {
   const bottom = useSharedValue(dockHeight + dockBottom + 12);
   const glide = useFollowGlide();
   const expectGlide = useStableCallback(glide.expect);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new heights, that the next follow makes way for a notice
+  const noticed = useRef(notice);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new heights, that the next follow is for a notice that came or went
   useLayoutEffect(() => {
-    if (notice) expectGlide();
+    if (noticed.current === notice) return;
+    noticed.current = notice;
+    expectGlide();
   }, [notice, expectGlide]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the room's measured chrome to the UI thread
   useLayoutEffect(() => {
@@ -1619,13 +1622,14 @@ function RoomPage(props: {
               scrollEventThrottle={8}
             >
               <View ref={headRef} collapsable={false} />
-              <View
+              <MMeasured
                 // As in Messages, a short conversation starts at the top, so nothing under it moves it.
                 style={[column, messages.length === 0 ? styles.log : null]}
-                onLayout={(event) => setLogWidth(Math.floor(event.nativeEvent.layout.width))}
+                onSize={(size) => setLogWidth(Math.floor(size.width))}
               >
                 <RoomLog
                   glide={glide.style}
+                  glideBelow={glide.below}
                   onArrive={expectGlide}
                   watched={props.current && focused && active && !search}
                   noticed={notice}
@@ -1655,7 +1659,7 @@ function RoomPage(props: {
                   environmentId={environmentId}
                   onPreview={setPreview}
                 />
-              </View>
+              </MMeasured>
               <View ref={markerRef} collapsable={false} onLayout={onScrollLayout} />
               <Animated.View
                 ref={spacerRef}
@@ -1687,7 +1691,7 @@ function RoomPage(props: {
             style={{ position: "absolute", bottom: "100%", marginBottom: 12, alignSelf: "center" }}
           />
           {search ? (
-            <View onLayout={(event) => setSearchHeight(Math.ceil(event.nativeEvent.layout.height))}>
+            <MMeasured onSize={(size) => setSearchHeight(Math.ceil(size.height))}>
               <RoomSearch
                 query={search.query}
                 result={result}
@@ -1707,23 +1711,19 @@ function RoomPage(props: {
                 }}
                 onClose={closeSearch}
               />
-            </View>
+            </MMeasured>
           ) : readOnly ? (
-            <View
-              onLayout={(event) => setComposerHeight(Math.round(event.nativeEvent.layout.height))}
-            >
+            <MMeasured onSize={(size) => setComposerHeight(Math.round(size.height))}>
               <GlassLayer radius={22} style={styles.archived}>
                 <MText variant="subheadline" color="secondaryInk">{gt`Read only`}</MText>
               </GlassLayer>
-            </View>
+            </MMeasured>
           ) : archived ? (
             <ArchivedBar
               discussion={roomRoot(room) !== room.id}
               restoring={props.restoring}
               onRestore={props.onRestore}
-              onLayout={(event: LayoutChangeEvent) =>
-                setComposerHeight(Math.round(event.nativeEvent.layout.height))
-              }
+              onHeight={(height) => setComposerHeight(Math.round(height))}
             />
           ) : null}
           {notice ? (
@@ -1733,7 +1733,7 @@ function RoomPage(props: {
                 detail.deliveries.filter((delivery) => delivery.state === "held"),
               ).flatMap((id) => props.machineBots.find((bot) => bot.id === id)?.name ?? [])}
               onContinue={props.current ? props.onContinue : undefined}
-              onLayout={(event) => setNoticeHeight(Math.round(event.nativeEvent.layout.height))}
+              onHeight={(height) => setNoticeHeight(Math.round(height))}
             />
           ) : null}
           {/* Keep drafts and attachments while searching or waiting for Restore. */}
@@ -1776,9 +1776,8 @@ function RoomPage(props: {
               waiting={waiting}
               maxStack={maxStack}
               onSend={send}
-              onLayout={(event: LayoutChangeEvent) => {
-                if (!archived && !readOnly && !search)
-                  setComposerHeight(Math.round(event.nativeEvent.layout.height));
+              onHeight={(height) => {
+                if (!archived && !readOnly && !search) setComposerHeight(Math.round(height));
               }}
             />
           </View>
@@ -1856,11 +1855,11 @@ function ArchivedBar(props: {
   readonly discussion: boolean;
   readonly restoring: boolean;
   readonly onRestore: () => void;
-  readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly onHeight: (height: number) => void;
 }) {
   const gt = useGT();
   return (
-    <View onLayout={props.onLayout}>
+    <MMeasured onSize={(size) => props.onHeight(size.height)}>
       <GlassLayer radius={22} style={styles.archived}>
         <MSymbol name="archivebox" size={17} tintColor={MatterColors.secondaryLabel} />
         <View style={styles.archivedText}>
@@ -1884,7 +1883,7 @@ function ArchivedBar(props: {
           onPress={props.onRestore}
         />
       </GlassLayer>
-    </View>
+    </MMeasured>
   );
 }
 
@@ -1897,7 +1896,7 @@ function RoomNotice(props: {
   /** The bots whose replies the cap holds. */
   readonly waiting: readonly string[];
   readonly onContinue: (() => void) | undefined;
-  readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly onHeight: (height: number) => void;
 }) {
   const gt = useGT();
   const large = useAccessibilityTextSize();
@@ -1918,7 +1917,7 @@ function RoomNotice(props: {
       ? gt`Your next message starts this discussion again.`
       : gt`Your next message starts the room again.`;
   return (
-    <View style={styles.notice} onLayout={props.onLayout}>
+    <MMeasured style={styles.notice} onSize={(size) => props.onHeight(size.height)}>
       <GlassLayer radius={22} style={[styles.archived, large ? styles.noticeStacked : null]}>
         <MSymbol
           name={paused ? "pause.fill" : "stop.fill"}
@@ -1943,14 +1942,16 @@ function RoomNotice(props: {
           />
         ) : null}
       </GlassLayer>
-    </View>
+    </MMeasured>
   );
 }
 
 function RoomLog(props: {
   readonly glide: ReturnType<typeof useFollowGlide>["style"];
-  /** Before a new row is laid out. */
-  readonly onArrive: () => void;
+  /** For the rows under a note that comes in among them. */
+  readonly glideBelow: ReturnType<typeof useFollowGlide>["below"];
+  /** Before a new row is laid out, with the height of such a note. */
+  readonly onArrive: (note: number) => void;
   /** The room is in front and up to date, so what arrives is seen arriving. */
   readonly watched: boolean;
   /** A notice stands over the field, in the room a row that left would keep. */
@@ -1993,18 +1994,35 @@ function RoomLog(props: {
             (delivery.state === "pending" || delivery.state === "dispatched") &&
             props.members.some((member) => member.id === delivery.botId),
         );
-  const { plan, places } = useRoomLanding(messages, answering, detail, props.watched);
-  const reduced = useReducedMotion();
-  const { onArrive } = props;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new rows, that the next follow makes way for them
-  useLayoutEffect(() => {
-    if (plan.live) onArrive();
-  }, [plan, onArrive]);
-  // Rows this old are off the page; the ones from here on glide.
-  const [glidesFrom] = useState(() => Math.max(0, messages.length - 40));
   const unanswered = detail.deliveries.filter(
     (delivery) => delivery.state === "interrupted" || delivery.state === "failed",
   );
+  const { plan, places } = useRoomLanding(
+    messages,
+    answering,
+    unanswered,
+    detail,
+    props.watched,
+    props.noticed,
+  );
+  const { under } = plan;
+  const pushes = (delivery: MatterBotRoomDelivery) =>
+    plan.notes.has(delivery.id) && delivery.messageId === messages[under]?.id;
+  const reduced = useReducedMotion();
+  const { onArrive } = props;
+  // Rows this old are off the page; the ones from here on glide.
+  const [glidesFrom] = useState(() => Math.max(0, messages.length - 40));
+  const noteViews = useRef(new Map<string, ComponentRef<typeof View>>());
+  const arrive = useStableCallback(() => {
+    const heights = unanswered
+      .filter(pushes)
+      .map(({ id }) => noteViews.current.get(id)?.getBoundingClientRect().height ?? 0);
+    onArrive(heights.reduce((sum, height) => sum + height, 0));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new rows, that the next follow makes way for them
+  useLayoutEffect(() => {
+    if (plan.live) arrive();
+  }, [plan, arrive]);
   const formerFor = (id: string) => props.retired.find((bot) => bot.id === id);
   /** Saved bot ids as handles; one who can no longer be named is "a former member", as on web. */
   const handles = (ids: ReadonlyArray<string>) => {
@@ -2138,7 +2156,7 @@ function RoomLog(props: {
     );
   };
   const ghosts = plan.ghosts.length ? (
-    <Animated.View key="ghosts" style={props.glide}>
+    <Animated.View key="ghosts" style={under >= 0 ? props.glideBelow : props.glide}>
       <RoomGhosts plan={plan} avatarOf={(id) => botFor(id)?.avatar} />
     </Animated.View>
   ) : null;
@@ -2198,7 +2216,8 @@ function RoomLog(props: {
             ) ?? message.attachments?.[0])
           : null;
         const quote = quoteFor(source);
-        const glide = index >= glidesFrom ? props.glide : null;
+        const moves = under >= 0 && index > under ? props.glideBelow : props.glide;
+        const glide = index >= glidesFrom ? moves : null;
         const unread = message.seq === firstUnread;
         const landing = plan.landed.has(message.id)
           ? replyLanding(
@@ -2209,7 +2228,7 @@ function RoomLog(props: {
           : undefined;
         return (
           <Fragment key={message.id}>
-            {message.id === plan.first ? ghosts : null}
+            {message.id === plan.first && plan.firstNote === null ? ghosts : null}
             {divider || unread ? (
               <Animated.View style={glide}>
                 {divider ? (
@@ -2294,33 +2313,52 @@ function RoomLog(props: {
             {missed.map((delivery) => {
               const bot = botFor(delivery.botId);
               return bot ? (
-                <Animated.View key={delivery.id} style={[styles.missedRow, glide]}>
-                  <MissedNote
-                    bot={bot}
-                    roomId={room.id}
-                    delivery={delivery}
-                    environmentId={props.environmentId}
-                    current={
-                      props.current && message.roomId === room.id && room.memberIds.includes(bot.id)
-                    }
-                    onOpen={openDelivery}
-                  />
-                  {props.onRetry && bot.enabled && canRetryRoomDelivery(room, delivery) ? (
-                    <MButton
-                      title={gt`Retry`}
-                      variant="tinted"
-                      size="small"
-                      accessibilityHint={gt`Retry ${{ name: bot.name }}’s reply`}
-                      onPress={() => props.onRetry?.(delivery, bot.name)}
-                    />
-                  ) : null}
-                </Animated.View>
+                <Fragment key={delivery.id}>
+                  {delivery.id === plan.firstNote ? ghosts : null}
+                  <View
+                    ref={(view) => {
+                      if (view) noteViews.current.set(delivery.id, view);
+                      else noteViews.current.delete(delivery.id);
+                    }}
+                    style={[styles.missedRoom, { minHeight: plan.noteRooms.get(delivery.id) }]}
+                  >
+                    <Animated.View
+                      entering={plan.notes.has(delivery.id) && !reduced ? TYPING_IN : undefined}
+                    >
+                      <Animated.View
+                        style={[styles.missedRow, pushes(delivery) ? props.glideBelow : glide]}
+                      >
+                        <MissedNote
+                          bot={bot}
+                          roomId={room.id}
+                          delivery={delivery}
+                          environmentId={props.environmentId}
+                          current={
+                            props.current &&
+                            message.roomId === room.id &&
+                            room.memberIds.includes(bot.id)
+                          }
+                          onOpen={openDelivery}
+                        />
+                        {props.onRetry && bot.enabled && canRetryRoomDelivery(room, delivery) ? (
+                          <MButton
+                            title={gt`Retry`}
+                            variant="tinted"
+                            size="small"
+                            accessibilityHint={gt`Retry ${{ name: bot.name }}’s reply`}
+                            onPress={() => props.onRetry?.(delivery, bot.name)}
+                          />
+                        ) : null}
+                      </Animated.View>
+                    </Animated.View>
+                  </View>
+                </Fragment>
               ) : null;
             })}
           </Fragment>
         );
       })}
-      {plan.first === null ? ghosts : null}
+      {plan.first === null && plan.firstNote === null ? ghosts : null}
       {answering.map((delivery, index) => {
         const bot = props.members.find((member) => member.id === delivery.botId);
         return bot ? (
@@ -2652,9 +2690,11 @@ function MissedNote(props: DeliveryProps) {
       : gt`${{ name: props.bot.name }} didn’t answer`;
   if (!target)
     return (
-      <MText variant="footnote" color="secondaryInk" style={styles.missed}>
-        {missed}
-      </MText>
+      <View style={styles.missed}>
+        <MText variant="footnote" color="secondaryInk" style={styles.center}>
+          {missed}
+        </MText>
+      </View>
     );
   return (
     <Pressable
@@ -2901,6 +2941,7 @@ const styles = StyleSheet.create({
   botRow: { flexDirection: "row", alignItems: "center", gap: BOT_AVATAR_GAP },
   botBody: { alignItems: "flex-start", gap: 4 },
   handed: { paddingTop: 2 },
+  missedRoom: { justifyContent: "center" },
   missedRow: {
     flexDirection: "row",
     flexWrap: "wrap",

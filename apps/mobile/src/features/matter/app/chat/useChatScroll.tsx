@@ -304,8 +304,11 @@ export function useChatScroll(options: {
   column?: number;
   reflow?: (key: string, share: number, from: number, to: number) => number;
   onPill: (pill: ChatScrollState["pill"]) => void;
-  /** On the UI thread, as the chat follows its end by a distance no row above explains. */
-  onFollow?: (by: number) => void;
+  /**
+   * On the UI thread, once a layout has moved the chat: `by` a distance no row above explains, whether
+   * the scroll is sent here or UIKit clamped the offset first, and `moved` in all.
+   */
+  onFollow?: (by: number, moved: number) => void;
   /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
   onCramped?: (cramped: boolean) => void;
   onDrag?: () => void;
@@ -644,6 +647,16 @@ export function useChatScroll(options: {
     }
     // Rows that rewrap have room below the end already, and a move back up needs none.
     const waiting = next.room > room.height + 0.5 && end.relayoutTail.get() === 0 && next.top > top;
+    if (
+      onFollow &&
+      !waiting &&
+      event === "layout" &&
+      next.mode !== "LIFTING" &&
+      positioned.get() &&
+      !end.dragging.get() &&
+      !momentum.get()
+    )
+      onFollow(next.top - before.top - frame.anchorDelta, next.top - before.top);
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
@@ -652,8 +665,6 @@ export function useChatScroll(options: {
         (Math.abs(next.top - top) > 0.5 &&
           (correcting || (!input && !end.dragging.get() && !momentum.get()))))
     ) {
-      if (onFollow && event === "layout" && next.mode !== "LIFTING" && positioned.get())
-        onFollow(next.top - before.top - frame.anchorDelta);
       move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
       scrollTo(scrollRef, 0, move.offset, false);
     }

@@ -223,3 +223,29 @@ export function roomLandingChange(
   const gone = before.live.filter((row) => !live.some(({ id }) => id === row.id));
   return { shown, landing: pairRoomLanding(arrived, messages, gone) };
 }
+
+/**
+ * Where the notes of bots that just ended without a reply go. A note right under the live rows takes
+ * its own row's room, so nothing moves. One under an older message pushes down the messages after
+ * `under`, which is -1 when none does.
+ */
+export function roomNotePlaces(
+  messages: readonly RoomPost[],
+  notes: readonly { readonly id: string; readonly messageId: string }[],
+  /** The first message that arrived with them. */
+  first: string | null,
+  /** A reply takes over the first live row's face, which a note above it would move. */
+  carried: boolean,
+): { readonly inPlace: ReadonlySet<string>; readonly under: number } {
+  const inPlace = new Set<string>();
+  let under = -1;
+  for (const note of notes) {
+    const at = messages.findIndex(({ id }) => id === note.messageId);
+    if (at === -1) continue;
+    const next = messages[at + 1]?.id ?? null;
+    if (next === first) {
+      if (!carried) inPlace.add(note.id);
+    } else if (first === null) under = Math.max(under, at);
+  }
+  return { inPlace, under };
+}

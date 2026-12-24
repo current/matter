@@ -9,6 +9,7 @@ import {
   NO_ROOM_ROWS,
   pairRoomLanding,
   roomLandingChange,
+  roomNotePlaces,
   type BotLandingRow,
 } from "./botLanding.ts";
 
@@ -169,6 +170,27 @@ describe("roomLandingChange", () => {
     expect(roomLandingChange(next.shown, answered, []).landing).toEqual({
       landed: new Map(),
       ended: ["d1"],
+    });
+  });
+});
+
+describe("roomNotePlaces", () => {
+  const post = (id: string, speaker: string) => ({ id, speaker, parentId: null });
+  const asked = [post("m1", "user")];
+  const answered = [...asked, post("m2", "rex")];
+  const note = { id: "d1", messageId: "m1" };
+
+  it("puts a note in its bot's row's place unless something shown would move", () => {
+    const placed = { inPlace: new Set(["d1"]), under: -1 };
+    expect(roomNotePlaces(asked, [note], null, false)).toEqual(placed);
+    // Another bot's reply lands with it: it stood under the same live rows.
+    expect(roomNotePlaces(answered, [note], "m2", false)).toEqual(placed);
+    // That reply takes over the first row's face, which stays where it was.
+    expect(roomNotePlaces(answered, [note], "m2", true).inPlace.size).toBe(0);
+    // The reply was there before: the note comes in over it.
+    expect(roomNotePlaces(answered, [note], null, false)).toEqual({
+      inPlace: new Set(),
+      under: 0,
     });
   });
 });

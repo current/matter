@@ -86,6 +86,7 @@ import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
 import { shouldHandOffHomeComposerFocus } from "./homeOpening";
 import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
+import { MMeasured } from "../ui/MMeasured";
 import { MSymbol } from "../ui/MSymbol";
 import { HeaderDisc } from "./HeaderDisc";
 import { MenuDisc } from "./MenuDisc";
@@ -333,12 +334,12 @@ export function HomeScreen() {
             titleStyle,
           ]}
         >
-          <View
-            onLayout={(event) => setTitleHeight(Math.ceil(event.nativeEvent.layout.height))}
+          <MMeasured
+            onSize={(size) => setTitleHeight(Math.ceil(size.height))}
             style={{ maxWidth: titleWidth }}
           >
             {title({ children: bar.title ?? "" })}
-          </View>
+          </MMeasured>
         </Animated.View>
       ) : null}
       {stage && chrome.chat ? (
@@ -682,26 +683,28 @@ function HomePage() {
           <View pointerEvents="box-none" style={[styles.composer, { maxWidth: column }]}>
             <LiveCallLane thread={null} />
           </View>
-          <Animated.View
-            style={[styles.composer, { maxWidth: column }, padStyle]}
-            onLayout={(event) => {
+          <MMeasured
+            style={[styles.composer, { maxWidth: column }]}
+            onSize={(size) => {
               // The pad's height says nothing about the composer's in any other pose.
               if (pad > 0) return;
-              lastComposerHeight = Math.round(event.nativeEvent.layout.height);
+              lastComposerHeight = Math.round(size.height);
               setComposerHeight(lastComposerHeight);
             }}
           >
-            <MatterChatComposer
-              environmentId={environmentId}
-              readOnly={false}
-              hidden={false}
-              grow={pad > 0}
-              onCardLayout={(height) => {
-                if (pad === 0) primeComposerHeight(height);
-              }}
-              onSent={openQueuedChat}
-            />
-          </Animated.View>
+            <Animated.View style={padStyle}>
+              <MatterChatComposer
+                environmentId={environmentId}
+                readOnly={false}
+                hidden={false}
+                grow={pad > 0}
+                onCardLayout={(height) => {
+                  if (pad === 0) primeComposerHeight(height);
+                }}
+                onSent={openQueuedChat}
+              />
+            </Animated.View>
+          </MMeasured>
         </Animated.View>
       </KeyboardStickyView>
     </View>

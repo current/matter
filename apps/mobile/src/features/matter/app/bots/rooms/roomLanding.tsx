@@ -5,6 +5,7 @@ import {
   botSpringAt,
   NO_ROOM_ROWS,
   roomLandingChange,
+  roomNotePlaces,
   type BotSpring,
   type RoomLiveRow,
   type RoomPost,
@@ -68,8 +69,16 @@ interface Plan {
   readonly rest: boolean;
   /** The first row added: the ghosts hang from its top. */
   readonly first: string | null;
-  /** The room rows that ended unanswered leave, so nothing over them moves. */
+  /** The room rows that ended unanswered leave at the end, so nothing over them moves. */
   readonly tail: number;
+  /** Notes that came in place of their bot's row, each as tall as it was for as long as it shows. */
+  readonly noteRooms: ReadonlyMap<string, number>;
+  /** Notes that arrive now. */
+  readonly notes: ReadonlySet<string>;
+  /** The first of them in its row's place: the ghosts hang from its top. */
+  readonly firstNote: string | null;
+  /** The message whose new notes push down the ones after it, or -1. */
+  readonly under: number;
 }
 
 const STILL: Plan = {
@@ -80,6 +89,10 @@ const STILL: Plan = {
   rest: false,
   first: null,
   tail: 0,
+  noteRooms: new Map(),
+  notes: new Set(),
+  firstNote: null,
+  under: -1,
 };
 
 /**
@@ -89,8 +102,12 @@ const STILL: Plan = {
 export function useRoomLanding(
   messages: readonly RoomPost[],
   live: readonly RoomLiveRow[],
+  /** The notes under messages a bot didn't answer. */
+  notes: readonly { readonly id: string; readonly messageId: string }[],
   read: unknown,
   watched: boolean,
+  /** A notice stands over the field, in the room a row that left would keep. */
+  noticed: boolean,
 ): { readonly plan: Plan; readonly places: LiveRowPlaces } {
   const [places] = useState<LiveRowPlaces>(() => new Map());
   const key = JSON.stringify([messages.map(({ id }) => id), live.map(({ id }) => id)]);
@@ -109,30 +126,34 @@ export function useRoomLanding(
   const { shown, landing } = roomLandingChange(last.rows, messages, live);
   const plan =
     landing === null || last.stale || !watched
-      ? { ...STILL, epoch: last.plan.epoch + 1 }
-      : planOf(last.plan.epoch, last.rows.live, landing, messages, shown.live, places, last.rows);
+      ? { ...STILL, epoch: last.plan.epoch + 1, noteRooms: last.plan.noteRooms }
+      : planOf(last.plan, last.rows, landing, messages, shown.live, places, notes, noticed);
   const next = { key, read, stale, rows: shown, plan };
   setLast(next);
   return { plan, places };
 }
 
 function planOf(
-  epoch: number,
-  before: readonly RoomLiveRow[],
+  { epoch, noteRooms }: Plan,
+  before: {
+    readonly live: readonly RoomLiveRow[];
+    readonly rows: readonly { readonly id: string }[];
+  },
   landing: NonNullable<ReturnType<typeof roomLandingChange>["landing"]>,
   messages: readonly RoomPost[],
   live: readonly RoomLiveRow[],
   places: LiveRowPlaces,
-  rows: { readonly rows: readonly { readonly id: string }[] },
+  notes: readonly { readonly id: string; readonly messageId: string }[],
+  noticed: boolean,
 ): Plan {
   const { landed, ended } = landing;
-  const known = new Set(rows.rows.map(({ id }) => id));
+  const known = new Set(before.rows.map(({ id }) => id));
   const first = messages.find(({ id }) => !known.has(id))?.id ?? null;
   const from = new Map([...landed].map(([reply, row]) => [row, reply]));
   const carries = new Map<string, LiveRowPlace | null>([...landed].map(([id]) => [id, null]));
   const ghosts: Ghost[] = [];
   let top = 0;
-  for (const row of before) {
+  for (const row of before.live) {
     const place = places.get(row.id);
     if (!place) continue;
     const reply = from.get(row.id);
@@ -144,6 +165,17 @@ function planOf(
     }
     top += place.height;
   }
+  const heights = new Map(
+    ghosts.filter(({ id }) => ended.includes(id)).map(({ id, place }) => [id, place.height]),
+  );
+  const arrived = notes.filter(({ id }) => heights.has(id));
+  const { inPlace, under } = roomNotePlaces(
+    messages,
+    arrived,
+    first,
+    ghosts.some(({ carried }) => carried),
+  );
+  const rooms = [...heights].filter(([id]) => inPlace.has(id));
   return {
     epoch,
     live: true,
@@ -151,7 +183,11 @@ function planOf(
     ghosts,
     rest: landed.size === 0 && live.length === 0,
     first,
-    tail: ghosts.reduce((sum, { id, place }) => sum + (ended.includes(id) ? place.height : 0), 0),
+    tail: [...heights].reduce((sum, [id, height]) => sum + (inPlace.has(id) ? 0 : height), 0),
+    noteRooms: noticed ? noteRooms : new Map([...noteRooms, ...rooms]),
+    notes: new Set(arrived.map(({ id }) => id)),
+    firstNote: arrived.find(({ id }) => inPlace.has(id))?.id ?? null,
+    under,
   };
 }
 
@@ -320,13 +356,8 @@ export function RoomGhosts(props: {
 /** How long after a row or a notice arrives the chat's follow counts as making way for it. */
 const FOLLOW_MS = 400;
 
-/**
- * A chat at its end scrolls at once to keep a new row in view. The rows give that distance back as a
- * transform and spring to rest, so they rise from where the reader had them instead of jumping.
- */
-export function useFollowGlide() {
-  const reduced = useReducedMotion();
-  const until = useSharedValue(0);
+/** A distance rows were moved by at once, which they give back and spring out of. */
+function useGivenBack() {
   const spring = useSharedValue<BotSpring>({ x: 0, v: 0 });
   const clock = useSharedValue(1);
   const style = useAnimatedStyle(() => ({
@@ -336,25 +367,49 @@ export function useFollowGlide() {
       },
     ],
   }));
+  const give = (by: number) => {
+    "worklet";
+    if (Math.abs(by) < 1) return;
+    const now =
+      clock.get() >= 1 ? { x: 0, v: 0 } : botSpringAt(spring.get(), clock.get() * BOT_SPRING_MS);
+    spring.set({ x: now.x + by, v: now.v });
+    clock.set(0);
+    clock.set(withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear }));
+  };
+  return { style, give };
+}
+
+/**
+ * A chat at its end scrolls at once to keep a new row in view, or as a notice leaves. The rows give
+ * that distance back as a transform and spring to rest, so they move from where the reader had them.
+ */
+export function useFollowGlide() {
+  const reduced = useReducedMotion();
+  const until = useSharedValue(0);
+  const inserted = useSharedValue(0);
+  const { style, give } = useGivenBack();
+  const { style: below, give: giveBelow } = useGivenBack();
   return {
     style,
-    /** Something is arriving: the next follow is for it. */
-    expect: () => {
+    /** For the rows under a note that came in among them: they give back what it pushed them by. */
+    below,
+    /** Something comes or goes: the next follow is for it. `note` is the height of such a note. */
+    expect: (note = 0) => {
       if (reduced) return;
       runOnUI(() => {
         "worklet";
         until.set(Date.now() + FOLLOW_MS);
+        if (note > 0) inserted.set(note);
       })();
     },
-    /** On the UI thread, as the chat scrolls `by`. A shrinking end was already clamped by UIKit. */
-    follow: (by: number) => {
+    /** On the UI thread, as the chat follows its end `by` a distance and moves by `moved` in all. */
+    follow: (by: number, moved: number) => {
       "worklet";
-      if (by < 1 || Date.now() > until.get()) return;
-      const now =
-        clock.get() >= 1 ? { x: 0, v: 0 } : botSpringAt(spring.get(), clock.get() * BOT_SPRING_MS);
-      spring.set({ x: now.x + by, v: now.v });
-      clock.set(0);
-      clock.set(withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear }));
+      const note = inserted.get();
+      if (note > 0) inserted.set(0);
+      if (Date.now() > until.get()) return;
+      give(by);
+      if (note > 0) giveBelow(moved - note);
     },
   };
 }
