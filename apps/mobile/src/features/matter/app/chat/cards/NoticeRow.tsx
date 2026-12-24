@@ -18,6 +18,7 @@ import { serverEnvironment } from "../../../../../state/server";
 import { environmentThreadDetails } from "../../../../../state/threads";
 import { MText } from "../../ui/MText";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
+import { FailedRow } from "./FailedRow";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
 import type { MatterChatCardProps } from "./index";
@@ -45,11 +46,12 @@ export function NoticeRow({ entry }: MatterChatCardProps) {
         />
       );
     case "error": {
+      if (item.status === "failed") return <FailedRow item={item} />;
       const { label, detail } = providerErrorPresentation(item, m, locale);
       return (
         <SettledRow
-          symbol={item.status === "failed" ? "exclamationmark.circle" : "arrow.clockwise"}
-          tone={item.status === "failed" ? "red" : "secondary"}
+          symbol="arrow.clockwise"
+          tone="secondary"
           label={label}
           detail={detail && rebrandTimelineServerText(detail)}
         />

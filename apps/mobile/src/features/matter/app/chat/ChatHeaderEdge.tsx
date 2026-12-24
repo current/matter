@@ -103,9 +103,7 @@ export function RailChatTitle(props: {
           centred ? styles.centred : styles.title,
           split && edge && slide?.openPaneWidth != null
             ? { top, width: slide.openPaneWidth, left: 0 }
-            : centred
-              ? { top, left: margin, right: margin }
-              : { top, left: margin },
+            : { top, left: margin, right: margin },
           slideStyle,
         ]}
       >
@@ -115,10 +113,8 @@ export function RailChatTitle(props: {
           hitSlop={4}
           style={
             split && slide?.openPaneWidth != null
-              ? { maxWidth: slide.openPaneWidth * 0.7 }
-              : centred
-                ? styles.centredTitle
-                : undefined
+              ? { maxWidth: slide.openPaneWidth - 2 * margin }
+              : styles.wholeTitle
           }
           onPress={() => {
             Keyboard.dismiss();
@@ -228,9 +224,9 @@ export function ChatHeaderEdge(props: {
 }
 
 const styles = StyleSheet.create({
-  title: { position: "absolute", maxWidth: "75%" },
+  title: { position: "absolute", alignItems: "flex-start" },
   centred: { position: "absolute", alignItems: "center" },
-  centredTitle: { maxWidth: "75%" },
+  wholeTitle: { maxWidth: "100%" },
   row: {
     minHeight: TITLE_HEIGHT,
     paddingHorizontal: 12,

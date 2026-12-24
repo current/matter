@@ -12,16 +12,16 @@ const MAX_CHARS = 140;
 
 const MODEL_REFUSED = /\b(?:did not accept|cannot run) the model "([^"]{1,80})"/iu;
 
+const NEEDS_SIGN_IN =
+  /\bneeds you to sign in\b|\bsign in again\b|\blog ?in required\b|\bnot logged in\b|\bauthentication failed\b/iu;
+
 /** The server's own wording, which opens with what happened and puts why later or nowhere. */
 const REASONS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bprevious turn is still running\b/iu, msg("The last turn is still running")],
   [/\battachment could not be read\b/iu, msg("Couldn't read an attachment")],
   [/\bcould not initialize an MCP server\b/iu, msg("An MCP server didn't start")],
   [/\bdenied access to a file or folder\b/iu, msg("No access to a file or folder")],
-  [
-    /\bneeds you to sign in\b|\bsign in again\b|\blog ?in required\b|\bnot logged in\b|\bauthentication failed\b/iu,
-    msg("The agent needs you to sign in"),
-  ],
+  [NEEDS_SIGN_IN, msg("The agent needs you to sign in")],
   [/\bout of memory\b/iu, msg("Ran out of memory")],
   [/\btoo large for the provider\b/iu, msg("Too much to send at once")],
   [/\bprocess exited\b/iu, msg("The agent quit unexpectedly")],
@@ -58,6 +58,13 @@ export function failureReason(failure: RunFailure, resolve: M): string | null {
     return resolve(msg("Lost the connection to the agent"));
   }
   return firstSentence(text);
+}
+
+/** What gets past the failure when sending again wouldn't. */
+export function failureRemedy(failure: RunFailure): "sign-in" | "model" | null {
+  const text = failure.lastError ?? "";
+  if (failure.lastErrorClass === "usage_limit" || MODEL_REFUSED.test(text)) return "model";
+  return NEEDS_SIGN_IN.test(text) ? "sign-in" : null;
 }
 
 function firstSentence(text: string): string | null {

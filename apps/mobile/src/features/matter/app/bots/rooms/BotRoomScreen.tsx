@@ -49,6 +49,7 @@ import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
 import {
   Fragment,
+  use,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -158,13 +159,15 @@ import { MEmptyState } from "../../ui/MEmptyState";
 import { GlassControl, GlassLayer } from "../../ui/GlassMaterial";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { ShellSideInsetsContext } from "../../navigation/shellChrome";
 import { MATTER_AI_STATUS_LABELS } from "../../../chat/matterAiStatus";
 import { MatterStatusText } from "../../ui/MatterStatusText";
 import { useSentBubbleColor } from "../../ui/messageBubbleColor";
 import {
   MatterColors,
-  PAGE_COLUMN,
   useAccessibilityTextSize,
+  useBarReach,
+  useChatColumn,
   useLayoutMargin,
   useMatterTint,
 } from "../../ui/tokens";
@@ -952,7 +955,8 @@ function RoomTitle(props: {
 }
 
 function RoomDock(props: { readonly bottom: number; readonly children: ReactElement }) {
-  const frame = usePageSlideDock();
+  const reach = useBarReach();
+  const frame = usePageSlideDock(reach.left, reach.right);
   return (
     <KeyboardStickyView
       pointerEvents="box-none"
@@ -1008,6 +1012,9 @@ function RoomPage(props: {
   const insets = useSafeAreaInsets();
   const barInset = useBarInset();
   const margin = useLayoutMargin();
+  // Beside the bar the column starts or ends on it, as a chat's does.
+  const reach = useBarReach();
+  const columnWidth = useChatColumn();
   const windowHeight = useWindowDimensions().height;
   const keyboard = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const { detail, environmentId } = props;
@@ -1592,7 +1599,7 @@ function RoomPage(props: {
   // The room between the bar and the card, less the keyboard: the composer's lists keep to it.
   const lift = keyboard > 0 ? Math.max(0, keyboard - (insets.bottom - 8)) : 0;
   const maxStack = Math.max(0, windowHeight - barInset - 8 - lift - dockBottom - dockHeight);
-  const column = { width: "100%" as const, maxWidth: PAGE_COLUMN, alignSelf: "center" as const };
+  const column = { width: "100%" as const, maxWidth: columnWidth, alignSelf: "center" as const };
   return (
     <View style={[styles.page, { backgroundColor: ground.hex }]}>
       <Animated.View {...HIDES_KEYBOARD} style={[styles.flex, scrollVisibility]}>
@@ -1611,7 +1618,8 @@ function RoomPage(props: {
               keyboardShouldPersistTaps="always"
               offset={insets.bottom}
               contentContainerStyle={{
-                paddingHorizontal: margin,
+                paddingLeft: margin - reach.left,
+                paddingRight: margin - reach.right,
                 paddingTop: barInset + 12,
                 paddingBottom: dockHeight + dockBottom + 12,
                 flexGrow: 1,
@@ -1679,7 +1687,7 @@ function RoomPage(props: {
           style={[
             column,
             {
-              maxWidth: PAGE_COLUMN + 2 * margin,
+              maxWidth: columnWidth + 2 * margin,
               paddingHorizontal: margin,
               paddingBottom: dockBottom,
             },
@@ -1980,8 +1988,12 @@ function RoomLog(props: {
   const openLinked = useOpenLinkedChat();
   const { detail, messages, machineBots } = props;
   const margin = useLayoutMargin();
+  const columnWidth = useChatColumn();
   const width = useWindowDimensions().width;
-  const available = Math.max(96, props.logWidth ?? Math.min(PAGE_COLUMN, width - 2 * margin));
+  const reach = useBarReach();
+  const sides = use(ShellSideInsetsContext);
+  const page = width - sides.left - sides.right - 2 * margin + reach.left + reach.right;
+  const available = Math.max(96, props.logWidth ?? Math.min(columnWidth, page));
   const quotes = roomReplySources(detail.room.id, messages);
   const quoteTarget = useRef<ComponentRef<typeof View>>(null);
   const room = detail.room;

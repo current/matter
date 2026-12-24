@@ -144,8 +144,7 @@ function AsideQuestion(props: {
         <View style={styles.flex} />
         <SubmitButton
           title={state === "opened" ? openedTitle : state === "opening" ? openingTitle : openTitle}
-          titles={[openTitle, openingTitle, openedTitle]}
-          sendingTitle={openingTitle}
+          titles={[openTitle, openedTitle]}
           sentTitle={openedTitle}
           loading={state === "opening"}
           sent={state === "opened"}

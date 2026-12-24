@@ -3,7 +3,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resumeThread } from "./resumeThread.ts";
+import { RETRY_PROMPT, resumeThread } from "./resumeThread.ts";
 
 const runId = RunId.make("run-limited");
 const failure = AsyncResult.failure(Cause.fail(new Error("not connected")));
@@ -47,6 +47,15 @@ describe("resumeThread", () => {
       manualContinuationOfRunId: runId,
       dispatchMode: "start",
     });
+  });
+
+  it("sends a retry as a message of its own", async () => {
+    const { calls, base } = setup();
+    await resumeThread({ ...base, retry: true, resumableRunId: null, queueHeld: false });
+
+    expect(calls.map((call) => call.command)).toEqual(["startTurn"]);
+    expect(calls[0]?.input).toMatchObject({ message: { text: RETRY_PROMPT } });
+    expect(calls[0]?.input).not.toHaveProperty("manualContinuationOfRunId");
   });
 
   it("does not resume the queue when the continuation fails", async () => {
