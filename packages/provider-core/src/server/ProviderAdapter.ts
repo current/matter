@@ -740,6 +740,7 @@ export type ProviderAdapterResumeTurnInput = Omit<
   "message" | "resume"
 > & {
   readonly messageId: MessageId;
+  readonly keepsWakesApart?: ProviderAdapterTurnMessage["keepsWakesApart"];
 };
 
 /** Placeholder turn identity for code that opens a turn's process ahead of the turn. */
@@ -761,11 +762,18 @@ export function prewarmTurnInput(input: ProviderAdapterPrewarmInput): ProviderAd
 }
 
 export function resumeTurnInput(input: ProviderAdapterResumeTurnInput): ProviderAdapterTurnInput {
-  const { messageId, ...turn } = input;
+  const { messageId, keepsWakesApart, ...turn } = input;
   return {
     ...turn,
     resume: true,
-    message: { messageId, text: "", attachments: [], createdBy: "user", creationSource: "server" },
+    message: {
+      messageId,
+      text: "",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "server",
+      ...(keepsWakesApart === undefined ? {} : { keepsWakesApart }),
+    },
   };
 }
 

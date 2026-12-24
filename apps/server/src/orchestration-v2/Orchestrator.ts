@@ -258,7 +258,7 @@ import {
 } from "./GuestShareDecider.ts";
 import { blindGuestStop, steersIntoHiddenRun } from "../matter/guests/blindGuestView.ts";
 import { isBlindGuestMessage } from "../matter/guests/guestAgentText.ts";
-import { wakesKeptApart } from "../matter/guests/guestWakeGate.ts";
+import { isReturnedEvent, wakesKeptApart } from "../matter/guests/guestWakeGate.ts";
 import { readGuestShareCutoff } from "../matter/guests/guestShareCutoff.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
@@ -21555,11 +21555,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   const startReturnedRun = Effect.fn("Orchestrator.startReturnedRun")(function* (
     threadId: ThreadId,
     runId: RunId,
+    returned: boolean,
   ) {
-    const message = yield* projectionStore.getRunMessage(threadId, runId);
-    if (message === undefined || rewindStarts.has(threadId)) return;
-    const thread = yield* projectionStore.getThread(threadId);
-    if (wakesKeptApart(thread, message, yield* DateTime.now) === undefined) return;
+    if (rewindStarts.has(threadId)) return;
+    // The link may have ended since the refusal, and the run still needs its start.
+    if (!returned) {
+      const message = yield* projectionStore.getRunMessage(threadId, runId);
+      if (message === undefined || !isBlindGuestMessage(message)) return;
+    }
     yield* activated;
     yield* threadDispatch.withLock(threadId, startNextQueuedRun(threadId));
   });
@@ -21573,7 +21576,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // The keyed semaphores are neither reentrant nor deadlock-aware.
       const terminal = delegatedTaskTerminalStatus(run.status) !== null;
       if (run.status === "queued" && run.queueHeld !== true) {
-        yield* startReturnedRun(threadId, run.id);
+        yield* startReturnedRun(threadId, run.id, isReturnedEvent(stored.event));
         if (run.delegatedTaskId === undefined) return;
       }
       if (terminal) checkedSteers.delete(threadId);
