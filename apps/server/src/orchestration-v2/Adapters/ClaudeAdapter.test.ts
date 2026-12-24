@@ -221,7 +221,8 @@ interface ClaudeTurnOptions {
   readonly inlineContextLength?: number;
   readonly createdBy?: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"];
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
-  readonly hidesEarlier?: true;
+  readonly keepsWakesApart?: "guest" | "chat";
+  readonly resume?: true;
 }
 
 // A Claude home holding a saved conversation for each id, so resumeThread accepts them.
@@ -348,7 +349,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
           messageId: MessageId.make(`message-${attemptId}`),
           text,
           attachments: opts.attachments ?? [],
-          ...(opts.hidesEarlier === undefined ? {} : { hidesEarlier: opts.hidesEarlier }),
+          ...(opts.keepsWakesApart === undefined ? {} : { keepsWakesApart: opts.keepsWakesApart }),
         },
         modelSelection,
         runtimePolicy: policy,
@@ -359,6 +360,7 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         ...(opts.inlineContextLength === undefined
           ? {}
           : { inlineContextLength: opts.inlineContextLength }),
+        ...(opts.resume === undefined ? {} : { resume: opts.resume }),
       } satisfies ProviderAdapter.ProviderAdapterTurnInput;
     });
 
@@ -2948,15 +2950,15 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         // A wake that goes on refuses the guest's turn.
         yield* h.claude.emitAndWait(wakeNotification);
         yield* h.claude.emitAndWait(wakeTurnInit);
-        assert.isTrue(yield* h.runtime.hasOpenWake!(h.lastProviderThread()));
+        assert.equal(yield* h.runtime.openWake!(h.lastProviderThread()), "shown");
         yield* h.claude.emitAndWait(F.assistantText("SECRET wake words"));
-        const refused = yield* Effect.exit(h.startTurn("Guest ask", { hidesEarlier: true }));
+        const refused = yield* Effect.exit(h.startTurn("Guest ask", { keepsWakesApart: "guest" }));
         assert.include(JSON.stringify(refused), "wake_running");
         assert.lengthOf(h.claude.offers(), 1);
         yield* h.claude.emitAndWait(wakeResult);
-        assert.isFalse(yield* h.runtime.hasOpenWake!(h.lastProviderThread()));
+        assert.isUndefined(yield* h.runtime.openWake!(h.lastProviderThread()));
 
-        const guest = yield* h.startTurn("Guest ask", { hidesEarlier: true });
+        const guest = yield* h.startTurn("Guest ask", { keepsWakesApart: "guest" });
         const prompt = h.claude.offers().at(-1)!;
         assert.equal(prompt.priority, "later");
         // Another wake opens before Claude reads the prompt, with a command to approve.
@@ -3029,12 +3031,63 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         assert.include(itemsOf(guest.runId), "For the guest.");
         assert.notInclude(itemsOf(guest.runId), "SECRET");
 
-        // Both wakes still reach a run of their own.
+        // Each wake still reaches a run, and no run shows both.
         yield* h.awaitContinuation(1);
-        const wake = yield* h.startWakeTurn();
+        const wake = yield* h.startWakeTurn("Woke.", { keepsWakesApart: "chat" });
         yield* h.awaitTerminal(3);
         assert.include(itemsOf(wake.runId), "SECRET wake words");
-        assert.include(itemsOf(wake.runId), "SECRET second wake");
+        assert.notInclude(itemsOf(wake.runId), "SECRET second wake");
+        yield* h.awaitContinuation(2);
+        const second = yield* h.startWakeTurn("Woke.", { keepsWakesApart: "chat" });
+        yield* h.awaitTerminal(4);
+        assert.include(itemsOf(second.runId), "SECRET second wake");
+      }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
+  it.effect(
+    "the owner's turn and resume leave a wake to its own run while a guest reads along",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeClaudeHarness();
+        const itemsOf = (runId: RunId) =>
+          JSON.stringify(
+            h.harness
+              .eventsOf("turn_item.updated")
+              .filter(({ turnItem }) => turnItem.runId === runId),
+          );
+        yield* h.startTurn("Start the build.");
+        yield* h.claude.emitAndWait(wakeTaskStarted);
+        yield* h.claude.emit(F.result({ result: "One.", userMessageUuid: h.claude.promptUuid(0) }));
+        yield* h.awaitTerminal(1);
+        yield* h.claude.emitAndWait(wakeNotification);
+        yield* h.claude.emitAndWait(wakeTurnInit);
+        yield* h.claude.emitAndWait(F.assistantText("SECRET wake words"));
+        for (const resume of [false, true]) {
+          const refused = yield* Effect.exit(
+            h.startTurn("Owner ask", { keepsWakesApart: "chat", ...(resume && { resume }) }),
+          );
+          assert.include(JSON.stringify(refused), "wake_running");
+        }
+        yield* h.claude.emitAndWait(wakeResult);
+
+        // Finished, it holds nobody up, and the resume doesn't take it along.
+        const resumed = yield* h.startTurn("Go on.", { keepsWakesApart: "chat", resume: true });
+        const prompt = h.claude.offers().at(-1)!;
+        assert.equal(prompt.priority, "later");
+        yield* h.claude.emit(F.result({ result: "Resumed.", userMessageUuid: prompt.uuid! }));
+        yield* h.awaitTerminal(2);
+        assert.notInclude(itemsOf(resumed.runId), "SECRET");
+        const wake = yield* h.startWakeTurn("Woke.", { keepsWakesApart: "chat" });
+        yield* h.awaitTerminal(3);
+        assert.include(itemsOf(wake.runId), "SECRET wake words");
+
+        // The wake's own run starts while Claude is still in it.
+        yield* h.claude.emitAndWait(F.init());
+        yield* h.claude.emitAndWait(F.assistantText("SECRET third"));
+        const open = yield* h.startWakeTurn("Woke.", { keepsWakesApart: "chat" });
+        yield* h.claude.emit(F.result({ result: "SECRET third" }));
+        yield* h.awaitTerminal(4);
+        assert.include(itemsOf(open.runId), "SECRET third");
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 

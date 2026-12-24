@@ -75,8 +75,10 @@ model.
   when the queue picks it and again under the adapter's message lock, since a turn can open in
   between ([guestWakeGate](../../apps/server/src/matter/guests/guestWakeGate.ts)). Output that
   arrives before Claude confirms the guest's prompt belongs to Claude's own turn. A request from an
-  agent the turn didn't start carries no run id, so only the owner sees and answers it. The owner's
-  own turns keep the ordinary rules: Claude's work can still land in them.
+  agent the turn didn't start carries no run id, so only the owner sees and answers it.
+  Guests see the owner's new turns too, so while such a link is live those keep clear of Claude's
+  own turn as well. The owner never waits for it to end: once its run starts, their waiting message
+  is steered into it. Claude's own runs are exempt, or each would wait for itself.
 - **A link that ended sends nothing.** Closing or replacing one cancels its queued messages in the
   same commit; expiry and archiving are caught when the queue would start them.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via

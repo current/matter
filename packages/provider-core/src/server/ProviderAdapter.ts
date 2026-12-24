@@ -153,8 +153,12 @@ export const ProviderAdapterTurnMessage = Schema.Struct({
   senderThreadId: OrchestrationV2ConversationMessage.fields.senderThreadId,
   /** Pending steers included in this prompt, in delivery order. */
   carriedSteerMessageIds: Schema.optional(Schema.Array(MessageId)),
-  /** A guest who can't see earlier work wrote this: nothing else may end up in its turn. */
-  hidesEarlier: Schema.optional(Schema.Literal(true)),
+  /**
+   * A guest who can't see this chat's earlier work reads along, so a turn the provider opened by
+   * itself shares no run with this one. "guest" is that guest's own message, which waits for any
+   * such turn; "chat" waits only for one that gets a run.
+   */
+  keepsWakesApart: Schema.optional(Schema.Literals(["guest", "chat"])),
 });
 export type ProviderAdapterTurnMessage = typeof ProviderAdapterTurnMessage.Type;
 
@@ -965,10 +969,13 @@ export interface ProviderAdapterSessionRuntime {
     options?: { readonly includeSubagents?: boolean },
   ) => Effect.Effect<boolean>;
   /**
-   * Whether the provider is in a turn it opened by itself that no run shows yet. Set it only if a
-   * message with `hidesEarlier` is refused with `wake_running` meanwhile.
+   * The turn the provider opened by itself and is still in, while no run shows it: "shown" once a
+   * run is asked for, "behind" another such turn's run, or "unshown" when none will come. Set it
+   * only if a message with `keepsWakesApart` is refused with `wake_running` meanwhile.
    */
-  readonly hasOpenWake?: (providerThread: OrchestrationV2ProviderThread) => Effect.Effect<boolean>;
+  readonly openWake?: (
+    providerThread: OrchestrationV2ProviderThread,
+  ) => Effect.Effect<"shown" | "behind" | "unshown" | undefined>;
   /**
    * Set only if all session background tasks and tool calls end with its process. Releasing the
    * session then clears its task roster and interrupts its open tool calls; otherwise threads

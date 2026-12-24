@@ -1,9 +1,11 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
   EventId,
   GuestMessageId,
+  GuestShareId,
   MessageId,
   ProjectId,
   ProviderDriverKind,
@@ -15,6 +17,7 @@ import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2RuntimeRequest,
 } from "@t3tools/contracts";
+import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -45,6 +48,11 @@ interface StartedTurn {
   readonly events: Queue.Queue<ProviderAdapter.ProviderAdapterEvent>;
 }
 
+interface Wake {
+  open: "shown" | "unshown" | undefined;
+  onRefuse?: (turn: ProviderAdapter.ProviderAdapterTurnInput) => Effect.Effect<void>;
+}
+
 const withOrchestrator = <A, E, R>(
   modes:
     | "full-access"
@@ -54,8 +62,9 @@ const withOrchestrator = <A, E, R>(
     readonly turns: Array<StartedTurn>;
     readonly responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput>;
     readonly threadId: ThreadId;
-    /** Whether the provider is in a turn it opened by itself, which refuses a blind guest's. */
-    readonly wake: { open: boolean };
+    /** The turn the provider opened by itself, which refuses the ones kept apart from it. */
+    readonly wake: Wake;
+    readonly steers: Array<string>;
   }) => Effect.Effect<A, E, R>,
 ) =>
   Effect.gen(function* () {
@@ -63,7 +72,8 @@ const withOrchestrator = <A, E, R>(
     const path = yield* Path.Path;
     const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "t3-unattended-" });
     const turns: Array<StartedTurn> = [];
-    const wake = { open: false };
+    const wake: Wake = { open: undefined };
+    const steers: Array<string> = [];
     const responses: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
     const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
       instanceId,
@@ -110,10 +120,17 @@ const withOrchestrator = <A, E, R>(
                 updatedAt: now,
               }),
             resumeThread: ({ providerThread }) => Effect.succeed(providerThread),
-            hasOpenWake: () => Effect.sync(() => wake.open),
+            openWake: () => Effect.sync(() => wake.open),
             startTurn: (turn) =>
               Effect.gen(function* () {
-                if (wake.open && turn.message.hidesEarlier === true) {
+                const keptApart = turn.message.keepsWakesApart;
+                if (
+                  wake.open !== undefined &&
+                  keptApart !== undefined &&
+                  turn.message.creationSource !== "provider" &&
+                  !(keptApart === "chat" && wake.open === "unshown")
+                ) {
+                  yield* wake.onRefuse?.(turn) ?? Effect.void;
                   return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
                     driver,
                     threadId: turn.threadId,
@@ -143,7 +160,7 @@ const withOrchestrator = <A, E, R>(
                   },
                 });
               }),
-            steerTurn: () => Effect.die("unused"),
+            steerTurn: ({ message }) => Effect.sync(() => void steers.push(message.text)),
             interruptTurn: () => Effect.void,
             respondToRuntimeRequest: (response) => Effect.sync(() => void responses.push(response)),
             readThreadSnapshot: () => Effect.die("unused"),
@@ -178,7 +195,7 @@ const withOrchestrator = <A, E, R>(
         createdBy: "user",
         creationSource: "web",
       });
-      return yield* body({ turns, responses, threadId, wake });
+      return yield* body({ turns, responses, threadId, wake, steers });
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
 
@@ -635,11 +652,11 @@ it.live("an unattended message edited while queued becomes an attended turn", ()
 );
 
 it.live("runs the provider's own turn before a guest who can't see it", () =>
-  withOrchestrator("full-access", ({ turns, threadId, wake }) =>
+  withOrchestrator("full-access", ({ turns, threadId, wake, steers }) =>
     Effect.gen(function* () {
       const orchestrator = yield* Orchestrator.OrchestratorV2;
       const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
-      const say = (id: string, from: "guest" | "wake") =>
+      const say = (id: string, from: "guest" | "wake" | "owner") =>
         orchestrator.dispatch({
           type: "message.dispatch",
           commandId: CommandId.make(id),
@@ -714,17 +731,17 @@ it.live("runs the provider's own turn before a guest who can't see it", () =>
       yield* send(threadId, "earlier", { createdBy: "user" });
       yield* askAsGuest("guest");
       yield* say("wake", "wake");
-      wake.open = true;
+      wake.open = "shown";
       yield* startingTurn(endTurn(turns[0]!));
       assert.deepEqual(started(), ["earlier", "wake"]);
       assert.equal(yield* statusOf("guest"), "queued");
-      wake.open = false;
+      wake.open = undefined;
       yield* startingTurn(endTurn(turns[1]!));
       assert.deepEqual(started(), ["earlier", "wake", "guest"]);
       yield* endTurn(turns[2]!);
 
       // Refused as it starts, it goes back to the queue and on by itself, with nothing failed.
-      wake.open = true;
+      wake.open = "shown";
       const returned = yield* watch(
         (event) => event.type === "run.updated" && event.payload.status === "queued",
       );
@@ -732,7 +749,7 @@ it.live("runs the provider's own turn before a guest who can't see it", () =>
       yield* worker.drain();
       yield* Fiber.join(returned);
       assert.lengthOf(turns, 3);
-      yield* startingTurn(Effect.sync(() => void (wake.open = false)));
+      yield* startingTurn(Effect.sync(() => void (wake.open = undefined)));
       assert.deepEqual(started().slice(3), ["again"]);
       yield* endTurn(turns[3]!);
       const { turnItems } = yield* orchestrator.getThreadRecords(threadId, ["turnItems"]);
@@ -740,17 +757,7 @@ it.live("runs the provider's own turn before a guest who can't see it", () =>
       assert.equal(yield* statusOf("again"), "completed");
 
       // Held behind a restart's continuation, it goes on when that continuation is skipped.
-      yield* orchestrator.dispatch({
-        type: "message.dispatch",
-        commandId: CommandId.make("owner"),
-        threadId,
-        messageId: MessageId.make("message:owner"),
-        text: "owner",
-        attachments: [],
-        createdBy: "user",
-        creationSource: "web",
-        dispatchMode: { type: "queue_after_active" },
-      });
+      yield* say("owner", "owner");
       yield* worker.drain();
       yield* askAsGuest("held");
       const { runs } = yield* orchestrator.getThreadRecords(threadId, ["runs"]);
@@ -773,6 +780,125 @@ it.live("runs the provider's own turn before a guest who can't see it", () =>
         orchestrator.recoverDelegatedTask(threadId, { sourceRunId: sourceRun.id }),
       );
       assert.equal(started().at(-1), "held");
+      yield* endTurn(turns.at(-1)!);
+      assert.isTrue(
+        turns.every(({ turn }) =>
+          turn.message.keepsWakesApart === undefined
+            ? ["earlier", "wake", "owner"].includes(turn.message.text)
+            : turn.message.keepsWakesApart === "guest",
+        ),
+      );
+
+      // While a guest who can't see earlier work reads along, the owner's words keep out of the
+      // wake's way too, and join its run instead of waiting it out.
+      const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+      const now = yield* DateTime.now;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("event:link"),
+            type: "thread.guest-share-updated",
+            threadId,
+            occurredAt: now,
+            payload: {
+              ...thread,
+              guestShare: {
+                id: GuestShareId.make("share"),
+                access: "full",
+                hidesBefore: { runOrdinal: 1, openRunIds: [], openMessageIds: [] },
+                host: "guest.example",
+                createdAt: DateTime.formatIso(now),
+                expiresAt: null,
+                guestName: "Sam",
+                messages: [],
+              },
+            },
+          },
+        ],
+      });
+      wake.open = "shown";
+      const ownerReturned = yield* watch(
+        (event) => event.type === "run.updated" && event.payload.status === "queued",
+      );
+      yield* say("mine", "owner");
+      yield* worker.drain();
+      yield* Fiber.join(ownerReturned);
+      const steered = yield* watch(
+        (event) => event.type === "message.updated" && event.payload.text === "mine",
+      );
+      const wakeRunning = yield* turnRunning();
+      yield* say("wake-2", "wake");
+      yield* worker.drain();
+      yield* Fiber.join(wakeRunning);
+      wake.open = undefined;
+      yield* Fiber.join(steered);
+      yield* worker.drain();
+      assert.equal(started().at(-1), "wake-2");
+      assert.deepEqual(steers, ["mine"]);
+      yield* endTurn(turns.at(-1)!);
+
+      // No run comes for this wake: only the guest waits for it.
+      wake.open = "unshown";
+      yield* say("behind", "owner");
+      yield* worker.drain();
+      yield* askAsGuest("waits");
+      yield* say("next", "owner");
+      yield* startingTurn(endTurn(turns.at(-1)!));
+      assert.equal(started().at(-1), "next");
+      assert.equal(yield* statusOf("waits"), "queued");
+      wake.open = undefined;
+      yield* startingTurn(endTurn(turns.at(-1)!));
+      assert.equal(started().at(-1), "waits");
+      yield* endTurn(turns.at(-1)!);
+
+      // A Stop asked for as the provider refuses still ends the run.
+      const eventSink = yield* EventSink.EventSinkV2;
+      const ids = yield* IdAllocator.IdAllocatorV2.pipe(
+        Effect.provide(IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer))),
+      );
+      wake.open = "shown";
+      wake.onRefuse = (turn) =>
+        eventSink
+          .write({
+            events: [
+              {
+                id: EventId.make("event:stop"),
+                type: "turn-item.updated",
+                threadId,
+                runId: turn.runId,
+                occurredAt: now,
+                payload: {
+                  id: ids.derive.runSignalTurnItem({
+                    runId: turn.runId,
+                    signal: "interrupt-request",
+                  }),
+                  threadId,
+                  runId: turn.runId,
+                  nodeId: turn.rootNodeId,
+                  providerThreadId: turn.providerThread.id,
+                  providerTurnId: null,
+                  nativeItemRef: null,
+                  parentItemId: null,
+                  ordinal: 1_000,
+                  status: "completed",
+                  title: "Stop",
+                  startedAt: now,
+                  completedAt: now,
+                  updatedAt: now,
+                  type: "run_interrupt_request",
+                  message: "Stop",
+                },
+              },
+            ],
+          })
+          .pipe(Effect.orDie, Effect.asVoid);
+      const stopped = yield* watch(
+        (event) => event.type === "run.updated" && event.payload.status === "interrupted",
+      );
+      yield* say("stopped", "owner");
+      yield* worker.drain();
+      yield* Fiber.join(stopped);
+      assert.equal(yield* statusOf("stopped"), "interrupted");
     }),
   ),
 );

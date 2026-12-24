@@ -1,4 +1,5 @@
 import {
+  type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ExecutionNode,
   type OrchestrationV2ProviderThread,
@@ -6,15 +7,32 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
+import { isGuestShareExpired } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import type * as DateTime from "effect/DateTime";
+import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
+import { isBlindGuestMessage } from "./guestAgentText.ts";
+
 /**
- * Claude can open a turn by itself, for background work that ended, before a run shows it. A guest
- * who can't see that work must not start beside it, or its words and approvals land in their turn.
+ * Claude can open a turn by itself, for background work that ended, before a run shows it. In a
+ * chat a guest reads who can't see that work, no other turn may start beside it, or its words and
+ * approvals land where the guest sees them.
  */
+export const wakesKeptApart = (
+  thread: Pick<OrchestrationV2AppThread, "guestShare">,
+  message: Parameters<typeof isBlindGuestMessage>[0],
+  now: DateTime.Utc,
+): "guest" | "chat" | undefined => {
+  if (isBlindGuestMessage(message)) return "guest";
+  const share = thread.guestShare;
+  return share?.hidesBefore !== undefined &&
+    !isGuestShareExpired(share, DateTime.toEpochMillis(now))
+    ? "chat"
+    : undefined;
+};
+
 const isProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 
 export const isWakeRunningError = (error: unknown): boolean =>

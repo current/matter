@@ -8916,24 +8916,31 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             .slice(messages.findLastIndex((entry) => entry.type === "result") + 1)
             .some(isClaudeRootTurnFrame);
 
-        /** Whether a turn Claude opened by itself goes on with no T3 run showing it yet. */
-        const hasOpenWake = Effect.fnUntraced(function* (nativeThreadId: string) {
+        /** The turn Claude opened by itself that goes on with no T3 run showing it yet. */
+        const openWake = Effect.fnUntraced(function* (nativeThreadId: string) {
           const live = yield* Ref.get(queryContext);
-          if (live === null || live.stopping || live.nativeThreadId !== nativeThreadId)
-            return false;
-          if ((yield* Ref.get(requestedContinuations)).get(nativeThreadId)?.retired === "opened")
-            return true;
+          if (live === null || live.stopping || live.nativeThreadId !== nativeThreadId) return;
+          const latch = (yield* Ref.get(requestedContinuations)).get(nativeThreadId);
+          if (latch?.retired === "opened") return "unshown" as const;
           const messages = (yield* Ref.get(wakeBuffers)).get(nativeThreadId)?.messages ?? [];
-          return (
-            !(yield* Ref.get(absorbedWakes)).has(nativeThreadId) &&
+          if (
+            (yield* Ref.get(absorbedWakes)).has(nativeThreadId) ||
             // An exited process ends its turn without a result.
-            openWakeFrames(
+            !openWakeFrames(
               messages.filter((entry) => bufferedWakeSources.get(entry) === live.query),
             )
-          );
+          )
+            return;
+          if (latch === undefined || latch.retired !== null) return "unshown" as const;
+          return latch.end === undefined ? ("shown" as const) : ("behind" as const);
         });
-        const refuseDuringWake = Effect.fnUntraced(function* (nativeThreadId: string) {
-          if (!(yield* hasOpenWake(nativeThreadId))) return;
+        const refuseDuringWake = Effect.fnUntraced(function* (
+          nativeThreadId: string,
+          message: ProviderAdapter.ProviderAdapterTurnMessage,
+        ) {
+          const wake = yield* openWake(nativeThreadId);
+          if (wake === undefined || (wake === "unshown" && message.keepsWakesApart === "chat"))
+            return;
           return yield* new ProviderAdapter.ProviderAdapterProtocolError({
             driver: CLAUDE_PROVIDER,
             detail: "Claude is still in a turn it opened by itself.",
@@ -15337,11 +15344,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           );
 
         /**
-         * What a guest who can't see earlier work gets must be their turn's own, so until Claude
-         * names their prompt every root frame and request counts as another turn's.
+         * What a guest who can't see earlier work gets must be the turn's own, so until Claude
+         * names its prompt every root frame and request counts as another turn's.
          */
         const isBlindTurn = (context: ActiveClaudeTurnContext) =>
-          context.input.message.hidesEarlier === true;
+          context.input.message.keepsWakesApart !== undefined &&
+          !isClaudeProviderContinuationTurn(context.input);
 
         /** Leaves the frames held before the prompt to a run of the turn they came from. */
         const returnHeldRootFrames = Effect.fnUntraced(function* (
@@ -15582,7 +15590,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           return undefined;
         });
 
-        /** Whether a request on a blind guest's turn may be other work's. Only the owner gets those. */
+        /** Whether a request on a blind turn may be other work's. Only the owner gets those. */
         const askedOutsideTurn = Effect.fnUntraced(function* (
           turn: ActiveClaudeTurnContext,
           agentId: string | undefined,
@@ -17186,7 +17194,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               });
             }
             // Before opening the query too, which can replace the process the wake runs in.
-            if (turnInput.message.hidesEarlier === true) yield* refuseDuringWake(nativeThreadId);
+            // Claude's own wake runs are the ones that show it.
+            const keptApart =
+              turnInput.message.keepsWakesApart !== undefined && promptUuid !== null;
+            if (keptApart) yield* refuseDuringWake(nativeThreadId, turnInput.message);
             yield* Ref.update(lastTurnRouteByNativeThread, (current) => {
               const updated = new Map(current);
               updated.set(nativeThreadId, {
@@ -17286,6 +17297,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                         ),
                       },
                       parent_tool_use_id: null,
+                      ...(keptApart ? { priority: "later" as const } : {}),
                       uuid: promptUuid,
                     }
                   : yield* makeClaudeUserMessageWithAttachments({
@@ -17305,9 +17317,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       pdfReservation,
                       ...(skills === undefined ? {} : { skills }),
                       // Claude would read an ordinary prompt inside a turn it has just opened itself.
-                      ...(turnInput.message.hidesEarlier === true
-                        ? { priority: "later" as const }
-                        : {}),
+                      ...(keptApart ? { priority: "later" as const } : {}),
                       uuid: promptUuid,
                     }).pipe(
                       Effect.map((message) => {
@@ -17545,10 +17555,13 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       ),
                     ),
                   );
-            if (userMessage !== null && !turnInput.resume) {
-              yield* turnInput.message.hidesEarlier === true
+            // A resume kept apart leaves a finished wake in the buffer, for the wake's own run.
+            if (userMessage !== null && (!turnInput.resume || keptApart)) {
+              yield* keptApart
                 ? sdkMessageLock.withPermits(1)(
-                    refuseDuringWake(querySession.nativeThreadId).pipe(Effect.andThen(attachTurn)),
+                    refuseDuringWake(querySession.nativeThreadId, turnInput.message).pipe(
+                      Effect.andThen(attachTurn),
+                    ),
                   )
                 : attachTurn;
               yield* offerUserMessage;
@@ -17563,9 +17576,12 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 const buffered = (yield* Ref.get(wakeBuffers)).get(nativeThreadId)?.messages ?? [];
                 const latch = (yield* Ref.get(requestedContinuations)).get(nativeThreadId);
                 // This run carries the Monitor tag, which starts no delegated follow-up, so a wake
-                // buffered behind the Monitor event is left for a continuation of its own.
+                // buffered behind the Monitor event is left for a continuation of its own. So is
+                // every later wake where a guest may see one wake's work and not the other's.
                 const ownEndIndex =
-                  latch?.monitorEvent === true && latch.end !== undefined
+                  (latch?.monitorEvent === true ||
+                    turnInput.message.keepsWakesApart !== undefined) &&
+                  latch?.end !== undefined
                     ? buffered.indexOf(latch.end)
                     : -1;
                 const leavesLaterWake =
@@ -18836,12 +18852,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             return false;
           }),
           hasPendingBackgroundWorkForThread,
-          hasOpenWake: Effect.fnUntraced(function* (providerThread) {
+          openWake: Effect.fnUntraced(function* (providerThread) {
             const nativeThreadId = providerThread.nativeThreadRef?.nativeId;
-            return (
-              nativeThreadId != null &&
-              (yield* hasOpenWake(resolveAdoptedNativeThreadId(nativeThreadId)))
-            );
+            if (nativeThreadId == null) return;
+            return yield* openWake(resolveAdoptedNativeThreadId(nativeThreadId));
           }),
           ensureThread: Effect.fn("ClaudeAdapter.ensureThread")(
             function* (threadInput: ProviderAdapter.ProviderAdapterEnsureThreadInput) {

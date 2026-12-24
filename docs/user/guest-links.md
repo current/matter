@@ -29,6 +29,7 @@ With this on, guests join an empty chat and see only what comes after you made t
 - The agent still knows the whole thread and may mention earlier parts when it answers. Matter tells it that the guest can't see them, but that doesn't stop it from repeating something. Start a new thread if the history has to stay private.
 - A turn that is still running when you make the link counts as earlier, so its output stays hidden to the end. So does work that carries on from it, such as a restart after an interruption.
 - A guest with full access can write while an earlier turn runs. Their message waits on their page, then gets a turn of its own. They can't stop the earlier turn. It also waits while the agent finishes something it picked up by itself, such as a reply about older background work.
+- A message you send while the agent finishes work like that joins it, so guests may not see your message or its answer. If you resume an interrupted turn then, it starts once that work is done.
 - Only you can approve what background agents ask for, even agents a guest's own message started. Guests don't see those requests.
 - Matter shows only what it can tell is new. The list of files a turn changed, reports from phone calls and other bots, and what background work from before the link brings back all stay hidden, and so do the agent's replies to them.
 - A schedule you made before the link can still run. Guests see the agent's reply, not the schedule's prompt.
