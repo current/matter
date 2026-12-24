@@ -508,6 +508,13 @@ function CustomAnswerRow(props: {
   const lines = Math.max(2, Math.min(height < SHORT_PAGE ? 2 : 4, Math.floor(136 / line)));
   const [initial] = useState(props.value);
   const native = useRef(props.value);
+  const [focused, setFocused] = useState(false);
+  // The field locks only once it has let the keyboard go: locked while focused, UIKit closes the
+  // keyboard inside the commit's own mount, and the page can't ride down with it.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hides the keyboard once the sent answer's commit has mounted
+  useEffect(() => {
+    if (props.disabled) ref.current?.blur();
+  }, [props.disabled]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the uncontrolled native input when picking an option clears the custom answer
   useEffect(() => {
     if (props.value !== "" || native.current === "") return;
@@ -532,7 +539,9 @@ function CustomAnswerRow(props: {
       <TextInput
         ref={ref}
         defaultValue={initial}
-        editable={!props.disabled}
+        editable={!props.disabled || focused}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         multiline
         submitBehavior="newline"
         placeholder={props.letter === null ? gt`Type your answer…` : gt`Something else…`}

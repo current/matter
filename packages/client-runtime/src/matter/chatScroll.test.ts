@@ -186,6 +186,20 @@ describe("reading and streaming", () => {
       step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
     ).toMatchObject({ top: 5500, pill: "input" });
   });
+  it("holds the page while an answered card folds and the composer comes back over it", () => {
+    const card = step(work, { card: { top: 6600, height: 250 }, end: 6900 });
+    expect(card.top).toBe(6300);
+    // The composer covers the card's foot before the card has begun to fold.
+    const covered = step(step(card, { end: 6900, viewport: 470 }), { end: 6900, viewport: 470 });
+    const folded = step(covered, { end: 6690, viewport: 470 });
+    expect([covered.top, folded.top]).toEqual([6300, 6300]);
+    // The next rows take the room the fold left, then carry the end with them.
+    expect(step(folded, { end: 6760, viewport: 470 }).top).toBe(6300);
+    const kept = step(folded, { end: 6900, kept: 100, viewport: 470 });
+    expect(kept.top).toBe(6330);
+    const past = step(kept, { end: 6950, viewport: 470 });
+    expect(past).toMatchObject({ mode: "FOLLOW", top: 6480, answeredEnd: null });
+  });
   it("brings the next card into view once the reader answered the one on the page", () => {
     const first = { card: { top: 6600, height: 250 }, end: 6900, kind: "work" } as const;
     const next = { card: { top: 7300, height: 250 }, end: 7600, kind: "work", now: 9000 } as const;

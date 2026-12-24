@@ -158,6 +158,7 @@ import {
   type ChatTranscriptValue,
 } from "./ChatTranscriptContext";
 import {
+  chatRowShape,
   arrivedRowKeys,
   buildChatTranscriptRows,
   leadAtWindowStart,
@@ -1000,17 +1001,22 @@ export function ChatTranscript({
     botChat !== null,
     stage !== null,
   );
-  const request = rows.findLast((row) => {
-    if (row.kind !== "card" || source) return false;
-    const item = row.entry.item;
-    return item.type === "approval_request"
-      ? pendingRequests?.approvals.some((a) => a.requestId === item.requestId)
-      : item.type === "user_input_request" &&
-          pendingRequests?.userInputs.some((q) => q.requestId === item.requestId);
-  });
-  const footer = source
-    ? !!source.cards
-    : !!(pendingRequests?.approvals.length || pendingRequests?.userInputs.length);
+  const pendingIds = new Set(
+    [...(pendingRequests?.approvals ?? []), ...(pendingRequests?.userInputs ?? [])].map(
+      (pending) => pending.requestId as string,
+    ),
+  );
+  let request: ChatRow | undefined;
+  for (const row of rows) {
+    if (row.kind !== "card" || source) continue;
+    const { item } = row.entry;
+    if (item.type !== "approval_request" && item.type !== "user_input_request") continue;
+    if (!pendingIds.has(item.requestId)) continue;
+    // The list of what waits can still name a request whose own row has its answer.
+    if (chatRowShape(row) === "activity") pendingIds.delete(item.requestId);
+    else request = row;
+  }
+  const footer = source ? !!source.cards : pendingIds.size > 0;
   // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
   const {
     jump: jumpScroll,
@@ -1036,6 +1042,7 @@ export function ChatTranscript({
     selected: selecting !== null,
     card: request?.key ?? (footer ? "footer" : null),
     needsInput: footer || !!request,
+    fields: request?.kind === "card" && request.entry.item.type === "user_input_request",
     padding: spacing.paddingTop,
     trailing: spacing.paddingBottom,
     end,

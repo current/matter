@@ -312,6 +312,8 @@ export function useChatScroll(options: {
   selected: boolean;
   card: string | null;
   needsInput: boolean;
+  /** That card has a field of its own, which the keyboard is up for. */
+  fields?: boolean;
   padding: number;
   trailing: number;
   end: ChatEndState;
@@ -350,6 +352,7 @@ export function useChatScroll(options: {
     selected,
     card,
     needsInput,
+    fields = false,
     padding,
     trailing,
     end,
@@ -572,6 +575,7 @@ export function useChatScroll(options: {
       liftMs: SENT_RISE_MS,
       needsInput,
       card: box(card),
+      typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
       anchorDelta:
         readingTarget !== null
@@ -643,8 +647,8 @@ export function useChatScroll(options: {
         !reduced &&
         next.mode === "FOLLOW" &&
         bottom > 0 &&
-        !frame.card &&
-        !before.cardVisible,
+        // Kept from the commit that answers a card, whose first step up is as large as any.
+        !frame.card,
     );
     // The room a notice gives up must not bring it back, so only a taller page or the answer does.
     const wasCramped = cramped.get();
