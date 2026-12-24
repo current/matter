@@ -1,0 +1,14 @@
+.lost > * {
+  max-width: 640px;
+}
+.on-phone {
+  display: none;
+}
+@media (max-width: 600px) {
+  .lost .on-phone {
+    display: block;
+  }
+  .lost .on-computer {
+    display: none;
+  }
+}

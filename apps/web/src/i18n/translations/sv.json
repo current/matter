@@ -7948,6 +7948,7 @@
   "933e1fd1e99baa07": "Kunde inte kopiera anslutningsdiagnostiken till urklipp.",
   "60c0e3f0470094ed": "försöker igen",
   "74b46fd56ceaa769": ["försöker igen om ", ["seconds"], " s"],
+  "04e8c9b060e325e8": ["Den här enhetens kod är ", ["code"]],
   "4187799b9263e070": "Kunde inte kopiera diagnostiken",
   "9c298fe9d4700ca6": ["försök ", { "i": 1, "v": "v" }],
   "30da3cd3e5597bc9": "Vad du kan prova",

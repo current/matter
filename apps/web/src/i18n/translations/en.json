@@ -7684,6 +7684,7 @@
   "933e1fd1e99baa07": "Failed to copy connection diagnostics to the clipboard.",
   "60c0e3f0470094ed": "retrying",
   "74b46fd56ceaa769": ["retrying in ", ["seconds"], "s"],
+  "04e8c9b060e325e8": ["This device’s code is ", ["code"]],
   "4187799b9263e070": "Could not copy diagnostics",
   "9c298fe9d4700ca6": ["attempt ", { "i": 1, "v": "v" }],
   "30da3cd3e5597bc9": "What to try",

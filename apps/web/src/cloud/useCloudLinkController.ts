@@ -273,10 +273,11 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
             const cause = squashAtomCommandFailure(linkResult);
             // The caller shows an upgrade prompt instead of an error.
             const limit = tunnelLimitFromLinkFailure(cause);
-            if (limit === null) reportUpdateFailure(cause);
-            else {
+            if (limit !== null) {
               setTunnelLimit(limit);
               onTunnelLimit?.(limit);
+            } else if (!isCloudEnvironmentLinkError(cause) || !cause.declined) {
+              reportUpdateFailure(cause);
             }
           }
           cloudLinkState.refresh();

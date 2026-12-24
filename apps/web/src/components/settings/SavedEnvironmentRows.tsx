@@ -374,6 +374,12 @@ export function SavedBackendListRow({
               diagnosis={diagnosis}
               retryAt={connectionState.phase === "backoff" ? connectionState.retryAt : null}
               attempt={connectionState.attempt}
+              approvalCode={
+                connectionState.lastFailure?.reason === "approval-pending" &&
+                connectionState.lastFailure._tag === "ConnectionTransientError"
+                  ? (connectionState.lastFailure.verificationCode ?? null)
+                  : null
+              }
               expanded={diagnosisOpen}
               onToggle={() => setDiagnosisOpen((open) => !open)}
             />

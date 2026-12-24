@@ -91,29 +91,39 @@ export function ConnectionDiagnosisSummary({
   diagnosis,
   retryAt,
   attempt,
+  approvalCode,
   expanded,
   onToggle,
 }: {
   readonly diagnosis: ConnectionDiagnosis;
   readonly retryAt: number | null;
   readonly attempt: number;
+  /** Set while someone has to approve this device: the code they compare, which is not a failure. */
+  readonly approvalCode: string | null;
   readonly expanded: boolean;
   readonly onToggle: () => void;
 }) {
+  const gt = useGT();
   return (
     <div className="text-xs">
-      <p className="text-destructive">{diagnosis.headline}</p>
+      <p className={approvalCode ? "text-foreground" : "text-destructive"}>{diagnosis.headline}</p>
       <p className="flex flex-wrap items-center gap-1 text-muted-foreground">
-        {retryAt !== null ? <RetryCountdown retryAt={retryAt} /> : null}
-        {retryAt !== null && attempt > 0 ? <span aria-hidden>·</span> : null}
-        {attempt > 0 ? (
-          <span>
-            <T>
-              attempt <Var>{attempt}</Var>
-            </T>
-          </span>
-        ) : null}
-        {retryAt !== null || attempt > 0 ? <span aria-hidden>·</span> : null}
+        {approvalCode ? (
+          <span>{gt`This device’s code is ${{ code: approvalCode }}`}</span>
+        ) : (
+          <>
+            {retryAt !== null ? <RetryCountdown retryAt={retryAt} /> : null}
+            {retryAt !== null && attempt > 0 ? <span aria-hidden>·</span> : null}
+            {attempt > 0 ? (
+              <span>
+                <T>
+                  attempt <Var>{attempt}</Var>
+                </T>
+              </span>
+            ) : null}
+          </>
+        )}
+        {approvalCode || retryAt !== null || attempt > 0 ? <span aria-hidden>·</span> : null}
         <button
           type="button"
           aria-expanded={expanded}

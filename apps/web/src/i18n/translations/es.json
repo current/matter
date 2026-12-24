@@ -8204,6 +8204,7 @@
   "933e1fd1e99baa07": "No se pudo copiar el diagnóstico de la conexión al portapapeles.",
   "60c0e3f0470094ed": "reintentando",
   "74b46fd56ceaa769": ["reintentando en ", ["seconds"], " s"],
+  "04e8c9b060e325e8": ["El código de este dispositivo es ", ["code"]],
   "4187799b9263e070": "No se pudo copiar el diagnóstico",
   "9c298fe9d4700ca6": ["intento ", { "i": 1, "v": "v" }],
   "30da3cd3e5597bc9": "Qué probar",
