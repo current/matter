@@ -73,6 +73,9 @@ export function GlassLayer(props: {
   );
 }
 
+/** Laid in glass that floats over words, so those under it don't read through its own. */
+const GLASS_WASH = { light: "rgba(255, 255, 255, 0.78)", dark: "rgba(32, 32, 34, 0.8)" } as const;
+
 /**
  * The same material for controls: the content sits inside interactive glass, which answers the
  * touch itself as UIKit's bar buttons do. The overlay can overhang the glass.
@@ -86,11 +89,27 @@ export function GlassControl(props: {
    * overhang the capsule's rounded ends, as UIKit's do.
    */
   readonly overlay?: ReactNode;
+  /** It floats over the words of a page and has words of its own. */
+  readonly washed?: boolean;
 }) {
   const glass = useGlassEffect();
+  const dark = useColorScheme() === "dark";
   return (
     <View key={glass.key} collapsable={false}>
       <GlassSurface radius={props.radius} style={props.style}>
+        {props.washed && glass.ready ? (
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                borderRadius: props.radius,
+                borderCurve: "continuous",
+                backgroundColor: dark ? GLASS_WASH.dark : GLASS_WASH.light,
+              },
+            ]}
+          />
+        ) : null}
         {props.children}
       </GlassSurface>
       {props.overlay ? (

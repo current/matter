@@ -17,11 +17,10 @@ import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterColors, MatterSpace } from "../ui/tokens";
+import { MatterSpace } from "../ui/tokens";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, matterSpring, useMatterMotion } from "./chatMotion";
 
-/** Its height in the row over the composer, whose hit target is still 44pt. */
-const ROW_DISC = 36;
+const COMPACT_DISC = 33;
 
 const JUMP_EASE = Easing.out(Easing.cubic);
 const JUMP_FADE = {
@@ -33,32 +32,23 @@ const JUMP_FADE = {
 export function JumpToLatestButton(props: {
   readonly pill: ChatScrollState["pill"];
   readonly onPress: () => void;
-  /** Beside the live line or the work capsule: the arrow alone, with a dot for a new message. */
-  readonly quiet?: boolean;
+  /** Compact Duo controls still have a 44pt hit target. */
+  readonly compact?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const visible = props.pill !== null;
   // A leaving pill keeps the label it had.
   const [lastPill, setLastPill] = useState(props.pill);
   if (props.pill !== null && props.pill !== lastPill) setLastPill(props.pill);
-  const pill = props.pill ?? lastPill;
-  const label = useJumpLabel(pill);
-  const size = props.quiet === undefined ? MatterSpace.hit : ROW_DISC;
-  const worded = !props.quiet && (props.quiet === undefined || pill === "new" || pill === "input");
+  const label = useJumpLabel(props.pill ?? lastPill);
+  const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
   const frame = { minWidth: size, height: size };
-  const Surface = props.quiet === undefined ? GlassControl : RowFill;
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
-  // In the row it takes room only while it shows.
-  if (props.quiet !== undefined && !mounted && !visible) return null;
   return (
     <View pointerEvents={visible ? "auto" : "none"} style={[frame, props.style]}>
       {mounted ? (
-        <Presence
-          visible={visible}
-          onGone={() => setMounted(false)}
-          look={props.quiet === undefined ? "glass" : "disc"}
-        >
+        <Presence visible={visible} onGone={() => setMounted(false)}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
@@ -70,46 +60,21 @@ export function JumpToLatestButton(props: {
               props.onPress();
             }}
             style={({ pressed }) =>
-              pressed && (props.quiet !== undefined || !NATIVE_LIQUID_GLASS_SUPPORTED)
-                ? styles.pressed
-                : null
+              !NATIVE_LIQUID_GLASS_SUPPORTED && pressed ? styles.pressed : null
             }
           >
-            <Surface
-              radius={size / 2}
-              style={[styles.circle, frame, worded ? null : styles.disc]}
-              overlay={
-                !worded && pill === "new" ? (
-                  <View style={[styles.dot, { backgroundColor: MatterColors.ink }]} />
-                ) : undefined
-              }
-            >
-              {worded ? <JumpLabel label={label} /> : null}
+            <GlassControl washed radius={size / 2} style={[styles.circle, frame]}>
+              <JumpLabel label={label} />
               <MSymbol
-                name="arrow.down"
-                size={props.quiet === undefined ? 17 : 15}
+                name={props.compact ? "chevron.down" : "arrow.down"}
+                size={props.compact ? 13 : 17}
                 weight="semibold"
                 color="label"
               />
-            </Surface>
+            </GlassControl>
           </Pressable>
         </Presence>
       ) : null}
-    </View>
-  );
-}
-
-/** The work capsule's own fill: in the row over the composer nothing else floats. */
-function RowFill(props: {
-  readonly radius: number;
-  readonly style: StyleProp<ViewStyle>;
-  readonly overlay?: ReactNode;
-  readonly children: ReactNode;
-}) {
-  return (
-    <View style={[props.style, { borderRadius: props.radius, backgroundColor: MatterColors.fill }]}>
-      {props.children}
-      {props.overlay}
     </View>
   );
 }
@@ -121,8 +86,8 @@ function RowFill(props: {
 export function Presence(props: {
   readonly visible: boolean;
   readonly onGone: () => void;
-  /** It carries glass, or it has none and fades in: `line` in place, `disc` growing. */
-  readonly look?: "glass" | "disc" | "line";
+  /** It carries glass, or it has none and fades in place. */
+  readonly look?: "glass" | "line";
   readonly children: ReactNode;
 }) {
   const { visible, look = "glass" } = props;
@@ -237,7 +202,5 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  disc: { paddingHorizontal: 0 },
-  dot: { position: "absolute", top: 1, right: 1, width: 9, height: 9, borderRadius: 5 },
   pressed: { opacity: 0.7 },
 });

@@ -73,9 +73,9 @@ import { useChatGround } from "./chatColors";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { ChatBand, CHAT_BAND, ChatLiveLine, DockGround, useChatLine } from "./ChatLiveLine";
-import { ChatSideChats, ChatWorkPill, useChatWork } from "./ChatWorkPill";
+import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
 import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
-import { JumpToLatestButton } from "./JumpToLatestButton";
+import { DockJump } from "./DockJump";
 import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
@@ -237,11 +237,15 @@ export function ChatComposerDock(props: {
   const queuedHeight = useSharedValue(0);
   const restHeight = useSharedValue(-1);
   const restParts = useRef<{ above?: number; below?: number }>({});
+  const aboveHeight = useSharedValue(0);
+  const bandTop = useSharedValue(0);
   const measureRest = (part: "above" | "below") => (event: LayoutChangeEvent) => {
     restParts.current[part] = event.nativeEvent.layout.height;
     const { above, below } = restParts.current;
+    if (above !== undefined) aboveHeight.set(above);
     if (above !== undefined && below !== undefined) restHeight.set(above + below);
   };
+  const overBand = useDerivedValue(() => aboveHeight.get() + queuedHeight.get() + bandTop.get());
   useAnimatedReaction(
     () => (pad > 0 || restHeight.get() < 0 ? null : restHeight.get() + queuedHeight.get()),
     (height) => {
@@ -263,7 +267,7 @@ export function ChatComposerDock(props: {
     pane: props.pane,
     shell,
     awaitingUser,
-    agents: work?.summary.agents.length ?? 0,
+    pill: work !== null && work.summary.agents.length + work.summary.commands.length > 0,
   });
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
@@ -315,47 +319,8 @@ export function ChatComposerDock(props: {
   const passes = voiceJump ? "box-none" : "auto";
   // A card waiting for an answer needs the page, so on a short one the row gives way first.
   const covered = awaitingUser && (cramped || windowHeight < SHORT_PAGE);
-  const band =
-    handedOff || (cramped && composerHidden) ? null : (
-      <ChatBand
-        margin={margin}
-        room={stage ? DUO_STAGE.workRoom : CHAT_BAND.room}
-        line={
-          replyActive ? null : (
-            <ChatLiveLine
-              thread={thread}
-              pane={props.pane}
-              title={shell.title}
-              line={line}
-              onJump={props.pill === null ? null : props.onJumpToLatest}
-              covered={covered}
-            />
-          )
-        }
-        work={
-          replyActive ? null : (
-            <ChatWorkPill
-              {...thread}
-              work={work}
-              compact={line !== null}
-              providers={serverConfig?.providers}
-              stop={{
-                enabled: canOperateThread,
-                pending: stopPending,
-                run: () => void stopBackgroundWork(),
-              }}
-            />
-          )
-        }
-        jump={
-          <JumpToLatestButton
-            pill={voiceJump ? null : pill}
-            onPress={props.onJumpToLatest}
-            quiet={line !== null || work !== null}
-          />
-        }
-      />
-    );
+  const bandRoom =
+    handedOff || (cramped && composerHidden) ? 0 : stage ? DUO_STAGE.workRoom : CHAT_BAND.room;
 
   return (
     <KeyboardStickyView
@@ -459,12 +424,53 @@ export function ChatComposerDock(props: {
             {replyActive ? null : (
               <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
                 <ReadAloudBar environmentId={thread.environmentId} threadId={thread.threadId} />
-                <ChatSideChats {...thread} />
               </View>
             )}
-            <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
-              {band}
+            <View
+              style={[composerColumn, styles.centred, styles.band]}
+              pointerEvents="box-none"
+              onLayout={(event) => bandTop.set(event.nativeEvent.layout.y)}
+            >
+              {bandRoom === 0 ? null : (
+                <ChatBand margin={margin} room={bandRoom}>
+                  {replyActive ? null : (
+                    <ChatLiveLine
+                      thread={thread}
+                      pane={props.pane}
+                      title={shell.title}
+                      line={line}
+                      onJump={props.pill === null ? null : props.onJumpToLatest}
+                      covered={covered}
+                    />
+                  )}
+                </ChatBand>
+              )}
+              {cramped && composerHidden ? null : (
+                <DockJump
+                  pill={voiceJump ? null : pill}
+                  onPress={props.onJumpToLatest}
+                  compact={stage !== null}
+                  over={line !== null || bandRoom === 0}
+                  room={bandRoom}
+                  above={overBand}
+                />
+              )}
             </View>
+            {replyActive ? null : (
+              <View style={[composerColumn, styles.centred]} pointerEvents="box-none">
+                <ChatWorkPill
+                  {...thread}
+                  work={work}
+                  clock={line === null || line.startedAt === null}
+                  providers={serverConfig?.providers}
+                  stop={{
+                    enabled: canOperateThread,
+                    pending: stopPending,
+                    run: () => void stopBackgroundWork(),
+                  }}
+                />
+              </View>
+            )}
             <View
               pointerEvents={passes}
               style={pad > 0 ? styles.grow : null}
@@ -544,5 +550,7 @@ const styles = StyleSheet.create({
   overlay: { width: "100%" },
   grow: { flexGrow: 1 },
   centred: { alignSelf: "center" },
+  // The jump pill stands on what folds open under it.
+  band: { zIndex: 1 },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });

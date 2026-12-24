@@ -10,12 +10,7 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import Animated, {
-  LinearTransition,
-  ReduceMotion,
-  useAnimatedStyle,
-  type SharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../../../state/threads";
@@ -30,12 +25,11 @@ import { useChatGround } from "./chatColors";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatLiveFacts } from "./chatLiveLineStore";
 import { useHoldWhileRevealing } from "./ChatMotionHeight";
-import { MATTER_SPRING } from "./chatMotion";
 import { Presence } from "./JumpToLatestButton";
 
 /**
- * The row over the composer, always kept, so nothing moves the transcript as a turn starts, ends or
- * the reader scrolls: the live line leads, the work capsule and the jump button trail.
+ * The working line's row over the composer, always kept, so nothing moves the transcript as a turn
+ * starts, ends or the reader scrolls.
  */
 export const CHAT_BAND = {
   height: CHAT_ACTIVITY.height,
@@ -52,16 +46,17 @@ export interface ChatLine {
 
 /**
  * What of this chat works or waits, as one line: the turn from the tap that sends it, a question or
- * approval, and what goes on after the turn (subagents at any depth, work the agent resumes from).
+ * approval, and what goes on after the turn. Work the capsule under it already names has no line.
  */
 export function useChatLine(props: {
   readonly thread: ScopedThreadRef;
   readonly pane: string;
   readonly shell: EnvironmentThreadShell | null;
   readonly awaitingUser: boolean;
-  readonly agents: number;
+  /** The capsule over the composer names agents or commands at work. */
+  readonly pill: boolean;
 }): ChatLine | null {
-  const { shell, agents } = props;
+  const { shell, pill } = props;
   const gt = useGT();
   const m = useMessages();
   const { sendingSince } = useChatLiveFacts(
@@ -81,7 +76,7 @@ export function useChatLine(props: {
   if (props.awaitingUser) return { kind: "input", text: null, startedAt };
   if (!runs && sendingSince !== null) return { kind: "work", text: null, startedAt };
   const waits =
-    agents > 0 ||
+    pill ||
     shell.remoteWorking === true ||
     backgroundWorkHoldsCompletion(shell.pendingBackgroundTasks);
   if (!runs && !waits) return null;
@@ -90,6 +85,7 @@ export function useChatLine(props: {
   }
   const waiting =
     !runs || shell.blockedOnThreadWait === true || shell.runtime?.status === "waiting";
+  if (waiting && pill) return null;
   return waiting
     ? { kind: "wait", text: matterStateWord("background", m), startedAt: null }
     : { kind: "work", text: null, startedAt };
@@ -192,31 +188,18 @@ function BotLine(props: {
   return <BotWorkingLine bot={props.bot} text={props.text} phase={phase} live={!props.settling} />;
 }
 
-const MAKE_ROOM = LinearTransition.springify()
-  .duration(MATTER_SPRING.duration)
-  .dampingRatio(MATTER_SPRING.dampingRatio)
-  .reduceMotion(ReduceMotion.System);
-
-/** The line on the leading side; what trails it slides as another control joins. */
+/** The line's room, empty while nothing works. */
 export function ChatBand(props: {
   readonly margin: number;
   readonly room: number;
-  readonly line: React.ReactNode;
-  readonly work: React.ReactNode;
-  readonly jump: React.ReactNode;
+  readonly children: React.ReactNode;
 }) {
   return (
     <View
       pointerEvents="box-none"
       style={[styles.band, { paddingHorizontal: props.margin, minHeight: props.room }]}
     >
-      <View pointerEvents="box-none" style={styles.line}>
-        {props.line}
-      </View>
-      <Animated.View layout={MAKE_ROOM} pointerEvents="box-none">
-        {props.work}
-      </Animated.View>
-      {props.jump}
+      {props.children}
     </View>
   );
 }
@@ -224,7 +207,9 @@ export function ChatBand(props: {
 /** The gap the dock keeps under the chat's last line, so the fade never touches it at rest. */
 const REST_FADE = 14;
 /** How far up words begin to dissolve while more of the chat lies under the dock. */
-const SCROLL_FADE = 44;
+const SCROLL_FADE = 28;
+/** Where the jump pill floats over a dock: past the fade, so it never sits across half-gone words. */
+export const JUMP_LIFT = SCROLL_FADE + 4;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 const FADE_STOPS = [
@@ -269,13 +254,7 @@ export function DockGround(props: { readonly fromEnd: SharedValue<number> | null
 }
 
 const styles = StyleSheet.create({
-  band: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingBottom: CHAT_BAND.gap,
-  },
-  line: { flex: 1, minWidth: 0 },
+  band: { justifyContent: "center", paddingBottom: CHAT_BAND.gap },
   // Past the dock's own sides too: beside the Duo's bar the chat reaches further than the card.
   ground: { position: "absolute", top: 0, left: -100, right: -100, bottom: -UNDER_KEYBOARD },
   fade: { position: "absolute", left: 0, right: 0 },
