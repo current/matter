@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View } from "react-native";
 
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -38,7 +39,17 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   const { source, plus, chips, locked, composerMenu } = props.controller;
   const environments = useWorkspaceEnvironments();
   const projects = useProjects();
-  const room = usePageWidth() - 2 * margin;
+  // The page's width counts the Duo's vertical bar, so the row says what the line has.
+  const page = usePageWidth();
+  const row = useRef<ComponentRef<typeof View>>(null);
+  const [width, setWidth] = useState(page);
+  const measure = () => {
+    const laid = row.current?.getBoundingClientRect().width;
+    if (laid) setWidth(Math.round(laid));
+  };
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the native width before it is drawn, so the words never change after
+  useLayoutEffect(measure);
+  const room = width - 2 * margin;
   const textScale = useMatterTextScale(COMPOSER_CHIP_TEXT_MAX_SCALE);
   const shortPage = useShortKeyboardPage();
   // In one row the card can't name the model.
@@ -97,11 +108,11 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
       {...(disabled ? accessibility : null)}
       style={[styles.line, fit.stacked ? styles.stacked : null]}
     >
-      <MText {...text} style={[styles.shrink, { color: ink }]}>
+      <MText {...text} style={[styles.whole, { color: ink }]}>
         {project}
       </MText>
       {fit.machine ? (
-        <MText {...text} style={{ color: ink, maxWidth: fit.machine.width }}>
+        <MText {...text} style={[styles.shrink, { color: ink, maxWidth: fit.machine.width }]}>
           {`· ${fit.machine.text}`}
         </MText>
       ) : null}
@@ -114,7 +125,7 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
         </MText>
       ) : null}
       {fit.model ? (
-        <Animated.View entering={MODEL_IN} style={{ maxWidth: fit.model.width }}>
+        <Animated.View entering={MODEL_IN} style={[styles.shrink, { maxWidth: fit.model.width }]}>
           <MText {...text} style={{ color: ink }}>{`· ${fit.model.text}`}</MText>
         </Animated.View>
       ) : null}
@@ -130,6 +141,8 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   );
   return (
     <View
+      ref={row}
+      onLayout={measure}
       // The @ and / lists open over it.
       pointerEvents={composerMenu.trigger === null ? "box-none" : "none"}
       style={[styles.row, { paddingHorizontal: margin }, composerMenu.trigger && styles.covered]}
@@ -167,4 +180,5 @@ const styles = StyleSheet.create({
   },
   stacked: { flexWrap: "wrap", rowGap: 0, paddingVertical: 4 },
   shrink: { flexShrink: 1 },
+  whole: { flexShrink: 0, maxWidth: "100%" },
 });
