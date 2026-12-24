@@ -39,7 +39,7 @@ import { MGlyph } from "../ui/MGlyph";
 import { MStateMark } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterColors, MatterSpace, menuTint, useMatterTint, usePageMargins } from "../ui/tokens";
+import { MatterColors, MatterSpace, useMatterTint, usePageMargins } from "../ui/tokens";
 import { BAR_CARD } from "../barnav/BarNowCards";
 import { BOT_BAR, BOT_BAR_RESERVED } from "./botModeLayout";
 import type { BotModeBot } from "./botModeTypes";
@@ -404,8 +404,6 @@ function CrewCard(props: {
       );
     }
   }
-  // UIKit draws these symbols only when tinted, and only with a plain colour.
-  const imageColor = menuTint(dark);
   const act = (id: string) => {
     const action = menu.find((item) => item.id === id);
     if (action) props.onAction(bot, action.id);
@@ -421,7 +419,7 @@ function CrewCard(props: {
       onAccessibilityTap={() => props.onAction(bot, "open")}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      actions={menu.map((item) => ({ ...item, imageColor }))}
+      actions={menu}
       title={bot.name}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress

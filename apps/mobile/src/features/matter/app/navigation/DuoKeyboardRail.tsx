@@ -13,7 +13,7 @@ import type { KeyboardRailItem } from "../../../../native/header-shell-items";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GLASS_PLATTER, GlassLayer } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterColors, MatterSpace, menuTint } from "../ui/tokens";
+import { MatterColors, MatterSpace } from "../ui/tokens";
 import { RAIL_CAPSULE, useRailHandoff } from "./railHandoff";
 
 // Matches ComposerCard's KEYBOARD_GAP so the pill's bottom aligns with the composer above the keys.
@@ -97,7 +97,7 @@ function RailControl(props: { readonly item: KeyboardRailItem; readonly lone: bo
   const glyph = renderIcon(item.icon, item.tintColor);
   if (item.type === "menu" && !item.disabled) {
     const run = new Map<string, () => void>();
-    const actions = convertMenuActions(item.menu.items, dark, run, "rail");
+    const actions = convertMenuActions(item.menu.items, run, "rail");
     return (
       <AccessibleMenuView
         accessible
@@ -171,7 +171,6 @@ type MenuElement = NativeStackHeaderItemMenu["menu"]["items"][number];
 
 function convertMenuActions(
   items: ReadonlyArray<MenuElement>,
-  dark: boolean,
   run: Map<string, () => void>,
   prefix: string,
 ): MenuAction[] {
@@ -180,7 +179,7 @@ function convertMenuActions(
     const id = `${prefix}:${index}`;
     const symbolName = item.icon?.type === "sfSymbol" ? item.icon.name : undefined;
     const destructive = "destructive" in item && item.destructive === true;
-    const image = symbolName ? { image: symbolName, imageColor: menuTint(dark, destructive) } : {};
+    const image = symbolName ? { image: symbolName } : {};
     if (item.type === "submenu") {
       return [
         {
@@ -188,7 +187,7 @@ function convertMenuActions(
           title: item.label ?? "",
           ...image,
           displayInline: item.inline === true,
-          subactions: convertMenuActions(item.items, dark, run, id),
+          subactions: convertMenuActions(item.items, run, id),
         },
       ];
     }

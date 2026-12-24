@@ -1,6 +1,6 @@
 import { DatePicker } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
@@ -20,6 +20,7 @@ import {
 } from "../../../../voice-input/ComposerDictationControl";
 import type { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../../voice-input/voiceInputPresentation";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MNativeControl } from "../../ui/MNativeControl";
@@ -324,7 +325,7 @@ export function RepeatRow(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
       shouldOpenOnLongPress={false}
@@ -344,7 +345,7 @@ export function RepeatRow(props: {
       }}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

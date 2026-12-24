@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import {
   canRemoveRoute,
   type ConnectionRoute,
@@ -30,6 +30,7 @@ import { environmentPresentations } from "../../../../state/presentation";
 import { environmentSession } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useConnectionDiagnosis } from "../../../connection/ConnectionDiagnosisDetails";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic } from "../ui/haptics";
 import { MRow, MSection } from "../ui/MList";
 import { MLeading } from "../settings/kit/MSettingsRows";
@@ -176,7 +177,7 @@ export function MachineRoutesSection(props: {
         return actions.length === 0 ? (
           row
         ) : (
-          <MenuView
+          <AccessibleMenuView
             key={id}
             actions={actions}
             themeVariant={scheme === "dark" ? "dark" : "light"}
@@ -188,7 +189,7 @@ export function MachineRoutesSection(props: {
             }}
           >
             {row}
-          </MenuView>
+          </AccessibleMenuView>
         );
       })}
       <MRow

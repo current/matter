@@ -4,7 +4,6 @@ import type {
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import type { MatterBotActivity, MatterBotAvatar as BotAvatar } from "@t3tools/contracts";
-import { MenuView } from "@react-native-menu/menu";
 import { useGT } from "gt-react-native";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -30,6 +29,7 @@ import Animated, {
 
 import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { preloadChat } from "../navigation/useOpenChat";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { mediumHaptic } from "../ui/haptics";
 import { MSkeletonGroup, MSkeletonRow } from "../ui/MSkeleton";
 import { MSymbol } from "../ui/MSymbol";
@@ -44,7 +44,6 @@ import {
   tileFill,
   type PageMargins,
   useAccessibilityTextSize,
-  menuTint,
 } from "../ui/tokens";
 import {
   ChatRowLine,
@@ -259,7 +258,7 @@ function ChatRowView(props: ChatRowProps) {
   if (!actionSet) return row;
   return (
     <ChatSwipe actionSet={actionSet} ground={props.ground} act={act}>
-      <MenuView
+      <AccessibleMenuView
         actions={
           props.onSelectThread
             ? [
@@ -267,7 +266,6 @@ function ChatRowView(props: ChatRowProps) {
                   id: "select-thread",
                   title: gt({ context: "verb, enters multi-select mode for threads" })`Select`,
                   image: "checkmark.circle",
-                  imageColor: menuTint(dark),
                 },
                 ...actionSet.menu,
               ]
@@ -281,7 +279,7 @@ function ChatRowView(props: ChatRowProps) {
         onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
       >
         {row}
-      </MenuView>
+      </AccessibleMenuView>
     </ChatSwipe>
   );
 }
@@ -574,7 +572,7 @@ function SwipeTiles(props: {
         );
         if (action.menu) {
           return (
-            <MenuView
+            <AccessibleMenuView
               key={action.id}
               actions={[...action.menu]}
               title={action.label}
@@ -583,7 +581,7 @@ function SwipeTiles(props: {
               onPressAction={({ nativeEvent }) => props.onAction(nativeEvent.event)}
             >
               {tile(false)}
-            </MenuView>
+            </AccessibleMenuView>
           );
         }
         return (

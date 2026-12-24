@@ -6,7 +6,7 @@ import { Pressable, useColorScheme } from "react-native";
 
 import type { MachineBot } from "../api/matterBots";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
-import { menuTint, useMatterGlyphScale } from "../ui/tokens";
+import { useMatterGlyphScale } from "../ui/tokens";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import {
   CREW_FACE,
@@ -80,8 +80,6 @@ export function BotRow(props: {
   ]
     .filter(Boolean)
     .join(", ");
-  // UIKit draws these symbols only when tinted, and only with a plain colour.
-  const imageColor = menuTint(dark);
   const menu: { id: BotRowAction; title: string; image: string }[] = [
     props.pinned
       ? { id: "unpin", title: gt`Unpin Bot`, image: "pin.slash" }
@@ -135,7 +133,7 @@ export function BotRow(props: {
       onAccessibilityTap={open}
       accessibilityActions={menu.map((item) => ({ name: item.id, label: item.title }))}
       onAccessibilityAction={(event) => act(event.nativeEvent.actionName)}
-      actions={menu.map((item) => ({ ...item, imageColor }))}
+      actions={menu}
       title={handle ? `${bot.name} ${handle}` : bot.name}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress

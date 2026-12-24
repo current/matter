@@ -8,7 +8,6 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { useGT } from "gt-react-native";
 import { useMemo, useState } from "react";
-import { useColorScheme } from "react-native";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -22,7 +21,6 @@ import {
 import { useArchivedThreadListActions } from "../../../home/useThreadListActions";
 import type { ChatRowActionSet } from "../chats/chatRowActions";
 import { matterSymbol } from "../ui/matterGlyphs";
-import { menuTint } from "../ui/tokens";
 import { successHaptic } from "../ui/haptics";
 import { hiddenChatEntries } from "./archivedChats";
 
@@ -82,7 +80,6 @@ export function useHiddenChats() {
 /** A hidden chat offers Unhide and Delete, where its machine lets this device change chats. */
 export function useHiddenChatActions() {
   const gt = useGT();
-  const dark = useColorScheme() === "dark";
   const permissions = useAtomValue(threadRowPermissionsAtom);
   const { unarchiveThread, confirmDeleteThread } = useArchivedThreadListActions((thread) =>
     refreshArchivedThreadsForEnvironment(thread.environmentId),
@@ -94,12 +91,11 @@ export function useHiddenChatActions() {
     (permissions.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS).canOperateThread;
   const actionsFor = (): ChatRowActionSet => {
     const menu: MenuAction[] = [
-      { id: "unarchive", title: unhide, image: matterSymbol("unhide"), imageColor: menuTint(dark) },
+      { id: "unarchive", title: unhide, image: matterSymbol("unhide") },
       {
         id: "delete",
         title: remove,
         image: matterSymbol("delete"),
-        imageColor: menuTint(dark, true),
         attributes: { destructive: true },
       },
     ];

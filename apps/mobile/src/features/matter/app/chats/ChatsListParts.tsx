@@ -1,5 +1,4 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import { MenuView } from "@react-native-menu/menu";
 import { part, plural, useGT, useLocale, useMessages } from "gt-react-native";
 import { use, useEffect, useState } from "react";
 import {
@@ -29,6 +28,7 @@ import {
 import { matterTimelineSectionLabel } from "../../timeline/matterTimelineCopy";
 import { setMatterTimelineFold } from "../../timeline/matterTimelineFolds";
 import { DisclosureChevron } from "../chat/DisclosureChevron";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { selectionHaptic, tapHaptic } from "../ui/haptics";
@@ -268,7 +268,7 @@ export function ChatsFilterLine(props: {
         { paddingLeft: props.margins.left, paddingRight: props.margins.right },
       ]}
     >
-      <MenuView
+      <AccessibleMenuView
         actions={actions}
         title={gt`Show Chats From`}
         themeVariant={dark ? "dark" : "light"}
@@ -296,7 +296,7 @@ export function ChatsFilterLine(props: {
           </MText>
           <MSymbol name="chevron.down" size={11 * glyph} weight="semibold" tintColor={color} />
         </View>
-      </MenuView>
+      </AccessibleMenuView>
       {filter.active ? (
         <Pressable
           accessibilityRole="button"
