@@ -186,6 +186,17 @@ describe("reading and streaming", () => {
       step(free, { needsInput: true, card: { top: 6500, height: 100 }, end: 6700 }),
     ).toMatchObject({ top: 5500, pill: "input" });
   });
+  it("brings the next card into view once the reader answered the one on the page", () => {
+    const first = { card: { top: 6600, height: 250 }, end: 6900, kind: "work" } as const;
+    const next = { card: { top: 7300, height: 250 }, end: 7600, kind: "work", now: 9000 } as const;
+    const answered = (top: number) => {
+      const scrolled = step(step(work, first), { ...first, top }, "input");
+      return step(step(scrolled, { end: 6700, kind: "work", now: 8000 }), next);
+    };
+    expect(answered(6200).top).toBe(7000);
+    // With that card off the page the reader is somewhere else, and stays there.
+    expect(answered(5500)).toMatchObject({ mode: "FREE", top: 5500 });
+  });
   it("keeps the line under a card in view as the chat opens and the composer takes its size", () => {
     const request = { card: { top: 6100, height: 300 }, end: 6440 };
     const opened = step(initialChatScroll(), request);
