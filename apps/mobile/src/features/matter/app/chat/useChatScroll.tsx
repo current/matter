@@ -662,12 +662,19 @@ export function useChatScroll(options: {
       runOnJS(onPill)(next.pill);
     // The steps above a reply fold as its turn ends. It is what is being read by then, not the
     // message over them, so it is held from when it has landed until they have.
+    const asked = box(user);
+    const stepsEnd = (box(answer) ?? footer)?.top ?? 0;
+    // Folded, the steps bring what is over them down in their place, which takes as much scrolled off
+    // the top: a chat's first turn has nothing there.
+    const takesFold = next.top >= stepsEnd - (asked ? asked.top + asked.height : 0);
+    end.takesFold.set(takesFold);
+    end.stepsAbove.set(
+      stepsEnd <= next.top && next.mode !== "LIFTING" && !end.dragging.get() && !momentum.get(),
+    );
     const reply = !anchored || kind === "work" || toggled ? undefined : box(answer);
-    const asked = reply && box(user);
     const replyShows =
       reply !== undefined &&
-      // A chat's first turn has nothing above it to bring down in the steps' place.
-      next.top >= reply.top - (asked ? asked.top + asked.height : 0) &&
+      takesFold &&
       next.mode !== "LIFTING" &&
       (next.working || frame.now < heldUntil.get() || end.shrinking.get() > 0) &&
       reply.top >= next.top &&
@@ -871,6 +878,7 @@ export function useChatScroll(options: {
     },
     onEndDrag() {
       end.dragging.set(false);
+      wake();
     },
     onMomentumBegin() {
       if (!ignoreMomentum.get()) momentum.set(true);

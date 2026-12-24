@@ -140,6 +140,10 @@ export interface ChatEndState {
   readonly kept: SharedValue<number>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
+  /** The page can take the height the newest turn's steps give up, so its reply stays put. */
+  readonly takesFold: SharedValue<boolean>;
+  /** Those steps are off the top of a page at rest: they can fold with nobody seeing. */
+  readonly stepsAbove: SharedValue<boolean>;
   /** How many shells are springing open toward more content: a reply still revealing. */
   readonly revealing: SharedValue<number>;
 }
@@ -165,6 +169,8 @@ export function makeChatEndState(): ChatEndState {
     keeps: makeMutable(false),
     kept: makeMutable(0),
     slide: makeChatSlideState(),
+    takesFold: makeMutable(false),
+    stepsAbove: makeMutable(false),
     revealing: makeMutable(0),
   };
 }

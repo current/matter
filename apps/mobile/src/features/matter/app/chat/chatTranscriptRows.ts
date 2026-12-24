@@ -229,6 +229,8 @@ export interface ChatRowOptions {
   readonly folds: ReadonlyMap<string, boolean>;
   /** The thread is working, so its trailing work group is live and open. */
   readonly working: boolean;
+  /** The newest turn has ended with no room to fold its steps, so they stay as they ran. */
+  readonly holdsSteps?: boolean;
   /**
    * Hide Work Details: a folded group drops its header when the reply after it owns it (a tap on
    * the reply unfolds it) or when it is the live one (the status line unfolds it), and the live
@@ -394,6 +396,7 @@ export function buildChatTranscriptRows(
     bot === null
       ? foldMatterTurnSteps(entries, {
           working: turnRuns,
+          holdsNewest: options.holdsSteps === true && undelivered.length === 0,
           stays: (entry) =>
             hideBotTurnItem(entry.item) ||
             artifactOf(entry) !== undefined ||
