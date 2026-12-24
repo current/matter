@@ -75,7 +75,7 @@ for (const name of ["cursor", "opencode", "kiro", "pi", "muse", "fx"])
   MARKS[name] = await packaged(name);
 
 const logo = `<svg viewBox="${MATTER_MARK_VIEW_BOX}" width="19" height="21" aria-hidden="true"><path fill="currentColor" d="${MATTER_MARK_PATH}"/></svg>`;
-const install = `<button class="command" type="button"><code>${COMMAND}</code><span aria-live="polite">Copy</span></button>`;
+const install = `<button class="command" type="button"><code>${COMMAND.replace(/\S+$/, (tap) => `<i class="word">${tap.replaceAll("/", "/<wbr>")}</i>`)}</code><span aria-live="polite">Copy</span></button>`;
 const send = `<button class="push send" type="button">Send this page to your Mac</button>`;
 
 const fill = (source) =>

@@ -130,7 +130,9 @@
         </div>
         <div class="panel">
           <form class="card ask" data-ask>
-            <p class="head"><i class="lamp"></i>Dark mode for dashboards</p>
+            <p class="head">
+              <i class="lamp"></i><b>Dark mode for <span class="word">dash&shy;boards</span></b>
+            </p>
             <fieldset>
               <legend>Should the charts go dark too?</legend>
               <label
@@ -165,16 +167,22 @@
             aria-label="The account Claude personal has 6% left, so the chat Fix the calendar moves to Claude work, which has 88% left."
           >
             <div class="card">
-              <p>{{mark:claude}}Claude personal</p>
+              <p>
+                {{mark:claude}}<b
+                  ><span class="word">Clau&shy;de</span> <span class="word">per&shy;sonal</span></b
+                >
+              </p>
               <i class="meter"></i>
               <p>6% left</p>
             </div>
             <div class="card">
-              <p>{{mark:claude}}Claude work</p>
+              <p>
+                {{mark:claude}}<b><span class="word">Clau&shy;de</span> work</b>
+              </p>
               <i class="meter room"></i>
               <p>88% left</p>
             </div>
-            <p class="chat">Fix the calendar</p>
+            <p class="chat">Fix the <span class="word">calen&shy;dar</span></p>
           </div>
         </div>
       </section>
@@ -224,8 +232,10 @@
             <div class="phone" data-phone role="group" aria-label="Matter on a phone">
               <p>Deploy the new cache</p>
               <div>
-                <p>Run this command?</p>
-                <code>scripts/deploy.sh staging</code>
+                <p>Run this <span class="word">com&shy;mand?</span></p>
+                <code
+                  ><span class="word">scripts/<wbr />deploy.sh</span> staging</code
+                >
                 <button class="push soft" type="button">Decline</button
                 ><button class="push" type="button">Approve</button>
                 <p class="said" tabindex="-1"></p>

@@ -50,7 +50,7 @@ main {
   border-top: 1px solid var(--grey);
 }
 .lost {
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   min-height: 52svh;
   align-content: start;

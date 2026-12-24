@@ -85,6 +85,11 @@ main p {
 .whole {
   white-space: nowrap;
 }
+/* Goes to the next line whole, and breaks at its hyphen or slashes only when a line can't hold it. */
+.word {
+  display: inline-block;
+  max-width: 100%;
+}
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -106,8 +111,8 @@ main p {
 .push {
   display: inline-flex;
   align-items: center;
-  height: 32px;
-  padding: 0 13px;
+  min-height: 32px;
+  padding: 4px 13px;
   border: 0;
   border-radius: 8px;
   background: var(--ink);
@@ -136,8 +141,9 @@ a.push:active {
 }
 .top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  height: 64px;
+  min-height: 64px;
 }
 .brand {
   display: inline-flex;
@@ -195,7 +201,7 @@ h1 {
     --gap: 96px;
   }
   .top {
-    height: 60px;
+    min-height: 60px;
   }
   .brand,
   nav a {
@@ -205,8 +211,8 @@ h1 {
   }
   .top .push {
     position: relative;
-    height: 38px;
-    padding: 0 15px;
+    min-height: 38px;
+    padding: 4px 15px;
     border-radius: 10px;
     font-size: 0.9375rem;
   }
@@ -256,13 +262,16 @@ h1 {
     --side: 20px;
   }
   .top {
-    height: 56px;
+    min-height: 56px;
   }
   .top nav {
     display: none;
   }
+  .top .brand {
+    margin-right: 16px;
+  }
   .top .push {
-    margin-left: auto;
+    margin: 5px 0 5px auto;
   }
   h1 {
     margin-left: -2px;
@@ -275,7 +284,7 @@ h1 {
     --gap: 72px;
   }
   .top {
-    height: 48px;
+    min-height: 48px;
   }
   h1 {
     margin-left: -2px;

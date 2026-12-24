@@ -85,8 +85,8 @@
   display: grid;
   place-items: center;
   min-width: 66px;
-  padding: 0 10px;
-  height: 36px;
+  padding: 4px 10px;
+  min-height: 36px;
   border-radius: 7px;
   background: var(--ink);
   color: #fff;
@@ -97,7 +97,6 @@
 }
 .send {
   display: none;
-  height: auto;
   min-height: 50px;
   padding: 10px 20px;
   border-radius: 12px;
@@ -170,6 +169,7 @@ img.mark {
 .panel {
   container: panel / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   min-width: 0;
   height: 432px;
@@ -194,8 +194,8 @@ img.mark {
 }
 .panel .push,
 .lanes .push {
-  height: 40px;
-  padding: 0 18px;
+  min-height: 40px;
+  padding: 4px 18px;
   border-radius: 10px;
   font-size: 1.0625rem;
 }
@@ -219,6 +219,7 @@ img.mark {
   background: var(--line);
 }
 fieldset {
+  min-width: 0;
   border: 0;
 }
 legend {
@@ -309,6 +310,7 @@ fieldset:disabled label {
   height: 22px;
 }
 .accounts .card p + i + p {
+  align-items: start;
   color: var(--grey);
 }
 .meter {
@@ -545,8 +547,8 @@ fieldset:disabled label {
 }
 .phone .push {
   justify-content: center;
-  padding: 0 6px;
-  height: 54px;
+  padding: 4px 6px;
+  min-height: 54px;
   border-radius: 27px;
   font-size: 1.125rem;
 }
@@ -569,12 +571,14 @@ fieldset:disabled label {
   line-height: 1.875rem;
 }
 .note .who {
+  display: flex;
+  flex-wrap: wrap;
   grid-column: 2;
+  column-gap: 10px;
   padding-left: 24px;
   font-weight: 500;
 }
 time {
-  margin-left: 10px;
   color: var(--grey);
   font-weight: 400;
 }
@@ -642,7 +646,7 @@ time {
   .accounts .card {
     display: grid;
     grid-area: 1 / 1 / span 4;
-    grid-template-rows: subgrid;
+    grid-template: subgrid / minmax(0, 1fr);
     padding: 16px 12px 0;
   }
   .accounts .card + .card {
@@ -650,8 +654,13 @@ time {
   }
   .accounts .card p:first-child {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: 10px;
+  }
+  .accounts b .word {
+    width: max-content;
+    max-width: calc(100% + 10px);
   }
   .meter {
     height: 10px;
@@ -682,6 +691,7 @@ time {
   }
   .phone > div > :not(button) {
     flex: 0 0 100%;
+    min-width: 0;
   }
   .phone code {
     overflow-wrap: anywhere;
@@ -694,11 +704,11 @@ time {
   }
   .phone .push {
     flex: 1 0 40%;
-    height: 50px;
+    min-height: 50px;
     font-size: 1.0625rem;
   }
   .note {
-    grid-template-columns: 40px 1fr;
+    grid-template-columns: 40px minmax(0, 1fr);
     gap: 8px 10px;
     width: calc(100% - 28px);
   }
@@ -769,7 +779,7 @@ time {
     --at: 0;
   }
   .lanes .push {
-    padding: 0 12px;
+    padding-inline: 12px;
   }
 }
 /* A small page keeps the two columns. On a folding phone held open sideways the gutter lies on
@@ -865,7 +875,7 @@ time {
     white-space: normal;
   }
   .command span {
-    height: 46px;
+    min-height: 46px;
     border-radius: 9px;
   }
 }
@@ -1038,7 +1048,7 @@ time {
   }
   .panel .push,
   .lanes .push {
-    height: 44px;
+    min-height: 44px;
   }
 }
 /* Nothing here works without the script, so the page doesn't offer it. */
