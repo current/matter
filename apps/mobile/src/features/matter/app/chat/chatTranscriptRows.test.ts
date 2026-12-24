@@ -1203,6 +1203,13 @@ describe("native scroll events", () => {
     expect(scrollArrival(delivered, rows([user("old", 0), item]), false)).toBe("layout");
     expect(scrollArrival(start, delivered, false)).toBe("remote");
   });
+  it("takes a prompt that joins with older rows above the reply for history, not a new message", () => {
+    const asked = [user("asked", 1), assistant("said", 2)];
+    const opened = rows([assistant("said", 2)]);
+    expect(opened.user).toBeNull();
+    expect(scrollArrival(opened, rows(asked), false)).toBe("layout");
+    expect(scrollArrival(opened, rows([...asked, user("next", 3)]), false)).toBe("remote");
+  });
   it("lifts a shared outbox row only in its sending pane", () => {
     const before = rows([]);
     const after = rows([user("split", 1)]);
