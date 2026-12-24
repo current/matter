@@ -66,6 +66,8 @@ export type ChatScrollFrame = {
   kept?: number | undefined;
   /** What stands over the end, where a line or a notice that leaves it must not bring the page down. */
   dock?: number | undefined;
+  /** Where the rows of bots at work start, which never push the sent message off the top. */
+  typingTop?: number | undefined;
 };
 
 export type ChatScrollEvent =
@@ -91,6 +93,8 @@ export type ChatScrollState = {
   pill: "input" | "new" | "working" | "latest" | null;
   messageId: string | null;
   end: number;
+  /** The end the page follows: short of `end` while rows of bots at work wait below the page. */
+  reach: number;
   viewport: number;
   quietUntil: number;
   queued: "none" | "pending" | "moved";
@@ -126,6 +130,7 @@ export function initialChatScroll(): ChatScrollState {
     pill: null,
     messageId: null,
     end: 0,
+    reach: 0,
     viewport: 0,
     quietUntil: 0,
     queued: "none",
@@ -190,8 +195,9 @@ function present(s: ChatScrollState, f: ChatScrollFrame) {
     s.room = Math.max(0, -hidden);
   }
   if (hidden <= chatScrollTuning.bottom) s.unread = false;
-  // A reply it holds the page for hides nothing without saying so, however little.
-  const enter = s.mode === "ANSWER_HOLD" ? chatScrollTuning.bottom : chatScrollTuning.pill;
+  // What the page is held short of never hides without the pill, however little.
+  const held = s.mode === "ANSWER_HOLD" || (s.mode !== "FREE" && s.reach < f.end);
+  const enter = held ? chatScrollTuning.bottom : chatScrollTuning.pill;
   const leave = Math.min(enter, chatScrollTuning.pillLeave);
   const cardShows = !!f.card && s.top + f.viewport - f.card.top > chatScrollTuning.cardShown;
   s.cardShows = cardShows;
@@ -218,7 +224,6 @@ export function chatScroll(
   if (frame.viewport <= 0) return previous;
   const tuning = chatScrollTuning;
   const viewport = frame.viewport;
-  const bottom = Math.max(0, frame.end - viewport);
   const peek = answerPeek(viewport);
   const message = frame.message;
   const delta = frame.anchorDelta ?? 0;
@@ -226,14 +231,23 @@ export function chatScroll(
   const spare = message ? viewport - tuning.replyRoom - message.height : 0;
   const rest = message ? Math.max(0, message.top - Math.max(0, Math.min(peek, spare))) : 0;
   const words = frame.kind === "answer" || frame.kind === "prose";
+  const opensHeld = first && !!frame.working && !!message && !words;
+  const holdsMessage = message && (opensHeld || !previous.explicitFollow);
+  const reach =
+    holdsMessage && frame.typingTop !== undefined
+      ? Math.min(frame.end, Math.max(frame.typingTop, message.top + viewport))
+      : frame.end;
+  const last = Math.max(0, frame.end - viewport);
+  const bottom = Math.max(0, reach - viewport);
   // The end can show with the first line of the reply it belongs to.
   const fits = words && bottom <= (frame.answerTop ?? -Infinity);
-  const rowsEnd = frame.end - (frame.kept ?? 0);
+  const rowsEnd = reach - (frame.kept ?? 0);
   const least = previous.cardVisible ? rowsEnd : previous.answeredEnd;
   const state: ChatScrollState = {
     ...previous,
     top: Math.max(0, (first ? frame.top : previous.top) + delta),
     end: frame.end,
+    reach,
     viewport,
     kind: frame.kind ?? previous.kind,
     working: frame.working ?? previous.working,
@@ -247,7 +261,7 @@ export function chatScroll(
   };
   if (frame.dock !== undefined && previous.dock !== undefined && viewport !== previous.viewport) {
     if (frame.dock < previous.dock && previous.mode === "FOLLOW" && event === "layout")
-      state.answeredEnd ??= Math.min(previous.end + delta, rowsEnd);
+      state.answeredEnd ??= Math.min(previous.reach + delta, rowsEnd);
     else if (frame.dock === previous.dock || bottom >= state.top) state.answeredEnd = null;
   }
   // An answered card folds and the composer comes back over it. Neither moves the page: only rows
@@ -260,7 +274,7 @@ export function chatScroll(
     if (grew && top === bottom) state.answeredEnd = null;
     return top;
   };
-  if (first && frame.working && message && !words) {
+  if (opensHeld) {
     // The turn's answer is still to come, so it is held like one the reader sent here.
     state.messageId = message.id;
     state.explicitFollow = false;
@@ -272,7 +286,8 @@ export function chatScroll(
   }
   if (event === "queue" && state.queued === "none") state.queued = "pending";
   if (event === "latest") {
-    state.top = bottom;
+    state.top = last;
+    state.reach = frame.end;
     state.mode = "FOLLOW";
     state.explicitFollow = true;
     state.quietUntil = 0;
@@ -290,10 +305,10 @@ export function chatScroll(
     state.mode = "FREE";
     state.explicitFollow = false;
     // UIKit rests on whole pixels, so the end can read a fraction short of where the rows end.
-    const atEnd = Math.abs(bottom - state.top) <= 1;
-    const reaches = state.top >= previous.top + delta && bottom - state.top <= tuning.bottom;
+    const atEnd = Math.abs(last - state.top) <= 1;
+    const reaches = state.top >= previous.top + delta && last - state.top <= tuning.bottom;
     if (event === "scroll" && (atEnd || reaches)) {
-      state.mode = state.top - bottom > 0.5 ? "HOLD" : "FOLLOW";
+      state.mode = state.top - last > 0.5 ? "HOLD" : "FOLLOW";
       state.explicitFollow = state.mode === "FOLLOW";
     }
     return present(state, frame);
@@ -305,7 +320,7 @@ export function chatScroll(
   }
   const own = event === "send" || event === "retry" || event === "open" || event === "dequeue";
   const remote = event === "remote";
-  const wasAtEnd = first || previous.end - previous.viewport - previous.top <= tuning.bottom;
+  const wasAtEnd = first || previous.reach - previous.viewport - previous.top <= tuning.bottom;
   if (event === "dequeue") state.queued = "none";
   if (
     (remote &&
