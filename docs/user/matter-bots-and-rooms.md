@@ -6,7 +6,7 @@ A bot is an agent you keep. It has its own chat, instructions and memory, and it
 
 1. Turn on **Matter Bots** in **Settings → Bots and add-ons**.
 2. In the sidebar's **Bots** section, click **+** and choose **New bot**.
-3. Give it a name, pick a job and choose the computer it runs on. Pick **Custom** to write your own instructions.
+3. Give it a name, pick a job and choose the machine it runs on. Pick **Custom** to write your own instructions.
 4. Everything else is under **More options** and can stay as it is: its face, instructions, model and project, whether it checks in on unfinished work once a day, and starting from a template or a backup. A bot's project can't change later, so set it here if you want one.
 5. Say hello. A new bot waits for your first message.
 
@@ -16,7 +16,7 @@ Right-click a bot for its overview, memory, automations and settings.
 
 Ask the bot, for example "every weekday at 8, tell me which pull requests are waiting on me". It posts a card and saves the automation only when you confirm. You can also add one yourself under **Automations** in the bot's menu. Automations can start on a schedule, when a web page or inbox changes, or from a webhook.
 
-The bot's computer has to be on, with Matter running. For overnight work use a machine that stays awake, such as a [Linux server](../../matter/bot-computer/README.md).
+The bot's machine has to be on, with Matter running. For overnight work use one that stays awake, such as a [Linux server](../../matter/bot-computer/README.md).
 
 ## Give it access
 

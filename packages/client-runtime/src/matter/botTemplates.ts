@@ -95,7 +95,7 @@ export function botTemplateStarters(rolePrompt: string, translate: (label: strin
 }
 
 export const botTemplateOmissionText: Record<MatterBotTemplateOmission, string> = {
-  trigger: msg("It starts on a trigger bound to this computer."),
+  trigger: msg("It starts on a trigger bound to this machine."),
   schedule: msg("It runs once or by webhook."),
   files: msg("It uses saved documents."),
   chat: msg("It runs in a topic, not the bot’s main chat."),

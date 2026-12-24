@@ -89,9 +89,9 @@ export function gmailErrorText(
 ): string {
   switch (gmailErrorCode(error)) {
     case "disabled":
-      return gt`Matter Bots is off on this computer. Turn it on in Settings → Bots and add-ons.`;
+      return gt`Matter Bots is off on this machine. Turn it on in Settings → Bots and add-ons.`;
     case "forbidden":
-      return gt`This device isn't allowed to change Gmail access on this computer.`;
+      return gt`This device isn't allowed to change Gmail access on this machine.`;
     case "not_found":
       return action === "connect"
         ? gt`That Gmail connector is no longer available. Look again.`
@@ -103,13 +103,13 @@ export function gmailErrorText(
     case "unavailable":
       return gt`Couldn't reach the Gmail connector. Try again.`;
     case "storage":
-      return gt`Couldn't save the change on this computer. Try again.`;
+      return gt`Couldn't save the change on this machine. Try again.`;
     case "invalid_request":
       return action === "connect"
         ? gt`Disconnect this account before changing its connector.`
-        : gt`This computer didn't accept the request. Matter there may need an update.`;
+        : gt`This machine didn't accept the request. Matter there may need an update.`;
     case "missing_route":
-      return gt`Matter on this computer is too old for Gmail access. Update it, then try again.`;
+      return gt`Matter on this machine is too old for Gmail access. Update it, then try again.`;
     default:
       return matterBotErrorMessage(error);
   }

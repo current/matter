@@ -130,7 +130,7 @@ describe("ChatArtifactShare", () => {
       await expect
         .element(page.getByRole("button", { name: "Create link" }))
         .not.toBeInTheDocument();
-      await page.getByRole("radio", { name: "Your computer" }).click();
+      await page.getByRole("radio", { name: "Your machine" }).click();
       await page.getByRole("button", { name: "Create link" }).click();
       await vi.waitFor(() => expect(api.share).toHaveBeenCalledOnce());
       expect(vi.mocked(api.share).mock.lastCall?.[1]).not.toHaveProperty("host");

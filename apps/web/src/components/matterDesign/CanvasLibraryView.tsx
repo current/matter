@@ -673,7 +673,7 @@ export default function CanvasLibraryView() {
               role="alert"
             >
               {connection.disconnected
-                ? gt`This computer is offline. These are the designs it last sent.`
+                ? gt`This machine is offline. These are the designs it last sent.`
                 : gt`Could not load this canvas.`}
               <Button
                 variant="outline"
@@ -692,7 +692,7 @@ export default function CanvasLibraryView() {
             <p className="py-12 text-center text-sm text-muted-foreground" role="status">
               {connection.negotiating
                 ? gt`Loading canvas…`
-                : gt`Update this computer’s Matter server to use Matter Design.`}
+                : gt`Update this machine’s Matter server to use Matter Design.`}
             </p>
           )}
           {data?.unavailableIds.length ? (

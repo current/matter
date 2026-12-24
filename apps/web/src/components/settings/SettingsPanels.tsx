@@ -2618,7 +2618,7 @@ export function MaintenanceSettingsPanel() {
           {...setting("continue-threads-after-server-update")}
           serverScoped
           settingKeys={["continueThreadsAfterServerUpdate"]}
-          description={gt`Automatically resume interrupted threads after an update, crash, or computer restart on the selected machines.`}
+          description={gt`Automatically resume interrupted threads after an update, crash, or machine restart on the selected environments.`}
           status={
             !configPending && !hasServerTargets
               ? gt`All selected connected environments must support restart continuation.`

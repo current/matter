@@ -131,7 +131,7 @@ function GmailSettings({
     );
   };
   const disconnect = async (email: string) => {
-    const message = gt`Disconnect ${{ email }}? This removes bot access on this computer. Your connector and mail stay unchanged.`;
+    const message = gt`Disconnect ${{ email }}? This removes bot access on this machine. Your connector and mail stay unchanged.`;
     const confirmed =
       (await requestConfirmDialog(message, { variant: "destructive" })) ?? window.confirm(message);
     if (!confirmed) return;
@@ -160,7 +160,7 @@ function GmailSettings({
       <div className="flex items-center justify-between gap-3 text-sm" role="alert">
         <span className="text-xs text-muted-foreground">
           {state.data
-            ? gt`Update Matter on this computer to use Gmail connectors.`
+            ? gt`Update Matter on this machine to use Gmail connectors.`
             : gmailErrorText(gt, state.error, "load")}
         </span>
         <Button size="xs" variant="outline" disabled={state.loading} onClick={reload}>
@@ -218,7 +218,7 @@ function GmailSettings({
       </div>
       {!canManage ? (
         <p className="text-xs text-muted-foreground">
-          <T>This device isn't allowed to change Gmail access on this computer.</T>
+          <T>This device isn't allowed to change Gmail access on this machine.</T>
         </p>
       ) : null}
 

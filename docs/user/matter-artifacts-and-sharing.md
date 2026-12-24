@@ -10,7 +10,7 @@ An artifact is a document or small app that an agent makes in a chat, such as a 
 
 If the agent saved a newer version while you were editing, Matter asks you to review it before your draft replaces it.
 
-Pages can hold pictures and sound. An agent in a full access chat can use files from the computer it runs on, and Matter saves them inside the page. A page holds up to 256 KB of text, or 3 MB with its pictures and sound. It can't load anything from the internet.
+Pages can hold pictures and sound. An agent in a full access chat can use files from the machine it runs on, and Matter saves them inside the page. A page holds up to 256 KB of text, or 3 MB with its pictures and sound. It can't load anything from the internet.
 
 ## Fill one in
 
@@ -21,7 +21,7 @@ Some pages mark a part as your answer. Matter then shows two buttons under the p
 ## Share it
 
 1. Open the artifact and click **Share**.
-2. Pick where the link opens. **share.matter.pm** works for anyone, also while your computer is off. It needs a Matter account, and the dialog offers **Sign in**. **Your computer** keeps the page with you and works while your computer is on and can be reached.
+2. Pick where the link opens. **share.matter.pm** works for anyone, also while your machine is off. It needs a Matter account, and the dialog offers **Sign in**. **Your machine** keeps the page with you and works while your machine is on and can be reached.
 3. Choose when the link stops working: **24h**, **7d**, **30d** or **Never**. A bot's artifacts use seven-day links.
 4. Click **Create link**.
 
@@ -37,7 +37,7 @@ If you sign out of your Matter account, your links stay up but later edits don't
 
 **Settings → Machines → Sharing & access → New links open from** sets the choice the dialog starts with. A machine that ran Matter before this choice existed keeps making links that open from itself. Links you already made never move.
 
-A build of Matter without Matter accounts has no share.matter.pm. Links then open from your computer or your own domain.
+A build of Matter without Matter accounts has no share.matter.pm. Links then open from your machine or your own domain.
 
 ### See what is shared
 
@@ -49,4 +49,4 @@ Point a domain at your Matter server with a reverse proxy or Cloudflare Tunnel, 
 
 If you publish links to your own domain, a link made before an update may miss pictures or sound. Share the artifact again to refresh it.
 
-Without a domain, a link from your computer uses the address your own window is connected to, which may work only for you.
+Without a domain, a link from your machine uses the address your own window is connected to, which may work only for you.

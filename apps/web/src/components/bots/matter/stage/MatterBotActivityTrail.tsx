@@ -81,7 +81,7 @@ export function MatterBotActivityTrail({
       }
       description={
         !canOperate
-          ? gt`You need permission to operate this computer's bots.`
+          ? gt`You need permission to operate this machine's bots.`
           : paused
             ? gt`Resume the bot to watch its computer.`
             : gt`Turn on “Use the browser” in Bot Settings to watch, sign in and take control.`

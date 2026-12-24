@@ -32,7 +32,7 @@ export const hostedLinkPreview = (origin: string, name: string) => `${origin}/${
 export const hostedStorageNote = (m: M): string =>
   m(
     msg(
-      "Matter stores a copy, with later edits, on its servers until the link ends. It opens even while your computer is off.",
+      "Matter stores a copy, with later edits, on its servers until the link ends. It opens even while your machine is off.",
     ),
   );
 
@@ -79,9 +79,8 @@ export function sharedItemText(
     ? source.name
       ? m(msg`From ${{ name: source.name }}`)
       : null
-    : m(msg("From another computer"));
-  const opens =
-    url && host !== "computer" ? shareHostName(url) : m(msg("Opens from this computer"));
+    : m(msg("From another machine"));
+  const opens = url && host !== "computer" ? shareHostName(url) : m(msg("Opens from this machine"));
   const ends = expiresAt ? guestLinkEndsText(expiresAt, m, { locale }) : m(msg("Never expires"));
   return [from, opens, ends].filter(Boolean).join(" · ");
 }

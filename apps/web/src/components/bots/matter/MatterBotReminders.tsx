@@ -155,7 +155,7 @@ function ReminderList({
   const needsRefresh = problem === "conflict" || problem === "limit" || problem === "failed";
   const errorMessage = () => {
     if (problem === "conflict")
-      return gt`Reminders changed on this computer. Refresh to see the latest list.`;
+      return gt`Reminders changed on this machine. Refresh to see the latest list.`;
     if (problem === "failed" || problem === "unavailable")
       return draft
         ? gt`Couldn’t confirm the change. Refresh to check what was saved.`
@@ -368,7 +368,7 @@ function ReminderList({
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {gt`If ${{ computer: host.label }} is offline, the reminder posts when it reconnects. Reminders stay on that computer and aren’t backed up.`}
+                    {gt`If ${{ computer: host.label }} is offline, the reminder posts when it reconnects. Reminders stay on that machine and aren’t backed up.`}
                   </p>
                 </>
               )}

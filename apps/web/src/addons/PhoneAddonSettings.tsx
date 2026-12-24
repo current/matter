@@ -518,9 +518,9 @@ export function PhoneAddonSettings({
         </div>
       </section>
 
-      <section className="flex flex-col gap-2" aria-label={gt`Reaching this computer`}>
+      <section className="flex flex-col gap-2" aria-label={gt`Reaching this machine`}>
         <span className="text-xs font-medium text-muted-foreground">
-          <T>Reaching this computer</T>
+          <T>Reaching this machine</T>
         </span>
         <Field
           label={<T>Public URL</T>}
@@ -549,7 +549,7 @@ export function PhoneAddonSettings({
               </span>
               <span className="truncate text-xs text-muted-foreground">
                 {!funnel.available ? (
-                  (funnel.detail ?? gt`Tailscale isn't running on this computer.`)
+                  (funnel.detail ?? gt`Tailscale isn't running on this machine.`)
                 ) : funnel.on ? (
                   <T>
                     Open at <Var>{funnel.url}</Var>

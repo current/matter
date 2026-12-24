@@ -99,7 +99,7 @@ function TransferDialog({ disabled, ...source }: Source & { disabled: boolean })
         disabled={disabled || !allowed}
         onClick={() => setOpen(true)}
       >
-        {partial ? <T>Continue move…</T> : <T>Move to another computer…</T>}
+        {partial ? <T>Continue move…</T> : <T>Move to another machine…</T>}
       </Button>
       <Dialog
         open={open}
@@ -133,7 +133,7 @@ function documentMoveFailure(
   const reasons = {
     source: name
       ? gt`Couldn’t verify the original file “${{ name }}”. Check for edits or a lost connection.`
-      : gt`Couldn’t read Documents on the original computer. Check its connection and permissions.`,
+      : gt`Couldn’t read Documents on the original machine. Check its connection and permissions.`,
     destination: gt`Couldn’t verify Documents on the destination. Check its connection and Desktop apps setup. Keep any copy paused with permissions off.`,
     conflict: gt`“${{ name }}” conflicts with the destination. No file was replaced. Check the paused copy before retrying.`,
     limit: gt`The destination folder is full or the transfer exceeds the limit. Check space on the destination.`,
@@ -270,21 +270,21 @@ function MoveForm({
     issue = gt`Wait for this bot to finish its work before moving it.`;
   else if (!host || !remote)
     issue = partial
-      ? gt`Reconnect the destination computer to retry this move.`
-      : gt`Connect another computer with Matter Bots enabled.`;
+      ? gt`Reconnect the destination machine to retry this move.`
+      : gt`Connect another machine with Matter Bots enabled.`;
   else if (!allowed) issue = gt`Read-only`;
   else if (needsProject && !project)
     issue =
       available.length === 0
-        ? gt`Add a project on this computer before creating a bot.`
+        ? gt`Add a project on this machine before creating a bot.`
         : bot.projectId
-          ? gt`Choose the matching project on the other computer.`
-          : gt`Choose a project on this computer for the new bot.`;
+          ? gt`Choose the matching project on the other machine.`
+          : gt`Choose a project on this machine for the new bot.`;
   else if (!hasModel) issue = gt`Choose an available model or connect a provider in Settings.`;
   else if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(handle))
     issue = gt`Use lowercase letters, numbers and single hyphens.`;
   else if (inventory.error && !inventory.loading)
-    issue = gt`Could not check memory and artifacts. Reconnect or update Matter on the original computer.`;
+    issue = gt`Could not check memory and artifacts. Reconnect or update Matter on the original machine.`;
   else if (query.error || targetQuery.error) issue = gt`Could not load routines`;
   else if (inventory.loading || !inventory.data || !query.data || !targetQuery.data)
     issue = gt`Loading…`;
@@ -407,17 +407,17 @@ function MoveForm({
         const failures: Record<TransferStep, string> = {
           profile: gt`Check that the original is idle and the copy is still paused with its original settings.`,
           memory: gt`Memory could not be copied. Check both bots for changed files before retrying.`,
-          artifacts: gt`Could not verify the artifact library. Check for edits and make sure both computers support artifacts.`,
-          documents: gt`Couldn’t verify Documents. Check both computers before retrying.`,
-          routines: gt`Check for changed routines on both computers. Keep the copy and its routines off.`,
-          verify: gt`The copy could not be verified. Check for changes on both computers before retrying.`,
+          artifacts: gt`Could not verify the artifact library. Check for edits and make sure both machines support artifacts.`,
+          documents: gt`Couldn’t verify Documents. Check both machines before retrying.`,
+          routines: gt`Check for changed routines on both machines. Keep the copy and its routines off.`,
+          verify: gt`The copy could not be verified. Check for changes on both machines before retrying.`,
           pause: gt`The original may already be paused. Check both bots and retry to verify the latest files.`,
         };
         setFailure(failures[step]);
       } else if (isMatterBotConflict(error)) {
         setConflict(handle);
       } else {
-        setFailure(gt`Could not confirm the move. Check both computers before trying again.`);
+        setFailure(gt`Could not confirm the move. Check both machines before trying again.`);
       }
       refresh((value) => value + 1);
     }
@@ -454,7 +454,7 @@ function MoveForm({
                   <T>Documents</T>
                 </Label>
                 <span className="py-1.5 sm:ps-3">
-                  {gt`Verified files (${{ count: result.documents }}). Review Browser and Desktop apps permissions before using them on the new computer.`}
+                  {gt`Verified files (${{ count: result.documents }}). Review Browser and Desktop apps permissions before using them on the new machine.`}
                 </span>
               </div>
             )}

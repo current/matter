@@ -91,7 +91,7 @@ export function MatterSharedLinks({
           description={
             preferred === "matter"
               ? hostedStorageNote(m)
-              : gt`Links work while this computer is on and can be reached.`
+              : gt`Links work while this machine is on and can be reached.`
           }
           control={
             !ownWorks ? (
@@ -102,7 +102,7 @@ export function MatterSharedLinks({
                 value={hosting.preferred}
                 options={[
                   { value: "matter", label: shareHostName(hosting.origin) },
-                  { value: "computer", label: gt`Your computer` },
+                  { value: "computer", label: gt`Your machine` },
                 ]}
                 onChange={(matterArtifactLinkHost) => {
                   if (!disabled) update({ matterArtifactLinkHost }, { onSaved: refresh });
@@ -147,7 +147,7 @@ export function MatterSharedLinks({
             ))}
             {incomplete ? (
               <p className="text-xs text-muted-foreground">
-                {gt`Matter’s servers didn’t answer, so links made on other computers may be missing.`}
+                {gt`Matter’s servers didn’t answer, so links made on other machines may be missing.`}
               </p>
             ) : null}
             {error ? (

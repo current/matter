@@ -112,8 +112,8 @@ function SignedInAccount() {
   const signOut = async () => {
     const confirmed = await requestConfirmDialog(
       tunnelOn
-        ? gt`Sign out of your Matter account?\nDevices you already paired can still reach this computer until you turn Matter Connect off. Your chats stay here.`
-        : gt`Sign out of your Matter account?\nYour chats stay on this computer.`,
+        ? gt`Sign out of your Matter account?\nDevices you already paired can still reach this machine until you turn Matter Connect off. Your chats stay here.`
+        : gt`Sign out of your Matter account?\nYour chats stay on this machine.`,
       { confirmLabel: gt`Sign out` },
     );
     if (!confirmed) return;
@@ -200,7 +200,7 @@ ${deleteAccountLines(m).join("\n\n")}`,
       />
       <SettingsRow
         {...setting("delete-account")}
-        description={gt`Removes your account and what our servers keep for it. Your chats stay on your computers.`}
+        description={gt`Removes your account and what our servers keep for it. Your chats stay on your machines.`}
         control={
           <Button
             size="sm"

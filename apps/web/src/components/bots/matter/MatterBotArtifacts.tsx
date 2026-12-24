@@ -386,11 +386,11 @@ function ArtifactWorkspace({
             </EmptyTitle>
             {disabled ? (
               <EmptyDescription>
-                {gt`Turn on Matter Bots on this computer to use artifacts.`}
+                {gt`Turn on Matter Bots on this machine to use artifacts.`}
               </EmptyDescription>
             ) : unsupported ? (
               <EmptyDescription>
-                {gt`Update Matter on the bot’s computer to use artifacts.`}
+                {gt`Update Matter on the bot’s machine to use artifacts.`}
               </EmptyDescription>
             ) : null}
           </EmptyHeader>

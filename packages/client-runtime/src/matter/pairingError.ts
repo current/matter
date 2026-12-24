@@ -7,9 +7,9 @@ const UNREACHABLE = msg(
 );
 const NOT_MATTER = msg("Something answered at that address, but it isn't Matter. Check the port.");
 const CODE = msg(
-  "That code didn't work. A code works once and runs out after a few minutes, so make a new one on the computer.",
+  "That code didn't work. A code works once and runs out after a few minutes, so make a new one on that machine.",
 );
-const ADDRESS = msg("That address doesn't look right. Copy it from Matter on the computer.");
+const ADDRESS = msg("That address doesn't look right. Copy it from Matter on that machine.");
 
 /** Why pairing failed and what to do about it: request lines and exception names never show. */
 export function pairingErrorText(error: unknown, resolve: M = mSource): string {

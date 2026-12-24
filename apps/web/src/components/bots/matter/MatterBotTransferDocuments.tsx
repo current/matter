@@ -68,10 +68,10 @@ export function useMoveDocuments(
     note = gt`Documents stay here. Copying requires a Linux bot with Browser and Desktop apps enabled.`;
   else if (!destinationId || !remote) note = gt`Reconnect the destination to copy Documents.`;
   else if (!sourceAccess || !destinationAccess)
-    note = gt`Copying Documents requires permission to manage access on both computers.`;
+    note = gt`Copying Documents requires permission to manage access on both machines.`;
   else if (loading) note = gt`Checking Documents…`;
   else if (inspect && (source.error || !list))
-    note = gt`Couldn’t list Documents. Check the original computer’s connection, Matter version and Linux Desktop apps setup.`;
+    note = gt`Couldn’t list Documents. Check the original machine’s connection, Matter version and Linux Desktop apps setup.`;
   else if (inspect && destination.error)
     note = gt`Couldn’t check the destination. Reconnect it or update Matter.`;
   else if (inspect && !destination.data)
@@ -171,7 +171,7 @@ export function MatterBotTransferDocuments({
               <>
                 <p>{gt`${{ count }} of ${{ shown: list.files.length }} selected · ${{ size }}`}</p>
                 <ul
-                  aria-label={gt`Documents on the original computer`}
+                  aria-label={gt`Documents on the original machine`}
                   className="max-h-44 divide-y divide-(--mk-line) overflow-y-auto overscroll-contain"
                 >
                   {list.files.map((file) => {

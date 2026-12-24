@@ -15,5 +15,5 @@ export function connectUnreachableText(reachability: Unreachable, m: M): string 
     // An exit node is worth naming: it is what to turn off.
     return hint?.includes("exit node") ? `${blocked} ${hint}` : blocked;
   }
-  return [reason, hint, fix].filter(Boolean).join(" ").replaceAll("this machine", "this computer");
+  return [reason, hint, fix].filter(Boolean).join(" ");
 }

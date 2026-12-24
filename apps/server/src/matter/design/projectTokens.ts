@@ -180,7 +180,7 @@ export type ProjectTokenScan = {
 async function scanProjectTokens(root: string, signal?: AbortSignal): Promise<ProjectTokenScan> {
   const deadline = Date.now() + PROJECT_TOKEN_LIMITS.timeoutMs;
   const realRoot = await NodeFSP.realpath(root).catch(() => null);
-  if (!realRoot) throw new Error("The project folder is not available on this computer.");
+  if (!realRoot) throw new Error("The project folder is not available on this machine.");
   const { found, complete } = await findCandidates(realRoot, deadline, signal);
   const ranked = found.toSorted(
     (a, b) =>

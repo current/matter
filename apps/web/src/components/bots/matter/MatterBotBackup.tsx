@@ -242,7 +242,7 @@ function ReadBackup({
         setError(
           importing
             ? gt`Couldn’t open the backup. Check the file and password.`
-            : gt`Couldn’t verify the bot. Check that it’s idle, its computer is connected, and the backup fits within 32 MB.`,
+            : gt`Couldn’t verify the bot. Check that it’s idle, its machine is connected, and the backup fits within 32 MB.`,
         );
     }
     end();
@@ -321,7 +321,7 @@ function ReadBackup({
               )}
             </>
           ) : (
-            <p>{gt`Choose a computer and model next. The original stays as it is.`}</p>
+            <p>{gt`Choose a machine and model next. The original stays as it is.`}</p>
           )}
           {!importing && intent.source.bot.avatar.kind !== "mascot" && (
             <p className="text-xs text-muted-foreground">{gt`A blue mascot replaces the custom image.`}</p>
@@ -501,7 +501,7 @@ function RestoreCopy({
       else if (isMatterBotConflict(cause)) setConflict(true);
       else
         setError(
-          gt`Couldn’t confirm the copy. Check this computer for a paused bot before you retry.`,
+          gt`Couldn’t confirm the copy. Check this machine for a paused bot before you retry.`,
         );
       end();
     }
@@ -637,11 +637,11 @@ function RestoreCopy({
           <p role="status" className="mt-3 text-sm text-muted-foreground">
             {error ??
               (!host
-                ? gt`Connect to a computer to create a bot.`
+                ? gt`Connect to a machine to create a bot.`
                 : !destinationValid
                   ? gt`Read-only`
                   : needsProject && !projects.length
-                    ? gt`Add a project on this computer or choose another computer.`
+                    ? gt`Add a project on this machine or choose another machine.`
                     : !available
                       ? gt`Choose an available model or connect a provider in Settings.`
                       : null)}

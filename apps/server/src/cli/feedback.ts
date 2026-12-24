@@ -142,7 +142,7 @@ export const feedbackCommand = Command.make("feedback", {
   ),
 }).pipe(
   Command.withDescription(
-    "Matter sends no feedback reports. List the ones saved on this computer with `t3 feedback list`, and report bugs at https://github.com/current/matter/issues.",
+    "Matter sends no feedback reports. List the ones saved on this machine with `t3 feedback list`, and report bugs at https://github.com/current/matter/issues.",
   ),
   Command.withHandler(({ baseDir, kind, subject, expected, actual, workaround }) =>
     withThreadTools(

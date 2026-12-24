@@ -40,7 +40,7 @@ export function decisionHeading(item: MatterDecision, gt: Gt): string {
     case "secret_request":
       return gt`Private input needed`;
     case "link_request":
-      return gt`Link computer`;
+      return gt`Link machine`;
     case "failed_run":
       return gt`Run failed`;
     case "proposed_plan":

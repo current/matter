@@ -109,7 +109,7 @@ export function useMatterAgentSetup({
               </>
             ),
         }
-      : { description: gt`Ask whoever runs this computer to set one up.` }),
+      : { description: gt`Ask whoever runs this machine to set one up.` }),
     dismissLabel: gt`Dismiss agent setup`,
     onDismiss: () => setShownFor(null),
   };

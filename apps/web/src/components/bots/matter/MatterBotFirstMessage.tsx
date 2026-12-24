@@ -311,7 +311,7 @@ function FirstMessageForm({
         title: hasFiles ? gt`Could not open the chat` : gt`Could not send the message`,
         description:
           hasFiles && isMatterBotRouteMissing(error)
-            ? gt`Check that this bot is active and its computer is running the latest version of Matter.`
+            ? gt`Check that this bot is active and its machine is running the latest version of Matter.`
             : matterBotErrorMessage(error),
       });
       setSending(false);

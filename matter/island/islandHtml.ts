@@ -2087,7 +2087,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return files.length > 0 || urls.some((u) => /^file:/i.test(u));
   }
 
-  const REMOTE_PATHS_NOTICE = "Local files can't go to a thread on another computer.";
+  const REMOTE_PATHS_NOTICE = "Local files can't go to a thread on another machine.";
 
   // The composer is built once, so typing and dictation never lose the caret.
   function paintComposer() {

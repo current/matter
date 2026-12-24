@@ -348,7 +348,7 @@ function HostRows({
         <SettingsRow
           title={host.label}
           description={
-            off ? gt`Matter Bots is turned off on this computer.` : matterBotErrorMessage(error)
+            off ? gt`Matter Bots is turned off on this machine.` : matterBotErrorMessage(error)
           }
           control={
             off ? (

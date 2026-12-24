@@ -17,64 +17,79 @@ export interface OwnWording {
 export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
   ...CONNECT_WORDING,
   "Turn off local environment?": {
-    en: "Turn off agents on this computer?",
+    en: "Turn off agents on this machine?",
     translations: {
-      de: "Agenten auf diesem Computer ausschalten?",
-      es: "¿Desactivar los agentes en este ordenador?",
-      fr: "Désactiver les agents sur cet ordinateur ?",
-      ja: "このコンピューターのエージェントをオフにしますか？",
-      ko: "이 컴퓨터의 에이전트를 끌까요?",
+      de: "Agenten auf diesem Rechner ausschalten?",
+      es: "¿Desactivar los agentes en esta máquina?",
+      fr: "Désactiver les agents sur cette machine ?",
+      ja: "このマシンのエージェントをオフにしますか？",
+      ko: "이 머신의 에이전트를 끌까요?",
       pl: "Wyłączyć agentów na tym komputerze?",
-      "pt-BR": "Desativar os agentes neste computador?",
+      "pt-BR": "Desativar os agentes nesta máquina?",
       ru: "Выключить агентов на этом компьютере?",
       sv: "Stänga av agenter på den här datorn?",
-      zh: "关闭此电脑上的智能体？",
+      zh: "关闭此机器上的智能体？",
     },
   },
   "Turn on local environment?": {
-    en: "Turn on agents on this computer?",
+    en: "Turn on agents on this machine?",
     translations: {
-      de: "Agenten auf diesem Computer einschalten?",
-      es: "¿Activar los agentes en este ordenador?",
-      fr: "Activer les agents sur cet ordinateur ?",
-      ja: "このコンピューターのエージェントをオンにしますか？",
-      ko: "이 컴퓨터의 에이전트를 켤까요?",
+      de: "Agenten auf diesem Rechner einschalten?",
+      es: "¿Activar los agentes en esta máquina?",
+      fr: "Activer les agents sur cette machine ?",
+      ja: "このマシンのエージェントをオンにしますか？",
+      ko: "이 머신의 에이전트를 켤까요?",
       pl: "Włączyć agentów na tym komputerze?",
-      "pt-BR": "Ativar os agentes neste computador?",
+      "pt-BR": "Ativar os agentes nesta máquina?",
       ru: "Включить агентов на этом компьютере?",
       sv: "Slå på agenter på den här datorn?",
-      zh: "开启此电脑上的智能体？",
+      zh: "开启此机器上的智能体？",
     },
   },
   "The local environment is disabled.": {
-    en: "Agents are turned off on this computer.",
+    en: "Agents are turned off on this machine.",
     translations: {
-      de: "Agenten sind auf diesem Computer ausgeschaltet.",
-      es: "Los agentes están desactivados en este ordenador.",
-      fr: "Les agents sont désactivés sur cet ordinateur.",
-      ja: "このコンピューターではエージェントがオフになっています。",
-      ko: "이 컴퓨터에서 에이전트가 꺼져 있습니다.",
+      de: "Agenten sind auf diesem Rechner ausgeschaltet.",
+      es: "Los agentes están desactivados en esta máquina.",
+      fr: "Les agents sont désactivés sur cette machine.",
+      ja: "このマシンではエージェントがオフになっています。",
+      ko: "이 머신에서 에이전트가 꺼져 있습니다.",
       pl: "Agenci są wyłączeni na tym komputerze.",
-      "pt-BR": "Os agentes estão desativados neste computador.",
+      "pt-BR": "Os agentes estão desativados nesta máquina.",
       ru: "Агенты на этом компьютере выключены.",
       sv: "Agenter är avstängda på den här datorn.",
-      zh: "此电脑上的智能体已关闭。",
+      zh: "此机器上的智能体已关闭。",
     },
   },
   // The start of a sentence, up to its port; {h1} stands for the port in the translations.
   "This environment runs on this computer, so localhost:": {
-    en: "That machine is this computer, so localhost:",
+    en: "That machine is this one, so localhost:",
     translations: {
-      de: "Das ist dieser Computer, daher erreicht localhost:{h1} ihn bereits.",
-      es: "Esa máquina es este mismo ordenador, así que localhost:{h1} ya la alcanza.",
-      fr: "Cette machine est cet ordinateur, donc localhost:{h1} l’atteint déjà.",
-      ja: "そのマシンはこのコンピューター自身なので、localhost:{h1} で既にアクセスできます。",
-      ko: "그 머신이 바로 이 컴퓨터이므로 localhost:{h1}로 이미 접속할 수 있습니다.",
+      de: "Das ist dieser Rechner, daher erreicht localhost:{h1} ihn bereits.",
+      es: "Esa máquina es esta misma, así que localhost:{h1} ya la alcanza.",
+      fr: "Cette machine est celle-ci, donc localhost:{h1} l’atteint déjà.",
+      ja: "そのマシンはこのマシン自身なので、localhost:{h1} で既にアクセスできます。",
+      ko: "그 머신이 바로 이 머신이므로 localhost:{h1}로 이미 접속할 수 있습니다.",
       pl: "To jest ten sam komputer, więc localhost:{h1} już do niego dociera.",
-      "pt-BR": "Essa máquina é este computador, então localhost:{h1} já a alcança.",
+      "pt-BR": "Essa máquina é esta mesma, então localhost:{h1} já a alcança.",
       ru: "Это и есть этот компьютер, поэтому localhost:{h1} уже ведёт к нему.",
       sv: "Det är den här datorn, så localhost:{h1} når den redan.",
-      zh: "那台机器就是这台电脑，localhost:{h1} 已经可以访问它。",
+      zh: "那台机器就是这台机器，localhost:{h1} 已经可以访问它。",
+    },
+  },
+  "Could not tell whether this environment runs on this computer.": {
+    en: "Could not tell whether that machine is this one.",
+    translations: {
+      de: "Es ließ sich nicht feststellen, ob das dieser Rechner ist.",
+      es: "No se pudo determinar si esa máquina es esta.",
+      fr: "Impossible de déterminer si cette machine est celle-ci.",
+      ja: "そのマシンがこのマシンかどうかを確認できませんでした。",
+      ko: "그 머신이 이 머신인지 확인할 수 없습니다.",
+      pl: "Nie udało się ustalić, czy to ten sam komputer.",
+      "pt-BR": "Não foi possível determinar se essa máquina é esta.",
+      ru: "Не удалось определить, этот ли это компьютер.",
+      sv: "Det gick inte att avgöra om det är den här datorn.",
+      zh: "无法确定那台机器是否就是这台机器。",
     },
   },
   "Link a machine to this environment": {
@@ -190,9 +205,46 @@ const SEARCH_TERMS = /^[a-z][\w ]*$/;
 export const isSearchTerms = (text: string) =>
   SEARCH_TERMS.test(text) && text.split(" ").length >= 5 && !/\b(?:a|the|this|to|on)\b/.test(text);
 
+/**
+ * Upstream's sentences that say "computer" for one that runs Matter, as they read once "T3 Code" is
+ * "Matter". Listed one by one: a bot's Computer and the device someone browses from keep the word.
+ */
+const COMPUTER_COPY: ReadonlySet<string> = new Set([
+  "This computer is off",
+  "No computer connected",
+  "Turn it back on, or connect a different computer.",
+  "Your agents run on your computer.",
+  "Your agents run on your computer. Start Matter there first.",
+  "Waiting for your computer…",
+  "Run on your computer:",
+  "this computer",
+  "Your phone can reach this computer. Sign in to the app with the same account.",
+  "Matter Connect is on for this computer. Sign in to the app with the same account.",
+  "Matter Connect is on, but the app cannot reach this computer.",
+  "Signed in. Share this computer so the app can reach it.",
+  "This computer's server is not connected yet",
+  ", so audio stays on this computer.",
+  "Folders can only be referenced on a server running on this computer",
+  "Could not finish sign-in on this computer. Try again.",
+  "Run agents on this computer. Turn off to use Matter only with remote environments.",
+  "Matter will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+  "Matter will restart and start running a server on this computer again.",
+  "Stop the computer from going to sleep while agents are working, and let it sleep once they finish. Closing a laptop lid still puts it to sleep.",
+  "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn Matter Connect on.",
+  "Offline for a while, so its Matter Connect tunnel was removed. Start Matter on that computer and update it to the latest version to reconnect.",
+  "Sign in once to connect to all your computers.",
+  "Connect to all your computers automatically.",
+  "Stop the computer from sleeping while agents work. Closing a laptop lid still sleeps it.",
+]);
+
 export function rebrandMachineText(text: string): string {
   const own = Object.hasOwn(OWN_WORDING, text) ? OWN_WORDING[text] : undefined;
   if (own) return own.en;
+  if (COMPUTER_COPY.has(text)) {
+    return rebrandMachineWords(
+      text.replace(/\b(c)omputer(?=s?\b)/gi, (_match, c) => (c === "C" ? "Machine" : "machine")),
+    );
+  }
   if (!/environment/i.test(text)) return text;
   return isSearchTerms(text) ? text : rebrandMachineWords(text);
 }
@@ -209,7 +261,7 @@ const sameCase = (model: string, word: string) =>
 
 /** Rewrites a masculine noun phrase as a feminine one, and the participles that agree with it. */
 function feminine(language: {
-  /** The noun, without its plural "s". */
+  /** The nouns it replaces, without their plural "s" or "es". */
   readonly from: string;
   readonly to: string;
   readonly determiners: Readonly<Record<string, string>>;
@@ -232,7 +284,7 @@ function feminine(language: {
   // "In the cloud", "SSH": what can stand between the noun and an adjective that agrees with it.
   const between = `(?:\\s+(?:${kinds}))?`;
   const phrase = new RegExp(
-    `(${leading}${determiner}${leading})((?<!\\p{L})${from})(s?)(?!\\p{L})(${between}(?:\\s+(?:\\{\\w+\\}\\s+)?(?:(?:y|et|e|o|ou|ya|déjà|já|no|não|non)\\s+)?${adjective})*)`,
+    `(${leading}${determiner}${leading})((?<!\\p{L})${from})((?:e?s)?)(?!\\p{L})(${between}(?:\\s+(?:\\{\\w+\\}\\s+)?(?:(?:y|et|e|o|ou|ya|déjà|já|no|não|non)\\s+)?${adjective})*)`,
     "giu",
   );
   const predicate = new RegExp(
@@ -254,7 +306,7 @@ function feminine(language: {
           (_match, lead: string, noun: string, plural: string, tail: string) =>
             words(lead) +
             sameCase(noun, to) +
-            plural +
+            (plural && "s") +
             // "The project and environment selected": a plural after a singular noun is about both.
             tail.replace(/(?<![\p{L}{])\p{L}{3,}/gu, (part) =>
               plural || !part.endsWith("s") ? agree(part) : part,
@@ -268,7 +320,7 @@ function feminine(language: {
 }
 
 const spanish = feminine({
-  from: "entorno",
+  from: "(?:entorno|ordenador)",
   to: "máquina",
   determiners: {
     el: "la",
@@ -298,17 +350,19 @@ const spanish = feminine({
     [/la máquina de (?=(?:cada|esta|la) máquina)/gu, ""],
     [/(máquina.*?cuando esté conectad|máquina, \{\w+\}, conectad)o(?!\p{L})/gsu, "$1a"],
     [/(máquinas?(?: \p{L}+[ai]da)?) del (que|cual)(?!\p{L})/gu, "$1 de la $2"],
-    [/(máquina.*?) (en|de|con|desde|por|para) él(?!\p{L})/gsu, "$1 $2 ella"],
+    [/(máquina.*?) (en|a|de|con|desde|por|para) él(?!\p{L})/gsu, "$1 $2 ella"],
     [/(máquina.*?(?:Elige|Selecciona|Añade|Conecta|elige|Publica)) uno(?!\p{L})/gsu, "$1 una"],
     [/(máquina.*?(?:vincular|renombrar|gestionar|a conectar))lo(?!\p{L})/gsu, "$1la"],
     [/(está vinculad)o (?=esta máquina)/gu, "$1a "],
     [/(?<=^|\{\w+\}|: |⟨)(Máquinas vinculadas está desactivad)a/gu, "$1o"],
     [/(máquina.*?Ábre)lo(?!\p{L})/gsu, "$1la"],
+    [/(encender)lo(?= o conecta otra máquina)/gu, "$1la"],
+    [/(?<!\p{L})todos (?=tus máquinas)/gu, "todas "],
   ],
 });
 
 const portuguese = feminine({
-  from: "ambiente",
+  from: "(?:ambiente|computador)",
   to: "máquina",
   determiners: {
     o: "a",
@@ -349,6 +403,7 @@ const portuguese = feminine({
   verb: "(?:(?:já|ainda|agora|só)\\s+)?(?:não\\s+)?(?:está|esteja|estão|estejam|é|são|foi|foram|fica|ficou|será|estiver|ser|forem|for)",
   pronouns: [
     [/(esta máquina está vinculad)o/gu, "$1a"],
+    [/(?<!\p{L})([dn])o(s?) (?=suas? máquina)/gu, "$1a$2 "],
     [/(Máquinas vinculadas está desativad)a/gu, "$1o"],
     [/(máquinas?(?: \p{L}+[ai]da)?) ao qual(?!\p{L})/gu, "$1 à qual"],
     [/(máquinas?(?: \p{L}+[ai]da)?) (d|n|pel)o qual(?!\p{L})/gu, "$1 $2a qual"],
@@ -364,8 +419,12 @@ const portuguese = feminine({
     [/(máquina.*?Publique) um (.*?) e ele(?!\p{L})/gsu, "$1 uma $2 e ela"],
     [/(máquina.*?quando estiver conectad|máquina, \{\w+\}, conectad)o(?!\p{L})/gsu, "$1a"],
     [/(máquina.*?(?:Escolha|Selecione|Adicione|Conecte)) um(?!\p{L})/gsu, "$1 uma"],
-    [/(máquina.*?(?:vinculá|renomeá|gerenciá|disponibilizá))-lo(?!\p{L})/gsu, "$1-la"],
+    [/(máquina.*?(?:vinculá|renomeá|gerenciá|disponibilizá|acessá))-lo(?!\p{L})/gsu, "$1-la"],
     [/(máquina.*?Abra)-o(?!\p{L})/gsu, "$1-a"],
+    [/(Ligue)-o(?= novamente ou conecte outra máquina)/gu, "$1-a"],
+    [/(?<!\p{L})todos [oa]s (?=suas máquinas)/gu, "todas as "],
+    [/(O servidor desta máquina ainda não está conectad)a/gu, "$1o"],
+    [/(histórico e máquinas remotas não são afetad)as/gu, "$1os"],
   ],
 });
 
@@ -394,9 +453,10 @@ const FRENCH_FEMININE: Readonly<Record<string, string>> = {
   prêts: "prêtes",
   seul: "seule",
   seuls: "seules",
+  éteint: "éteinte",
 };
 const french = feminine({
-  from: "environnement",
+  from: "(?:environnement|ordinateur)",
   to: "machine",
   determiners: {
     un: "une",
@@ -454,6 +514,8 @@ const french = feminine({
     [/(machine.*?(?:Ouvrez|Ajoutez|Reconnectez|Sélectionnez|Désactivez))-le(?!\p{L})/gsu, "$1-la"],
     [/(machine.*?) s’il en a un(?!\p{L})/gsu, "$1 si elle en a un"],
     [/(machine.*?texte) le quitte/gsu, "$1 la quitte"],
+    [/(Rallumez)-le(?= ou connectez une autre machine)/gu, "$1-la"],
+    [/(machine.*?(?:puisse|puis)) le (?=joindre|laisse)/gsu, "$1 la "],
   ],
 });
 
@@ -593,6 +655,8 @@ function german(input: string): string {
       /(?<!\p{L})([Ii])[nm](\s+(?:(?:dem|diesem|einem|jedem|deinem|den|allen)\s+)?(?:\p{L}+en\s+){0,2}(?:\p{L}+-)*(?:\p{L}*r|R)echnern?(?!\p{L}))/gu,
       (_m, i: string, rest: string) => `${i === "I" ? "A" : "a"}uf${rest}`,
     )
+    .replace(/(?<=\p{L})computer(?=n|s|(?!\p{L}))/gu, "rechner")
+    .replace(/(?<!\p{L})Computer(?=n|s|(?!\p{L}))/gu, "Rechner")
     .replace(/\uE000/g, "Umgebungsvariable")
     .replace(/\uE001/g, "Umgebung");
 }
@@ -768,13 +832,17 @@ const SWEDISH: Rules = [
 const JAPANESE: Rules = [
   [/環境変数/g, "\uE000"],
   [/(個|つ)の((?:[^\s、。]{0,8}?)環境)/g, "台の$2"],
-  [/環境/g, "マシン"],
+  [/環境|コンピューター/g, "マシン"],
   [/マシン(?:自体)?の(?:マシン|コンピューター)/g, "マシン"],
   [/\uE000/g, "環境変数"],
 ];
 const KOREAN: Rules = [
   [/환경(?!\s*변수|\s*설정|설정)/g, "머신"],
   [/환경\s*설정/g, "머신 설정"],
+  [
+    /컴퓨터(가|를|는|와|로)?/g,
+    (_m, end) => `머신${end ? { 가: "이", 를: "을", 는: "은", 와: "과", 로: "으로" }[end]! : ""}`,
+  ],
   [/머신의 머신/g, "머신"],
   [/인수와 머신/g, "인수와 환경"],
 ];
@@ -784,7 +852,7 @@ const CHINESE: Rules = [
     /个((?:所选|已选|选中的|选中|选定的|没有链接的|已关联的|关联的|已关联|关联|已连接的|已连接|远程|云端|其他)*)环境/g,
     "台$1机器",
   ],
-  [/环境/g, "机器"],
+  [/环境|电脑/g, "机器"],
   [/一个(?=(?:不再使用的|执行)机器)/g, "一台"],
   [/机器(?:自身的|自己的|所在的?|的)机器/g, "机器"],
   [/参数和机器/g, "参数和环境"],
@@ -803,8 +871,8 @@ const TRANSLATE: Readonly<Record<string, (text: string) => string>> = {
     french(
       text
         .replace(/arguments et son environnement/g, "arguments et son \uE000")
-        .replace(/(?<!\p{L})([Ll])’(?=environnement)/gu, "$1a ")
-        .replace(/(?<!\p{L})([Dd])’(?=environnement)/gu, "$1e "),
+        .replace(/(?<!\p{L})([Ll])’(?=environnement|ordinateur)/gu, "$1a ")
+        .replace(/(?<!\p{L})([Dd])’(?=environnement|ordinateur)/gu, "$1e "),
     ).replace("\uE000", "environnement"),
   ja: (text) => applyRules(JAPANESE, text),
   ko: (text) => applyRules(KOREAN, text),

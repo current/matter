@@ -171,7 +171,7 @@ export function CanvasStatus({
       {error
         ? gt`Could not load this canvas.`
         : !connection.negotiating && !connection.supported
-          ? gt`Update this computer’s Matter server to use Matter Design.`
+          ? gt`Update this machine’s Matter server to use Matter Design.`
           : gt`Loading canvas…`}
     </p>
   );

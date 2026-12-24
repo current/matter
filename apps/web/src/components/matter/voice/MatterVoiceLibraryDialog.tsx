@@ -403,14 +403,14 @@ function LibraryBrowser({
     ) : loadState === "outdated" ? (
       <LibraryNote
         glyph="warning"
-        title={gt`Update Matter on this computer`}
+        title={gt`Update Matter on this machine`}
         description={gt`The Matter server Voice Mode uses is too old to search the Voice Library.`}
       />
     ) : loadState === "offline" ? (
       <LibraryNote
         glyph="warning"
         title={gt`Couldn't search the Voice Library`}
-        description={gt`Matter can't reach the computer Voice Mode uses. The voices show once it is back.`}
+        description={gt`Matter can't reach the machine Voice Mode uses. The voices show once it is back.`}
       />
     ) : loadState === "error" ? (
       <LibraryNote

@@ -527,7 +527,7 @@ function HostItem({ environmentId }: { environmentId: EnvironmentId | undefined 
   }
   const fullLabel = remote
     ? (environment?.label ?? target)
-    : (environment?.serverConfig?.environment.label ?? gt`This computer`);
+    : (environment?.serverConfig?.environment.label ?? gt`This machine`);
   const phase = environment?.connection.phase;
   const tone = !remote
     ? hostDotTone(phase, updateStatus)

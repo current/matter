@@ -52,7 +52,7 @@ export const layer = Layer.unwrap(
             : authenticate(AuthOrchestrationOperateScope, AuthSettingsWriteScope);
           if (!(yield* im.enabled))
             return json(
-              { error: "disabled", detail: "Turn on Matter Bots in Add-ons on this computer." },
+              { error: "disabled", detail: "Turn on Matter Bots in Add-ons on this machine." },
               404,
             );
           return yield* action((yield* HttpRouter.params).id ?? "");

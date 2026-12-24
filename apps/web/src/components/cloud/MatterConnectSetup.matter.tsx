@@ -170,13 +170,13 @@ function ConnectSetupDialog() {
       toastManager.add({
         type: "success",
         title: gt`Matter Connect is on`,
-        description: gt`See this computer’s address in Settings → Machines → Sharing & access.`,
+        description: gt`See this machine’s address in Settings → Machines → Sharing & access.`,
       });
     } else if (result !== "failed") {
       toastManager.add({
         type: "warning",
         title: gt`Matter Connect isn’t on`,
-        description: gt`This account already has ${{ maxTunnels: result.limit }} computers on T3 Connect, the most it can have. Turn it off on one of them to add another.`,
+        description: gt`This account already has ${{ maxTunnels: result.limit }} machines on T3 Connect, the most it can have. Turn it off on one of them to add another.`,
       });
     }
   };
@@ -268,7 +268,7 @@ function OfferStep({
           toastManager.add({
             type: "error",
             title: gt`Matter Connect isn’t on`,
-            description: gt`This computer took too long to answer. Try again.`,
+            description: gt`This machine took too long to answer. Try again.`,
           });
           return false;
         },
@@ -288,10 +288,10 @@ function OfferStep({
     <>
       <DialogHeader>
         <DialogTitle>
-          <T>Reach this computer from your other devices</T>
+          <T>Reach this machine from your other devices</T>
         </DialogTitle>
         <DialogDescription>
-          <T>Use Matter on this computer from your phone or another computer.</T>
+          <T>Use Matter on this machine from your phone or another device.</T>
         </DialogDescription>
       </DialogHeader>
       <DialogPanel>
@@ -302,7 +302,7 @@ function OfferStep({
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               <T>
-                Gives this computer its own web address. Only devices you sign in or pair get in.
+                Gives this machine its own web address. Only devices you sign in or pair get in.
                 They can read your chats, run agents and commands, and change files here.
               </T>
             </p>
@@ -345,8 +345,8 @@ function OfferStep({
             <p className="text-xs text-muted-foreground">
               {controller.otherAccount ? (
                 <T>
-                  Matter Connect is on here for another account. Turning it on moves this computer
-                  to yours.
+                  Matter Connect is on here for another account. Turning it on moves this machine to
+                  yours.
                 </T>
               ) : (
                 <T>
@@ -431,9 +431,9 @@ function OnStep({
       <DialogHeader>
         <DialogTitle>
           {reachable
-            ? gt`Your other devices can reach this computer`
+            ? gt`Your other devices can reach this machine`
             : reachability?.status === "unreachable"
-              ? gt`Your other devices can’t reach this computer yet`
+              ? gt`Your other devices can’t reach this machine yet`
               : gt`Matter Connect is on`}
         </DialogTitle>
         <DialogDescription>

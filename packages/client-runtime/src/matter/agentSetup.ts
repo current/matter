@@ -90,7 +90,7 @@ export function agentSetupNotice(
   const [first] = need.agents;
   const agent = first && resolveProviderInstanceDisplayName(first);
   const computer =
-    computerName ?? resolve(msg({ context: "stands in for a computer's name" })`your computer`);
+    computerName ?? resolve(msg({ context: "stands in for a machine's name" })`your machine`);
   const title =
     need.kind === "none" || agent === undefined
       ? resolve(msg("Set up an agent to send this."))

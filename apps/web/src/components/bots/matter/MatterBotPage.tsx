@@ -552,7 +552,7 @@ export function MatterBotPage({
     ) : readDenied ? (
       <BotPageMessage
         title={gt`No permission to view this bot`}
-        description={gt`This device isn't allowed to read bot chats on that computer.`}
+        description={gt`This device isn't allowed to read bot chats on that machine.`}
       />
     ) : (
       <div className="grid flex-1 place-items-center" role="status" aria-label={gt`Loading`}>
@@ -692,7 +692,7 @@ export function MatterBotPage({
             description={
               paused || !ready.bot.enabled
                 ? gt`Resume the bot to watch its computer.`
-                : gt`You need permission to operate this computer's bots.`
+                : gt`You need permission to operate this machine's bots.`
             }
           />
         )

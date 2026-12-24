@@ -2264,7 +2264,7 @@ function RoomComposer({
       id: "update",
       variant: "warning",
       icon: <MonitorIcon />,
-      title: gt`Update Matter on this computer to send messages.`,
+      title: gt`Update Matter on this machine to send messages.`,
     });
   }
   for (const item of pending) {
@@ -2539,7 +2539,7 @@ function RoomComposer({
                 <span
                   className="text-xs text-destructive"
                   role="alert"
-                >{gt`Update this computer or remove the reply and attachments to send.`}</span>
+                >{gt`Update this machine or remove the reply and attachments to send.`}</span>
               ) : null}
             </div>
           ) : null}

@@ -73,7 +73,7 @@ function ExportReview({ config, bot, onDone }: ExportProps & { onDone: () => voi
           detail: gt`Too large to share.`,
         })),
         ...(shared.omitted.avatar
-          ? [{ title: gt`Picture`, detail: gt`Stays on this computer.` }]
+          ? [{ title: gt`Picture`, detail: gt`Stays on this machine.` }]
           : []),
       ]
     : [];

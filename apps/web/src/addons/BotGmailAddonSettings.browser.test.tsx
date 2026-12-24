@@ -199,7 +199,7 @@ describe("BotGmailAddonSettings", () => {
   it("never offers discovery or grants on a host without MCP support", async () => {
     using host = stubHost({ legacy: true, accounts: [oldAccount] });
     await using _screen = await render(<BotGmailAddonSettings canWrite />);
-    await expect.element(page.getByText(/Update Matter on this computer/)).toBeVisible();
+    await expect.element(page.getByText(/Update Matter on this machine/)).toBeVisible();
     await userEvent.click(page.getByRole("button", { name: "Retry" }));
     await expect.element(page.getByRole("button", { name: "Retry" })).toBeEnabled();
     await expect

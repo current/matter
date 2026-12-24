@@ -293,10 +293,10 @@ export function MatterBotSettings({
               title={gt`Primary bot`}
               description={
                 currentPrimary && bot.primary !== true
-                  ? gt`${{ name: currentPrimary.name }} is the primary bot on this computer. Turning this on replaces it.`
+                  ? gt`${{ name: currentPrimary.name }} is the primary bot on this machine. Turning this on replaces it.`
                   : computerLabel
-                    ? gt`Listed first and gets your questions by default on ${{ computer: computerLabel }}. One bot per computer.`
-                    : gt`Listed first and gets your questions by default on this computer. One bot per computer.`
+                    ? gt`Listed first and gets your questions by default on ${{ computer: computerLabel }}. One bot per machine.`
+                    : gt`Listed first and gets your questions by default on this machine. One bot per machine.`
               }
               control={
                 <Switch

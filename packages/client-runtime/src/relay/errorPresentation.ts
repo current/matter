@@ -83,7 +83,7 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
       if (error.provisioningStage === "check-dns-capacity") {
         return [
           msg(
-            "T3 Connect has no room for another computer right now, so this one was not linked. Try again later, or unlink a computer you no longer use.",
+            "T3 Connect has no room for another machine right now, so this one was not linked. Try again later, or unlink a machine you no longer use.",
           ),
         ];
       }
@@ -94,7 +94,7 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
         : [msg`Relay cannot provision the managed endpoint (${{ reason: error.reason }}).`];
     case "RelayEnvironmentLinkLimitExceededError":
       return [
-        msg`This account already has ${{ maxTunnels: error.maxTunnels }} computers on T3 Connect, the most it can have. Turn it off on one of them to add another.`,
+        msg`This account already has ${{ maxTunnels: error.maxTunnels }} machines on T3 Connect, the most it can have. Turn it off on one of them to add another.`,
       ];
     case "RelayAgentActivityPublishProofExpiredError":
       return [msg("Relay rejected an expired agent activity publish proof.")];

@@ -260,7 +260,7 @@ export const structuredDecisions = Effect.fn("DecisionInbox.structured")(functio
     } else {
       const title = {
         secret_request: "Private input needed",
-        link_request: "Link computer",
+        link_request: "Link machine",
         failed_run: "Run failed",
         merge_settle: "Merged pull request",
         proposed_plan: "Review plan",

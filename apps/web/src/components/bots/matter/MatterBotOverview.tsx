@@ -211,7 +211,7 @@ export function MatterBotOverview({
             tone={online ? "success" : "warning"}
             detail={
               online
-                ? gt`Routines run while this computer is awake and Matter is running.`
+                ? gt`Routines run while this machine is awake and Matter is running.`
                 : gt`Routines may still be running. Reconnect to check their status.`
             }
             action={gt`All bots`}

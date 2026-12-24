@@ -359,7 +359,7 @@ export function FontPicker({
                   systemOffset,
                 )}
                 {group(
-                  isMacPlatform(navigator.platform) ? gt`On this Mac` : gt`On this computer`,
+                  isMacPlatform(navigator.platform) ? gt`On this Mac` : gt`On this device`,
                   computerMatches.map((item) => item.family),
                   computerOffset,
                 )}
@@ -387,7 +387,7 @@ export function FontPicker({
           </ComboboxList>
           {offline && !showFavorites ? (
             <p className="border-t border-border/70 px-3 py-2 text-2xs text-muted-foreground">
-              {gt`Google Fonts unavailable offline. Fonts in this canvas and on this computer still work.`}
+              {gt`Google Fonts unavailable offline. Fonts in this canvas and on this device still work.`}
             </p>
           ) : null}
         </ComboboxPopup>

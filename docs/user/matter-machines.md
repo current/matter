@@ -1,6 +1,6 @@
 # Work across machines
 
-One Matter window can show threads from several computers, such as your Mac and a Linux server. You can also link two machines, so an agent on one can start threads on the other.
+One Matter window can show threads from several machines, such as your Mac and a Linux server. You can also link two of them, so an agent on one can start threads on the other.
 
 ## Let other devices reach this machine
 

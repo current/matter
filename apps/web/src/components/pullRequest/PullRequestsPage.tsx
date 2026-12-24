@@ -1374,7 +1374,7 @@ export function PullRequestsPage() {
     <>
       {!capabilityKnown ? (
         <ComputerUnavailable
-          none={gt`Connect a computer to see your pull requests.`}
+          none={gt`Connect a machine to see your pull requests.`}
           loading={<PullRequestListGhost rows={7} caption={gt`Loading pull requests…`} />}
         />
       ) : !pullRequestsSupported ? (
