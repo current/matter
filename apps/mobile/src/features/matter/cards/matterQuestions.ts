@@ -16,6 +16,22 @@ export function shouldShowQuestionTopicPill(header: string): boolean {
   return trimmed.length > 0 && trimmed.toLowerCase() !== "questions";
 }
 
+/** A question's first paragraph as a heading, and what follows it. One that opens on a block of its own (a list, a quote, code) stays as it is. */
+export function questionHeading(markdown: string): {
+  readonly heading: string;
+  readonly detail: string | null;
+} {
+  const [first = "", ...rest] = markdown.trim().split(/\n[ \t]*\n/);
+  if (/^\s*([#>|~`]{1,3}[ `~|]|```|~~~|[-*+] |\d+[.)] )/.test(first)) {
+    return { heading: markdown, detail: null };
+  }
+  const detail = rest.join("\n\n").trim();
+  return {
+    heading: `### ${first.replace(/\s*\n\s*/g, " ")}`,
+    detail: detail === "" ? null : detail,
+  };
+}
+
 export interface MatterQuestionProgress<Q extends PendingUserInputQuestion> {
   readonly questionIndex: number;
   readonly total: number;

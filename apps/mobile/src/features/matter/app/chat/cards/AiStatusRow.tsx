@@ -131,7 +131,7 @@ const requestWaitSpans = Atom.family((key: string) => {
   }).pipe(Atom.withLabel(`matter-chat-request-waits:${key}`));
 });
 
-const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<ChatTurnEntry>>([]);
+export const NO_ENTRIES_ATOM = Atom.make<ReadonlyArray<ChatTurnEntry>>([]);
 const NO_WAITS_ATOM = Atom.make<ReadonlyArray<ChatUserWaitSpan>>([]);
 
 /** A chat outside the thread store (Aside) hands the row its own state. */
@@ -288,14 +288,14 @@ export function AiStatusRow(props: {
 
 type LineMark = MatterAiStatusPhase | "waiting";
 
-/** The turn's time, less what it waited on the reader. It ticks alone: the line never redraws for it. */
-function Clock(props: {
+/** The turn's time, less what it waited on the reader. */
+export function useTurnElapsed(props: {
   readonly thread: ScopedThreadRef;
   readonly detailRef: ScopedThreadRef | null;
   readonly entries: ReadonlyArray<ChatTurnEntry>;
   readonly startedAt: string;
   readonly ticking: boolean;
-}) {
+}): string {
   const m = useMessages();
   const waits = useAtomValue(
     props.detailRef === null ? NO_WAITS_ATOM : requestWaitSpans(threadKey(props.detailRef)),
@@ -306,6 +306,12 @@ function Clock(props: {
   const ran = formatDuration(Math.max(1, Math.floor(ms / 1000)) * 1000, m);
   const [elapsed, setElapsed] = useState(ran);
   if (props.ticking && elapsed !== ran) setElapsed(ran);
+  return elapsed;
+}
+
+/** It ticks alone: the line never redraws for it. */
+function Clock(props: Parameters<typeof useTurnElapsed>[0]) {
+  const elapsed = useTurnElapsed(props);
   return (
     <MText variant="footnote" color="secondaryInk" tabular numberOfLines={1}>
       {elapsed}

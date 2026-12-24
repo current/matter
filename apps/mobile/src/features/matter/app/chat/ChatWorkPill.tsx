@@ -1,21 +1,23 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useMatterAgentMarks, useMatterWork, useOpenMatterWork } from "../../ribbon/useMatterWork";
 import { resolveThreadRequest } from "@t3tools/client-runtime/state/thread-status";
 import {
-  oldestMatterWhisperStart,
+  matterWhisperTurnClock,
   type MatterWhisperRow,
   type MatterWhisperSegmentKind,
   type MatterWhisperSegments,
+  type MatterWhisperTurnClock,
 } from "@t3tools/client-runtime/matter/whisper";
 import type {
   EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2Subagent,
+  ScopedThreadRef,
   ServerProvider,
   ThreadId,
 } from "@t3tools/contracts";
-import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import type { SFSymbol } from "expo-symbols";
-import { useGT, useMessages, plural, part } from "gt-react-native";
+import { useGT, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
   ScrollView,
@@ -38,7 +40,7 @@ import Animated, {
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
-import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
+import { environmentThreadDetails } from "../../../../state/threads";
 import { ComposerFold } from "../composer/ComposerFold";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useFloatingQuietInk } from "../composer/ComposerRow";
@@ -51,6 +53,8 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { useBotChat } from "./bot/BotChatContext";
+import { NO_ENTRIES_ATOM, useTurnElapsed } from "./cards/AiStatusRow";
+import { useChatCreationDetail } from "./chatCreation";
 import { useChatGround } from "./chatColors";
 import { DOCK_ARROW } from "./dockKeyboard";
 
@@ -89,8 +93,8 @@ interface ChatWork {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly work: PillContent | null;
-  /** Nothing above it keeps the time. */
-  readonly clock: boolean;
+  /** The turn's clock while nothing above the pill keeps the time. */
+  readonly clock: MatterWhisperTurnClock | null;
   /** The round arrow stands at the end of its row. */
   readonly arrow: boolean;
   /** How much of its lane is open, frame by frame. */
@@ -318,8 +322,8 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
   const direct = useBotChat()?.direct === true;
   // Three counts and the time would run under the arrow.
   const fits = !props.arrow || summary.segments.length < 3;
-  const oldestAgent =
-    direct || !props.clock || !fits ? null : oldestMatterWhisperStart(summary.agents);
+  const clock =
+    direct || !fits ? null : props.clock && matterWhisperTurnClock(props.clock, summary.agents);
   const solo = summary.segments.length === 1;
   const stopLook = composerCircleLook({
     kind: "stop",
@@ -357,7 +361,7 @@ function PillCapsule(props: ChatWork & { readonly content: PillContent }) {
         >
           <AgentStack rows={summary.agents} providers={props.providers} />
           <Count>{queued === count ? gt`${{ count }} queued` : agentLabel}</Count>
-          {oldestAgent === null ? null : <Elapsed startedAtMs={oldestAgent} />}
+          {clock === null ? null : <Elapsed thread={props} startedAt={clock} />}
         </Segment>
       );
     }
@@ -512,12 +516,23 @@ function Count(props: { readonly children: ReactNode }) {
 }
 
 /** Ticks alone, so the capsule around it doesn't re-render every second. */
-function Elapsed(props: { readonly startedAtMs: number }) {
-  const messages = useMessages();
+function Elapsed(props: { readonly thread: ScopedThreadRef; readonly startedAt: string }) {
+  const { environmentId, threadId } = props.thread;
+  const thread = { environmentId, threadId };
   const quietInk = useFloatingQuietInk();
-  const nowMs = useVisibleSecondClock(true);
-  const elapsed = Math.max(0, nowMs - props.startedAtMs);
-  if (elapsed < 1000) return null;
+  const { detailRef } = useChatCreationDetail(thread);
+  const entries = useAtomValue(
+    detailRef === null
+      ? NO_ENTRIES_ATOM
+      : environmentThreadDetails.timelineVisibleTurnItemsAtom(detailRef),
+  );
+  const elapsed = useTurnElapsed({
+    thread,
+    detailRef,
+    entries,
+    startedAt: props.startedAt,
+    ticking: true,
+  });
   return (
     <MText
       variant="footnote"
@@ -527,7 +542,7 @@ function Elapsed(props: { readonly startedAtMs: number }) {
       // Centred beside the 15pt count, the smaller face's baseline would sit a point high.
       style={{ color: quietInk, marginTop: 1 }}
     >
-      {formatDuration(elapsed, messages)}
+      {elapsed}
     </MText>
   );
 }

@@ -216,10 +216,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     "worklet";
     const up = dockKeyboard.up.get();
     const closed = Math.max(up ? dockKeyboard.row.get() : 0, spare.get());
+    // The Queued line is out of the way while the keyboard is up on a short page.
+    const line = queuedLine.get();
+    const queued = up && dockKeyboard.dropsQueue.get() ? line : 0;
     const box = up ? oneRowRoom(dockKeyboard.box) : 0;
     return {
-      room: Math.max(dockHeight.get() - closed - box + TRANSCRIPT_DOCK_GAP, deck),
-      line: queuedLine.get(),
+      room: Math.max(dockHeight.get() - closed - queued - box + TRANSCRIPT_DOCK_GAP, deck),
+      line: line - queued,
       box: boxLeaving(dockKeyboard.box, up),
     };
   };
