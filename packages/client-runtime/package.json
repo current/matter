@@ -105,6 +105,10 @@
       "types": "./src/matter/worktreeSpace.ts",
       "default": "./src/matter/worktreeSpace.ts"
     },
+    "./matter/turn-steps": {
+      "types": "./src/matter/turnSteps.ts",
+      "default": "./src/matter/turnSteps.ts"
+    },
     "./matter/turn-summary": {
       "types": "./src/matter/turnSummary.ts",
       "default": "./src/matter/turnSummary.ts"

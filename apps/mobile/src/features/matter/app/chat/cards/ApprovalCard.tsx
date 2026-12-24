@@ -1,6 +1,16 @@
+import { useAtomValue } from "@effect/atom-react";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { RunId, RuntimeRequestId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
+import { StyleSheet, View } from "react-native";
 
+import { scopedThreadKey } from "../../../../../lib/scopedEntities";
+import { useQuietThreadShell } from "../../../../../state/entities";
+import { environmentThreadDetails } from "../../../../../state/threads";
+import {
+  appendComposerDraftText,
+  getComposerDraftSnapshot,
+} from "../../../../../state/use-composer-drafts";
 import {
   useQuietThreadStructure,
   useSelectedThreadPendingRequests,
@@ -9,6 +19,10 @@ import {
   matchesThreadRequestFocus,
   resolveRuntimeRequestRunId,
 } from "../../../../threads/threadRequestFocus";
+import { focusMatterComposer } from "../../../replies/matterReplies";
+import { MButton } from "../../ui/MButton";
+import { MText } from "../../ui/MText";
+import { selectionHaptic } from "../../ui/haptics";
 import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
@@ -18,6 +32,7 @@ import type { MatterChatCardProps } from "./index";
 import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
 import { useApprovalResponder } from "./useApprovalResponder";
+import { useWorkLane } from "./workLane";
 
 type ApprovalItem = Extract<MatterChatCardProps["entry"]["item"], { type: "approval_request" }>;
 
@@ -93,7 +108,7 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="checkmark.shield"
-          tone="green"
+          tone="secondary"
           label={gt({ context: "a settled approval the user allowed" })`Allowed`}
           detail={what}
         />
@@ -102,18 +117,73 @@ function SettledApproval(props: { readonly item: ApprovalItem }) {
       return (
         <SettledRow
           symbol="xmark.shield"
-          tone="red"
+          tone="secondary"
           label={gt({ context: "a settled approval the user denied" })`Denied`}
           detail={request?.feedback ? `${what}\n${request.feedback}` : what}
         />
       );
     case "expired":
-      return (
-        <SettledRow symbol="clock" tone="secondary" label={gt`Approval expired`} detail={what} />
-      );
+      return <ExpiredApproval item={props.item} what={what} />;
     case "closed":
       return (
         <SettledRow symbol="shield" tone="secondary" label={gt`Approval closed`} detail={what} />
       );
   }
 }
+
+/** The agent's session ended before an answer came: what that means, and a way to ask again. */
+function ExpiredApproval(props: {
+  readonly item: ApprovalItem;
+  readonly what: string | null | undefined;
+}) {
+  const gt = useGT();
+  const thread = useChatThread();
+  const { canReply } = useChatTranscript();
+  const { lane, gap } = useWorkLane();
+  const working = threadRuntimeIsActive(useQuietThreadShell(thread)?.runtime ?? null);
+  const movedOn = useAtomValue(
+    environmentThreadDetails.timelineVisibleTurnItemsAtom(thread),
+    (entries) => {
+      const at = entries.findIndex(({ item }) => item.id === props.item.id);
+      return at === -1 || entries.slice(at + 1).some(({ item }) => item.type === "user_message");
+    },
+  );
+  const row = (
+    <SettledRow
+      symbol="clock"
+      tone="secondary"
+      label={gt`Not answered in time`}
+      detail={props.what}
+    />
+  );
+  if (!canReply || working || movedOn) return row;
+  const askAgain = () => {
+    const words = gt`Try that again`;
+    const key = scopedThreadKey(thread.environmentId, thread.threadId);
+    const { text } = getComposerDraftSnapshot(key);
+    if (!text.endsWith(words)) appendComposerDraftText(key, text.trim() ? `\n\n${words}` : words);
+    selectionHaptic();
+    focusMatterComposer(key);
+  };
+  return (
+    <View>
+      {row}
+      <View style={[styles.expired, { paddingLeft: lane + gap }]}>
+        <MText variant="footnote" color="secondaryLabel">
+          {gt`The agent stopped waiting for your answer, so this didn’t go ahead.`}
+        </MText>
+        <MButton
+          size="small"
+          variant="tinted"
+          title={gt`Ask to Try Again`}
+          accessibilityHint={gt`Puts “Try that again” in the message box`}
+          onPress={askAgain}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  expired: { alignItems: "flex-start", gap: 10, paddingBottom: 6 },
+});

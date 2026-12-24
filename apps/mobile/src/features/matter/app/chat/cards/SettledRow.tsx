@@ -2,11 +2,18 @@ import type { SFSymbol } from "expo-symbols";
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { CHAT_ACTIVITY } from "../chatSpacing";
 import { ChatFoldBody } from "../ChatMotionHeight";
+import { DisclosureChevron } from "../DisclosureChevron";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
+import {
+  MatterColors,
+  useAccessibilityTextSize,
+  useMatterGlyphScale,
+  type MatterColorName,
+} from "../../ui/tokens";
 import { WORK_GLYPH_WEIGHT } from "./workGlyph";
 import { useWorkLane } from "./workLane";
 
@@ -18,80 +25,115 @@ const TONES = {
 } as const;
 
 /**
- * A request that's done, reduced to one quiet line in the work log's look: its glyph, how it
- * ended, and what it was. A tap opens the whole of it (or `children`) under the line.
+ * One quiet line between messages: its glyph, its words, then a time or a state right after them,
+ * as the Mac's rows run. A tap opens the whole of it (or `children`) under the line, or goes
+ * where `onPress` leads.
  */
 export function SettledRow(props: {
-  readonly symbol: SFSymbol;
-  readonly tone: keyof typeof TONES;
+  readonly symbol?: SFSymbol;
+  /** Stands in the glyph's place, such as an agent's own mark. */
+  readonly lead?: ReactNode;
+  readonly tone?: keyof typeof TONES;
   readonly label: string;
   readonly detail?: string | null;
+  readonly state?: { readonly text: string; readonly color?: MatterColorName } | null;
   readonly children?: ReactNode;
   readonly disclosure?: boolean;
+  /** Whether `onPress` folds something under this row; without it `onPress` opens a page. */
+  readonly expanded?: boolean;
+  readonly onPress?: (() => void) | undefined;
+  readonly accessibilityLabel?: string;
+  readonly accessibilityHint?: string | undefined;
 }) {
-  const [open, setOpen] = useState(false);
+  const { onPress, state } = props;
+  const [shown, setShown] = useState(false);
   const { glyph, lane, gap } = useWorkLane();
+  const scale = useMatterGlyphScale();
   const large = useAccessibilityTextSize();
-  const opens = props.children !== undefined || Boolean(props.detail);
+  const inPlace = onPress === undefined && (props.children !== undefined || Boolean(props.detail));
+  const folds = inPlace || props.expanded !== undefined;
+  const open = props.expanded ?? shown;
   return (
     <View>
       <Pressable
-        accessibilityRole={opens ? "button" : undefined}
-        accessibilityState={opens ? { expanded: open } : undefined}
-        accessibilityLabel={props.detail ? `${props.label}, ${props.detail}` : props.label}
-        disabled={!opens}
-        hitSlop={{ top: 6, bottom: 6 }}
+        accessibilityRole={inPlace || onPress ? "button" : undefined}
+        accessibilityState={folds ? { expanded: open } : undefined}
+        accessibilityLabel={
+          props.accessibilityLabel ??
+          [props.label, props.detail, state?.text].filter(Boolean).join(", ")
+        }
+        accessibilityHint={props.accessibilityHint}
+        disabled={!inPlace && !onPress}
+        hitSlop={CHAT_ACTIVITY.slop}
         onPress={() => {
           selectionHaptic();
-          setOpen((value) => !value);
+          if (onPress) onPress();
+          else setShown((value) => !value);
         }}
         style={({ pressed }) => [styles.row, { gap, opacity: pressed ? 0.55 : 1 }]}
       >
-        <View style={[styles.glyph, { width: lane }]}>
-          <MSymbol
-            name={props.symbol}
-            size={glyph}
-            weight={WORK_GLYPH_WEIGHT}
-            tintColor={TONES[props.tone]}
-          />
-        </View>
+        {props.lead ??
+          (props.symbol === undefined ? null : (
+            <View style={[styles.glyph, { width: lane }]}>
+              <MSymbol
+                name={props.symbol}
+                size={glyph}
+                weight={WORK_GLYPH_WEIGHT}
+                tintColor={TONES[props.tone ?? "secondary"]}
+              />
+            </View>
+          ))}
         <MText
-          variant="footnote"
-          color="secondaryLabel"
-          numberOfLines={open || props.disclosure ? undefined : large ? 3 : 1}
+          variant="rowDetail"
+          numberOfLines={(inPlace && open) || props.disclosure ? undefined : large ? 3 : 1}
           style={styles.text}
         >
-          <MText variant="footnote" weight="600" color="secondaryLabel">
+          <MText variant="rowDetail" weight="500">
             {props.label}
           </MText>
-          {props.detail && !open ? `  ${props.detail}` : null}
+          {props.detail && !(inPlace && open) ? `  ${props.detail}` : null}
         </MText>
-        {props.disclosure && opens ? (
+        {state ? (
+          <MText variant="rowTime" color={state.color ?? "secondaryLabel"} style={styles.state}>
+            {state.text}
+          </MText>
+        ) : null}
+        {folds && (props.disclosure || props.expanded !== undefined) ? (
+          <DisclosureChevron open={open} />
+        ) : onPress ? (
           <MSymbol
-            name={open ? "chevron.down" : "chevron.right"}
-            size={glyph * 0.7}
+            name="chevron.right"
+            size={12 * Math.min(scale, 1.5)}
             weight="semibold"
             color="tertiaryLabel"
           />
         ) : null}
       </Pressable>
-      <ChatFoldBody open={open}>
-        <View style={[styles.body, { paddingLeft: lane + gap }]}>
-          {props.children ??
-            (props.detail ? (
-              <MText variant="footnote" color="secondaryLabel" selectable>
-                {props.detail}
-              </MText>
-            ) : null)}
-        </View>
-      </ChatFoldBody>
+      {inPlace ? (
+        <ChatFoldBody open={open}>
+          <View style={[styles.body, { paddingLeft: lane + gap }]}>
+            {props.children ??
+              (props.detail ? (
+                <MText variant="footnote" color="secondaryLabel" selectable>
+                  {props.detail}
+                </MText>
+              ) : null)}
+          </View>
+        </ChatFoldBody>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", minHeight: 32 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: CHAT_ACTIVITY.height,
+    paddingVertical: CHAT_ACTIVITY.pad,
+  },
   glyph: { alignItems: "center" },
   text: { flexShrink: 1 },
+  state: { flexShrink: 0 },
   body: { paddingBottom: 6, gap: 6 },
 });

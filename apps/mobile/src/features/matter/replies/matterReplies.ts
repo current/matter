@@ -55,6 +55,11 @@ export function useMatterReply(draftKey: string | null): ResponseContextRecord |
 export function setMatterReply(draftKey: string, record: ResponseContextRecord): void {
   replies = { ...replies, [draftKey]: record };
   notifyReplies();
+  focusMatterComposer(draftKey);
+}
+
+/** Brings the keyboard up on the composer that holds `draftKey`. */
+export function focusMatterComposer(draftKey: string): void {
   for (const listener of focusListeners) listener(draftKey);
 }
 

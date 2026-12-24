@@ -11,37 +11,35 @@ import Animated, {
   type EntryExitAnimationFunction,
 } from "react-native-reanimated";
 
-import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS, usePressScale } from "../ui/motion";
+import {
+  MATTER_FADE,
+  MATTER_QUICK_SPRING,
+  MATTER_REDUCED_FADE_MS,
+  usePressScale,
+} from "../ui/motion";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useMatterTintOnFill } from "../ui/tokens";
 import type { ChatMessageMenuItem } from "./ChatMessageMenu";
 import type { MessageReactions } from "./useMessageReactions";
-
-const CHIP_SPRING = { duration: 240, dampingRatio: 0.9, reduceMotion: ReduceMotion.Never } as const;
 
 const CHIP_IN: EntryExitAnimationFunction = () => {
   "worklet";
   return {
     initialValues: { opacity: 0, transform: [{ scale: 0.85 }] },
     animations: {
-      opacity: withTiming(1, {
-        duration: 160,
-        easing: MATTER_EASE_OUT,
-        reduceMotion: ReduceMotion.Never,
-      }),
-      transform: [{ scale: withSpring(1, CHIP_SPRING) }],
+      opacity: withTiming(1, MATTER_FADE),
+      transform: [{ scale: withSpring(1, MATTER_QUICK_SPRING) }],
     },
   };
 };
 
 const CHIP_OUT: EntryExitAnimationFunction = () => {
   "worklet";
-  const timing = { duration: 140, easing: MATTER_EASE_OUT, reduceMotion: ReduceMotion.Never };
   return {
     initialValues: { opacity: 1, transform: [{ scale: 1 }] },
     animations: {
-      opacity: withTiming(0, timing),
-      transform: [{ scale: withTiming(0.85, timing) }],
+      opacity: withTiming(0, MATTER_FADE),
+      transform: [{ scale: withTiming(0.85, MATTER_FADE) }],
     },
   };
 };

@@ -7,7 +7,11 @@ import type { FilePreviewSource } from "../../../../components/ui/FilePreviewMod
 import { resolveNativeMarkdownTypography } from "../../../../lib/appearancePreferences";
 import { markdownFileEmbedLabel, resolveMarkdownMediaPreview } from "../../../../lib/markdownMedia";
 import { resolveMarkdownLinkPresentation } from "../../../../lib/markdownLinks";
-import { themeColorContrastRatio, themeColorWithContrast } from "../../../../lib/mobileTheme";
+import {
+  themeColorContrastRatio,
+  themeColorWithAlpha,
+  themeColorWithContrast,
+} from "../../../../lib/mobileTheme";
 import { tryOpenExternalUrl } from "../../../../lib/openExternalUrl";
 // oxlint-disable-next-line t3code/no-mobile-uniwind-theme-escape-hatches -- the native markdown view takes resolved colors, as in ThreadFeed
 import { useUniwindTheme } from "../../../../lib/useUniwindTheme";
@@ -28,12 +32,8 @@ import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { errorHaptic, selectionHaptic } from "../ui/haptics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { useChatGround } from "./chatColors";
+import { CHAT_PROSE } from "./chatSpacing";
 
-/**
- * Message text in the theme's markdown colors, at the reader's chosen size. The theme tunes them
- * for its canvas; on the chat's ground, or the `bubble` the text sits in, links keep their contrast
- * and rules keep their weight.
- */
 /** Whether a reply holds a GFM table: a delimiter row such as `| --- | :-: |`. */
 export function hasMarkdownTable(markdown: string): boolean {
   return (
@@ -42,6 +42,44 @@ export function hasMarkdownTable(markdown: string): boolean {
   );
 }
 
+/** An agent's reply in the chat's own rhythm (`CHAT_PROSE`), at the reader's chosen size. */
+export function chatProseStyle(
+  style: NativeMarkdownTextStyle,
+  scale: number,
+  fontScale: number,
+  headingFontFamily: string,
+): NativeMarkdownTextStyle {
+  // The gaps grow with the reader's text size, up to a point: past it they would only cost lines.
+  const room = (points: number) => Math.round(points * Math.min(Math.max(fontScale, 1), 1.6));
+  return {
+    ...style,
+    fontSize: Math.round(CHAT_PROSE.fontSize * scale),
+    lineHeight: Math.round(CHAT_PROSE.lineHeight * scale),
+    headingFontFamily,
+    headingFontSizes: CHAT_PROSE.headingSizes.map((size) => Math.round(size * scale)),
+    prose: {
+      paragraph: room(CHAT_PROSE.paragraph),
+      headingAbove: room(CHAT_PROSE.headingAbove),
+      headingBelow: room(CHAT_PROSE.headingBelow),
+      listItem: room(CHAT_PROSE.listItem),
+      bullet: CHAT_PROSE.bullet,
+      bulletGap: CHAT_PROSE.bulletGap,
+      blockAbove: CHAT_PROSE.blockAbove,
+      blockBelow: room(CHAT_PROSE.blockBelow),
+      rowFill: themeColorWithAlpha(style.color, 0.05),
+    },
+  };
+}
+
+/** Takes back the space over a heading that opens a reply: nothing above it to stand clear of. */
+export const proseOpeningInset = (markdown: string, style: NativeMarkdownTextStyle): number =>
+  style.prose && /^\s*#{1,6}\s/.test(markdown) ? -style.prose.headingAbove : 0;
+
+/**
+ * Message text in the theme's markdown colors, at the reader's chosen size. The theme tunes them
+ * for its canvas; on the chat's ground, or the `bubble` the text sits in, links keep their contrast
+ * and rules keep their weight.
+ */
 export function useChatMarkdownStyle(bubble?: string): NativeMarkdownTextStyle {
   const { appearance, monoFontFamily } = useAppearancePreferences();
   const fontFamilies = useInterfaceFontFamilies();

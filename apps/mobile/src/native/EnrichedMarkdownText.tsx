@@ -48,8 +48,8 @@ function enrichedStyle(
   const boldFontWeight = "bold";
   // Keep the radius modest: iOS clips square table-cell borders without stroking the corner arcs.
   const block = {
-    marginTop: 4,
-    marginBottom: 12,
+    marginTop: style.prose?.blockAbove ?? 4,
+    marginBottom: style.prose?.blockBelow ?? 12,
     borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: style.dividerColor,
@@ -60,7 +60,7 @@ function enrichedStyle(
     fontSize: style.fontSize,
     lineHeight: style.lineHeight,
     marginTop: 0,
-    marginBottom: 8,
+    marginBottom: style.prose?.paragraph ?? 8,
   };
   const heading = (level: number) => {
     const fontSize = style.headingFontSizes?.[level - 1] ?? style.fontSize * (1.6 - level * 0.1);
@@ -68,10 +68,11 @@ function enrichedStyle(
       ...body,
       color: style.strongColor,
       fontFamily: style.headingFontFamily,
-      fontWeight: boldFontWeight,
+      fontWeight: style.prose ? "600" : boldFontWeight,
       fontSize,
       lineHeight: fontSize * 1.35,
-      marginTop: 8,
+      marginTop: style.prose?.headingAbove ?? 8,
+      ...(style.prose ? { marginBottom: style.prose.headingBelow } : {}),
     };
   };
   return {
@@ -151,7 +152,10 @@ function enrichedStyle(
       bulletColor: style.mutedColor,
       markerColor: style.mutedColor,
       // The bullet is centred on the gap's edge and scales with the system text size; the gap must too.
-      gapWidth: (style.listBullet?.gap ?? 12) * fontScale,
+      gapWidth: (style.listBullet?.gap ?? style.prose?.bulletGap ?? 12) * fontScale,
+      ...(style.prose
+        ? { itemSpacing: style.prose.listItem, markerMinWidth: style.prose.bullet * fontScale }
+        : {}),
       ...(style.listBullet
         ? {
             bulletColor: style.listBullet.color,
@@ -161,6 +165,7 @@ function enrichedStyle(
           }
         : {}),
     },
+    ...(style.prose ? { image: { marginBottom: style.prose.blockBelow } } : {}),
     thematicBreak: { color: style.dividerColor, height: 1, marginTop: 8, marginBottom: 8 },
     table: {
       ...body,
@@ -173,6 +178,16 @@ function enrichedStyle(
       cellPaddingHorizontal: 10,
       cellPaddingVertical: 7,
       horizontalOverflow: style.tableBleed ?? 0,
+      // The native grid strokes every cell or none, so rows part by a faint fill, not hairlines.
+      ...(style.prose
+        ? {
+            borderWidth: 0,
+            borderColor: "transparent",
+            headerBackgroundColor: "transparent",
+            rowOddBackgroundColor: style.prose.rowFill,
+            rowEvenBackgroundColor: "transparent",
+          }
+        : {}),
     },
     taskList: enrichedTaskListStyle(style),
   };
@@ -190,6 +205,7 @@ function codeBlockElement(
   scheme: HighlightScheme,
   accessibilityLabels: AccessibilityLabels,
   selectionMenuConfig: TextSelectionMenuConfig,
+  menu: boolean,
 ): ReactElement | undefined {
   const renderer = codeFenceRenderer(block.language, mathRenderingEnabled);
   if (renderer.kind === "mermaid") {
@@ -212,6 +228,7 @@ function codeBlockElement(
         onSelectionCopy={notifyClipboardWriteStart}
         accessibilityLabels={accessibilityLabels}
         selectionMenuConfig={selectionMenuConfig}
+        enableBlockContextMenu={menu}
       />
     ) : undefined;
   }
@@ -225,6 +242,7 @@ function codeBlockElement(
         scheme={scheme}
         textStyle={textStyle}
         codeStyle={markdownStyle.codeBlock}
+        menu={menu}
       />
     );
   }
@@ -236,6 +254,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const gt = useGT();
   const { themeAppearance, mathRenderingEnabled } = useAppearancePreferences();
   const mathEnabled = mathRenderingEnabled && !props.userMessage;
+  const blockMenus = props.blockMenus ?? true;
   // The library fills in {n}, {content} and {speech} itself when VoiceOver or TalkBack speaks.
   const accessibilityLabels = useMemo<AccessibilityLabels>(
     () => ({
@@ -412,6 +431,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         themeAppearance,
         accessibilityLabels,
         selectionMenuConfig,
+        blockMenus,
       ),
   };
   const resolveNativeImageSource = useRetryingImageSource(resolveImageSource);
@@ -506,6 +526,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
           enableTaskListItemToggle={props.onTaskListItemPress !== undefined}
           onTaskListItemPress={props.onTaskListItemPress}
           enableCodeBlockWrapToggle
+          enableBlockContextMenu={blockMenus}
           spoilerOverlay="solid"
           onLinkPress={
             props.onLinkPress || props.onImagePress ? ({ url }) => onLinkPress(url) : undefined

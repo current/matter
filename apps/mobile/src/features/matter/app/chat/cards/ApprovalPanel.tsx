@@ -10,13 +10,15 @@ import {
 import type { ProviderApprovalDecision, ProviderApprovalOption } from "@t3tools/contracts";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";
 
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../../lib/fontFamilies";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import {
   MatterColors,
+  MatterRadius,
   MatterSpace,
   useMatterFillInk,
   useMatterGlyphScale,
@@ -36,8 +38,8 @@ import type { CardAway, OperateAccess } from "./operateAccess";
 const MONO = MOBILE_MONO_FONT_FAMILIES.system;
 
 /**
- * An agent asking to go ahead. The ask, what it would run or touch, then the answers: Deny and
- * Allow side by side, or the provider's options stacked when there are more.
+ * An agent asking to go ahead. The ask, what it would run or touch, then the answers: Decline and
+ * Approve side by side with the rest in a menu, or a provider's own answers stacked.
  */
 export function ApprovalPanel(props: {
   readonly approval: ThreadPendingApproval;
@@ -81,8 +83,8 @@ export function ApprovalPanel(props: {
   return (
     <CardSurface style={props.highlighted ? { borderWidth: 2, borderColor: tint } : undefined}>
       <CardHeader
-        symbol="hand.raised.fill"
-        tint={MatterColors.orange}
+        symbol="shield"
+        tone="needs"
         title={title}
         caption={caption}
         problem={props.away ? props.away.words : props.error}
@@ -178,6 +180,9 @@ export function ApprovalPanel(props: {
       ) : null}
       {layout.kind === "pair" ? (
         <View style={styles.pair}>
+          {layout.more.length > 0 ? (
+            <MoreAnswers options={layout.more} disabled={disabled} onRespond={props.onRespond} />
+          ) : null}
           <ApprovalButton
             option={layout.deny}
             role="deny"
@@ -215,6 +220,38 @@ export function ApprovalPanel(props: {
   );
 }
 
+/** The answers beside Decline and Approve, behind the Mac's "⋯". */
+function MoreAnswers(props: {
+  readonly options: ReadonlyArray<ProviderApprovalOption>;
+  readonly disabled: boolean;
+  readonly onRespond: (decision: ProviderApprovalDecision) => void;
+}) {
+  const gt = useGT();
+  const scale = useMatterGlyphScale();
+  const dark = useColorScheme() === "dark";
+  const face = (
+    <View style={[styles.button, styles.more, { opacity: props.disabled ? 0.45 : 1 }]}>
+      <MSymbol name="ellipsis" size={17 * Math.min(scale, 1.6)} weight="semibold" />
+    </View>
+  );
+  if (props.disabled) return face;
+  return (
+    <AccessibleMenuView
+      accessible
+      accessibilityRole="button"
+      accessibilityLabel={gt`More approval options`}
+      themeVariant={dark ? "dark" : "light"}
+      actions={props.options.map((option) => ({ id: option.decision, title: option.label }))}
+      onPressAction={({ nativeEvent }) => {
+        const option = props.options.find(({ decision }) => decision === nativeEvent.event);
+        if (option) props.onRespond(option.decision);
+      }}
+    >
+      {face}
+    </AccessibleMenuView>
+  );
+}
+
 /** One answer as an iOS 26 alert button: a capsule, the default one filled with the tint. */
 function ApprovalButton(props: {
   readonly option: ProviderApprovalOption;
@@ -232,7 +269,7 @@ function ApprovalButton(props: {
   const fillInk = useMatterFillInk();
   const tintOnFill = useMatterTintOnFill();
   const filled = props.role === "allow";
-  const ink = filled ? fillInk : props.role === "deny" ? MatterColors.red : tintOnFill;
+  const ink = filled ? fillInk : tintOnFill;
   return (
     <Pressable
       accessibilityRole="button"
@@ -291,7 +328,7 @@ function ApprovalText(props: { readonly parts: ReadonlyArray<ApprovalTextPart> }
       {props.parts.map((part, index) =>
         part.named ? (
           // oxlint-disable-next-line react/no-array-index-key -- parts never reorder and two may read alike
-          <Text key={index} style={{ color: MatterColors.orange }}>
+          <Text key={index} style={{ color: MatterColors.needsInk }}>
             {part.text}
           </Text>
         ) : (
@@ -307,7 +344,7 @@ const styles = StyleSheet.create({
   hookRow: { gap: 4 },
   well: {
     backgroundColor: MatterColors.fill,
-    borderRadius: 12,
+    borderRadius: MatterRadius.item,
     borderCurve: "continuous",
     paddingHorizontal: 12,
     paddingVertical: 10,
@@ -320,15 +357,16 @@ const styles = StyleSheet.create({
   pair: { flexDirection: "row", gap: 10, flexWrap: "wrap" },
   stack: { gap: 8 },
   button: {
-    minHeight: MatterSpace.hit + 4,
+    minHeight: MatterSpace.hit,
     borderRadius: 999,
     paddingHorizontal: 18,
-    paddingVertical: 12,
+    paddingVertical: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 12,
   },
+  more: { width: MatterSpace.hit, paddingHorizontal: 0, backgroundColor: MatterColors.fill },
   buttonFlex: { flexGrow: 1, flexBasis: 120 },
   sent: { flexDirection: "row", alignItems: "center", gap: 6 },
   buttonLabel: { flexShrink: 1, flexGrow: 1 },
