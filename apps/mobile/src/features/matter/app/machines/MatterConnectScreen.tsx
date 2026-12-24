@@ -4,6 +4,7 @@ import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/e
 import { deleteAccountText, signInEndedText } from "@t3tools/client-runtime/matter/connect-session";
 import {
   isAtomCommandInterrupted,
+  settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -115,25 +116,25 @@ function ConfiguredMatterConnectScreen() {
 
   const deleteAccount = async () => {
     setDeleting(true);
-    try {
-      await user?.delete();
+    const result = await settlePromise(() => user?.delete() ?? Promise.resolve());
+    setDeleting(false);
+    if (result._tag === "Success") {
       await signOut();
       successHaptic();
       Dialog.alert(
         gt`Your Account Is Deleted`,
         gt`We’ll email you when everything is off our servers.`,
       );
-    } catch (error) {
-      errorHaptic();
-      Dialog.alert(
-        gt`Your Account Wasn’t Deleted`,
-        // Clerk only deletes an account soon after a sign-in.
-        isReverificationHint(error)
-          ? gt`To show it’s you, sign out, sign in again and delete the account within 10 minutes.`
-          : gt`Check your connection and try again, or write to support@matter.pm.`,
-      );
+      return;
     }
-    setDeleting(false);
+    errorHaptic();
+    Dialog.alert(
+      gt`Your Account Wasn’t Deleted`,
+      // Clerk only deletes an account soon after a sign-in.
+      isReverificationHint(squashAtomCommandFailure(result))
+        ? gt`To show it’s you, sign out, sign in again and delete the account within 10 minutes.`
+        : gt`Check your connection and try again, or write to support@matter.pm.`,
+    );
   };
 
   const email = user?.primaryEmailAddress?.emailAddress ?? null;

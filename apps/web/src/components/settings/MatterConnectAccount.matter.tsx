@@ -1,6 +1,7 @@
 import { useAuth, useClerk, useReverification, useUser } from "@clerk/react";
 import { isReverificationCancelledError } from "@clerk/react/errors";
 import { deleteAccountText, signInEndedText } from "@t3tools/client-runtime/matter/connect-session";
+import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -109,8 +110,9 @@ ${deleteAccountText(m)}`,
     );
     if (!confirmed) return;
     setDeleting(true);
-    try {
-      await deleteAccount();
+    const result = await settlePromise(() => deleteAccount());
+    setDeleting(false);
+    if (result._tag === "Success") {
       expectConnectSignOut();
       await clerk.signOut(() => undefined);
       toastManager.add({
@@ -118,17 +120,16 @@ ${deleteAccountText(m)}`,
         title: gt`Your account is deleted`,
         description: gt`We’ll email you when everything is off our servers.`,
       });
-    } catch (error) {
-      if (isReverificationCancelledError(error)) return;
-      console.error("[connect] Could not delete the account", error);
-      toastManager.add({
-        type: "error",
-        title: gt`Your account wasn’t deleted`,
-        description: gt`Check your connection and try again, or write to support@matter.pm.`,
-      });
-    } finally {
-      setDeleting(false);
+      return;
     }
+    const error = squashAtomCommandFailure(result);
+    if (isReverificationCancelledError(error)) return;
+    console.error("[connect] Could not delete the account", error);
+    toastManager.add({
+      type: "error",
+      title: gt`Your account wasn’t deleted`,
+      description: gt`Check your connection and try again, or write to support@matter.pm.`,
+    });
   };
 
   return (
