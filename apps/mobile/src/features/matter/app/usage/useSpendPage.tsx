@@ -1,4 +1,5 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import type { EnvironmentId, UsageProviderKind } from "@t3tools/contracts";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
 import { usageProgress } from "@t3tools/client-runtime/state/usage-progress";
@@ -33,7 +34,6 @@ import { useUsage } from "../../../../state/usage";
 import { UsageAccessCard } from "../../../usage/UsageAccessCard";
 import { usageAxisDayLabel, usageAxisHourLabel } from "../../../usage/usageAxisLabels";
 import { UsageDailyChart } from "../../../usage/UsageDailyChart";
-import { toggleUsageEnvironment } from "../../../usage/usageEnvironmentSelection";
 import {
   PROVIDER_LABEL,
   PROVIDER_ORDER,
@@ -91,9 +91,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const { merged, environments, selectedEnvironments } = usage;
 
   const toggleMachine = useStableCallback((id: EnvironmentId | null) =>
-    setMachines((picked) =>
-      id === null ? null : toggleUsageEnvironment(picked, environments, id),
-    ),
+    setMachines((picked) => (id === null ? null : pickMachine(picked, environments, id))),
   );
   const toggleProvider = useStableCallback((provider: UsageProviderKind | null) =>
     setHidden((current) => toggleUsageProvider(current, provider)),
@@ -103,7 +101,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
     environments.map((environment) => [
       environment.environmentId,
       environment.label,
-      machines === null || machines.has(environment.environmentId),
+      machines?.has(environment.environmentId) ?? false,
     ]),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter is a native bar item, set through the navigator's options
@@ -142,9 +140,10 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
                               choice(gt`All Machines`, machines === null, () =>
                                 toggleMachine(null),
                               ),
-                              ...listed.map(([id, label, on]) =>
-                                choice(label, on, () => toggleMachine(id)),
-                              ),
+                              ...listed.map(([id, label, on]) => ({
+                                ...choice(label, on, () => toggleMachine(id)),
+                                keepsMenuPresented: true,
+                              })),
                             ],
                           },
                         ]

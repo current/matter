@@ -15,7 +15,6 @@ import {
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
   resolveMobileSettingsTargets,
-  toggleSettingsEnvironment,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
 
@@ -120,11 +119,7 @@ describe("scopedServerSettings", () => {
     expect(sync.mismatches.map((m) => m.label)).toEqual(["Linux"]);
   });
 
-  it("toggles environment filter and clamps auto-settle days", () => {
-    const available = [{ environmentId: envA }, { environmentId: envB }];
-    const toggled = toggleSettingsEnvironment(null, available, envA);
-    expect(toggled ? [...toggled] : null).toEqual([envB]);
-    expect(toggleSettingsEnvironment(toggled, available, envA)).toBeNull();
+  it("clamps auto-settle days", () => {
     expect(clampAutoSettleDays(0)).toBe(MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(999)).toBe(MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS);
     expect(clampAutoSettleDays(14.4)).toBe(14);

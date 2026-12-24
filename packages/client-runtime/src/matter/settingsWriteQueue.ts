@@ -5,7 +5,10 @@ import type {
   ServerSettings,
   ServerSettingsPatch,
 } from "@t3tools/contracts";
+import type { M } from "gt-i18n";
 
+import { isAtomCommandOutcomeUnknown, squashAtomCommandFailure } from "../state/runtime.ts";
+import { noAnswerText, plainErrorText } from "./plainError.ts";
 import {
   planMobileScopedSettingsClear,
   planServerSettingsWrites,
@@ -26,18 +29,43 @@ interface SettingsWrite {
 
 type Target<E extends ScopedSettingsEnvironment> = ScopedMobileSettingsTarget<E>;
 
-interface SettingsChange<E extends ScopedSettingsEnvironment = ScopedSettingsEnvironment> {
-  /** The page's targets, as one name: changes made for the same ones merge while they wait. */
-  readonly key: string;
+type Change =
+  | { readonly patch: ServerSettingsPatch }
+  | { readonly clear: readonly ProjectScopedServerSettingKey[] };
+
+interface SettingsRequest<E extends ScopedSettingsEnvironment> {
   /** The targets the change was made for, whatever the page shows once it is sent. */
   readonly targets: readonly Target<E>[];
-  readonly change:
-    | { readonly patch: ServerSettingsPatch }
-    | { readonly clear: readonly ProjectScopedServerSettingKey[] };
+  readonly change: Change;
+  /** Sends one machine's writes, and says whether it took them. */
   readonly send: (
     targets: readonly Target<E>[],
     writes: readonly SettingsWrite[],
   ) => Promise<boolean>;
+}
+
+/** One machine's part of a change. */
+interface SettingsChange<
+  E extends ScopedSettingsEnvironment = ScopedSettingsEnvironment,
+> extends SettingsRequest<E> {
+  /** Its targets, as one name: changes made for the same ones merge while they wait. */
+  readonly key: string;
+}
+
+/**
+ * Why a machine didn't confirm a settings write, on its name. A connection that closed under the
+ * write interrupts it, which is no answer at all: never a save.
+ */
+export function settingsWriteErrorText(
+  machine: string,
+  result: Parameters<typeof squashAtomCommandFailure>[0] &
+    Parameters<typeof isAtomCommandOutcomeUnknown>[0],
+  resolve: M,
+): string {
+  const error = isAtomCommandOutcomeUnknown(result)
+    ? noAnswerText(resolve)
+    : plainErrorText(squashAtomCommandFailure(result), resolve);
+  return `${machine}: ${error}`;
 }
 
 const targetId = (target: ScopedMobileSettingsTarget) =>
@@ -48,29 +76,38 @@ export const settingsTargetsKey = (targets: readonly ScopedMobileSettingsTarget[
 
 function planSettingsChange(
   targets: readonly ScopedMobileSettingsTarget[],
-  change: SettingsChange["change"],
+  change: Change,
 ): readonly SettingsWrite[] {
   if ("clear" in change) return planMobileScopedSettingsClear(targets, change.clear);
   const projects = targets.some((target) => target.projectId !== null);
   return planServerSettingsWrites(targets, projects, change.patch);
 }
 
-/** The targets as a change will leave them, so a control moves on the tap and stays where it went. */
-function withChange<E extends ScopedSettingsEnvironment>(
-  targets: readonly Target<E>[],
-  change: SettingsChange["change"],
-): readonly Target<E>[] {
-  if ("clear" in change) return targets;
-  return targets.map((target) => ({
-    ...target,
-    settings: { ...target.settings, ...change.patch } as ServerSettings,
-  }));
+interface SettingsWritesView {
+  /** The changes the machines' own settings may not show yet, oldest first. */
+  readonly changes: readonly Pick<SettingsChange, "targets" | "change">[];
+  readonly pending: boolean;
 }
 
-interface SettingsWritesView<E extends ScopedSettingsEnvironment> {
-  /** What the targets of a key show while changes are on their way to them. */
-  readonly shown: ReadonlyMap<string, readonly Target<E>[]>;
-  readonly pending: boolean;
+/**
+ * The targets with the changes on their way to them, so a control moves on the tap and stays where
+ * it went. A refused change is gone from the view, which leaves what the machine really has.
+ */
+export function settingsWithWrites<E extends ScopedSettingsEnvironment>(
+  targets: readonly Target<E>[],
+  { changes }: SettingsWritesView,
+): readonly Target<E>[] {
+  if (changes.length === 0) return targets;
+  return targets.map((target) => {
+    const patches = changes.flatMap(({ targets: changed, change }) =>
+      "patch" in change && changed.some((other) => targetId(other) === targetId(target))
+        ? [change.patch]
+        : [],
+    );
+    return patches.length === 0
+      ? target
+      : { ...target, settings: Object.assign({}, target.settings, ...patches) as ServerSettings };
+  });
 }
 
 const shares = (left: Pick<SettingsChange, "targets">, right: Pick<SettingsChange, "targets">) => {
@@ -79,23 +116,24 @@ const shares = (left: Pick<SettingsChange, "targets">, right: Pick<SettingsChang
 };
 
 /**
- * Settings writes, one at a time for each target, so an away machine never holds up another's.
- * Changes that wait for the same targets merge into one write.
+ * Settings writes, each machine's on its own and one at a time for each target, so an away machine
+ * never holds up another's or hides what it saved. Changes that wait for the same targets merge.
  */
 export function createSettingsWriteQueue<
   E extends ScopedSettingsEnvironment = ScopedSettingsEnvironment,
 >() {
   const waiting: SettingsChange<E>[] = [];
   const listeners = new Set<() => void>();
-  let view: SettingsWritesView<E> = { shown: new Map(), pending: false };
-  const show = (key: string, targets: readonly Target<E>[] | null) => {
-    const shown = new Map(view.shown);
-    if (targets === null) shown.delete(key);
-    else shown.set(key, targets);
-    view = { shown, pending: waiting.length > 0 || sending.size > 0 };
+  const sending = new Set<SettingsChange<E>>();
+  const settling = new Set<SettingsChange<E>>();
+  let view: SettingsWritesView = { changes: [], pending: false };
+  const update = () => {
+    view = {
+      changes: [...settling, ...sending, ...waiting],
+      pending: waiting.length > 0 || sending.size > 0,
+    };
     for (const listener of listeners) listener();
   };
-  const sending = new Set<SettingsChange<E>>();
   /** The project overrides last saved from here, until the machine's own stream shows them. */
   const saved = new Map<string, { readonly entry: unknown; readonly at: number }>();
 
@@ -139,21 +177,16 @@ export function createSettingsWriteQueue<
     const writes = planSettingsChange(targets, change.change);
     const ok = await change.send(targets, writes).catch(() => false);
     sending.delete(change);
-    if (ok) keep(change, writes);
-    startReady();
-    const { key } = change;
-    const next = [...sending, ...waiting].filter((other) => other.key === key);
-    const shown = view.shown.get(key);
     if (ok) {
-      show(key, shown ?? null);
-      if (next.length > 0) return;
+      keep(change, writes);
+      settling.add(change);
       setTimeout(() => {
-        if (view.shown.get(key) === shown) show(key, null);
+        settling.delete(change);
+        update();
       }, SETTLE_MS);
-    } else {
-      const left = next.reduce((now, other) => withChange(now, other.change), change.targets);
-      show(key, next.length > 0 ? left : null);
     }
+    startReady();
+    update();
   };
 
   const startReady = () => {
@@ -166,6 +199,22 @@ export function createSettingsWriteQueue<
     }
   };
 
+  const enqueue = (change: SettingsChange<E>) => {
+    if (planSettingsChange(change.targets, change.change).length === 0) return;
+    if (![...sending, ...waiting].some((other) => shares(other, change))) {
+      for (const id of change.targets.map(targetId)) {
+        if (Date.now() - (saved.get(id)?.at ?? 0) > SETTLE_MS) saved.delete(id);
+      }
+    }
+    const last = waiting.findLast((other) => shares(other, change));
+    if (last?.key === change.key && "patch" in last.change && "patch" in change.change) {
+      waiting[waiting.indexOf(last)] = {
+        ...change,
+        change: { patch: { ...last.change.patch, ...change.change.patch } },
+      };
+    } else waiting.push(change);
+  };
+
   return {
     view: () => view,
     subscribe: (listener: () => void) => {
@@ -174,22 +223,16 @@ export function createSettingsWriteQueue<
         listeners.delete(listener);
       };
     },
-    add: (change: SettingsChange<E>) => {
-      if (planSettingsChange(change.targets, change.change).length === 0) return;
-      if (![...sending, ...waiting].some((other) => shares(other, change))) {
-        for (const id of change.targets.map(targetId)) {
-          if (Date.now() - (saved.get(id)?.at ?? 0) > SETTLE_MS) saved.delete(id);
-        }
+    add: (request: SettingsRequest<E>) => {
+      const machines = new Set(request.targets.map((target) => target.environment.environmentId));
+      for (const machine of machines) {
+        const targets = request.targets.filter(
+          (target) => target.environment.environmentId === machine,
+        );
+        enqueue({ ...request, targets, key: settingsTargetsKey(targets) });
       }
-      const last = waiting.findLast((other) => shares(other, change));
-      if (last?.key === change.key && "patch" in last.change && "patch" in change.change) {
-        waiting[waiting.indexOf(last)] = {
-          ...change,
-          change: { patch: { ...last.change.patch, ...change.change.patch } },
-        };
-      } else waiting.push(change);
       startReady();
-      show(change.key, withChange(view.shown.get(change.key) ?? change.targets, change.change));
+      update();
     },
   };
 }

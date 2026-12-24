@@ -1,6 +1,7 @@
 import {
   createSettingsWriteQueue,
   settingsTargetsKey,
+  settingsWithWrites,
 } from "@t3tools/client-runtime/matter/settings-write-queue";
 import {
   AuthSettingsWriteScope,
@@ -46,7 +47,7 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
   const canWrite =
     targets.length > 0 &&
     targets.every((target) => writableEnvironments.has(target.environment.environmentId));
-  const displayTargets = writes.shown.get(targetsKey) ?? targets;
+  const displayTargets = settingsWithWrites(targets, writes);
   const reference = displayTargets[0] ?? null;
   const send = useSettingsWriter();
 
@@ -56,7 +57,7 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
         readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
       )
     )
-      queue.add({ key: targetsKey, targets, change, send });
+      queue.add({ targets, change, send });
   };
 
   // Not while a write runs: a later change queues behind it, and dimming the page would flash it.

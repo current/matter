@@ -32,25 +32,15 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type ComponentRef,
   type ReactNode,
 } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  findNodeHandle,
-  useWindowDimensions,
-  View,
-  type ScrollView,
-} from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import type { ComposerEditorSelection } from "../../../../../components/ComposerEditor";
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
-import { useBarInset } from "../../../../../components/ui/useBarInset";
 import { useDeadlinePassed } from "../../../../../lib/clock";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { buildModelOptions } from "../../../../../lib/modelOptions";
@@ -97,6 +87,7 @@ import { isBotReadCurrent, useMatterBots } from "../../api/matterBots";
 import { routineAlreadyExists, routineChat } from "../../bots/botRoutineStarters";
 import { useMatterNavigation, useMatterRoute } from "../../navigation/matterRoutes";
 import { confirmBarItem } from "../../ui/confirmBarItem";
+import { FormErrorReveal, useFormErrorReveal } from "../../ui/formErrorReveal";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
@@ -104,15 +95,7 @@ import { MGroupedScreen } from "../../ui/MScreen";
 import { MatterColors, useMatterTintFill } from "../../ui/tokens";
 import { MCheckRow, MMenuRow, MNoteRow, MSegmentedRow } from "../kit/MSettingsRows";
 import type { ScheduledTaskSheetParamList } from "./routes";
-import {
-  DateRow,
-  FieldRow,
-  Footer,
-  FormErrorReveal,
-  type FormErrorPlace,
-  PromptRow,
-  RepeatRow,
-} from "./ScheduledTaskFields";
+import { DateRow, FieldRow, Footer, PromptRow, RepeatRow } from "./ScheduledTaskFields";
 import { WebhookSections } from "./ScheduledTaskWebhookSections";
 import { MatterRoutineTriggerSections, MatterWebhookOptionsSection } from "./matterRoutineTrigger";
 import {
@@ -504,62 +487,7 @@ function TaskForm(props: {
   );
   const submissionPending = useRef(false);
   const [showErrors, setShowErrors] = useState(false);
-  // A save that fails brings its first error into view: Save sits in the bar, and the error may
-  // be a screen below it.
-  const [failedSaves, setFailedSaves] = useState(0);
-  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const form = useRef<ComponentRef<typeof View>>(null);
-  const [errorPlaces] = useState(() => new Set<FormErrorPlace>());
-  const errorReveal = useMemo(
-    () => ({
-      attempt: failedSaves,
-      found: (place: FormErrorPlace) => void errorPlaces.add(place),
-    }),
-    [failedSaves, errorPlaces],
-  );
-  const viewportHeight = useWindowDimensions().height;
-  const barInset = useBarInset();
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the first error after a failed save
-  useEffect(() => {
-    const places = [...errorPlaces];
-    errorPlaces.clear();
-    const content = form.current;
-    if (failedSaves === 0 || content === null || places.length === 0) return;
-    const spots: Array<{ place: FormErrorPlace; top: number; bottom: number }> = [];
-    for (const place of places)
-      place.view.measureLayout(content, (_x, y, _width, height) => {
-        spots.push({ place, top: y, bottom: y + height });
-        if (spots.length < places.length) return;
-        spots.sort((a, b) => a.top - b.top);
-        const line = spots.find((spot) => spot.place.control === undefined);
-        const field = spots.find((spot) => spot.place.control !== undefined);
-        // What to fix first: a field, unless an error about no one field stands above it.
-        const first = field && (!line || field.top < line.top) ? field : line;
-        if (!first) return;
-        // Its error: printed in the field's own row, or the first line below it.
-        const last = first === field && !field.place.ownsError && line ? line : first;
-        const offset = Math.min(
-          // The error just above the keyboard's line, so the rows it is about show above it,
-          last.bottom - viewportHeight * 0.45,
-          // and never so far down that the field itself is under the bar.
-          first.top - barInset - 16,
-        );
-        // The first row rests below the bar at an offset above the list's start, where scrollTo
-        // can't go: showing the list's first point takes it there.
-        if (offset < 0)
-          scroll.current?.scrollResponderZoomTo({
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            animated: true,
-          });
-        else scroll.current?.scrollTo({ y: offset, animated: true });
-        const node = findNodeHandle(first.place.control ?? first.place.view);
-        if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
-      });
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once per failed save
-  }, [failedSaves]);
+  const { reveal, scroll, form } = useFormErrorReveal();
   const liveTask = (id: ScheduledTask["id"] | undefined) =>
     tasks.data?.tasks.find((task) => task.id === id);
   const taskMissing =
@@ -872,7 +800,7 @@ function TaskForm(props: {
       current.modelSelection === null
     ) {
       setShowErrors(true);
-      setFailedSaves((count) => count + 1);
+      reveal.failed();
       errorHaptic();
       return;
     }
@@ -1197,7 +1125,7 @@ function TaskForm(props: {
 
   return (
     <MGroupedScreen keyboard scrollRef={scroll}>
-      <FormErrorReveal value={errorReveal}>
+      <FormErrorReveal value={reveal}>
         <View
           ref={form}
           collapsable={false}

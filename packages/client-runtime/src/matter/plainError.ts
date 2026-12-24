@@ -97,6 +97,9 @@ function statusText(status: number, code: string): string {
   return COMPUTER_ERROR;
 }
 
+/** For a request whose answer never came, whether or not it went through. */
+export const noAnswerText = (resolve: M = mSource) => resolve(NO_ANSWER);
+
 /** True when the wait for an answer ran out, which says nothing about whether the work did. */
 function gaveUpWaiting(name: string, words: string): boolean {
   return /Timeout(?:Error|Exception)$/.test(name) || words === "body_stalled";

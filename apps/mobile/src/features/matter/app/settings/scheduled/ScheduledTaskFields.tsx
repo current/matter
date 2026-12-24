@@ -2,7 +2,7 @@ import { DatePicker } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import { use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -21,6 +21,7 @@ import {
 import type { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../../voice-input/voiceInputPresentation";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
+import { FormErrorReveal } from "../../ui/formErrorReveal";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MNativeControl } from "../../ui/MNativeControl";
@@ -348,25 +349,6 @@ export function RepeatRow(props: {
     </AccessibleMenuView>
   );
 }
-
-/** Where a refused save shows on the form: an error line, or the field it is about. */
-export interface FormErrorPlace {
-  /** The line or row to bring into view. */
-  readonly view: ComponentRef<typeof View>;
-  /** A field's own control, where VoiceOver lands. An error line has none. */
-  readonly control?: ComponentRef<typeof TextInput>;
-  /** The field prints its error itself, so no footer line belongs to it. */
-  readonly ownsError?: boolean;
-}
-
-/**
- * A form's failed saves: `attempt` counts them, and every field and footer showing an error
- * then hands itself to `found`, so the form can bring the first one into view.
- */
-export const FormErrorReveal = createContext<{
-  readonly attempt: number;
-  readonly found: (place: FormErrorPlace) => void;
-} | null>(null);
 
 /** A section footer that can carry an error line under its explanation. */
 export function Footer(props: { readonly children?: ReactNode; readonly error?: string | null }) {

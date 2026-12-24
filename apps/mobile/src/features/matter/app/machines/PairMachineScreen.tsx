@@ -1,7 +1,8 @@
 import { useAuth } from "@clerk/expo";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useLayoutEffect, type ReactNode } from "react";
+import { useLayoutEffect, type ComponentProps, type ReactNode } from "react";
+import { View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { isDuoDevice } from "../../../../lib/device-type";
@@ -11,6 +12,7 @@ import { useConnectionController } from "../../../connection/useConnectionContro
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import type { MatterRootParamList } from "../navigation/matterRoutes";
 import { useDuoSpread } from "../navigation/useShellLayout";
+import { FormErrorReveal, useFormErrorReveal } from "../ui/formErrorReveal";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterPairingForm } from "./MatterPairingForm";
 
@@ -79,18 +81,35 @@ function PairingGroupedScreen(props: {
   readonly allowRelayRefresh: boolean;
   readonly children: ReactNode;
 }) {
-  if (!props.allowRelayRefresh || !hasCloudPublicConfig()) {
-    return <MGroupedScreen keyboard>{props.children}</MGroupedScreen>;
-  }
-  return <CloudRefreshPairingGroupedScreen>{props.children}</CloudRefreshPairingGroupedScreen>;
+  return props.allowRelayRefresh && hasCloudPublicConfig() ? (
+    <CloudRefreshPairingGroupedScreen>{props.children}</CloudRefreshPairingGroupedScreen>
+  ) : (
+    <PairingScroll>{props.children}</PairingScroll>
+  );
+}
+
+/** Connect sits in the bar, so a refused pairing brings its error above the keyboard. */
+function PairingScroll(props: {
+  readonly refreshControl?: ComponentProps<typeof MGroupedScreen>["refreshControl"];
+  readonly children: ReactNode;
+}) {
+  const { reveal, scroll, form } = useFormErrorReveal();
+  return (
+    <MGroupedScreen keyboard scrollRef={scroll} refreshControl={props.refreshControl}>
+      <FormErrorReveal value={reveal}>
+        <View ref={form} collapsable={false}>
+          {props.children}
+        </View>
+      </FormErrorReveal>
+    </MGroupedScreen>
+  );
 }
 
 function CloudRefreshPairingGroupedScreen(props: { readonly children: ReactNode }) {
   const { isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const controller = useConnectionController();
   return (
-    <MGroupedScreen
-      keyboard
+    <PairingScroll
       refreshControl={
         isSignedIn ? (
           <RefreshControl
@@ -101,6 +120,6 @@ function CloudRefreshPairingGroupedScreen(props: { readonly children: ReactNode 
       }
     >
       {props.children}
-    </MGroupedScreen>
+    </PairingScroll>
   );
 }

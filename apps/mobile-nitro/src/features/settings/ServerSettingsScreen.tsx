@@ -1,6 +1,8 @@
 import {
   createSettingsWriteQueue,
   settingsTargetsKey,
+  settingsWriteErrorText,
+  settingsWithWrites,
 } from "@t3tools/client-runtime/matter/settings-write-queue";
 import {
   T3_TOOLS_TITLE,
@@ -9,7 +11,7 @@ import {
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
-import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthSettingsWriteScope,
   codexMcpToolApprovalKey,
@@ -455,7 +457,7 @@ export function ServerSettingsScreen() {
   const [error, setError] = useState<string | null>(null);
   const [queue] = useState(() => createSettingsWriteQueue<SettingsTarget>());
   const writes = useSyncExternalStore(queue.subscribe, queue.view);
-  const displayTargets = writes.shown.get(targetsKey) ?? targets;
+  const displayTargets = settingsWithWrites(targets, writes);
   const reference = displayTargets[0] ?? null;
   const canWrite =
     targets.length > 0 &&
@@ -474,20 +476,29 @@ export function ServerSettingsScreen() {
       readonly patch: ServerSettingsPatch;
     }>,
   ) => {
-    const results = await Promise.all(
-      entries.map((entry) =>
-        runAtomCommand(
+    const outcomes = await Promise.all(
+      entries.map(async (entry) => {
+        const result = await runAtomCommand(
           appAtomRegistry,
           serverEnvironment.updateSettings,
           { environmentId: entry.environmentId, input: { patch: entry.patch } },
           { reportFailure: false },
-        ),
-      ),
+        );
+        if (result._tag !== "Failure") return null;
+        const target = targets.find(
+          ({ environment }) => environment.environmentId === entry.environmentId,
+        );
+        return settingsWriteErrorText(
+          target?.environment.label ?? entry.environmentId,
+          result,
+          mNow,
+        );
+      }),
     );
-    const failed = results.find((result) => result._tag === "Failure");
-    if (failed?._tag !== "Failure") return true;
-    const cause = squashAtomCommandFailure(failed);
-    setError(cause instanceof Error ? cause.message : mNow(msg("Could not save settings")));
+    const failures = outcomes.filter((outcome) => outcome !== null);
+    if (failures.length === 0) return true;
+    // Each machine answers on its own, so one's failure joins the other's.
+    setError((shown) => [...(shown === null ? [] : [shown]), ...failures].join("\n"));
     return false;
   };
   const revoke = async (entries: typeof rememberedApprovals) => {
@@ -506,7 +517,7 @@ export function ServerSettingsScreen() {
       return;
     // Not when a queued change is sent, which would clear the error of the one before it.
     setError(null);
-    queue.add({ key: targetsKey, targets, change, send });
+    queue.add({ targets, change, send });
   };
   const write = (patch: ServerSettingsPatch) => submit({ patch });
   const clearProjectOverrides = () => submit({ clear: PAGE_PROJECT_KEYS[page] });
