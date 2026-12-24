@@ -62,6 +62,45 @@ stopped.querySelector("button").addEventListener("click", (event) => {
   stopped.focus({ preventScroll: true });
 });
 
+/** The phone's two buttons give way to what came of them. */
+const phone = document.querySelector("[data-phone]");
+const said = phone.querySelector(".said");
+const choices = phone.querySelectorAll("button");
+for (const choice of choices)
+  choice.addEventListener("click", () => {
+    const yes = choice.textContent === "Approve";
+    for (const button of choices) button.remove();
+    said.textContent = yes ? "Approved. It’s running now." : "Declined. Nothing ran.";
+    said.focus({ preventScroll: true });
+  });
+
+/** Folding or turning a phone lays the page out again, so it goes back to what was being read. */
+const marks = document.querySelectorAll("main h2, main .panel, .lanes");
+let across = innerWidth;
+let place;
+let settled;
+function keep() {
+  if (innerWidth !== across || settled) return;
+  const mark = [...marks].find((el) => el.getBoundingClientRect().bottom > 0);
+  place = scrollY > innerHeight / 2 &&
+    mark && [mark, mark.getBoundingClientRect().top / innerHeight];
+}
+function goBack() {
+  if (place) scrollBy(0, place[0].getBoundingClientRect().top - place[1] * innerHeight);
+}
+addEventListener("scroll", keep, { passive: true });
+addEventListener("resize", () => {
+  if (innerWidth === across && !settled) return;
+  across = innerWidth;
+  goBack();
+  // Safari resizes in steps and moves the page itself in between.
+  clearTimeout(settled);
+  settled = setTimeout(() => {
+    goBack();
+    settled = undefined;
+  }, 300);
+});
+
 /** Each piece plays once, when most of it can be seen, and rests in its end state. */
 const accounts = document.querySelector("[data-accounts]");
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {

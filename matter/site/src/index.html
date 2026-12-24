@@ -63,7 +63,7 @@
             />
           </picture>
           <div class="say">
-            <h1>Run your coding agents side&nbsp;by&nbsp;side</h1>
+            <h1>Run your coding agents side by side</h1>
             <p>
               Matter is a free Mac app for Claude Code, Codex, Grok&nbsp;Build and six others. When
               an agent needs you, its chat moves to the top of your list.
@@ -194,19 +194,25 @@
           </div>
           <ul>
             <li>
-              <div>{{mark:codex}}<b>Check the booking API</b><span>Done</span></div>
-            </li>
-            <li>
-              <div>{{mark:cursor}}<b>Find the slow tests</b><span>Running the suite</span></div>
-            </li>
-            <li class="needs" tabindex="-1">
               <div>
-                {{mark:claude}}<b>Tag the release</b><span role="status">Needs your OK</span
-                ><button class="push" type="button">Approve</button>
+                <p>{{mark:codex}}<b>Check the booking API</b><span>Done</span></p>
               </div>
             </li>
             <li>
-              <div>{{mark:opencode}}<b>Trim the bundle</b><span>Comparing chunks</span></div>
+              <div>
+                <p>{{mark:cursor}}<b>Find the slow tests</b><span>Running the suite</span></p>
+              </div>
+            </li>
+            <li class="needs" tabindex="-1">
+              <div>
+                <p>{{mark:claude}}<b>Tag the release</b><span role="status">Needs your OK</span></p>
+                <button class="push" type="button">Approve</button>
+              </div>
+            </li>
+            <li>
+              <div>
+                <p>{{mark:opencode}}<b>Trim the bundle</b><span>Comparing chunks</span></p>
+              </div>
             </li>
           </ul>
         </div>
@@ -215,23 +221,22 @@
       <section class="pair">
         <div>
           <div class="panel">
-            <div
-              class="phone"
-              role="img"
-              aria-label="Matter on a phone. A chat asks to run scripts/deploy.sh staging, with Decline and Approve."
-            >
+            <div class="phone" data-phone role="group" aria-label="Matter on a phone">
               <p>Deploy the new cache</p>
               <div>
                 <p>Run this command?</p>
                 <code>scripts/deploy.sh staging</code>
-                <span class="push soft">Decline</span><span class="push">Approve</span>
+                <button class="push soft" type="button">Decline</button
+                ><button class="push" type="button">Approve</button>
+                <p class="said" tabindex="-1"></p>
               </div>
             </div>
           </div>
           <h2>Answer from your phone</h2>
           <p>
             Scan a code in Settings and your chats open in the phone’s browser. It works on your
-            Wi-Fi, or from anywhere with Tailscale. The agents keep running on your Mac.
+            <span class="whole">Wi-Fi</span>, or from anywhere with Tailscale. The agents keep
+            running on your Mac.
           </p>
         </div>
         <div>

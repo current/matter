@@ -76,8 +76,14 @@ h2 {
   line-height: 2.375rem;
   letter-spacing: -0.03em;
 }
+main {
+  overflow-wrap: break-word;
+}
 main p {
   text-wrap: pretty;
+}
+.whole {
+  white-space: nowrap;
 }
 :focus-visible {
   outline: 2px solid var(--ink);
@@ -218,17 +224,20 @@ h1 {
     line-height: 2.0625rem;
   }
   .end {
-    grid-template-columns: 1fr auto;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 4px 24px;
     padding-top: 20px;
   }
   .end nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    flex: 0 0 100%;
     flex-wrap: wrap;
+    order: 1;
     gap: 0 24px;
   }
   .end .small {
+    order: 2;
     margin-top: 8px;
   }
 }
@@ -259,10 +268,6 @@ h1 {
     margin-left: -2px;
     font-size: min(2.625rem, 10.2cqw);
     line-height: 1.07;
-  }
-  .end .brand,
-  .end .by {
-    grid-row: 1;
   }
 }
 @media (max-width: 1000px) and (max-height: 480px) and (orientation: landscape) {

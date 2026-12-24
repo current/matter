@@ -36,9 +36,9 @@ try {
   await page.addStyleTag({
     content: `
       .top, .app, .frame .say p, .frame .command { display: none }
-      .hero { --wide: 1680px; --rope: 376px; margin: 0 }
-      .frame { width: 1200px; height: 630px; border-radius: 0 }
-      .frame img { width: 1680px; max-width: none }
+      .hero { --wide: 1680px; margin: 0 }
+      .frame { width: 1200px; height: 630px; padding: 0; border-radius: 0 }
+      .frame img { top: 121px; bottom: auto; width: 1680px; max-width: none }
       .frame .say { width: auto; margin: 0; padding: 64px 72px }
       .frame h1 { max-width: 800px; margin-top: 36px; font-size: 80px; line-height: 82px }
       .brand { gap: 14px; color: #fff; font-size: 30px }
