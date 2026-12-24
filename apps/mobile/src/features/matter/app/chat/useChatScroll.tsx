@@ -202,6 +202,8 @@ export const CHAT_SCROLL_VIEW = ChatScrollView as NonNullable<
 
 /** How long an opening list waits for its first offset before it shows anyway. */
 const LANDING_FRAMES = 10;
+/** How long a scroll waits for the room it needs. An opening chat is blank meanwhile, so never for good. */
+const ROOM_FRAMES = 30;
 /** How long after its page an opening list may land and still read as part of it. */
 const SEEN_EMPTY_MS = 150;
 /** Words that miss that show at once, faint, and take this long to reach full ink. */
@@ -401,6 +403,7 @@ export function useChatScroll(options: {
   /** When a finished turn's steps have folded for good, and its reply is a row like any other. */
   const heldUntil = useSharedValue(0);
   const rewrapWait = useSharedValue(0);
+  const roomWait = useSharedValue(0);
   /** The page's height when a waiting card outgrew it; 0 while none does. */
   const cramped = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
@@ -553,7 +556,7 @@ export function useChatScroll(options: {
       });
     const frame = {
       now: clock - liftClock.get().behind,
-      mountedRoom: room.height,
+      mountedRoom: roomWait.get() > ROOM_FRAMES ? undefined : room.height,
       queuedIds: queued,
       top,
       viewport,
@@ -713,7 +716,9 @@ export function useChatScroll(options: {
         });
     }
     // Rows that rewrap have room below the end already, and a move back up needs none.
-    const waiting = next.room > room.height + 0.5 && end.relayoutTail.get() === 0 && next.top > top;
+    const lacking = next.room > room.height + 0.5 && end.relayoutTail.get() === 0;
+    roomWait.set(lacking ? roomWait.get() + 1 : 0);
+    const waiting = lacking && next.top > top && roomWait.get() <= ROOM_FRAMES;
     if (
       onFollow &&
       !carried &&
@@ -752,7 +757,8 @@ export function useChatScroll(options: {
           shown.set(withTiming(1, { duration: LATE_INK_MS, reduceMotion: ReduceMotion.Never }));
       }
     }
-    if ((next.mode === "LIFTING" && !waiting) || (waiting && next.room !== before.room)) wake();
+    // Looked for every frame here: the layout event comes through JS, which a chat mounting keeps busy.
+    if (next.mode === "LIFTING" || waiting) wake();
   }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- snapshot the mounted transcript for a later navigation back to this pane
   useLayoutEffect(() => {
@@ -854,6 +860,9 @@ export function useChatScroll(options: {
       if (moved && (end.dragging.get() || momentum.get())) {
         update("scroll", y);
         onHistory?.(event, false);
+      } else if (moved && (y < -state.get().viewport || y > state.get().end)) {
+        // UIKit followed a row through a layout that never showed, and left no row on the page.
+        wake();
       }
     },
     onEndDrag() {
