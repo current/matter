@@ -95,6 +95,7 @@ import { CrampedChatContext } from "./crampedChat";
 import { DockJump } from "./DockJump";
 import { Presence } from "./JumpToLatestButton";
 import { SubagentBar } from "./SubagentBar";
+import { unsentSendsAtom } from "./unsentSends";
 
 const NO_QUEUE = Atom.make(null);
 
@@ -149,7 +150,11 @@ function useQueuedMessage(thread: ScopedThreadRef, busy: boolean) {
         )
         .join(" "),
   ).split(" ");
-  const waiting = sent.filter((message) => !joined.includes(message.messageId));
+  // One the machine was away for is a bubble in the chat already.
+  const unsent = useAtomValue(unsentSendsAtom);
+  const waiting = sent.filter(
+    ({ messageId }) => !joined.includes(messageId) && !unsent.has(messageId),
+  );
   const away = useMachineAway(thread.environmentId) !== null;
   // One on its way into the running turn mostly joins it within moments: shown at once, it would
   // flash. While the machine is away it isn't on its way yet.
