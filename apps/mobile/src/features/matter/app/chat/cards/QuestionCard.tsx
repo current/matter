@@ -52,6 +52,7 @@ import { CardHeader, CardNote, CardRow, CardSurface } from "./cardSurface";
 import type { MatterChatCardProps } from "./index";
 import { useCardAway, useOperateAccess } from "./operateAccess";
 import { SettledRow } from "./SettledRow";
+import { UnansweredRequest } from "./UnansweredRequest";
 
 type QuestionItem = Extract<MatterChatCardProps["entry"]["item"], { type: "user_input_request" }>;
 
@@ -325,10 +326,10 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
         <CardNote busy>{gt`Waiting for this chat's machine to connect.`}</CardNote>
       ) : null}
       {/* One row while it fits; else Continue wraps onto a line of its own above, full width. */}
-      <View style={styles.actions}>
-        <View style={styles.leading}>
+      <View style={stacked ? styles.actionsStacked : styles.actions}>
+        <View style={stacked ? styles.leadingStacked : styles.leading}>
           {progress.total > 1 ? (
-            <View style={styles.leadingEdge}>
+            <View style={stacked ? null : styles.leadingEdge}>
               <QuestionStepper
                 index={progress.questionIndex}
                 total={progress.total}
@@ -367,7 +368,11 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
                   }
                 });
               }}
-              style={({ pressed }) => [styles.skip, { opacity: locked ? 0.45 : pressed ? 0.6 : 1 }]}
+              style={({ pressed }) => [
+                styles.skip,
+                stacked ? null : styles.skipBeside,
+                { opacity: locked ? 0.45 : pressed ? 0.6 : 1 },
+              ]}
             >
               <MText variant="body" style={{ color: tint }}>
                 {gt({ context: "button that dismisses the agent's questions" })`Skip`}
@@ -375,7 +380,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
             </Pressable>
           ) : null}
         </View>
-        <View style={styles.send}>
+        <View style={stacked ? null : styles.send}>
           <SubmitButton
             title={
               showSent
@@ -622,14 +627,22 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
   const tintOnFill = useMatterTintOnFill();
   const answer = props.item.questionAnswer;
   const questions = props.item.questions;
+  const thread = useChatThread();
+  const status = useQuietThreadStructure(thread)?.projection.runtimeRequests.find(
+    (request) => request.id === props.item.requestId,
+  )?.status;
   if (!answer) {
+    const what = questions.map((question) => question.question).join(" · ");
+    if (status === "expired" || status === "cancelled") {
+      return <UnansweredRequest item={props.item} status={status} what={what} />;
+    }
     const ended = !["idle", "pending", "running", "waiting"].includes(props.item.status);
     return (
       <SettledRow
         symbol="questionmark.bubble"
         tone="secondary"
         label={ended ? gt`Question skipped` : gt`Question waiting`}
-        detail={questions.map((question) => question.question).join(" · ")}
+        detail={what}
       />
     );
   }
@@ -692,13 +705,17 @@ const styles = StyleSheet.create({
     rowGap: 4,
     flexWrap: "wrap-reverse",
   },
+  actionsStacked: { flexDirection: "column-reverse", gap: 4 },
+  leadingStacked: { alignItems: "center", gap: 4 },
   // Takes the row's spare width, so Continue only grows on a line of its own.
   leading: { flexDirection: "row", alignItems: "center", flexGrow: 9999, gap: 8 },
   send: { flexGrow: 1 },
-  skip: { minHeight: MatterSpace.hit, justifyContent: "center", marginLeft: "auto" },
+  skip: { minHeight: MatterSpace.hit, justifyContent: "center" },
+  skipBeside: { marginLeft: "auto" },
   submit: {
     minHeight: MatterSpace.hit,
     paddingHorizontal: 18,
+    paddingVertical: 10,
     borderRadius: 999,
     flexDirection: "row",
     alignItems: "center",

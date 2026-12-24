@@ -12,7 +12,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { mSource as m } from "gt-react-native";
 import { sendRequestAnswer } from "./answeredRequests";
-import { approvalLayout, approvalOptions, approvalOutcome } from "./approvalOptions";
+import {
+  afterUnanswered,
+  approvalLayout,
+  approvalOptions,
+  approvalOutcome,
+} from "./approvalOptions";
 import {
   chatAiStatusChangesAtOnce,
   chatAiStatusPhase,
@@ -135,7 +140,18 @@ describe("approvalOptions", () => {
     expect(approvalOutcome({ status: "resolved", decision: "acceptForSession" })).toBe("allowed");
     expect(approvalOutcome({ status: "resolved", decision: "cancel" })).toBe("denied");
     expect(approvalOutcome({ status: "expired" })).toBe("expired");
+    expect(approvalOutcome({ status: "cancelled" })).toBe("cancelled");
     expect(approvalOutcome(null)).toBe("closed");
+  });
+
+  it("tells a request the agent carried on without from one that stopped its turn", () => {
+    const request = { id: "ask", type: "approval_request", runId: "run" };
+    const reply = { id: "reply", type: "assistant_message", runId: "run" };
+    const message = { id: "next", type: "user_message", runId: "later" };
+    expect(afterUnanswered([request], request)).toBe("last");
+    expect(afterUnanswered([request, reply, message], request)).toBe("wentOn");
+    expect(afterUnanswered([request, message, reply], request)).toBe("movedOn");
+    expect(afterUnanswered([request, { ...reply, runId: "other" }], request)).toBe("last");
   });
 });
 

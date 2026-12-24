@@ -9,6 +9,8 @@ const REBRAND_MODULE = "./rebrand.ts";
 const { rebrandCopy, rebrandTerminologyText } = require(REBRAND_MODULE);
 const AUTOMATION_MODULE = "./automationTerms.ts";
 const { SCHEDULED_TASK_FILE } = require(AUTOMATION_MODULE);
+const CHAT_MODULE = "./chatTerms.ts";
+const { CHAT_WORDING_FILE, chatWording } = require(CHAT_MODULE);
 const I18N_CALLS = new Set(["msg", "gt"]);
 const PART_TAGS = new Set(["part", "gtPart"]);
 const MESSAGE_TAGS = new Set(["msg", "gt", ...PART_TAGS]);
@@ -124,7 +126,7 @@ const rewrite = (path, text, file) => {
   const terminology = terminologyFor(path);
   const branded = rebrand(path, text, file);
   if (!terminology) return branded;
-  return rebrandTerminologyText(branded, {
+  return rebrandTerminologyText(file.saysChat ? chatWording(branded) : branded, {
     ...terminology,
     ...(file.keepArchive ? { skipArchiveToHide: true } : null),
     isSettingsNavTitle: file.isSettingsIndex,
@@ -189,9 +191,33 @@ const rewordShownErrors = (program, template) => {
   );
 };
 
-module.exports = function matterMobileRebrand({ template }) {
+// The Continue sheet lists projects by name, with a folder only where two share one.
+const HANDOFF_PROJECTS = /\/features\/threads\/useHandoffProject\.tsx$/;
+const nameHandoffProjects = (program, template) => {
+  program.traverse({
+    JSXAttribute(path) {
+      const value = path.get("value");
+      if (path.node.name.name !== "description" || !value.isJSXExpressionContainer()) return;
+      if (value.get("expression").toString() !== "candidate.workspaceRoot") return;
+      value
+        .get("expression")
+        .replaceWith(template.expression.ast("__matterProjectFolder(candidate, candidates)"));
+      path.skip();
+    },
+  });
+  program.unshiftContainer(
+    "body",
+    template.statement(
+      'import { projectFolderHint as __matterProjectFolder } from "../matter/app/projectFolder";',
+      { sourceType: "module" },
+    )(),
+  );
+};
+
+module.exports = function matterMobileRebrand({ template, caller }) {
   // Tests assert upstream's English copy.
   if (process.env.VITEST) return { name: "matter-mobile-rebrand", visitor: {} };
+  const android = caller((by) => by?.platform) === "android";
 
   return {
     name: "matter-mobile-rebrand",
@@ -200,7 +226,9 @@ module.exports = function matterMobileRebrand({ template }) {
         const filename = state.filename?.split("\\").join("/") ?? "";
         if (!CLIENT_SOURCE.test(filename) || filename.includes("/node_modules/")) return;
         if (SHOWN_ERRORS.test(filename)) rewordShownErrors(program, template);
+        if (!android && HANDOFF_PROJECTS.test(filename)) nameHandoffProjects(program, template);
         program.traverse(visitor, {
+          saysChat: !android && CHAT_WORDING_FILE.test(filename),
           keepArchive: REAL_ARCHIVE_SOURCE.test(filename),
           isScheduledTaskFile: SCHEDULED_TASK_FILE.test(filename),
           skipServerName: /\/errors\/transport\.ts$/.test(filename),

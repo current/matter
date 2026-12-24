@@ -67,7 +67,7 @@ export function approvalLayout(options: ReadonlyArray<ProviderApprovalOption>): 
 }
 
 /** How a settled approval reads in the transcript. */
-export type ApprovalOutcome = "allowed" | "denied" | "expired" | "closed";
+export type ApprovalOutcome = "allowed" | "denied" | "expired" | "cancelled" | "closed";
 
 export function approvalOutcome(
   request: {
@@ -76,8 +76,29 @@ export function approvalOutcome(
   } | null,
 ): ApprovalOutcome {
   if (request === null) return "closed";
-  if (request.status === "expired") return "expired";
-  if (request.status === "cancelled") return "closed";
+  if (request.status === "expired" || request.status === "cancelled") return request.status;
   if (request.decision === undefined) return "closed";
   return isRefusalDecision(request.decision) ? "denied" : "allowed";
+}
+
+/** What followed a request nobody answered: nothing yet, more of its own turn, or a new message. */
+export function afterUnanswered(
+  items: ReadonlyArray<{
+    readonly id: string;
+    readonly type: string;
+    readonly runId: string | null;
+  }>,
+  request: { readonly id: string; readonly runId: string | null },
+): "last" | "wentOn" | "movedOn" {
+  const at = items.findIndex((item) => item.id === request.id);
+  if (at === -1) return "movedOn";
+  const next = items
+    .slice(at + 1)
+    .find(
+      (item) =>
+        item.type === "user_message" ||
+        (item.type === "assistant_message" && item.runId === request.runId),
+    );
+  if (next === undefined) return "last";
+  return next.type === "user_message" ? "movedOn" : "wentOn";
 }

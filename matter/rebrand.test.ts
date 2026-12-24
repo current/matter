@@ -15,6 +15,7 @@ import {
   rebrandTerminologyText,
   rewriteMessageTemplates,
 } from "./rebrand";
+import { CHAT_WORDING } from "./chatTerms";
 import { OTHER_ENVIRONMENT, rebrandMachineServerText } from "./machineCopy";
 import { isSearchTerms, machineTerms, translateMachineTerms } from "./machineTerms";
 import { rebrandTimelineServerText } from "../packages/client-runtime/src/matter/timelineServerText";
@@ -367,6 +368,17 @@ describe("matter/rebrand", () => {
     expect(translated("de", "Turn off agents on this machine?")).toBe(
       "Agenten auf diesem Rechner ausschalten?",
     );
+  });
+
+  it("keeps the translations of the sheets that say chat on the phone", () => {
+    const file = NodePath.join(REPO_ROOT, "apps/mobile/src/i18n/translations/de.json");
+    const catalog = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
+    for (const { en, translations } of Object.values(CHAT_WORDING)) {
+      const shown = (["MESSAGE_TREE", "JSX"] as const).map(
+        (dataFormat) => catalog[gtHashCatalogEntry({ source: en, dataFormat })],
+      );
+      expect(shown).toContain(translations!.de);
+    }
   });
 
   it("words Matter Connect for people, also where JSX wraps a sentence", () => {
