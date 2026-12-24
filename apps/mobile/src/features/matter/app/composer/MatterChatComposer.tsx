@@ -16,7 +16,8 @@ import { DraftContextLine } from "./DraftContextLine";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
-import { MATTER_HOME_DRAFT_FLOW_KEY, useDraftComposerSource } from "./useDraftComposerSource";
+import { MATTER_HOME_DRAFT_FLOW_KEY } from "./carriedDrafts";
+import { useDraftComposerSource } from "./useDraftComposerSource";
 import { useThreadComposerSource } from "./useThreadComposerSource";
 
 export type { ComposerThreadRef } from "./composerSource";

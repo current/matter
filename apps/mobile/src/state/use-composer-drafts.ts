@@ -11,13 +11,16 @@ import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   ForwardCompatibleArray,
   ForwardCompatibleOptional,
+  MessageId as MessageIdSchema,
   OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProjectId as ProjectIdSchema,
   ProviderInteractionMode as ProviderInteractionModeSchema,
   ProviderOptionSelection as ProviderOptionSelectionSchema,
   RuntimeMode as RuntimeModeSchema,
+  ThreadId as ThreadIdSchema,
   type EnvironmentId,
+  type MessageId,
   type ModelSelection,
   type ProjectId,
   type ProviderInteractionMode,
@@ -526,6 +529,15 @@ export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
+  /** The new chat this draft's words were refused for. Sending them again keeps its ids. */
+  readonly failed?: FailedChatStamp;
+}
+
+export interface FailedChatStamp {
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  /** The machine already has a chat under that id, so the next send needs new ones. */
+  readonly idTaken?: true;
 }
 
 export interface ComposerDraftContent {
@@ -578,6 +590,13 @@ const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
+  failed: Schema.optional(
+    Schema.Struct({
+      threadId: ThreadIdSchema,
+      messageId: MessageIdSchema,
+      idTaken: Schema.optional(Schema.Literal(true)),
+    }),
+  ),
 });
 
 // Recovery can exceed send limits; keep payloads reloadable and let send guards request trimming.
@@ -2390,6 +2409,7 @@ export function retargetNewTaskDraft(
           environmentId: project.environmentId,
           projectId: project.projectId,
           createdAt: stamp?.createdAt ?? new Date().toISOString(),
+          ...(stamp?.failed === undefined ? {} : { failed: stamp.failed }),
         },
       },
     };

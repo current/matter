@@ -15,7 +15,7 @@ import {
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../../../../lib/commandMetadata";
@@ -25,7 +25,7 @@ import {
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
 } from "../../../../lib/modelOptions";
-import { scopedProjectKey } from "../../../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import {
   composerAttachmentUploadBlockReason,
@@ -41,16 +41,19 @@ import {
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { useProjectClone } from "../../../../state/projectClones";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../../state/session";
+import { clearPendingThreadCreationOutcome } from "../../../../state/pending-thread-creation";
 import { enqueueThreadOutboxMessage } from "../../../../state/thread-outbox";
 import { useComposerAttachmentActions } from "../../../../state/use-composer-attachment-actions";
 import {
   clearComposerDraftContent,
   composerContextImportsAtom,
   getComposerDraftSnapshot,
+  newTaskComposerDraftsAtom,
   scheduleUnusedComposerAttachmentCleanup,
   useComposerDraft,
 } from "../../../../state/use-composer-drafts";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
+import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { useNewTaskFlow } from "../../../threads/new-task-flow-provider";
 import {
@@ -63,7 +66,14 @@ import {
   useDraftOrchestrate,
 } from "../orchestrate/useComposerOrchestrate";
 import { refusedForAgentSetup } from "../../agentSetup";
+import {
+  holdsWords,
+  MATTER_HOME_DRAFT_FLOW_KEY,
+  sendIds,
+  waitingFailedDraft,
+} from "./carriedDrafts";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
+import { reopenFailedChat } from "./reopenFailedChat";
 import { useDraftShareImport } from "./useDraftShareImport";
 import {
   buildDraftProjectMenuActions,
@@ -71,9 +81,6 @@ import {
   draftProjectLabel,
   parseDraftProjectAction,
 } from "./draftComposerLogic";
-
-/** The flow the Home composer's draft lives in; the classic draft routes never use it. */
-export const MATTER_HOME_DRAFT_FLOW_KEY = "matter-home-composer";
 
 const NOT_SENT: ComposerSendResult = { sent: false };
 
@@ -160,6 +167,27 @@ export function useDraftComposerSource(input: {
     setProject,
     submitting,
   ]);
+
+  // Words from a chat its machine refused, now or before the app was closed, come back here. Never
+  // over what is being written: they wait for the page's button or the next time Home opens.
+  const drafts = useAtomValue(newTaskComposerDraftsAtom);
+  const queued = useThreadOutboxMessages();
+  const failedDraftKey = waitingFailedDraft({
+    drafts,
+    queuedMessageIds: new Set(
+      Object.values(queued).flatMap((messages) => messages.map((message) => message.messageId)),
+    ),
+    environmentIds: new Set(projects.map((project) => project.environmentId)),
+  });
+  const reopenFailed = useEffectEvent((key: string) => {
+    if (submitting || key === flow.draftKey) return;
+    if (flow.draftKey !== null && holdsWords(getComposerDraftSnapshot(flow.draftKey))) return;
+    void settlePromise(() => reopenFailedChat(key));
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the outbox hands a refused chat's words back at any time, and the saved ones load from disk after launch
+  useEffect(() => {
+    if (failedDraftKey !== null) reopenFailed(failedDraftKey);
+  }, [failedDraftKey]);
 
   const rememberProject = (project: EnvironmentProject) => {
     if (isScratch(project)) return;
@@ -349,7 +377,8 @@ export function useDraftComposerSource(input: {
         states,
       });
     // Home keeps its draft after a send, so every thread it starts needs its own ids.
-    const message = flow.buildPendingTaskMessage(makeTurnCommandMetadata(), {
+    // Words a machine refused keep the ids they had, so a chat it made after all is not made twice.
+    const message = flow.buildPendingTaskMessage(sendIds(snapshot, makeTurnCommandMetadata()), {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
       textOverride: modeSend.text,
       interactionModeOverride: modeSend.interactionMode,
@@ -365,11 +394,12 @@ export function useDraftComposerSource(input: {
       flow.setSubmitting(false);
       return NOT_SENT;
     }
+    clearPendingThreadCreationOutcome(scopedThreadKey(message.environmentId, message.threadId));
     // Persist locally before clearing the draft; server setup runs on the thread.
-    const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
+    const saved = await settlePromise(() => enqueueThreadOutboxMessage(message));
     flow.setSubmitting(false);
-    if (AsyncResult.isFailure(queued)) {
-      const error = squashAtomCommandFailure(queued);
+    if (AsyncResult.isFailure(saved)) {
+      const error = squashAtomCommandFailure(saved);
       Dialog.alert(
         m(msg("Could not queue task")),
         errorDisplayMessage(error, m) ?? m(msg("The task could not be saved to the outbox.")),

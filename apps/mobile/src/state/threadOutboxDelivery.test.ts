@@ -36,6 +36,7 @@ const harness = vi.hoisted(() => ({
       setDocument(value: unknown) {
         document = JSON.stringify(value);
       },
+      getDocument: () => document,
       setWriteError(error: Error | null) {
         writeError = error;
       },
@@ -166,6 +167,16 @@ import type { QueuedThreadMessage } from "./thread-outbox-model";
 import * as composerDrafts from "./use-composer-drafts";
 import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
+import {
+  MATTER_HOME_DRAFT_FLOW_KEY,
+  reopenFailedDraft,
+  sendIds,
+  waitingFailedDraft,
+} from "../features/matter/app/composer/carriedDrafts";
+import {
+  readNewTaskFlowState,
+  updateNewTaskFlowState,
+} from "../features/threads/new-task-flow-state";
 import {
   completeQueuedMessageDelivery,
   prepareQueuedMessageAttachments,
@@ -449,6 +460,77 @@ describe("thread outbox recovery rollback", () => {
       );
       expect(remainingMessages()).toEqual([]);
       expect(appAtomRegistry.get(threadComposerErrorsAtom)[draftKey]?.message).toBe("too large");
+    }),
+  );
+});
+
+describe("words written around a new chat's send", () => {
+  const HOME = "new-task:home";
+  const message: QueuedThreadMessage = {
+    ...queuedMessage({ messageId: "refused", text: "Fix the build" }),
+    interactionMode: "plan",
+    creation: {
+      projectId: ProjectId.make("project-1"),
+      workspaceMode: "local",
+      branch: null,
+      worktreePath: null,
+    },
+  };
+  const chatKey = scopedThreadKey(message.environmentId, message.threadId);
+  const restoredKey = "new-task:restored-refused";
+  const fresh = { commandId: "c", messageId: "m", threadId: "t", createdAt: "now" };
+  const words = (text: string) => ({ text, attachments: [] });
+  const textOf = (key: string) => composerDrafts.getComposerDraftSnapshot(key).text;
+  const waiting = (drafts: Record<string, composerDrafts.ComposerDraft>, queued: string[] = []) =>
+    waitingFailedDraft({
+      drafts,
+      queuedMessageIds: new Set(queued),
+      environmentIds: new Set([message.environmentId]),
+    });
+
+  beforeEach(() => updateNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY, { draftKey: HOME }));
+
+  it.effect("brings a refused chat back after a relaunch, to be sent under the same ids", () =>
+    Effect.gen(function* () {
+      appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+        [chatKey]: words("And the tests"),
+      });
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+      expect(yield* restoreRejectedQueuedMessage(message, "refused")).toBe("restored");
+
+      const { drafts } = composerDrafts.decodePersistedComposerState(
+        JSON.parse(harness.draftFile.getDocument()),
+      );
+      appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+        ...drafts,
+        [HOME]: words("Something else"),
+      });
+      expect(waiting(drafts)).toBe(restoredKey);
+      expect(waiting(drafts, ["refused"])).toBeNull();
+
+      expect(yield* Effect.promise(() => reopenFailedDraft(restoredKey))).toBe(true);
+      expect(yield* Effect.promise(() => reopenFailedDraft(restoredKey))).toBe(false);
+      const draft = composerDrafts.getComposerDraftSnapshot(restoredKey);
+      expect(draft).toMatchObject({
+        text: "Fix the build\n\nAnd the tests\n\nSomething else",
+        interactionMode: "plan",
+      });
+      expect([textOf(chatKey), textOf(HOME)]).toEqual(["", ""]);
+      expect(readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY).draftKey).toBe(restoredKey);
+      expect(sendIds(draft, fresh)).toEqual({
+        ...fresh,
+        threadId: message.threadId,
+        messageId: message.messageId,
+      });
+    }),
+  );
+
+  it.effect("sends under new ids once the machine says the chat's id is taken", () =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => harness.manager.enqueue(message));
+      yield* restoreRejectedQueuedMessage(message, "refused", true);
+      const draft = composerDrafts.getComposerDraftSnapshot(restoredKey);
+      expect(sendIds(draft, fresh)).toEqual(fresh);
     }),
   );
 });

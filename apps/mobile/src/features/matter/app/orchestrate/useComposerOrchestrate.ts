@@ -71,6 +71,8 @@ export function useThreadOrchestrate(
  */
 const pendingDrafts = new Set<string>();
 const listeners = new Set<() => void>();
+/** Threads a send turned it on for, by id: one refused as a chat is sent again under the same id. */
+const applied = new Set<string>();
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -112,15 +114,23 @@ export function useDraftOrchestrate(
 export function useApplyDraftOrchestrate() {
   const notify = useFailureNotice();
   return async (draftKey: string, thread: ScopedThreadRef): Promise<boolean> => {
-    if (!pendingDrafts.has(draftKey)) return true;
+    const enabled = pendingDrafts.has(draftKey);
+    if (enabled === applied.has(thread.threadId)) return true;
     try {
-      await setMatterOrchestratorEnabled(thread, true);
-      return true;
+      await setMatterOrchestratorEnabled(thread, enabled);
     } catch {
-      notify(true);
+      notify(enabled);
       return false;
     }
+    if (enabled) applied.add(thread.threadId);
+    else applied.delete(thread.threadId);
+    return true;
   };
+}
+
+/** The machine refused the chat, so its draft asks for Orchestrate again if it did. */
+export function restoreDraftOrchestrate(draftKey: string, threadId: string) {
+  if (applied.has(threadId)) setDraftPending(draftKey, true);
 }
 
 /** The draft started its thread; the next one starts without Orchestrate, as the mode resets. */

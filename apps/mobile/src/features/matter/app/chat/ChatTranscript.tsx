@@ -1,5 +1,6 @@
 import { reflowShare } from "./replyReflow";
 import { toServerClock } from "@t3tools/client-runtime/clock";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
@@ -77,7 +78,9 @@ import Animated, {
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";
 import { useChatBarInset } from "./useChatBarInset";
 import { isAppActive, useAppActive } from "../../../../lib/appState";
+import * as Dialog from "../../../../components/ui/Dialog";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
+import { restoredNewTaskDraftKey } from "../../../../state/new-task-draft-key";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useQuietThreadShell } from "../../../../state/entities";
 import {
@@ -172,6 +175,7 @@ import {
 } from "./chatTranscriptRows";
 import { useMessageReactions } from "./useMessageReactions";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { openHomeComposer, reopenFailedChat } from "../composer/reopenFailedChat";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
@@ -385,6 +389,15 @@ export function ChatTranscript({
   // server) reads none of the thread's detail atoms: an early subscribe would hit 404, flash
   // "deleted", and sleep in retry backoff while the host creates the thread.
   const { failedCreation, detailRef } = useChatCreationDetail(source === null ? thread : null);
+  const putBack = async (messageId: string) => {
+    try {
+      await reopenFailedChat(restoredNewTaskDraftKey(messageId));
+    } catch (error) {
+      Dialog.alert(gt`Could not restore draft`, errorDisplayMessage(error, m) ?? String(error));
+      return;
+    }
+    openHomeComposer();
+  };
   const threadEntries = useAtomValue(
     source?.entries ??
       (detailRef === null
@@ -1489,7 +1502,7 @@ export function ChatTranscript({
                       {rows.length === 0 || holdsRows ? (
                         // Over the list, not inside it: an end-aligned list would sink it under the composer.
                         <View
-                          pointerEvents="none"
+                          pointerEvents={failedCreation === null ? "none" : "box-none"}
                           style={[
                             styles.empty,
                             {
@@ -1503,9 +1516,16 @@ export function ChatTranscript({
                           ) : failedCreation !== null ? (
                             <MEmptyState
                               symbol="exclamationmark.triangle"
-                              title={gt`Could not start task`}
+                              title={gt`Couldn’t Start the Chat`}
                               description={failedCreation.reason}
-                            />
+                            >
+                              <MButton
+                                title={gt`Put Back in Message`}
+                                variant="tinted"
+                                size="small"
+                                onPress={() => void putBack(failedCreation.message.messageId)}
+                              />
+                            </MEmptyState>
                           ) : zen && status !== "deleted" ? null : (
                             <MEmptyState
                               symbol={
