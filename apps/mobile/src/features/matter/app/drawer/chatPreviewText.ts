@@ -1,3 +1,4 @@
+import { failureReason } from "@t3tools/client-runtime/matter/failure-reason";
 import { msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../i18n/messages";
@@ -59,7 +60,7 @@ export function chatPreviewDetail(preview: ChatPreview, resolve: MessageResolver
     case "reply":
       return preview.text;
     case "failed":
-      return preview.error;
+      return preview.failure === null ? null : failureReason(preview.failure, resolve);
     case "plan":
       return resolve(msg`Plan ready for review`);
     default:

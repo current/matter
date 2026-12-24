@@ -117,6 +117,10 @@
       "types": "./src/matter/timelineServerText.ts",
       "default": "./src/matter/timelineServerText.ts"
     },
+    "./matter/failure-reason": {
+      "types": "./src/matter/failureReason.ts",
+      "default": "./src/matter/failureReason.ts"
+    },
     "./matter/status-text": {
       "types": "./src/matter/statusText.ts",
       "default": "./src/matter/statusText.ts"

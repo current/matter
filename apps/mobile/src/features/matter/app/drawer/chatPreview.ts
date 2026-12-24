@@ -1,3 +1,4 @@
+import type { RunFailure } from "@t3tools/client-runtime/matter/failure-reason";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type {
   MatterThreadItem,
@@ -20,7 +21,7 @@ export interface LatestReply {
 export type ChatPreview =
   | { readonly kind: "reply"; readonly text: string }
   | { readonly kind: "needs"; readonly needs: MatterTimelineNeedsKind; readonly count: number }
-  | { readonly kind: "failed"; readonly error: string | null }
+  | { readonly kind: "failed"; readonly failure: RunFailure | null }
   | { readonly kind: "working" }
   | { readonly kind: "preparing"; readonly worktree: boolean }
   /** Its agent has sent nothing for this long. */
@@ -40,17 +41,6 @@ export type ChatPreviewShell = Pick<
 >;
 
 const REPLY_CHARS = 160;
-const ERROR_CHARS = 140;
-
-/** An error's first non-empty line, capped. */
-export function errorFirstLine(error: string | null | undefined): string | null {
-  const line = error
-    ?.split(/\r?\n/)
-    .map((part) => part.trim())
-    .find((part) => part.length > 0);
-  if (!line) return null;
-  return line.length <= ERROR_CHARS ? line : `${line.slice(0, ERROR_CHARS - 1).trimEnd()}…`;
-}
 
 /**
  * Live subagents reported by a thread's shell: prefers the server's `runningSubagentCount` (which
@@ -90,7 +80,7 @@ export function chatPreview(input: {
       }
       return quietFor === null ? { kind: "working" } : { kind: "quiet", since: quietFor };
     case "failed":
-      return { kind: "failed", error: errorFirstLine(shell?.runtime?.lastError) };
+      return { kind: "failed", failure: shell?.runtime ?? null };
     case "idle":
       break;
   }

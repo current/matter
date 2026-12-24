@@ -2,7 +2,7 @@ import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selecti
 import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { LegendList } from "@legendapp/list/react-native";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
 import { Pressable, StyleSheet, useColorScheme, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -17,6 +17,8 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useWorkspaceConnectionState } from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
+import { strainedMachinesTitle, useStrainedMachines } from "../../../home/HostPressurePill";
+import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { useMatterBots } from "../api/matterBots";
 import { useAsideList } from "../aside/asideStore";
@@ -27,7 +29,7 @@ import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../c
 import { PageRows, type RowState } from "../chats/ChatRowLine";
 import { botRowLine } from "../drawer/botRowLine";
 import { OfflineNotice, useChatSelection } from "../chats/ChatsScreen";
-import { ChatsPressureNotice, ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -39,6 +41,7 @@ import type {
 import { ShellChromeContext, type MatterSection } from "../navigation/shellChrome";
 import {
   useMatterNavigation,
+  useMatterRootNavigation,
   type ChatParams,
   type ChatsStackParamList,
 } from "../navigation/matterRoutes";
@@ -57,7 +60,14 @@ import {
   useUnderBarReach,
 } from "../ui/tokens";
 import { useAccountFirstName } from "./accountName";
-import { homeAccountSymbol, type HomeBotRef } from "./homeList";
+import { HomeNeedsMoreRow } from "./HomeNeedsMoreRow";
+import {
+  foldHomeNeeds,
+  HOME_NEEDS_FOLD,
+  homeAccountSymbol,
+  type HomeBotRef,
+  type HomeEntry,
+} from "./homeList";
 
 type MenuAction = Extract<
   Extract<NativeStackHeaderItem, { type: "menu" }>["menu"]["items"][number],
@@ -110,7 +120,14 @@ export function HomeNavPage() {
         item.botId === primary.entry.bot.id &&
         item.ref.environmentId === primary.entry.environmentId,
     );
-  const { entries, nowMs, projectByKey, shellByKey, archived } = timeline;
+  const { folds, loaded } = useMatterTimelineFolds();
+  const needsOpen = folds[HOME_NEEDS_FOLD] === true;
+  // Drawn once the fold is read, or a list left open would grow under the reader.
+  const entries = useMemo(
+    () => (loaded ? foldHomeNeeds(timeline.entries, needsOpen) : []),
+    [loaded, timeline.entries, needsOpen],
+  );
+  const { nowMs, projectByKey, shellByKey, archived } = timeline;
 
   const restingText = useBotRestingText();
 
@@ -134,7 +151,19 @@ export function HomeNavPage() {
     navigation.navigate(name),
   );
   const hasCanvas = chrome?.sections.includes("CanvasTab") ?? false;
-  const accountSymbol = homeAccountSymbol(useAccountFirstName());
+  const m = useMessages();
+  const strained = useStrainedMachines(true);
+  const trouble = strained.length > 0 ? m(strainedMachinesTitle(strained)) : null;
+  const accountSymbol = homeAccountSymbol(useAccountFirstName(), trouble !== null);
+  const root = useMatterRootNavigation();
+  // Machines says what is wrong and offers what helps; Back leads on to Settings.
+  const onAccount = useEffectEvent(() => {
+    if (trouble === null) return chrome?.openSection("SettingsTab");
+    root.navigate("Main", {
+      screen: "SettingsTab",
+      params: { screen: "Machines", initial: false },
+    });
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the bar's items are native UIBarButtonItems, set through the navigator's options
   useLayoutEffect(() => {
@@ -214,10 +243,10 @@ export function HomeNavPage() {
       {
         type: "button",
         label: "",
-        accessibilityLabel: gt`Settings`,
+        accessibilityLabel: [gt`Settings`, trouble].filter(Boolean).join(", "),
         icon: { type: "sfSymbol", name: accountSymbol as never },
-        identifier: "home-settings",
-        onPress: () => onSection("SettingsTab"),
+        identifier: trouble === null ? "home-settings" : "home-settings-badged",
+        onPress: () => onAccount(),
       },
     ];
     const options: NativeStackNavigationOptions & {
@@ -231,7 +260,17 @@ export function HomeNavPage() {
       unstable_headerToolbarItems: () => toolbar,
     };
     navigation.setOptions(options);
-  }, [navigation, gt, hasBots, hasAside, hasCanvas, needsYou, needsYouText, accountSymbol]);
+  }, [
+    navigation,
+    gt,
+    hasBots,
+    hasAside,
+    hasCanvas,
+    needsYou,
+    needsYouText,
+    accountSymbol,
+    trouble,
+  ]);
 
   const { connectionState } = useWorkspaceConnectionState();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
@@ -290,7 +329,6 @@ export function HomeNavPage() {
                 <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
               )}
               {offline ? <OfflineNotice /> : null}
-              <ChatsPressureNotice margin={margins.left} onOpenThread={openChat} />
             </>
           }
           ListEmptyComponent={
@@ -309,6 +347,9 @@ export function HomeNavPage() {
           renderItem={({ item: entry, index }) => {
             // The home list has no section headers.
             if (entry.type === "section") return null;
+            if (entry.type === "needs-more") {
+              return <HomeNeedsMoreRow count={entry.count} open={entry.open} margins={margins} />;
+            }
             if (entry.type === "more") {
               return (
                 <ShowMoreRow
@@ -324,7 +365,7 @@ export function HomeNavPage() {
             if (bot) {
               return (
                 <ChatRow
-                  separator={entries[index + 1]?.type === "chat"}
+                  separator={hasRowBelow(entries[index + 1])}
                   entry={entry}
                   margins={margins}
                   ground={ground}
@@ -343,7 +384,7 @@ export function HomeNavPage() {
             const shell = shellByKey.get(entry.key);
             return (
               <ChatRow
-                separator={entries[index + 1]?.type === "chat"}
+                separator={hasRowBelow(entries[index + 1])}
                 entry={entry}
                 margins={margins}
                 ground={ground}
@@ -478,6 +519,11 @@ function AgentHero(props: { readonly onOpen: () => void }) {
       </Pressable>
     </View>
   );
+}
+
+/** Messages parts two rows with a hairline, and draws none under the last. */
+function hasRowBelow(next: HomeEntry | undefined): boolean {
+  return next?.type === "chat" || next?.type === "needs-more";
 }
 
 function rowKey(bot: BotModeBot): string {

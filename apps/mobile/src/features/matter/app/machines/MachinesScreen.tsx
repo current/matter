@@ -10,12 +10,14 @@ import {
   useMatterRootNavigation,
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
+import { ChatsPressureNotice } from "../chats/ChatsListParts";
+import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { MRow, MSection } from "../ui/MList";
 import { SettingsDestinations } from "../settings/SettingsDestinations";
 import { MLeading } from "../settings/kit/MSettingsRows";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MSymbol } from "../ui/MSymbol";
-import { useMatterTint } from "../ui/tokens";
+import { useMatterTint, usePageMargins } from "../ui/tokens";
 import { MachineTile } from "./MachineTile";
 import { machineStatus } from "./machineStatus";
 import { MatterConnectSection } from "./MatterConnectSection";
@@ -30,6 +32,8 @@ export function MachinesScreen() {
   const root = useMatterRootNavigation();
   const { connectedEnvironments } = useRemoteConnectionStatus();
   const tint = useMatterTint();
+  const margins = usePageMargins();
+  const openChat = useOpenLinkedChat();
   const serverConfigs = useServerConfigs();
   return (
     <MGroupedScreen>
@@ -79,6 +83,8 @@ export function MachinesScreen() {
           onPress={() => root.navigate("PairMachine")}
         />
       </MSection>
+      {/* Under the machines, so it moves none of their rows as it comes and goes. */}
+      <ChatsPressureNotice margin={margins.left} onOpenThread={openChat} />
       <MatterConnectSection />
     </MGroupedScreen>
   );

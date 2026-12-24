@@ -5,7 +5,6 @@ import { describe, expect, it } from "vite-plus/test";
 import { mSource as m } from "gt-react-native";
 import {
   chatPreview,
-  errorFirstLine,
   latestReplyFrom,
   shellRunningSubagentCount,
   type ChatPreviewShell,
@@ -76,13 +75,13 @@ describe("chatPreview", () => {
     ).toBe(1);
   });
 
-  it("gives an unread failure its first line, and none once it was seen", () => {
+  it("gives an unread failure its reason, and none once it was seen", () => {
     const failed = shell({
       latestRun: { runId: "run-1", status: "failed" },
       runtime: { status: "failed", lastError: "\n  Provider exited (code 1)\nstack…" },
     });
     const unseen = preview({ tone: "failed", age: "1m" }, failed);
-    expect(unseen).toEqual({ kind: "failed", error: "Provider exited (code 1)" });
+    expect(unseen.kind).toBe("failed");
     expect(chatPreviewText(unseen, m)).toBe("Failed · Provider exited (code 1)");
     expect(preview(idle, failed)).toEqual({ kind: "none" });
   });
@@ -125,12 +124,5 @@ describe("latestReplyFrom", () => {
       text: "Done. I added clamp next to sum.",
     });
     expect(latestReplyFrom([message({ text: "   " })])).toBeNull();
-  });
-});
-
-describe("errorFirstLine", () => {
-  it("caps a long line", () => {
-    expect(errorFirstLine("x".repeat(300))?.length).toBe(140);
-    expect(errorFirstLine(null)).toBeNull();
   });
 });

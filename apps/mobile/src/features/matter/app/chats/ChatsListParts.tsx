@@ -319,16 +319,15 @@ function undoMessage(
 }
 
 const UNDO_HEIGHT = 50;
-const NOOP_HEIGHT = () => {};
 
-/** The machine overload notice, in a list's own flow so it never lies over a row. */
+/** The machine overload notice, in a page's own flow so it never lies over a row. */
 export function ChatsPressureNotice(props: {
   readonly margin: number;
   readonly onOpenThread: OpenThread;
 }) {
   return (
     <View style={{ marginHorizontal: props.margin }}>
-      <HostPressurePill onOpenThread={props.onOpenThread} onCollapsedHeightChange={NOOP_HEIGHT} />
+      <HostPressurePill onOpenThread={props.onOpenThread} calm />
     </View>
   );
 }

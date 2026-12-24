@@ -1,7 +1,7 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildHomeList, homeAccountSymbol, homeBotItems } from "./homeList";
+import { buildHomeList, foldHomeNeeds, homeAccountSymbol, homeBotItems } from "./homeList";
 
 function item(overrides: Partial<MatterThreadItem> & { readonly threadId: string }) {
   const { threadId, ...rest } = overrides;
@@ -86,6 +86,56 @@ describe("homeBotItems", () => {
         [rex],
       ),
     ).toEqual([]);
+  });
+});
+
+describe("foldHomeNeeds", () => {
+  const at = (minutes: number) => new Date(Date.UTC(2026, 11, 16, 9, minutes)).toISOString();
+  const waiting = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      item({ threadId: `needs-${index}`, attention: "needs", activityAt: at(index) }),
+    );
+  const keys = (items: MatterThreadItem[], open: boolean) =>
+    foldHomeNeeds(buildHomeList({ items, nowMs: Date.UTC(2026, 11, 16, 15) }), open).map((entry) =>
+      entry.key.replace("env:", ""),
+    );
+
+  it("keeps the three newest waiting chats and the chat just used, and puts the rest behind a row", () => {
+    const items = [...waiting(5), item({ threadId: "used", activityAt: at(59) })];
+    const top = ["needs-4", "needs-3", "needs-2", "home:needs-more"];
+    expect(keys(items, false)).toEqual([...top, "used"]);
+    expect(keys(items, true)).toEqual([...top, "needs-1", "needs-0", "used"]);
+  });
+
+  it("has no row for three or fewer", () => {
+    expect(keys(waiting(3), false)).toEqual(["needs-2", "needs-1", "needs-0"]);
+  });
+
+  it("counts a failed run only until it is opened", () => {
+    const failed = item({ threadId: "failed", failed: true, unread: true, activityAt: at(30) });
+    expect(keys([...waiting(3), failed], false)).toEqual([
+      "failed",
+      "needs-2",
+      "needs-1",
+      "home:needs-more",
+    ]);
+    expect(keys([...waiting(3), { ...failed, unread: false }], false)).toEqual([
+      "needs-2",
+      "needs-1",
+      "needs-0",
+      "failed",
+    ]);
+  });
+
+  it("drops a bot's read failure though another of its chats is unread", () => {
+    const [row] = homeBotItems(
+      [
+        item({ threadId: "matter-bot-rex", botId: "rex", failed: true, activityAt: at(9) }),
+        item({ threadId: "topic", botId: "rex", unread: true, activityAt: at(1) }),
+      ],
+      [rex],
+    );
+    expect(row).toMatchObject({ failed: false, unread: true });
   });
 });
 

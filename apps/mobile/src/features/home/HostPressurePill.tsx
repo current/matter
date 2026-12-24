@@ -8,6 +8,7 @@ import {
   hostPressureExplanation,
   hostPressureSummary,
   hostPressureTitle,
+  lastingHostPressureKinds,
   macOSMemoryMessage,
   shownHostPressureKinds,
 } from "@t3tools/client-runtime/host-pressure-dismissals";
@@ -57,52 +58,61 @@ type Strained = {
 // Leaving the warning for another screen collapses it, as opening a thread does.
 const CollapseWarning = createContext<() => void>(() => {});
 
+/** The machines with a problem this device has not hidden; `lasting` leaves out one that just began. */
+export function useStrainedMachines(lasting = false): ReadonlyArray<Strained> {
+  const configs = useServerConfigs();
+  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
+  const preferences = useAtomValue(mobilePreferencesAtom);
+  const now = useNowMinuteMs();
+  // Until preferences load it is unknown what was hidden, so nothing shows rather than flashing.
+  if (!AsyncResult.isSuccess(preferences)) return [];
+  const dismissals = preferences.value.hostPressureDismissals ?? [];
+  return [...configs].flatMap(([environmentId, config]): ReadonlyArray<Strained> => {
+    const pressure = config.hostPressure;
+    // A disconnected machine's last sample is stale, not a current warning.
+    const connected = presentations.get(environmentId)?.connection.phase === "connected";
+    if (!connected || pressure === undefined) return [];
+    const shown = shownHostPressureKinds(dismissals, { environmentId, pressure }, now);
+    const kinds = lasting ? lastingHostPressureKinds(shown, pressure, now) : shown;
+    return kinds.length > 0
+      ? [
+          {
+            environmentId,
+            label: config.environment.label,
+            pressure,
+            kinds,
+            canForceStop: config.environment.capabilities.threadForceStop === true,
+            canMove: hostReportsMoveBlockers(config),
+          },
+        ]
+      : [];
+  });
+}
+
+/** What the strained machines' notice says, unresolved. */
+export function strainedMachinesTitle(strained: ReadonlyArray<Strained>) {
+  return strained.length === 1
+    ? hostPressureTitle(strained[0]!.kinds[0]!, strained[0]!.label)
+    : hostPressureSummary(strained);
+}
+
 /**
  * One pill however many machines are strained. It expands in place to explain and offer hide
  * options; swiping it away hides it until the problem clears.
  */
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
-  readonly onCollapsedHeightChange: (height: number) => void;
+  readonly onCollapsedHeightChange?: (height: number) => void;
+  /** Waits until a problem lasts, and says the whole sentence however many lines it takes. */
+  readonly calm?: boolean;
 }) {
   const m = useMessages();
-  const configs = useServerConfigs();
-  const presentations = useAtomValue(environmentPresentations.presentationsAtom);
-  const preferences = useAtomValue(mobilePreferencesAtom);
+  const strained = useStrainedMachines(props.calm);
   const savePreferences = useAtomCommand(saveMobilePreferences);
-  const now = useNowMinuteMs();
   const [expanded, setExpanded] = useState(false);
-  // Until preferences load it is unknown what was hidden, so nothing shows rather than flashing.
-  const dismissals = AsyncResult.isSuccess(preferences)
-    ? (preferences.value.hostPressureDismissals ?? [])
-    : null;
-  const strained =
-    dismissals === null
-      ? []
-      : [...configs].flatMap(([environmentId, config]): ReadonlyArray<Strained> => {
-          const pressure = config.hostPressure;
-          // A disconnected machine's last sample is stale, not a current warning.
-          const connected = presentations.get(environmentId)?.connection.phase === "connected";
-          if (!connected || pressure === undefined) return [];
-          const kinds = shownHostPressureKinds(dismissals, { environmentId, pressure }, now);
-          return kinds.length > 0
-            ? [
-                {
-                  environmentId,
-                  label: config.environment.label,
-                  pressure,
-                  kinds,
-                  canForceStop: config.environment.capabilities.threadForceStop === true,
-                  canMove: hostReportsMoveBlockers(config),
-                },
-              ]
-            : [];
-        });
   if (strained.length === 0) return null;
   const only = strained.length === 1 ? strained[0]! : null;
-  const title = m(
-    only === null ? hostPressureSummary(strained) : hostPressureTitle(only.kinds[0]!, only.label),
-  );
+  const title = m(strainedMachinesTitle(strained));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
   const hide = (choice: HostPressureHide) => {
     setExpanded(false);
@@ -123,7 +133,7 @@ export function HostPressurePill(props: {
       key={strained.map((entry) => `${entry.environmentId}:${entry.kinds.join()}`).join(" ")}
       message={title}
       tone="warning"
-      singleLine
+      singleLine={!props.calm}
       dismissMode="swipe"
       onDismiss={() => hide(canHideUntilClear ? "untilClear" : "hour")}
       expanded={expanded}
