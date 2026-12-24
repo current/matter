@@ -74,6 +74,8 @@ import { useWorkLane } from "./workLane";
 // The stage's working face, and how far past the composer's edge it stands.
 const STAGE_FACE = 25.5;
 const STAGE_FACE_INDENT = 6.3;
+/** Between the clock and the chevron after the words. */
+const TRAILING_GAP = 8;
 // The glyph changes as its phrase starts to: the old one shrinks away, then the new one grows in
 // (rareui-chat.css), so there is one glyph at a time.
 const GLYPH_SCALE = 0.8;
@@ -385,7 +387,12 @@ export function LiveStatus(props: {
   useEffect(() => {
     trail.set(withTiming(asks ? 0 : 1, { ...MATTER_FADE, reduceMotion: ReduceMotion.Never }));
   }, [asks, trail]);
-  const trailStyle = useAnimatedStyle(() => ({ opacity: trail.get() }));
+  const clockWidth = useSharedValue(0);
+  const clockStyle = useAnimatedStyle(() => ({ opacity: trail.get() }));
+  // The steps still open while it asks: their chevron closes up to the words.
+  const chevronStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: (trail.get() - 1) * clockWidth.get() }],
+  }));
   const { glyph, lane, gap } = useWorkLane();
   return (
     // The row's own shell fades the first phase in; only later phases swap.
@@ -473,18 +480,29 @@ export function LiveStatus(props: {
             {...(asks || waiting || reduced ? {} : { over: LiveGlint })}
             trailing={
               props.startedAt !== null || steps !== null ? (
-                <Animated.View style={[styles.trailing, trailStyle]}>
+                <View style={styles.trailing}>
                   {props.startedAt === null ? null : (
-                    <Clock
-                      thread={props.thread}
-                      detailRef={props.entries === null ? props.detailRef : null}
-                      entries={entries}
-                      startedAt={props.startedAt}
-                      ticking={works}
-                    />
+                    <Animated.View
+                      style={clockStyle}
+                      onLayout={(event) =>
+                        clockWidth.set(event.nativeEvent.layout.width + TRAILING_GAP)
+                      }
+                    >
+                      <Clock
+                        thread={props.thread}
+                        detailRef={props.entries === null ? props.detailRef : null}
+                        entries={entries}
+                        startedAt={props.startedAt}
+                        ticking={works}
+                      />
+                    </Animated.View>
                   )}
-                  {steps === null ? null : <DisclosureChevron open={steps.open} />}
-                </Animated.View>
+                  {steps === null ? null : (
+                    <Animated.View style={chevronStyle}>
+                      <DisclosureChevron open={steps.open} />
+                    </Animated.View>
+                  )}
+                </View>
               ) : null
             }
           />
@@ -520,5 +538,5 @@ const styles = StyleSheet.create({
   glyphLane: { alignItems: "center", justifyContent: "center" },
   layer: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   labelLane: { flex: 1, minWidth: 0, justifyContent: "center" },
-  trailing: { flexDirection: "row", alignItems: "center", gap: 8 },
+  trailing: { flexDirection: "row", alignItems: "center", gap: TRAILING_GAP },
 });
