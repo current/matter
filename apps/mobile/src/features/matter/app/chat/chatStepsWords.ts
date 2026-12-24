@@ -65,11 +65,12 @@ export function useStepsWords(group: ChatWorkGroup): ReadonlyArray<StepsWord> {
       text: gt`${plural({ count: commandsFailed }, { one: part`${{ count: commandsFailed }} command failed`, other: part`${{ count: commandsFailed }} commands failed` })}`,
     });
   }
-  // The turn's time already stands for its steps.
+  // The turn's time already stands for its steps. As on the Mac, a run of them is one count.
+  const allSteps = steps + stepsFailed;
   if (stepsFailed > 0 && !group.label) {
     words.push({
       failed: true,
-      text: gt`${plural({ count: stepsFailed }, { one: part`${{ count: stepsFailed }} step, failed`, other: part`${{ count: stepsFailed }} steps, some failed` })}`,
+      text: gt`${plural({ count: allSteps }, { one: part`${{ count: allSteps }} step, failed`, other: part`${{ count: allSteps }} steps, some failed` })}`,
     });
   }
   if (compactionsFailed > 0) {
@@ -101,7 +102,7 @@ export function useStepsWords(group: ChatWorkGroup): ReadonlyArray<StepsWord> {
       text: gt`${plural({ count: commandsStopped }, { one: part`${{ count: commandsStopped }} command stopped`, other: part`${{ count: commandsStopped }} commands stopped` })}`,
     });
   }
-  if (steps > 0 && !group.label) {
+  if (steps > 0 && stepsFailed === 0 && !group.label) {
     words.push({
       text: gt`${plural({ count: steps }, { one: part`${{ count: steps }} step`, other: part`${{ count: steps }} steps` })}`,
     });

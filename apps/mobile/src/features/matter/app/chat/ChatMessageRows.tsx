@@ -1522,7 +1522,9 @@ function ChatWorkGroupHeader(props: { readonly group: ChatWorkGroup }) {
       <Pressable
         ref={ref}
         accessibilityRole="button"
-        accessibilityLabel={[label, steps, deferred.error].filter(Boolean).join(", ")}
+        accessibilityLabel={[label, group.label || group.earlier ? steps : null, deferred.error]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityState={{ expanded: group.open, busy: deferred.loading }}
         hitSlop={CHAT_ACTIVITY.slop}
         onPress={deferred.onPress}
