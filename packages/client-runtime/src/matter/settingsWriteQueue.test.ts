@@ -6,9 +6,8 @@ import {
 } from "@t3tools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
-import { resolveMobileSettingsTargets } from "../../../../settings/settings-scoped-server";
-import { createSettingsWriteQueue, settingsTargetsKey } from "./settingsWriteQueue";
+import { resolveMobileSettingsTargets, type ScopedSettingsEnvironment } from "./scopedSettings.ts";
+import { createSettingsWriteQueue, settingsTargetsKey } from "./settingsWriteQueue.ts";
 
 const first = "first" as EnvironmentId;
 const second = "second" as EnvironmentId;
@@ -23,7 +22,7 @@ const machine = (environmentId: EnvironmentId, settings: Partial<ServerSettings>
     label: environmentId,
     connection: { phase: "connected" },
     serverConfig: { settings: { ...DEFAULT_SERVER_SETTINGS, ...settings } },
-  }) as unknown as SettingsTarget;
+  }) as unknown as ScopedSettingsEnvironment;
 
 function setup() {
   const queue = createSettingsWriteQueue();

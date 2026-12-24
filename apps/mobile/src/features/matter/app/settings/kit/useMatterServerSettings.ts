@@ -1,4 +1,8 @@
 import {
+  createSettingsWriteQueue,
+  settingsTargetsKey,
+} from "@t3tools/client-runtime/matter/settings-write-queue";
+import {
   AuthSettingsWriteScope,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
@@ -9,14 +13,16 @@ import { useGT, useMessages } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 
 import { readEnvironmentScope, useEnvironmentsWithScope } from "../../../../../state/session";
-import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
+import {
+  type SettingsTarget,
+  useSettingsEnvironmentFilter,
+} from "../../../../settings/settings-environment-filter";
 import {
   managedSettingReason,
   resolveMobileSettingsTargets,
   uniformMobileSetting,
 } from "../../../../settings/settings-scoped-server";
 import { useSettingsWriter } from "../../../../settings/useSettingsWriter";
-import { createSettingsWriteQueue, settingsTargetsKey } from "./settingsWriteQueue";
 
 /**
  * The machine settings a page shows and writes, for the machines and project the Settings scope
@@ -34,7 +40,7 @@ export function useMatterServerSettings(projectKeys: readonly ProjectScopedServe
     selectedTargets,
     projectSelected ? (selectedProject?.members.map((member) => member.project) ?? []) : null,
   );
-  const [queue] = useState(createSettingsWriteQueue);
+  const [queue] = useState(() => createSettingsWriteQueue<SettingsTarget>());
   const writes = useSyncExternalStore(queue.subscribe, queue.view);
   const targetsKey = settingsTargetsKey(targets);
   const canWrite =

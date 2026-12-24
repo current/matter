@@ -1,4 +1,8 @@
 import {
+  createSettingsWriteQueue,
+  settingsTargetsKey,
+} from "@t3tools/client-runtime/matter/settings-write-queue";
+import {
   T3_TOOLS_TITLE,
   alwaysAllowedCount,
   projectToolApprovals,
@@ -25,7 +29,7 @@ import {
 } from "@t3tools/contracts";
 import { MATTER_ISSUES_URL } from "@t3tools/shared/matterLinks";
 import { msg, part, plural, type Msg } from "gt-i18n";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, TextInput, View } from "nitro-ui-renderer";
@@ -52,10 +56,7 @@ import {
   clampAutoSettleDays,
   managedSettingReason,
   planAutoSettleSettingsSync,
-  planMobileScopedSettingsClear,
-  planServerSettingsWrites,
   resolveMobileSettingsTargets,
-  type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
 import { SourceControlSections } from "./SourceControlScreens.tsx";
@@ -449,45 +450,32 @@ export function ServerSettingsScreen() {
     ? (selectedProject?.members.map((member) => member.project) ?? [])
     : null;
   const targets = resolveMobileSettingsTargets(selectedTargets, projectMembers);
-  const targetsKey = targets
-    .map((target) => `${target.environment.environmentId}:${target.projectId ?? ""}`)
-    .join(",");
+  const targetsKey = settingsTargetsKey(targets);
 
-  const [pendingWrites, setPendingWrites] = useState(0);
-  const [pendingTargets, setPendingTargets] = useState<
-    readonly ScopedMobileSettingsTarget<SettingsTarget>[] | null
-  >(null);
   const [error, setError] = useState<string | null>(null);
-  const writeInFlight = useRef(false);
-  const queuedPatch = useRef<{ readonly key: string; readonly patch: ServerSettingsPatch } | null>(
-    null,
-  );
-
-  const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
+  const [queue] = useState(() => createSettingsWriteQueue<SettingsTarget>());
+  const writes = useSyncExternalStore(queue.subscribe, queue.view);
+  const displayTargets = writes.shown.get(targetsKey) ?? targets;
   const reference = displayTargets[0] ?? null;
   const canWrite =
     targets.length > 0 &&
     targets.every((target) =>
       readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
     );
-  const pending = pendingWrites > 0;
+  const [revoking, setRevoking] = useState(false);
+  const pending = writes.pending || revoking;
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const rememberedApprovals =
     page === "threads" ? projectToolApprovals(targets, projectGroups) : [];
-  const executeWrites = (
-    writes: ReadonlyArray<{
+  const send = async (
+    _: unknown,
+    entries: ReadonlyArray<{
       readonly environmentId: EnvironmentId;
       readonly patch: ServerSettingsPatch;
     }>,
-    after?: () => void,
   ) => {
-    if (writes.length === 0) return;
-    writeInFlight.current = true;
-    setPendingTargets(targets);
-    setPendingWrites((count) => count + 1);
-    setError(null);
-    void Promise.all(
-      writes.map((entry) =>
+    const results = await Promise.all(
+      entries.map((entry) =>
         runAtomCommand(
           appAtomRegistry,
           serverEnvironment.updateSettings,
@@ -495,54 +483,33 @@ export function ServerSettingsScreen() {
           { reportFailure: false },
         ),
       ),
-    )
-      .then((results) => {
-        const failed = results.find((result) => result._tag === "Failure");
-        if (failed?._tag === "Failure") {
-          const cause = squashAtomCommandFailure(failed);
-          setError(cause instanceof Error ? cause.message : mNow(msg("Could not save settings")));
-        }
-      })
-      .finally(() => {
-        writeInFlight.current = false;
-        setPendingTargets(null);
-        setPendingWrites((count) => count - 1);
-        after?.();
-      });
+    );
+    const failed = results.find((result) => result._tag === "Failure");
+    if (failed?._tag !== "Failure") return true;
+    const cause = squashAtomCommandFailure(failed);
+    setError(cause instanceof Error ? cause.message : mNow(msg("Could not save settings")));
+    return false;
+  };
+  const revoke = async (entries: typeof rememberedApprovals) => {
+    setError(null);
+    setRevoking(true);
+    await send(null, revokeToolApprovalWrites(entries));
+    setRevoking(false);
   };
 
-  const write = (patch: ServerSettingsPatch) => {
-    if (writeInFlight.current) {
-      const queued = queuedPatch.current;
-      queuedPatch.current = {
-        key: targetsKey,
-        patch: queued?.key === targetsKey ? { ...queued.patch, ...patch } : patch,
-      };
-      return;
-    }
+  const submit = (change: Parameters<typeof queue.add>[0]["change"]) => {
     if (
-      targets.length === 0 ||
       !targets.every((target) =>
         readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
       )
-    ) {
+    )
       return;
-    }
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
-    executeWrites(writes, () => {
-      const queued = queuedPatch.current;
-      queuedPatch.current = null;
-      if (queued?.key === targetsKey) write({ ...patch, ...queued.patch });
-    });
+    // Not when a queued change is sent, which would clear the error of the one before it.
+    setError(null);
+    queue.add({ key: targetsKey, targets, change, send });
   };
-
-  const clearProjectOverrides = () => {
-    if (writeInFlight.current || !canWrite) return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[page]);
-    executeWrites(writes, () => {
-      queuedPatch.current = null;
-    });
-  };
+  const write = (patch: ServerSettingsPatch) => submit({ patch });
+  const clearProjectOverrides = () => submit({ clear: PAGE_PROJECT_KEYS[page] });
 
   const navBar = (
     <NavigationBar
@@ -577,7 +544,6 @@ export function ServerSettingsScreen() {
     managedSettingReason(displayTargets, keys, m);
   const disabledFor = (key: keyof ServerSettings) =>
     !canWrite ||
-    pending ||
     managed(key) !== undefined ||
     (projectSelected &&
       !PROJECT_SCOPED_SERVER_SETTING_KEYS.includes(key as ProjectScopedServerSettingKey));
@@ -599,9 +565,8 @@ export function ServerSettingsScreen() {
       PAGE_PROJECT_KEYS[page].some((key) => target.sources[key] === "project"),
     );
 
-  const autoSettleTargets = resolveMobileSettingsTargets(
-    selectedTargets.filter(supportsSharedSettingsSync),
-    projectMembers,
+  const autoSettleTargets = displayTargets.filter((target) =>
+    supportsSharedSettingsSync(target.environment),
   );
   const autoSettleRef = autoSettleTargets[0] ?? null;
   const autoSettleSync =
@@ -872,7 +837,7 @@ export function ServerSettingsScreen() {
                           disabled={
                             pending || !readEnvironmentScope(environmentId, AuthSettingsWriteScope)
                           }
-                          onPress={() => executeWrites(revokeToolApprovalWrites([entry]))}
+                          onPress={() => void revoke([entry])}
                         />
                       }
                     />
@@ -889,7 +854,7 @@ export function ServerSettingsScreen() {
                     readEnvironmentScope(environmentId, AuthSettingsWriteScope),
                   )
                 }
-                onPress={() => executeWrites(revokeToolApprovalWrites(rememberedApprovals))}
+                onPress={() => void revoke(rememberedApprovals)}
               />
             ) : null}
           </GroupedSection>
