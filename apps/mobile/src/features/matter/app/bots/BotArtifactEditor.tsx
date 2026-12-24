@@ -67,7 +67,7 @@ import {
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { useChatMarkdownStyle } from "../chat/chatMarkdown";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -852,7 +852,7 @@ function Editor(
     } else if (editing) {
       const done = !dirty && current !== null;
       items.push(
-        confirmBarItem({
+        ...confirmBarItems({
           title: done ? gt`Done` : gt`Save`,
           enabled: done || canSave,
           busy: busy && !done,

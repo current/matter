@@ -23,7 +23,7 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -417,7 +417,7 @@ function MemoryFileEditor(props: {
           });
         }
         items.push(
-          confirmBarItem({
+          ...confirmBarItems({
             title: gt({ context: "save a memory file" })`Save`,
             enabled: dirty && !saving,
             busy: saving && !removing,

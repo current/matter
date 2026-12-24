@@ -35,7 +35,7 @@ import {
   parsePairingUrl,
 } from "../../../connection/pairing";
 import { useMatterNavigation } from "../navigation/matterRoutes";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -178,12 +178,12 @@ function MatterPairingFormContent(
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: () => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt`Connect`,
           enabled: canConnect,
           busy: connecting,
           fill: tintFill,
-          verticalBar,
+          spinner: !verticalBar,
           onPress: () => submitFromBar(),
         }),
       ],
@@ -327,6 +327,7 @@ function MatterPairingFormContent(
             style={styles.footer}
           >
             {error ??
+              (connecting && verticalBar ? gt`Connecting…` : null) ??
               gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
           </MText>
         }

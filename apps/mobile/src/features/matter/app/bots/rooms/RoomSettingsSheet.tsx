@@ -18,7 +18,7 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../../navigation/matterRoutes";
-import { confirmBarItem } from "../../ui/confirmBarItem";
+import { confirmBarItems } from "../../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
@@ -198,7 +198,7 @@ function RoomSettingsForm(props: {
         { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt`Save`,
           enabled: canSave,
           busy: saving && !archiving,
