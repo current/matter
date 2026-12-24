@@ -217,6 +217,18 @@ describe("reading and streaming", () => {
     expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
     expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
   });
+  it("shows why a turn failed whole, on a page too short to follow its work", () => {
+    const short = { viewport: 160, kind: "work" } as const;
+    const sent = step(start, { ...short, end: 6070 }, "open");
+    expect(sent).toMatchObject({ mode: "HOLD", top: 6000 });
+    const running = step(sent, { ...short, working: true, end: 6110 });
+    const failed = step(running, { ...short, working: false, end: 6190 });
+    expect(failed).toMatchObject({ mode: "FOLLOW", top: 6030, pill: null });
+    expect(step(failed, { ...short, working: false, end: 6230 }).top).toBe(6070);
+    // With the end off the page the reader is elsewhere, and stays there.
+    const free = step(running, { ...short, working: true, end: 6500, top: 6000 }, "input");
+    expect(step(free, { ...short, working: false, end: 6600, now: 9000 }).top).toBe(6000);
+  });
   it("bounds an answer so the end it is held by never passes its stop", () => {
     const answer = { kind: "answer", working: true, answerTop: 6200 } as const;
     const following = step(work, { ...answer, end: 6400 });
