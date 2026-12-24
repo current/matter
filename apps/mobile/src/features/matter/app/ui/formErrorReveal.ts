@@ -2,6 +2,7 @@ import { createContext, useEffect, useMemo, useRef, useState, type ComponentRef 
 import {
   AccessibilityInfo,
   findNodeHandle,
+  Keyboard,
   useWindowDimensions,
   type ScrollView,
   type TextInput,
@@ -9,6 +10,7 @@ import {
 } from "react-native";
 
 import { useBarInset } from "../../../../components/ui/useBarInset";
+import { errorOffset } from "./errorOffset";
 
 /** Where a refused save shows on the form: an error line, or the field it is about. */
 export interface FormErrorPlace {
@@ -29,7 +31,14 @@ export const FormErrorReveal = createContext<{
   readonly found: (place: FormErrorPlace) => void;
   /** Counts a failed save, in the same update that sets its errors. */
   readonly failed: () => void;
+  /** Rests the page at its start, for a form that has just made room above its fields. */
+  readonly toStart: () => void;
 } | null>(null);
+
+// The first row rests below the bar at an offset above the list's start, where scrollTo can't go:
+// showing the list's first point takes it there.
+const showStart = (list: ComponentRef<typeof ScrollView> | null) =>
+  list?.scrollResponderZoomTo({ x: 0, y: 0, width: 1, height: 1, animated: true });
 
 /**
  * Brings a failed save's first error into view, above the keyboard, and moves VoiceOver to it. The
@@ -46,6 +55,7 @@ export function useFormErrorReveal() {
       attempt: failedSaves,
       found: (place: FormErrorPlace) => void errorPlaces.add(place),
       failed: () => setFailedSaves((count) => count + 1),
+      toStart: () => showStart(scroll.current),
     }),
     [failedSaves, errorPlaces],
   );
@@ -70,23 +80,19 @@ export function useFormErrorReveal() {
         if (!first) return;
         // Its error: printed in the field's own row, or the first line below it.
         const last = first === field && !field.place.ownsError && line ? line : first;
-        const offset = Math.min(
-          // The error just above the keyboard's line, so the rows it is about show above it,
-          last.bottom - viewportHeight * 0.45,
-          // and never so far down that the field itself is under the bar.
-          first.top - barInset - 16,
-        );
-        // The first row rests below the bar at an offset above the list's start, where scrollTo
-        // can't go: showing the list's first point takes it there.
-        if (offset < 0)
-          scroll.current?.scrollResponderZoomTo({
-            x: 0,
-            y: 0,
-            width: 1,
-            height: 1,
-            animated: true,
+        const list = scroll.current;
+        // Both from the screen as it stands: a sheet starts lower than the window it is in.
+        list?.measureInWindow((_x, listTop, _width, height) => {
+          const offset = errorOffset({
+            errorFoot: last.bottom,
+            firstTop: first.top,
+            windowHeight: viewportHeight,
+            barFoot: barInset,
+            keysTop: Math.min(height, (Keyboard.metrics()?.screenY ?? Infinity) - listTop),
           });
-        else scroll.current?.scrollTo({ y: offset, animated: true });
+          if (offset === null) showStart(list);
+          else list.scrollTo({ y: offset, animated: true });
+        });
         const node = findNodeHandle(first.place.control ?? first.place.view);
         if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
       });
