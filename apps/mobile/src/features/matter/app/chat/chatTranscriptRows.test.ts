@@ -288,6 +288,36 @@ describe("buildChatRows", () => {
     expect(opened.at(-1)).toMatchObject({ kind: "work", last: true, groupKey: "work:r" });
   });
 
+  it("keeps a working subagent's newest steps under the line that counts the rest", () => {
+    const steps = ["c1", "c2", "c3", "c4"].map((id, index) => command(id, index + 1));
+    const tail = { ...running, openTail: 2 };
+    const rows = buildChatRows(entries([user("u", 0), ...steps]), [], tail);
+    expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "work:c1", "item:c3", "item:c4"]);
+    expect(rows[1]).toMatchObject({ group: { open: false, tally: { steps: 2 } } });
+
+    // With no more than those, no line stands over them; a finished turn folds them all.
+    const few = entries([user("u", 0), ...steps.slice(0, 2)]);
+    expect(buildChatRows(few, [], tail).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "item:c1",
+      "item:c2",
+    ]);
+    expect(buildChatRows(few, [], { ...idle, openTail: 2 }).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:c1",
+    ]);
+
+    // The reader's unfold grows the older steps in; the next step joins as any live row does.
+    const opened = buildChatRows(entries([user("u", 0), ...steps]), [], {
+      ...tail,
+      folds: new Map([["work:c1", true]]),
+    });
+    expect([...arrivedRowKeys(rows, opened, new Set(), Number.MAX_SAFE_INTEGER)]).toEqual([
+      "item:c1",
+      "item:c2",
+    ]);
+  });
+
   it("leaves a settled turn's answer, and folds the replies before it with their steps", () => {
     const turn = [
       user("u", 0),

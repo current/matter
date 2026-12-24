@@ -31,7 +31,11 @@ import {
   type ThreadHistoryAutoLoadViewport,
   type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
-import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  isDelegatedAppThread,
+  PROVIDER_DISPLAY_NAMES,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
@@ -201,6 +205,8 @@ const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
 /** The list's children around its rows: the header, then the cards, the status line and kept room. */
 const AROUND_ROWS = 4;
+/** The newest steps a working subagent's own chat keeps open. */
+const SUBAGENT_STEPS = 4;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ROWS: ReadonlyArray<never> = [];
@@ -507,6 +513,8 @@ export function ChatTranscript({
       working,
       holdsSteps,
       hideWork,
+      // A subagent's chat opens on its work: its brief is all it has to say until it reports.
+      openTail: shell !== null && isDelegatedAppThread(shell.source) ? SUBAGENT_STEPS : 0,
       queued,
       artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,
       bot: botChat === null ? null : botChat.direct ? DIRECT_ROWS : BOT_ROWS,

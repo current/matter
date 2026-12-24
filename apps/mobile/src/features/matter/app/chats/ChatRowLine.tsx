@@ -74,6 +74,11 @@ interface LineLook {
   readonly color?: ColorValue | undefined;
   /** At accessibility sizes the state leads and the words wrap. */
   readonly stacked: boolean;
+  /**
+   * What ends the line where no state word does: the time in a narrow list, whose title has its line
+   * to itself, or an agent's model.
+   */
+  readonly end?: string | null | undefined;
 }
 
 /** Line two: the words, then the state in its ink at the row's end. */
@@ -81,7 +86,9 @@ export function RowLine(
   props: LineLook & { readonly text: string; readonly state: RowState | null },
 ) {
   const { variant, style, state, stacked, color = MatterColors.secondaryLabel } = props;
-  const word = state ? (
+  const word = !state ? (
+    <LineEnd end={props.end} />
+  ) : (
     <MText
       variant={variant}
       weight="500"
@@ -91,12 +98,12 @@ export function RowLine(
     >
       {state.word}
     </MText>
-  ) : null;
+  );
   if (stacked) {
     return (
       <MText variant={variant} numberOfLines={4} style={[style, { color }]}>
-        {word}
-        {word && props.text ? " · " : null}
+        {state ? word : null}
+        {state && props.text ? " · " : null}
         {props.text}
       </MText>
     );
@@ -109,6 +116,14 @@ export function RowLine(
       {word}
     </View>
   );
+}
+
+function LineEnd(props: { readonly end: string | null | undefined }) {
+  return props.end ? (
+    <MText variant="rowTime" numberOfLines={1} style={styles.fixed}>
+      {props.end}
+    </MText>
+  ) : null;
 }
 
 /** The marks that follow a title, in the Mac Timeline's order: its goal, Orchestrate and its pin. */
@@ -202,16 +217,20 @@ export function ChatRowLine(
       </MText>
       <View style={styles.pull}>
         <MGlyph name={pull.glyph} beside={variant} color={pull.ink} />
-        <MText
-          variant={variant}
-          tabular
-          color={pull.ink}
-          numberOfLines={1}
-          style={[style, styles.fixed]}
-        >
-          {`#${pr.number}`}
-        </MText>
+        {/* Beside the time its mark says how it stands; the number would leave the words no room. */}
+        {props.end ? null : (
+          <MText
+            variant={variant}
+            tabular
+            color={pull.ink}
+            numberOfLines={1}
+            style={[style, styles.fixed]}
+          >
+            {`#${pr.number}`}
+          </MText>
+        )}
       </View>
+      <LineEnd end={props.end} />
     </View>
   );
 }
@@ -260,7 +279,9 @@ function RunningLine(
         animate={shows}
         live={entry.preview.kind !== "quiet"}
       />
-      {more === null ? null : (
+      {more === null ? (
+        <LineEnd end={props.end} />
+      ) : (
         <MText variant={variant} tabular style={[style, styles.fixed, { color }]}>
           {more}
         </MText>

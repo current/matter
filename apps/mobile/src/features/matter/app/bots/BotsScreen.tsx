@@ -413,24 +413,6 @@ export function BotsScreen() {
           ))}
         </MSection>
       )}
-      {!term && empty === null ? (
-        <BotDayBrief
-          machines={hosts.flatMap((id) =>
-            settled(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
-          )}
-          bots={bots}
-          generation={generation}
-        />
-      ) : null}
-      {!term ? (
-        <BotHealth
-          machines={machines
-            .filter((machine) => settled(machine.environmentId))
-            .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
-          hasBots={(id) => hosts.includes(id)}
-          generation={generation}
-        />
-      ) : null}
       {!term &&
       empty === null &&
       (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
@@ -476,6 +458,24 @@ export function BotsScreen() {
             />
           ) : null}
         </MSection>
+      ) : null}
+      {!term && empty === null ? (
+        <BotDayBrief
+          machines={hosts.flatMap((id) =>
+            settled(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
+          )}
+          bots={bots}
+          generation={generation}
+        />
+      ) : null}
+      {!term ? (
+        <BotHealth
+          machines={machines
+            .filter((machine) => settled(machine.environmentId))
+            .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
+          hasBots={(id) => hosts.includes(id)}
+          generation={generation}
+        />
       ) : null}
       {!term && roster.failed.length > 0 && bots.length > 0 ? (
         <MSection

@@ -513,6 +513,7 @@ export function ConversationContent(props: {
   readonly unread: boolean;
   /** What follows the title's words. */
   readonly marks?: ReactNode;
+  /** Null where line two says it. */
   readonly time: ChatRowTime | null;
   readonly avatar: ReactNode;
   readonly mark: MatterState | null;
@@ -585,6 +586,9 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
   const selectedFill = useSelectionFill();
   const beside = props.place !== "drawer";
   const rowStacked = useConversationStacked(props.place);
+  // Under about 300pt a title beside its time keeps nine letters, so the time ends line two. A
+  // bot's short name leaves the time its place, and its line keeps its words.
+  const timeUnder = props.place === "upright" && !rowStacked;
   const conversationSelectedFill = useConversationSelectionFill(beside);
   const ground = useSidebarSurface(beside).ground;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -734,7 +738,7 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
               title={item.title}
               unread={item.unread}
               marks={hasTitleMarks(item) ? <ChatTitleMarks item={item} /> : null}
-              time={props.entry.time}
+              time={timeUnder ? null : props.entry.time}
               avatar={<ProjectFace project={props.project} size={conversationFace(props.place)} />}
               mark={mark}
               ground={ground}
@@ -744,6 +748,7 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
                 entry={props.entry}
                 variant="rowDetail"
                 stacked={rowStacked}
+                end={timeUnder ? time : null}
                 projectNamed={grouped || nested}
               />
             </ConversationContent>

@@ -195,6 +195,8 @@ export type ChatRow = {
       readonly entry: ChatTurnEntry;
       readonly groupKey: string;
       readonly last: boolean;
+      /** One of the newest steps, shown under its folded group (`openTail`). */
+      readonly tail?: true;
     }
 );
 
@@ -237,6 +239,11 @@ export interface ChatRowOptions {
    * group starts folded.
    */
   readonly hideWork?: boolean;
+  /**
+   * How many of a running turn's newest steps stand under its folded line, which counts the ones
+   * before them: a subagent's own chat has nothing else to show while it works.
+   */
+  readonly openTail?: number;
   /** Messages left out of `entries` because they wait in the queue. */
   readonly queued?: ReadonlySet<string>;
   /**
@@ -425,6 +432,11 @@ export function buildChatTranscriptRows(
         (chunk.some((entry) => RUNNING_STATUSES.has(entry.item.status)) ||
           (trailing && isLastChunk && options.working));
       const open = options.folds.get(key) === true;
+      const tailCount = options.openTail ?? 0;
+      const tail =
+        live && trailing && isLastChunk && !hideWork && !hasDeferred && tailCount > 0
+          ? chunk.slice(-tailCount)
+          : [];
       const runEndedAtMs = Math.max(...chunk.map((entry) => itemEndMs(entry.item)));
       const sameRunNextStartMs =
         hasDeferred &&
@@ -445,7 +457,9 @@ export function buildChatTranscriptRows(
         waitedMs: chatUserWaitMs(userWaits, startedAtMs, endedAtMs),
         live,
         open,
-        tally: tallyMatterSteps(chunk.map((entry) => entry.item)),
+        tally: tallyMatterSteps(
+          chunk.slice(0, chunk.length - tail.length).map((entry) => entry.item),
+        ),
         ...(earlier ? { earlier: true } : {}),
         ...(hasDeferred ? { deferredWorkItemIds } : {}),
         ...(bot === null
@@ -473,6 +487,17 @@ export function buildChatTranscriptRows(
             entry,
             groupKey: key,
             last: index === chunk.length - 1,
+          }),
+        );
+      } else {
+        tail.forEach((entry, index) =>
+          rows.push({
+            kind: "work",
+            key: `item:${entry.item.id}`,
+            entry,
+            groupKey: key,
+            last: index === tail.length - 1,
+            tail: true,
           }),
         );
       }
@@ -996,7 +1021,9 @@ export function arrivedRowKeys(
           : [],
     ),
   ]);
-  for (const row of previous) if (row.groupKey !== undefined) folded.delete(row.groupKey);
+  // The newest steps under a folded line come and go as the turn runs.
+  const opened = (row: ChatRow) => (row.kind === "work" && row.tail ? undefined : row.groupKey);
+  for (const row of previous) folded.delete(opened(row) ?? "");
   // With nothing in common (a first load) only a sent message is new at the end.
   const firstSeen = next.findIndex((row) => seen.has(row.key));
   const result = new Set<string>();
@@ -1006,7 +1033,7 @@ export function arrivedRowKeys(
       (row.kind === "pending" ||
         (firstSeen !== -1 &&
           index > firstSeen &&
-          ((row.groupKey !== undefined && folded.has(row.groupKey)) ||
+          (folded.has(opened(row) ?? "") ||
             (row.kind === "work-group" && folded.has(row.key)) ||
             nowMs - rowChangedMs(row) < SYNCED_AGE_MS)));
     if (arrived.has(row.key) || isNew) result.add(row.key);
