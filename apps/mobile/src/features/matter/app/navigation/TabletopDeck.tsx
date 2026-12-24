@@ -10,7 +10,12 @@ import {
   type ColorValue,
 } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 
 import type { AppBarMenuItem } from "../../../../components/ui/AppBar.types";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
@@ -50,8 +55,8 @@ export function useTabletopPad(): number {
  */
 export function TabletopDeck(props: {
   readonly ground: ColorValue;
-  /** A gradient from clear to the ground, for the soft edge above the crease. */
-  readonly fade?: string;
+  /** The soft edge above the crease: clear to the ground, once rows lie on past it. */
+  readonly fade?: { readonly gradient: string; readonly fromEnd: SharedValue<number> };
   /** The composer's column, margins included, so the bar's ends line up with the card's. */
   readonly column: number;
   readonly leading?: ReactNode;
@@ -81,16 +86,21 @@ export function TabletopDeck(props: {
     // Wait for the glass to dematerialize before fading its parent.
     opacity: barState === "opaque" ? 1 : tabletopBarOpacity(pad, -keyboard.height.get()),
   }));
+  const past = props.fade?.fromEnd;
+  const edge = useAnimatedStyle(() => ({
+    opacity: past ? Math.min(1, Math.max(0, past.get()) / TABLETOP_EDGE_FADE) : 0,
+  }));
   if (deck === 0) return null;
   const top = window.height - deck;
   return (
     <>
       {props.fade ? (
-        <View
+        <Animated.View
           pointerEvents="none"
           style={[
             styles.fade,
-            { top: top - TABLETOP_EDGE_FADE, experimental_backgroundImage: props.fade },
+            { top: top - TABLETOP_EDGE_FADE, experimental_backgroundImage: props.fade.gradient },
+            edge,
           ]}
         />
       ) : null}
