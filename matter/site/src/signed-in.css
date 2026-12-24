@@ -4,7 +4,8 @@
 .on-phone {
   display: none;
 }
-@media (max-width: 600px) {
+/* A phone held sideways is wider than many windows, so its touch screen tells it apart. */
+@media (hover: none) and (pointer: coarse) {
   .lost .on-phone {
     display: block;
   }
