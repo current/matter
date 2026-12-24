@@ -222,7 +222,6 @@ interface ClaudeTurnOptions {
   readonly createdBy?: ProviderAdapter.ProviderAdapterTurnMessage["createdBy"];
   readonly creationSource?: ProviderAdapter.ProviderAdapterTurnMessage["creationSource"];
   readonly keepsWakesApart?: "guest" | "chat";
-  readonly resume?: true;
 }
 
 // A Claude home holding a saved conversation for each id, so resumeThread accepts them.
@@ -360,7 +359,6 @@ const makeClaudeHarness = Effect.fn("ClaudeAdapter.test.makeHarness")(function* 
         ...(opts.inlineContextLength === undefined
           ? {}
           : { inlineContextLength: opts.inlineContextLength }),
-        ...(opts.resume === undefined ? {} : { resume: opts.resume }),
       } satisfies ProviderAdapter.ProviderAdapterTurnInput;
     });
 
@@ -3062,16 +3060,24 @@ describe("ClaudeAdapter approvals, permissions, settings restrictions & plan mod
         yield* h.claude.emitAndWait(wakeNotification);
         yield* h.claude.emitAndWait(wakeTurnInit);
         yield* h.claude.emitAndWait(F.assistantText("SECRET wake words"));
-        for (const resume of [false, true]) {
-          const refused = yield* Effect.exit(
-            h.startTurn("Owner ask", { keepsWakesApart: "chat", ...(resume && { resume }) }),
-          );
+        // As the run service resumes: with the message's id and flag, not the message.
+        const resumeTurn = Effect.fn(function* () {
+          const { message, ...turn } = yield* h.buildTurnInput("");
+          yield* h.runtime.resumeTurn!({
+            ...turn,
+            messageId: message.messageId,
+            keepsWakesApart: "chat",
+          });
+          return turn;
+        });
+        for (const start of [h.startTurn("Owner ask", { keepsWakesApart: "chat" }), resumeTurn()]) {
+          const refused = yield* Effect.exit(start);
           assert.include(JSON.stringify(refused), "wake_running");
         }
         yield* h.claude.emitAndWait(wakeResult);
 
         // Finished, it holds nobody up, and the resume doesn't take it along.
-        const resumed = yield* h.startTurn("Go on.", { keepsWakesApart: "chat", resume: true });
+        const resumed = yield* resumeTurn();
         const prompt = h.claude.offers().at(-1)!;
         assert.equal(prompt.priority, "later");
         yield* h.claude.emit(F.result({ result: "Resumed.", userMessageUuid: prompt.uuid! }));

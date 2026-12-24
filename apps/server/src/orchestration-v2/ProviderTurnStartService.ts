@@ -122,6 +122,7 @@ import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadB
 import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
 import {
   isWakeRunningError,
+  returnedEventId,
   returnToQueueEvents,
   wakesKeptApart,
 } from "../matter/guests/guestWakeGate.ts";
@@ -3755,7 +3756,11 @@ export const layer: Layer.Layer<
           const text = slashCommand ? userText : withInlineContext(context, requestText);
           const operation =
             turnInput.resume && !prompted
-              ? (session.resumeTurn?.({ ...resumeInput, messageId: resumeMessage.messageId }) ??
+              ? (session.resumeTurn?.({
+                  ...resumeInput,
+                  messageId: resumeMessage.messageId,
+                  keepsWakesApart: resumeMessage.keepsWakesApart,
+                }) ??
                 Effect.fail(
                   new ProviderAdapter.ProviderResumeUnsupportedError({
                     driver: session.driver,
@@ -4088,7 +4093,11 @@ export const layer: Layer.Layer<
               (event) =>
                 idAllocator.allocate
                   .event({ threadId })
-                  .pipe(Effect.map((id) => ({ ...event, id }) as OrchestrationV2DomainEvent)),
+                  .pipe(
+                    Effect.map(
+                      (id) => ({ ...event, id: returnedEventId(id) }) as OrchestrationV2DomainEvent,
+                    ),
+                  ),
             ),
           ),
           Effect.flatMap((events) =>

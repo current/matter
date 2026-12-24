@@ -1,4 +1,6 @@
 import {
+  EventId,
+  isGuestShareExpired,
   type OrchestrationV2AppThread,
   type OrchestrationV2DomainEvent,
   type OrchestrationV2ExecutionNode,
@@ -7,7 +9,6 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
 } from "@t3tools/contracts";
-import { isGuestShareExpired } from "@t3tools/contracts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Predicate from "effect/Predicate";
@@ -38,6 +39,14 @@ const isProtocolError = Schema.is(ProviderAdapter.ProviderAdapterProtocolError);
 export const isWakeRunningError = (error: unknown): boolean =>
   (isProtocolError(error) && error.reason === "wake_running") ||
   (Predicate.hasProperty(error, "cause") && isWakeRunningError(error.cause));
+
+const RETURNED = ":returned";
+
+/** Marks a returned run's events, or the queue can't tell them from any edit of a waiting run. */
+export const returnedEventId = (id: EventId) => EventId.make(`${id}${RETURNED}`);
+
+export const isReturnedEvent = (event: Pick<OrchestrationV2DomainEvent, "id">) =>
+  event.id.endsWith(RETURNED);
 
 /** Puts a run the provider refused before its prompt back at the head of the queue. */
 export function returnToQueueEvents(input: {
