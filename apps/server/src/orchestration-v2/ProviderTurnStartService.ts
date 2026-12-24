@@ -119,8 +119,12 @@ import {
 import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
 import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadBackend.ts";
-import { isBlindGuestMessage, isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
-import { isWakeRunningError, returnToQueueEvents } from "../matter/guests/guestWakeGate.ts";
+import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
+import {
+  isWakeRunningError,
+  returnToQueueEvents,
+  wakesKeptApart,
+} from "../matter/guests/guestWakeGate.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -1305,6 +1309,11 @@ export const layer: Layer.Layer<
           ? projection.messages.find((source) => source.id === resumeSource.userMessageId)
           : undefined;
       const providerMessage = unsentResumeMessage ?? message;
+      const keepsWakesApart = wakesKeptApart(
+        projection.thread,
+        providerMessage,
+        yield* DateTime.now,
+      );
       const settleStartFailure = Effect.fn("ProviderTurnStartService.settleStartFailure")(
         function* (failed: {
           readonly signal: string;
@@ -4088,13 +4097,14 @@ export const layer: Layer.Layer<
               runId: run.id,
               activeAttemptId: attempt.id,
               expectedStatus: "running",
+              unlessInterruptRequested: runControls.interruptItems,
               events,
             }),
           ),
-          Effect.asVoid,
+          Effect.map(({ committed }) => committed),
         ),
         message: {
-          ...(isBlindGuestMessage(providerMessage) ? { hidesEarlier: true as const } : {}),
+          ...(keepsWakesApart === undefined ? {} : { keepsWakesApart }),
           messageId: message.id,
           text: userText,
           attachments: promptAttachments,

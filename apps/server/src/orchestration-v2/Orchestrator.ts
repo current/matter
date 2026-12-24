@@ -258,6 +258,7 @@ import {
 } from "./GuestShareDecider.ts";
 import { blindGuestStop, steersIntoHiddenRun } from "../matter/guests/blindGuestView.ts";
 import { isBlindGuestMessage } from "../matter/guests/guestAgentText.ts";
+import { wakesKeptApart } from "../matter/guests/guestWakeGate.ts";
 import { readGuestShareCutoff } from "../matter/guests/guestShareCutoff.ts";
 import * as EffectOutbox from "./EffectOutbox.ts";
 import { withCommandMetrics } from "../observability/Metrics.ts";
@@ -3155,30 +3156,81 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // notifications until the rewind waiter has reacquired the thread lock.
   const rewindStarts = new Map<ThreadId, { runId: RunId; selected: boolean }>();
 
-  const hasOpenWake = Effect.fnUntraced(function* (
+  const openWakeOf = Effect.fnUntraced(function* (
     projection: Pick<OrchestrationV2ThreadProjection, "providerThreads">,
     providerThreadId: ProviderThreadId | null,
   ) {
     const providerThread = projection.providerThreads.find(({ id }) => id === providerThreadId);
-    if (providerThread?.providerSessionId == null) return false;
+    if (providerThread?.providerSessionId == null) return;
     const session = yield* providerSessions
       .get(providerThread.providerSessionId)
       .pipe(Effect.orElseSucceed(() => Option.none()));
-    if (Option.isNone(session) || session.value.hasOpenWake === undefined) return false;
-    return yield* session.value.hasOpenWake(providerThread);
+    if (Option.isNone(session) || session.value.openWake === undefined) return;
+    return yield* session.value.openWake(providerThread);
   });
 
-  const openWakeWaits = yield* FiberMap.make<ThreadId>();
-  // The wake's own run starts the queue as it ends; this covers a wake that never gets one.
-  const startAfterOpenWake = (threadId: ThreadId): Effect.Effect<void> =>
-    Effect.suspend(() => threadDispatch.withLock(threadId, startNextQueuedRun(threadId))).pipe(
-      Effect.delay("1 second"),
-      Effect.catchCause((cause) =>
-        Effect.logWarning("Failed to start a guest's queued run", { threadId, cause }),
-      ),
-      FiberMap.run(openWakeWaits, threadId),
-      Effect.asVoid,
-    );
+  // The owner never waits out a wake: their message joins its run, as one sent a moment later does.
+  const steerIntoWake = Effect.fn("Orchestrator.steerIntoWake")(function* (threadId: ThreadId) {
+    const projection = yield* readCommandProjection(threadId, {
+      omitOlderCompletedRuns: true,
+      keepRunIds: [],
+    });
+    const wake = projection.runs.find(isActiveRun);
+    const wakeMessage = wake && queuedMessageOf(projection, wake);
+    if (!wake || !wakeMessage || !isBufferedProviderNotification(wakeMessage)) return;
+    const waiting = queuedRunsInDeliveryOrder(projection).find((run) => {
+      const message = queuedMessageOf(projection, run);
+      return (
+        message?.createdBy === "user" &&
+        message.context?.guest === undefined &&
+        message.scheduledTaskId === undefined &&
+        run.queueHeld !== true &&
+        run.explicitQueue !== true &&
+        run.freshContext !== true &&
+        run.steerWhenReadyRunId === undefined &&
+        run.manualContinuationOfRunId === undefined &&
+        run.usageLimitContinuationOfRunId === undefined &&
+        run.providerThreadId === wake.providerThreadId
+      );
+    });
+    if (waiting === undefined) return;
+    yield* dispatchWithReceiptEffect({
+      type: "queued-message.promote-to-steer",
+      commandId: CommandId.make(`command:wake-steer:${waiting.id}:${wake.id}`),
+      threadId,
+      queuedRunId: waiting.id,
+      targetRunId: wake.id,
+    });
+  });
+
+  const openWakeWaits = new Set<ThreadId>();
+  const openWakeFollows = yield* FiberSet.make();
+  // The wake's own run starts the queue as it ends; this covers one that never comes, or that
+  // started without the queue.
+  const followOpenWake = (
+    threadId: ThreadId,
+    delay: Duration.Input = "1 second",
+  ): Effect.Effect<void> =>
+    Effect.suspend(() => {
+      if (openWakeWaits.has(threadId)) return Effect.void;
+      openWakeWaits.add(threadId);
+      return Effect.sleep(delay).pipe(
+        Effect.andThen(
+          Effect.suspend(() => {
+            openWakeWaits.delete(threadId);
+            return threadDispatch.withLock(
+              threadId,
+              startNextQueuedRun(threadId).pipe(Effect.andThen(steerIntoWake(threadId))),
+            );
+          }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Failed to follow the provider's own turn", { threadId, cause }),
+        ),
+        FiberSet.run(openWakeFollows),
+        Effect.asVoid,
+      );
+    });
 
   const startNextQueuedRunOnce = Effect.fn("Orchestrator.startNextQueuedRun")(
     function* (
@@ -3255,11 +3307,16 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         projection = yield* readCommandProjection(threadId, recentRuns);
         storedQueuedRun = nextQueuedRun(projection);
       }
-      if (
-        storedQueuedRun !== undefined &&
-        isBlindGuestMessage(queuedMessageOf(projection, storedQueuedRun) ?? {}) &&
-        (yield* hasOpenWake(projection, storedQueuedRun.providerThreadId))
-      ) {
+      const waitingMessage = storedQueuedRun && queuedMessageOf(projection, storedQueuedRun);
+      const keptApart =
+        waitingMessage === undefined || isBufferedProviderNotification(waitingMessage)
+          ? undefined
+          : wakesKeptApart(projection.thread, waitingMessage, yield* DateTime.now);
+      const openWake =
+        storedQueuedRun === undefined || keptApart === undefined
+          ? undefined
+          : yield* openWakeOf(projection, storedQueuedRun.providerThreadId);
+      if (openWake !== undefined) {
         const wake = queuedRunsInDeliveryOrder(projection).find((run) => {
           const message = queuedMessageOf(projection, run);
           return (
@@ -3268,9 +3325,25 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             isBufferedProviderNotification(message)
           );
         });
-        // Its run is on its way, or was cancelled while the provider goes on.
-        if (wake === undefined) return yield* startAfterOpenWake(threadId);
-        storedQueuedRun = wake;
+        if (wake !== undefined) {
+          storedQueuedRun = wake;
+          if (openWake === "shown") yield* followOpenWake(threadId, 0);
+        } else if (openWake !== "unshown") {
+          // Its run is on its way.
+          return yield* followOpenWake(threadId);
+        } else if (keptApart === "guest") {
+          // Its run was cancelled while the provider goes on. Only a guest waits for that.
+          yield* followOpenWake(threadId);
+          storedQueuedRun =
+            options?.queuedRunId === undefined
+              ? nextQueuedRun({
+                  ...projection,
+                  runs: projection.runs.filter(
+                    (run) => !isBlindGuestMessage(queuedMessageOf(projection, run) ?? {}),
+                  ),
+                })
+              : undefined;
+        }
       }
       // A wake that outlived some of its pull requests tells only the current ones.
       const currentWake =
@@ -21478,13 +21551,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     );
   });
   const activated = (yield* ServerActivation) ?? Effect.void;
-  // Nothing else ends when the provider refuses a blind guest's run, or its hold is let go.
-  const startReturnedGuestRun = Effect.fn("Orchestrator.startReturnedGuestRun")(function* (
+  // Nothing else ends when the provider refuses a run, or a blind guest's hold is let go.
+  const startReturnedRun = Effect.fn("Orchestrator.startReturnedRun")(function* (
     threadId: ThreadId,
     runId: RunId,
   ) {
     const message = yield* projectionStore.getRunMessage(threadId, runId);
-    if (message === undefined || !isBlindGuestMessage(message)) return;
+    if (message === undefined || rewindStarts.has(threadId)) return;
+    const thread = yield* projectionStore.getThread(threadId);
+    if (wakesKeptApart(thread, message, yield* DateTime.now) === undefined) return;
     yield* activated;
     yield* threadDispatch.withLock(threadId, startNextQueuedRun(threadId));
   });
@@ -21498,7 +21573,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       // The keyed semaphores are neither reentrant nor deadlock-aware.
       const terminal = delegatedTaskTerminalStatus(run.status) !== null;
       if (run.status === "queued" && run.queueHeld !== true) {
-        yield* startReturnedGuestRun(threadId, run.id);
+        yield* startReturnedRun(threadId, run.id);
         if (run.delegatedTaskId === undefined) return;
       }
       if (terminal) checkedSteers.delete(threadId);

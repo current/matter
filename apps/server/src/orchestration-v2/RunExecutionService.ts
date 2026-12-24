@@ -770,7 +770,7 @@ export interface RunExecutionServiceV2StartRootRunInput {
     ProviderAdapter.ProviderAdapterError
   >;
   /** Puts the run back in the queue when the provider refused it with `wake_running`. */
-  readonly returnToQueue?: Effect.Effect<void, unknown>;
+  readonly returnToQueue?: Effect.Effect<boolean, unknown>;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
@@ -2889,13 +2889,13 @@ export const layer: Layer.Layer<
           ),
           Effect.catchIf(
             (error) => input.returnToQueue !== undefined && isWakeRunningError(error),
-            () =>
-              launches
-                .finish(input.attempt.id, false)
-                .pipe(
-                  Effect.andThen(Fiber.interrupt(providerEventFiber)),
-                  Effect.andThen(input.returnToQueue ?? Effect.void),
-                ),
+            (error) =>
+              launches.finish(input.attempt.id, false).pipe(
+                Effect.andThen(Fiber.interrupt(providerEventFiber)),
+                Effect.andThen(input.returnToQueue ?? Effect.succeed(true)),
+                // A Stop at that moment ends the run below instead.
+                Effect.flatMap((returned) => (returned ? Effect.void : Effect.fail(error))),
+              ),
           ),
           Effect.catchCause((cause) =>
             Effect.logError("orchestration V2 provider turn start failed", {
@@ -2911,13 +2911,27 @@ export const layer: Layer.Layer<
                     Ref.get(openRunOwnedSubagents).pipe(
                       Effect.flatMap(
                         Effect.fnUntraced(function* (openSubagents) {
-                          const terminal = makeFailedTerminalEvent(
+                          const failed = makeFailedTerminalEvent(
                             makeProviderFailure({
                               cause: Cause.squash(cause),
                               class: Exit.isFailure(shouldStart) ? "unknown" : "provider_error",
                             }),
                             latestItemOrdinal + 1,
                           );
+                          const terminal: ProviderTerminalEvent =
+                            input.returnToQueue !== undefined &&
+                            isWakeRunningError(Cause.squash(cause))
+                              ? {
+                                  type: "turn.terminal",
+                                  driver: failed.driver,
+                                  providerThreadId: failed.providerThreadId,
+                                  providerTurnId: failed.providerTurnId,
+                                  runOrdinal: failed.runOrdinal,
+                                  status: "interrupted",
+                                  failure: null,
+                                  threadDisposition: "reusable",
+                                }
+                              : failed;
                           return yield* writeFinalRunEvents({
                             run: input.run,
                             rootNode: input.rootNode,
