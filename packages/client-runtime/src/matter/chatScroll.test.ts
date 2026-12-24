@@ -252,6 +252,27 @@ describe("reading and streaming", () => {
     const tall = { ...typing, end: 6900 };
     expect(step(following, tall).top).toBe(6455);
   });
+  it("brings a reply that starts at the foot of a short page up to its first lines", () => {
+    // The first message of a chat, its steps filling the page the keyboard leaves.
+    const asked = { message: { ...message, top: 20 }, viewport: 193, working: true } as const;
+    const sent = step(initialChatScroll(), { ...asked, end: 80 }, "send");
+    const steps = step(sent, { ...asked, kind: "work", end: 177 });
+    expect(steps).toMatchObject({ mode: "HOLD", top: 0 });
+    const reply = { ...asked, now: 5000, kind: "answer", answerTop: 177 } as const;
+    const lands = step(steps, { ...reply, end: 193 });
+    expect(lands).toMatchObject({ top: 0, room: 0 });
+    const grows = step(lands, { ...reply, end: 240 });
+    expect(grows).toMatchObject({ mode: "FOLLOW", top: 47, pill: null });
+    const past = step(grows, { ...reply, end: 700 });
+    expect(past).toMatchObject({ mode: "ANSWER_HOLD", top: 128.75, pill: "working" });
+    expect(step(past, { ...reply, end: 900 }).top).toBe(128.75);
+    // A page with room for it stays with the message, as does one the reader has moved.
+    const tall = { ...reply, viewport: 441 };
+    const held = step({ ...steps, viewport: 441 }, { ...tall, end: 440 });
+    expect(step(held, { ...tall, end: 700 }).top).toBe(0);
+    const moved = step(lands, { ...reply, end: 193, top: 0 }, "input");
+    expect(step(moved, { ...reply, now: 9000, end: 700 })).toMatchObject({ mode: "FREE", top: 0 });
+  });
   it("opens at an unread answer even with a step under it", () => {
     const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
     expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
