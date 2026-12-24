@@ -58,6 +58,7 @@ export function MatterSharedLinks({
   if (!config || !list.data) return null;
   const { shares, hosting, incomplete } = list.data;
   const ownWorks = domain !== null || artifactShareOrigin(config.baseUrl) !== null;
+  const preferred = ownWorks ? hosting?.preferred : "matter";
   const stop = async (item: MatterArtifactSharedItem | null) => {
     const confirmed = await (requestConfirmDialog(
       item
@@ -88,12 +89,12 @@ export function MatterSharedLinks({
         <SettingsRow
           {...searchableSetting("matter-artifact-link-host")}
           description={
-            hosting.preferred === "matter"
+            preferred === "matter"
               ? hostedStorageNote(m)
               : gt`Links work while this computer is on and can be reached.`
           }
           control={
-            !ownWorks && hosting.preferred === "matter" ? (
+            !ownWorks ? (
               <span className="text-sm">{shareHostName(hosting.origin)}</span>
             ) : (
               <MatterSegmented
@@ -110,7 +111,7 @@ export function MatterSharedLinks({
             )
           }
         >
-          {hosting.preferred === "matter" && !hosting.signedIn ? (
+          {preferred === "matter" && !hosting.signedIn ? (
             <div className="flex flex-wrap items-center gap-2 pt-2 pb-2.5 text-xs text-muted-foreground">
               <p>{gt`These links need a Matter account.`}</p>
               <SignInButton environmentId={environmentId} onSignedIn={refresh} />
