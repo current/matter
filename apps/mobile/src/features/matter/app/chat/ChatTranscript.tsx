@@ -185,6 +185,7 @@ import { withVoiceEntries } from "../voice/voiceChatEntries";
 import { useVoiceChatEntries } from "../voice/voiceTranscriptStore";
 import { MButton } from "../ui/MButton";
 import { HIDES_KEYBOARD } from "../ui/keyboardGround";
+import { useMachineAway } from "../machines/useMachineAway";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
@@ -408,6 +409,7 @@ export function ChatTranscript({
   );
   const status =
     source === null ? threadStatus : source.gone ? "deleted" : source.loading ? "empty" : "live";
+  const away = useMachineAway(source === null ? thread.environmentId : null);
   const history = useAtomValue(
     source === null && detailRef !== null
       ? environmentThreadDetails.historyAtom(detailRef)
@@ -1502,8 +1504,19 @@ export function ChatTranscript({
                             },
                           ]}
                         >
-                          {loading || holdsRows ? (
-                            <OpeningSpinner />
+                          {loading && away !== null ? (
+                            // Nothing more comes until the machine is back; the notice says why.
+                            <FadesInLate>
+                              <MEmptyState
+                                symbol="bubble.left.and.bubble.right"
+                                title={gt`Chat Not Loaded`}
+                                description={gt`This device hasn’t saved this chat. It shows here once ${{ machine: away.name }} is back.`}
+                              />
+                            </FadesInLate>
+                          ) : loading || holdsRows ? (
+                            <FadesInLate>
+                              <ActivityIndicator />
+                            </FadesInLate>
                           ) : failedCreation !== null ? (
                             <MEmptyState
                               symbol="exclamationmark.triangle"
@@ -1591,8 +1604,8 @@ function SentRise(props: { readonly rises: boolean; readonly children: ReactNode
   );
 }
 
-/** A quick load shows no spinner; a slower one fades it in. */
-function OpeningSpinner() {
+/** A quick load shows nothing in place of its rows; a slower one fades this in. */
+function FadesInLate(props: { readonly children: ReactNode }) {
   const opacity = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the spinner's delayed fade runs on the UI thread
   useEffect(() => {
@@ -1601,11 +1614,7 @@ function OpeningSpinner() {
     );
   }, [opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  return (
-    <Animated.View style={style}>
-      <ActivityIndicator />
-    </Animated.View>
-  );
+  return <Animated.View style={style}>{props.children}</Animated.View>;
 }
 
 /**

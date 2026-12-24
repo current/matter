@@ -1,6 +1,6 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { runOnJS, runOnUI } from "react-native-reanimated";
 
@@ -15,6 +15,7 @@ import { ComposerCard } from "./ComposerCard";
 import { DraftContextLine } from "./DraftContextLine";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
 import { releaseKeyboard } from "./keyboardHold";
+import { registerNewChatField } from "./newChatFocus";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
 import { MATTER_HOME_DRAFT_FLOW_KEY } from "./carriedDrafts";
@@ -177,6 +178,16 @@ function DraftComposerHost(props: MatterChatComposerProps) {
     editorRef,
     onSent: props.onSent ?? (() => undefined),
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Chat, asked for outside this tree, brings the native keyboard up once this field is in the window
+  useEffect(
+    () =>
+      registerNewChatField(() =>
+        // A page just chosen joins the window a frame after its commit, and UIKit gives the
+        // keyboard only to a field in it.
+        afterCommitMount(() => requestAnimationFrame(() => void editorRef.current?.focus())),
+      ),
+    [],
+  );
   return (
     <PlainGlassContext value={false}>
       <DraftContextLine controller={controller} />

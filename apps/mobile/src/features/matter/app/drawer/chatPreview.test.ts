@@ -43,6 +43,18 @@ describe("chatPreview", () => {
     expect(word(idle)).toBeNull();
   });
 
+  it("says a machine is out of reach in place of what waits there", () => {
+    const away = chatPreview({
+      state: idle,
+      item: { machineAway: true },
+      shell: shell(),
+      reply: null,
+      machine: "Studio",
+    });
+    expect(away).toEqual({ kind: "away", machine: "Studio" });
+    expect(chatStateWord(away, m)).toBe("Disconnected");
+  });
+
   it("says a run is setting up, or has gone quiet, instead of Working", () => {
     const run = (item: Parameters<typeof chatPreview>[0]["item"], quietFor: string | null) =>
       chatPreviewText(

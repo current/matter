@@ -60,6 +60,8 @@ export function chatStateWord(preview: ChatPreview, resolve: MessageResolver): s
       return matterStateWord("quiet", resolve);
     case "waiting":
       return matterStateWord("background", resolve);
+    case "away":
+      return resolve(msg`Disconnected`);
     case "plan":
     case "reply":
     case "none":

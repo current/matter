@@ -50,6 +50,8 @@ export function useChatLine(props: {
   readonly thread: ScopedThreadRef;
   readonly pane: string;
   readonly shell: EnvironmentThreadShell | null;
+  /** Its machine is out of reach, so nobody can say what goes on there. */
+  readonly away: boolean;
   readonly awaitingUser: boolean;
   /** The capsule over the composer names agents or commands at work. */
   readonly pill: boolean;
@@ -60,7 +62,7 @@ export function useChatLine(props: {
   const { sendingSince } = useChatLiveFacts(
     `${props.pane}:${scopedThreadKey(props.thread.environmentId, props.thread.threadId)}`,
   );
-  if (shell === null) return null;
+  if (shell === null || props.away) return null;
   const runs = threadRuntimeIsActive(shell.runtime ?? null);
   const run = shell.latestRun ?? null;
   // Until a run has started, only when it was asked for is known, which a queue makes long ago.

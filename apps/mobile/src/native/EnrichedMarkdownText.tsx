@@ -1,8 +1,15 @@
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { nativeMarkdown } from "../lib/nativeMarkdownStream";
 import { useGT } from "gt-react-native";
-import { isValidElement, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { Platform, Share, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  isValidElement,
+  useCallback,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
+import { Platform, Share, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import {
   EnrichedMarkdownText,
   type AccessibilityLabels,
@@ -23,6 +30,7 @@ import { useAppearancePreferences } from "../features/settings/appearance/Appear
 import { Menu } from "../components/ui/Menu";
 import { inlineCodeFileLinkRegexFor } from "@t3tools/shared/markdownLinks";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
+import type { MarkdownImageFailureReason } from "./markdownImageFailure";
 import { useRetryingImageSource } from "./useRetryingImageSource";
 import { useMatterStreamingMarkdown } from "../features/matter/streaming/MatterStreamingText.matter";
 import * as Dialog from "../components/ui/Dialog";
@@ -249,6 +257,56 @@ function codeBlockElement(
   return undefined;
 }
 
+type FailedImages = Readonly<Record<string, MarkdownImageFailureReason>>;
+
+function withImageFailure(
+  failed: FailedImages,
+  url: string,
+  reason: MarkdownImageFailureReason | null,
+): FailedImages {
+  if ((failed[url] ?? null) === reason) return failed;
+  const { [url]: _, ...others } = failed;
+  return reason === null ? others : { ...others, [url]: reason };
+}
+
+function imageFileName(url: string): string {
+  const path = url.split(/[?#]/, 1)[0] ?? "";
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+// Body text's quiet step, 4.5:1 on a chat's ground.
+const MISSING_IMAGE_INK = { light: "#636363", dark: "#98989D" } as const;
+
+/** Stands where a picture that can't be drawn would, without the room the picture would take. */
+function MissingImageLine(props: {
+  readonly reason: MarkdownImageFailureReason;
+  readonly name: string;
+  readonly textStyle: SelectableMarkdownTextProps["textStyle"];
+}) {
+  const gt = useGT();
+  const { themeAppearance } = useAppearancePreferences();
+  const { textStyle } = props;
+  const words = props.reason === "gone" ? gt`Picture no longer available` : gt`Picture not loaded`;
+  return (
+    <Text
+      numberOfLines={1}
+      style={{
+        color: MISSING_IMAGE_INK[themeAppearance],
+        fontFamily: textStyle.fontFamily,
+        fontSize: textStyle.fontSize * 0.88,
+        lineHeight: textStyle.lineHeight,
+      }}
+    >
+      {props.name === "" ? words : `${words} · ${props.name}`}
+    </Text>
+  );
+}
+
 export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
   const { renderImage, resolveImageSource, fileEmbedLabel } = props;
   const gt = useGT();
@@ -411,17 +469,32 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => ({ ...baseMarkdownStyle, linkVariants }),
     [baseMarkdownStyle, linkVariants],
   );
+  const [failedImages, setFailedImages] = useState<FailedImages>({});
+  const onImageFailure = useCallback(
+    (url: string, reason: MarkdownImageFailureReason | null) =>
+      setFailedImages((failed) => withImageFailure(failed, url, reason)),
+    [],
+  );
   const renderers = {
-    image: renderImage
-      ? (block: MarkdownImageBlock) => {
-          const element = renderImage({
-            href: block.url,
-            alt: block.altText || null,
-            title: block.title || null,
-          });
-          return isValidElement(element) ? element : undefined;
-        }
-      : undefined,
+    image:
+      renderImage || Object.keys(failedImages).length > 0
+        ? (block: MarkdownImageBlock) => {
+            const element = renderImage?.({
+              href: block.url,
+              alt: block.altText || null,
+              title: block.title || null,
+            });
+            if (isValidElement(element)) return element;
+            const failure = failedImages[block.url];
+            return failure === undefined ? undefined : (
+              <MissingImageLine
+                reason={failure}
+                name={block.altText || imageFileName(block.url)}
+                textStyle={props.textStyle}
+              />
+            );
+          }
+        : undefined,
     code: (block: MarkdownCodeBlock) =>
       codeBlockElement(
         block,
@@ -434,7 +507,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
         blockMenus,
       ),
   };
-  const resolveNativeImageSource = useRetryingImageSource(resolveImageSource);
+  const resolveNativeImageSource = useRetryingImageSource(resolveImageSource, onImageFailure);
   const renderMarkdown = (openAndroidMenu?: () => void) => {
     const onLinkLongPress =
       Platform.OS === "android" && props.fileContextMenu

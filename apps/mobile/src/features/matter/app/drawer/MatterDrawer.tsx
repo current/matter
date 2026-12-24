@@ -53,6 +53,7 @@ import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
+import { openNewChat } from "../composer/newChatFocus";
 import { chatKey } from "../navigation/chatPlacement";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
@@ -481,7 +482,7 @@ export function MatterDrawer() {
   };
   const newChat = () => {
     tapHaptic();
-    chrome.openSection("HomeTab");
+    openNewChat(chrome);
   };
   const openSearch = useOpenSearch();
   const search = () => {

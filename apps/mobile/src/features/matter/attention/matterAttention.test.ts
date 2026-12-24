@@ -61,6 +61,11 @@ describe("matterNextAttention", () => {
     expect(visit("unseen-new").next?.threadId).toBe("unseen-old");
   });
 
+  it("leaves out what waits on a machine out of reach, but not what finished there", () => {
+    const away = new Set([environmentId]);
+    expect(matterNeedsYouChats(threads, NOW, undefined, undefined, away)).toEqual([]);
+  });
+
   it("wraps past the end and starts over from a chat it doesn't queue", () => {
     expect(visit("unseen-old").next?.threadId).toBe("asks-new");
     expect(visit("idle").next?.threadId).toBe("asks-new");

@@ -47,6 +47,7 @@ import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
 import { handOverChatPlace } from "../chat/useChatScroll";
+import { openNewChat } from "../composer/newChatFocus";
 import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer, prepareSidebarTransition } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
@@ -724,7 +725,7 @@ function MatterShellNavigator({
                   icon: { type: "image" as const, source: duoComposeIcon, tinted: true },
                   onPress: () => {
                     tapHaptic();
-                    chrome.openSection("HomeTab");
+                    openNewChat(chrome);
                   },
                 }),
               ],
@@ -976,7 +977,7 @@ function MatterShellNavigator({
             <DuoActionRail
               side={layout.rail}
               navs={actions}
-              onNewChat={() => chrome.openSection("HomeTab")}
+              onNewChat={() => openNewChat(chrome)}
             />
           ) : null}
           {verticalBar && layout.rail ? (

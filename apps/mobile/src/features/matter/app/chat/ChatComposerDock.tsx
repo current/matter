@@ -64,6 +64,7 @@ import { ComposerFold } from "../composer/ComposerFold";
 import { animateComposerValue } from "../composer/composerMotion";
 import { MachineAwayNotice } from "../composer/ComposerNotices";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
+import { machinesAwayAtom } from "../machines/machinesAwayAtom";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
@@ -270,17 +271,22 @@ export function ChatComposerDock(props: {
     },
   );
 
-  const work = useChatWork({
+  // Until its machine is back nobody can say what goes on in the chat, or answer what it asks.
+  const away = useAtomValue(machinesAwayAtom, (machines) => machines.has(thread.environmentId));
+  const saidWork = useChatWork({
     ...thread,
     subagents: turnSubagents?.subagents ?? [],
     backgroundTasks: shell?.pendingBackgroundTasks ?? [],
   });
+  const work = away ? null : saidWork;
   const works = work !== null && work.summary.agents.length + work.summary.commands.length > 0;
-  const awaitingUser =
-    pendingRequests === null
+  const awaitingUser = away
+    ? false
+    : pendingRequests === null
       ? shell?.hasPendingApprovals === true || shell?.hasPendingUserInput === true
       : pendingRequests.approvals.length > 0 || pendingRequests.userInputs.length > 0;
   const chatLine = useChatLine({
+    away,
     thread,
     pane: props.pane,
     shell,
@@ -292,7 +298,7 @@ export function ChatComposerDock(props: {
   const handedOff = threadHandoffClosesComposer(shell?.handoff ?? null);
   const questionHasExit =
     pendingRequests === null
-      ? shellAwaitsQuestion(shell)
+      ? !away && shellAwaitsQuestion(shell)
       : questionHidesComposer(requests.activePendingUserInput);
   const composerHidden = questionHasExit || handedOff;
   const bandRoom =

@@ -86,7 +86,7 @@ const COMPOSER_MODES = [
   "goal",
 ] as const satisfies ReadonlyArray<ProviderInteractionMode>;
 
-const PLUS_MENU_COPY = {
+export const PLUS_MENU_COPY = {
   model: msg({ context: "composer model picker menu row" })`Model`,
   moreModelOptions: msg({ context: "opens the full model settings sheet" })`More Options…`,
   photos: msg("Photo Library"),
@@ -97,7 +97,7 @@ const PLUS_MENU_COPY = {
   permissions: msg("Permissions"),
   compact: msg({
     context: "composer menu toggle: compact the conversation before the next send",
-  })`Compact History`,
+  })`Compact Before Next Send`,
   orchestrate: msg({
     context: "composer menu toggle: the chat's agent plans and delegates instead of editing",
   })`Orchestrate`,
@@ -118,6 +118,7 @@ export const PLUS_ACTION = {
 const MODEL_ACTION_PREFIX = "model:";
 const MODE_ACTION_PREFIX = "mode:";
 const PERMISSIONS_ACTION_PREFIX = "permissions:";
+export const FULL_ACCESS = `${PERMISSIONS_ACTION_PREFIX}full-access`;
 
 export interface PlusMenuModel {
   readonly options: ReadonlyArray<ModelOption>;

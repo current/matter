@@ -11,7 +11,7 @@ import {
   useMatterNavigationMode,
   type LabsNavigation,
 } from "./matterNavigationStore";
-import { HOME_NAVIGATION_SUPPORTED } from "./homeNavigation";
+import { HOME_NAVIGATION_SUPPORTED, useHomeNavigation } from "./homeNavigation";
 
 function useLabsNavigationNames(): Readonly<Record<LabsNavigation, string>> {
   const gt = useGT();
@@ -37,6 +37,8 @@ export function NavigationSettingSection() {
   const mode = useMatterNavigationMode();
   const labs = labsNavigation(mode);
   const names = useLabsNavigationNames();
+  // The closed Duo is too narrow for a sidebar, so choosing it changes nothing there until it opens.
+  const closedDuo = useHomeNavigation() && labs === null;
   return (
     <MSection
       header={gt`Navigation`}
@@ -45,9 +47,11 @@ export function NavigationSettingSection() {
           ? null
           : mode.value === "tabs"
             ? gt`A bar along the bottom switches between Home, Chats and the other sections.`
-            : HOME_NAVIGATION_SUPPORTED
-              ? gt`The menu button opens your chats and the other sections.`
-              : gt`The sidebar holds your chats and the other sections.`
+            : closedDuo
+              ? gt`Used when your Duo is open. Closed, one page lists your chats and bots.`
+              : HOME_NAVIGATION_SUPPORTED
+                ? gt`The menu button opens your chats and the other sections.`
+                : gt`The sidebar holds your chats and the other sections.`
       }
     >
       <MCheckRow
