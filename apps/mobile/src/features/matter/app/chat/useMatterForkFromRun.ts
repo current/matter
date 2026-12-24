@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
+import { createForkIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, type RunId, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
@@ -35,7 +35,7 @@ export function watchMatterShownPage(): () => boolean {
   return () => shown !== null && shownMatterPage() === shown;
 }
 
-const forks = createChatResendIds(uuidv4);
+const forks = createForkIds(uuidv4);
 
 /** Forks a thread from a run and opens the new chat in Matter's navigation shell. */
 export function useMatterForkFromRun(

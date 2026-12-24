@@ -14,7 +14,7 @@ import {
   type ThreadId,
   type RunId,
 } from "@t3tools/contracts";
-import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
+import { createForkIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
@@ -39,7 +39,7 @@ import { rewindToMessage } from "./chatViewSend";
 import { makeThreadErrorSetter } from "../ChatView.logic";
 import { createNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { openChatLike } from "./editInNewChat.matter";
-const forks = createChatResendIds(randomUUID);
+const forks = createForkIds(randomUUID);
 
 interface TimelineRewindInput {
   readonly environmentId: EnvironmentId;

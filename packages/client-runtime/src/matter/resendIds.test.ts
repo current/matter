@@ -11,7 +11,7 @@ import { AsyncResult } from "effect/reactivity";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";
-import { createChatResendIds, createResendIds, createRunNow } from "./resendIds.ts";
+import { createChatResendIds, createForkIds, createResendIds, createRunNow } from "./resendIds.ts";
 
 it("sends the same ids after a lost answer, a new command after a refusal, new ids after a send", () => {
   let made = 0;
@@ -114,4 +114,19 @@ it("repeats a run's id until it is answered, and for a while only", async () => 
   vi.advanceTimersByTime(60 * 60_000);
   await tap("ok");
   expect(sent).toEqual(["id-1", "id-1", "id-2", "id-3"]);
+});
+
+it("forks the same reply again once the first try is a few minutes old", async () => {
+  vi.useFakeTimers();
+  let made = 0;
+  const ids = createForkIds(() => `id-${++made}`);
+  const first = ids.take("reply");
+  vi.advanceTimersByTime(60_000);
+  await ids.failed("reply", AsyncResult.failure(Cause.interrupt()), async () => false);
+  vi.advanceTimersByTime(90_000);
+  expect(ids.take("reply")).toEqual(first);
+  vi.advanceTimersByTime(3 * 60_000);
+  const later = ids.take("reply");
+  expect(later.threadId).not.toBe(first.threadId);
+  expect(later.commandId).not.toBe(first.commandId);
 });

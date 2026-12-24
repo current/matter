@@ -106,16 +106,22 @@ export interface ChatResendIds extends ResendIds {
 /**
  * The same for a button that creates a chat. The chat keeps its id until `done`, which the caller
  * says once everything the tap was for is saved, so another tap finds the chat the first one made.
+ * With `keepMs` it also lets go that long after the last try, for a button people press again later.
  */
-export function createChatResendIds(newId: () => string) {
+export function createChatResendIds(newId: () => string, keepMs = Infinity) {
   const messages = createResendIds(newId);
   const chats = new Map<string, ThreadId>();
+  const triedAt = new Map<string, number>();
   const done = (key: string) => {
     chats.delete(key);
+    triedAt.delete(key);
     messages.forget(key);
   };
   return {
     take: (key: string): ChatResendIds => {
+      const now = Date.now();
+      if (now - (triedAt.get(key) ?? now) >= keepMs) done(key);
+      triedAt.set(key, now);
       const threadId = chats.get(key) ?? ThreadId.make(newId());
       chats.set(key, threadId);
       return { ...messages.take(key), threadId };
@@ -132,6 +138,8 @@ export function createChatResendIds(newId: () => string) {
     ): Promise<boolean> => {
       const threadId = chats.get(key);
       messages.settle(key, result);
+      // An answer can take a minute to be given up on, so the time counts from there.
+      if (threadId !== undefined) triedAt.set(key, Date.now());
       if (threadId === undefined || !wasLaunchThreadIdTaken(squashAtomCommandFailure(result)))
         return false;
       if (await arrives(threadId)) return true;
@@ -140,3 +148,6 @@ export function createChatResendIds(newId: () => string) {
     },
   };
 }
+
+/** Forking the same reply again a few minutes later asks for another fork. */
+export const createForkIds = (newId: () => string) => createChatResendIds(newId, 2 * 60_000);

@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
+import { createForkIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { resolveV2ItemSupport } from "@t3tools/client-runtime/state/item-support";
 import { isAtomCommandInterrupted, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
@@ -122,7 +122,7 @@ function ForkButtonAction(props: {
   );
 }
 
-const forks = createChatResendIds(randomUUID);
+const forks = createForkIds(randomUUID);
 
 export function useForkFromRun(threadRef: ScopedThreadRef) {
   const navigation = useNavigation<StackNavigationProp<DetailRoutes>>();
