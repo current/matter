@@ -764,9 +764,16 @@ export function makeVoiceRuntimeRoute(
 
           const watchdog = Effect.gen(function* () {
             let heartbeat = performance.now();
+            let checked = heartbeat;
             while (true) {
               yield* Effect.sleep("1 second");
               const now = performance.now();
+              // The idle clock stands still while the chat's own run still owes its reply.
+              if (sessionWork?.owesReply()) {
+                lastActivity += now - checked;
+                if (lease) lease.lastActivity = lastActivity;
+              }
+              checked = now;
               if (now - lastActivity >= 600000) {
                 ended = true;
                 send({

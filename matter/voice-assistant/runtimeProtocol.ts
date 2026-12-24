@@ -258,13 +258,14 @@ export type VoiceRuntimeServerMessage = (
     }
   /**
    * `idle`: nobody spoke for ten minutes and the session ended itself; nothing went wrong.
-   * `unsent`: the newest words reached nobody, so the chat keeps them marked Not sent.
+   * `unsent:<turnId>`: that turn's words reached nobody, so the chat keeps them marked Not sent.
+   * The turn is part of the code because the phone's native layer passes on only code and message.
    */
   | {
       readonly type: "error";
       readonly message: string;
       readonly fatal: boolean;
-      readonly code?: "idle" | "unsent";
+      readonly code?: "idle" | `unsent:${number}`;
     }
 ) & {
   readonly sessionId?: string;
@@ -310,6 +311,8 @@ export type VoiceBridgeEvent =
       readonly at: number;
     }
   | { readonly type: "transcript"; readonly text: string; readonly final: boolean }
+  /** The server took the newest finished words up as this turn. */
+  | { readonly type: "turn"; readonly turnId: number }
   | { readonly type: "reply"; readonly text: string }
   /** The user cut in and the reply stopped; the next transcript ends it. */
   | { readonly type: "interrupted" }
@@ -342,8 +345,8 @@ export type VoiceBridgeEvent =
       readonly type: "error";
       readonly message: string;
       readonly fatal?: boolean;
-      /** The newest words reached nobody. */
-      readonly unsent?: true;
+      /** The turn whose words reached nobody. */
+      readonly unsentTurn?: number;
     };
 
 const textEncoder = new TextEncoder();

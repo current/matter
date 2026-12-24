@@ -303,11 +303,39 @@ function matchesPassage(heard: string[], said: string[]): boolean {
   return false;
 }
 
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        row[j]! + 1,
+        next[j - 1]! + 1,
+        row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return row[b.length]!;
+}
+
+/**
+ * The word being played, as recognition may write its leak: itself, or a letter or two off
+ * ("shoes" for "shows"). A different word is the person's, however alike the words around it, and
+ * so is one that starts differently ("uninstall" over "install").
+ */
+function isLeakOf(heard: string, played: string, partial: boolean): boolean {
+  if (heard === played || isInflectionPair(heard, played)) return true;
+  if (isNumeric(heard) || isNumeric(played) || INTERRUPTION_WORDS.has(heard)) return false;
+  if (partial && played.startsWith(heard)) return true;
+  const shorter = Math.min(heard.length, played.length);
+  if (shorter < 4 || heard[0] !== played[0]) return false;
+  return editDistance(heard, played) <= (shorter >= 7 ? 2 : 1);
+}
+
 /**
  * Two or three words the speaker leaked and recognition got nearly right, as it does before echo
- * cancellation has settled: all but one stand in the same order in the words playing right now,
- * the odd one is no number and no word people interrupt with. `partial` lets the last word be
- * only half heard.
+ * cancellation has settled: they stand in this order in the words playing right now, at most one
+ * of three a letter or two off. `partial` lets the last word be only half heard.
  */
 function nearlyPlaying(heard: string[], said: string[], partial: boolean): boolean {
   if (heard.length < 2 || heard.length > 3) return false;
@@ -316,10 +344,10 @@ function nearlyPlaying(heard: string[], said: string[], partial: boolean): boole
     let odd = 0;
     const fits = heard.every((word, index) => {
       const played = said[start + index]!;
-      if (word === played || isInflectionPair(word, played)) return true;
-      if (partial && index === last && played.startsWith(word)) return true;
-      odd++;
-      return !isNumeric(word) && !isNumeric(played) && !INTERRUPTION_WORDS.has(word);
+      const half = partial && index === last;
+      if (word !== played && !isInflectionPair(word, played) && !(half && played.startsWith(word)))
+        odd++;
+      return isLeakOf(word, played, half);
     });
     if (fits && odd <= heard.length - 2) return true;
   }
@@ -328,17 +356,6 @@ function nearlyPlaying(heard: string[], said: string[], partial: boolean): boole
 
 /** How far back from the word playing now an echo can still be on its way through recognition. */
 const ECHO_LAG_MS = 2_500;
-
-/** One word over a reply that is meant for it, rather than a scrap of the speaker's own sound. */
-export function isWordForReply(text: string): boolean {
-  const heard = rawWords(text);
-  return (
-    heard.length !== 1 ||
-    isNumeric(canonicalWords(text)[0] ?? "") ||
-    USER_REPLY.test(heard[0]!) ||
-    INTERRUPTION_WORDS.has(heard[0]!)
-  );
-}
 
 /** One reply, eligible only once the client reports playback. All times are server receipt times. */
 export class VoiceEchoGuard {
@@ -396,9 +413,16 @@ export class VoiceEchoGuard {
     return end !== null && at > end + ECHO_TAIL_MS;
   }
 
-  /** The reply can be heard now: it plays, or its tail is still being recognized. */
-  audible(at: number): boolean {
-    return this.startedAt !== null && at >= this.startedAt && !this.isExpired(at);
+  /** A lone word that is the reply's own sound: the word playing now, and no answer or command. */
+  leaked(text: string, at: number, partial: boolean): boolean {
+    if (this.startedAt === null || at < this.startedAt || this.isExpired(at)) return false;
+    const raw = rawWords(text);
+    if (raw.length !== 1 || USER_REPLY.test(raw[0]!) || INTERRUPTION_WORDS.has(raw[0]!))
+      return false;
+    const playing = this.playingWords(canonicalWords(this.spoken), at);
+    return canonicalWords(text).every(
+      (word) => !isNumeric(word) && playing.some((played) => isLeakOf(word, played, partial)),
+    );
   }
 
   /** The words playing about now, by how far the audio has got. */

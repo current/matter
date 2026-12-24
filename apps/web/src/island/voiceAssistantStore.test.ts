@@ -93,7 +93,7 @@ describe("tryFastPathIntent", () => {
   it("answers pause and stop talking at once, and leaves every other word to the turn", () => {
     for (const phrase of ["stop listening", "pause voice mode", "mute"])
       expect(tryFastPathIntent(phrase)?.kind).toBe("pause-hands-free");
-    for (const phrase of ["stop", "cancel", "never mind", "stop talking"])
+    for (const phrase of ["stop", "cancel", "never mind", "stop talking", "Wait.", "hold on"])
       expect(tryFastPathIntent(phrase)?.kind).toBe("cancel-speech");
     for (const phrase of ["yes", "approve", "always allow", "deny it", "no", "what is running?"])
       expect(tryFastPathIntent(phrase)).toBeNull();

@@ -835,7 +835,10 @@ export interface BotTalkChat {
 }
 
 export interface BotTalkWaits {
-  /** How long the bot may work before Talk stops waiting; time it waits on you doesn't count. */
+  /**
+   * How long the bot may work before Talk stops waiting; time it waits on you doesn't count.
+   * `Infinity` waits for the run's end.
+   */
   readonly working: number;
   /** How long a finished run's answer may take to land. */
   readonly late: number;
@@ -843,7 +846,7 @@ export interface BotTalkWaits {
   readonly stopped: number;
 }
 
-const BOT_TALK_WAITS: BotTalkWaits = {
+export const BOT_TALK_WAITS: BotTalkWaits = {
   working: BOT_TALK_WAIT_MS,
   late: BOT_TALK_LATE_ANSWER_MS,
   stopped: BOT_TALK_STOPPED_WAIT_MS,
@@ -856,6 +859,7 @@ export function waitForBotTalkReply(
   signal: AbortSignal,
   onProgress?: (progress: VoiceRelayProgress) => void,
   section?: (text: string) => void,
+  waits: BotTalkWaits = BOT_TALK_WAITS,
 ): Promise<VoiceRelayOutcome | null> {
   const itemsAtom = environmentThreadDetails.visibleTurnItemsAtom(ref);
   const shellAtom = environmentThreadShells.threadShellAtom(ref);
@@ -882,7 +886,7 @@ export function waitForBotTalkReply(
     baseline,
     signal,
     onProgress,
-    BOT_TALK_WAITS,
+    waits,
     section,
   );
 }
@@ -1001,7 +1005,7 @@ export function followBotTalkReply(
         // The clock runs only while the bot works: a request, in its chat or a subagent's, waits
         // on you as long as it takes, and the clock goes on from where it stood once answered.
         pauseWork();
-        if (next === "working") {
+        if (next === "working" && workLeft !== Infinity) {
           workSince = Date.now();
           timer = setTimeout(timeOut, Math.max(0, workLeft));
         }

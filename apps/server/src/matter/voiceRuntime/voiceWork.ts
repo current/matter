@@ -114,6 +114,12 @@ export class VoiceWork {
       .filter((job) => !terminal(job.event.status))
       .map((job) => job.event);
   }
+  /** The chat's own run is at work, so what was said in it still has a reply to come. */
+  owesReply() {
+    return [...this.jobs.values()].some(
+      ({ asked, event }) => asked && (event.status === "running" || event.status === "queued"),
+    );
+  }
   retire() {
     for (const [id, job] of this.jobs) if (terminal(job.event.status)) this.jobs.delete(id);
     this.speech.clear();

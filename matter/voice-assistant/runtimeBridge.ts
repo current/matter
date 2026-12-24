@@ -660,7 +660,10 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
         emit({ type: "transcript", text: message.text, final: message.kind === "final" });
         return;
       case "turn":
-        if (message.state === "thinking") status("thinking");
+        if (message.state === "thinking") {
+          if (!global) emit({ type: "turn", turnId: message.turnId });
+          status("thinking");
+        }
         if (message.state === "cancelled") status("listening");
         return;
       case "reply":
@@ -728,7 +731,9 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
             type: "error",
             message: message.message,
             fatal: message.fatal || !!global,
-            ...(message.code === "unsent" ? { unsent: true as const } : {}),
+            ...(message.code?.startsWith("unsent:")
+              ? { unsentTurn: Number(message.code.slice("unsent:".length)) }
+              : {}),
           });
         if (message.fatal || global) stop();
         return;

@@ -1691,9 +1691,10 @@ describe("voice in an agent chat", () => {
   it("starts a thread with his own words only once nobody said stop", async () => {
     vi.useFakeTimers();
     const line = "Starting a Claude thread to fix the build. Say stop to cancel.";
-    const chat = openChat((_, launch) =>
-      launch ? { outcome: "said", spoken: "Started." } : { outcome: "launch", spoken: line },
-    );
+    const chat = openChat((text, launch) => {
+      if (launch) return { outcome: "said", spoken: "Started." };
+      return text === words ? { outcome: "launch", spoken: line } : undefined;
+    });
     const words = "Start a new thread to fix the build";
     void chat.say(words);
     await vi.advanceTimersByTimeAsync(500);
@@ -1705,5 +1706,12 @@ describe("voice in an agent chat", () => {
     await vi.advanceTimersByTimeAsync(3_000);
     expect(chat.sent).toEqual([words, words, `launch: ${words}`]);
     expect(chat.spoken()).toEqual([line, line]);
+    void chat.say(words);
+    await vi.advanceTimersByTimeAsync(500);
+    void chat.say("The header is still wrong.");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(chat.sent.filter((text) => text.startsWith("launch"))).toHaveLength(1);
+    const unsent = getVoiceAssistantState().recentTurns.filter((turn) => turn.unsent);
+    expect(unsent.map((turn) => turn.text)).toEqual([words]);
   });
 });

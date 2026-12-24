@@ -1,7 +1,10 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-random -- The real-time turn loop runs on socket callbacks at the adapter boundary.
 
 import { isVoiceAssent } from "../../../../../matter/voice-assistant/voiceAssent.ts";
-import { voiceLocalCommand } from "../../../../../matter/voice-assistant/voiceLocalCommand.ts";
+import {
+  isVoiceStop,
+  voiceLocalCommand,
+} from "../../../../../matter/voice-assistant/voiceLocalCommand.ts";
 import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import { voiceLaunchWords, voiceNamedDestination } from "./voiceChatWords.ts";
 import { GlobalVoice, unsafeVoiceTask } from "./globalVoice.ts";
@@ -18,7 +21,7 @@ import {
   matchVoiceAppName,
   routeVoiceCommand,
 } from "./voiceCommandRules.ts";
-import { voiceLaunchLine } from "./voiceChatMessage.ts";
+import { VOICE_LAUNCH_NEEDS_TASK, voiceLaunchLine } from "./voiceChatMessage.ts";
 import { hasExplicitDelegationIntent, requestedVoiceDriver } from "./voiceDelegationGuard.ts";
 import type {
   VoiceBackgroundRunInput,
@@ -26,7 +29,7 @@ import type {
   VoiceBackgroundTarget,
   VoiceDirectToolResult,
 } from "./voiceDirectTools.ts";
-import { isWordForReply, VoiceEchoGuard } from "./voiceEchoGuard.ts";
+import { VoiceEchoGuard } from "./voiceEchoGuard.ts";
 import { connectVoiceFlux, type VoiceFluxClient, type VoiceFluxTurnEvent } from "./voiceFlux.ts";
 import {
   VOICE_HOLD_MS,
@@ -617,6 +620,13 @@ export class VoiceRuntimeSession {
   private caller = false;
   setMuted(value: boolean) {
     if (this.muted === value) return;
+    // A sentence already finished and only waiting for more goes out before the microphone closes.
+    if (value && this.inChat && this.holding) {
+      const { text, timer } = this.holding;
+      clearTimeout(timer);
+      this.holding = null;
+      this.finishTurn(text, this.now(), null);
+    }
     this.muted = value;
     if (!value) {
       const previous = this.flux;
@@ -630,7 +640,7 @@ export class VoiceRuntimeSession {
     this.pttForced = false;
     this.caller = false;
     this.dropSpeculation();
-    this.cancelDelegation();
+    this.cancelDelegation("superseded");
     if (this.holding) clearTimeout(this.holding.timer);
     this.holding = null;
     this.heard = "";
@@ -769,10 +779,6 @@ export class VoiceRuntimeSession {
     return pending ? "pending" : null;
   }
 
-  private replyAudible(at: number) {
-    return this.startedEchoGuards.some((guard) => guard.audible(at));
-  }
-
   private resumeSpeech() {
     this.speechAt = this.now();
     this.dropSpeculation();
@@ -794,18 +800,18 @@ export class VoiceRuntimeSession {
     const partial = event.event === "Update" || event.event === "StartOfTurn";
     const preliminary =
       partial || event.event === "TurnResumed" || event.event === "EagerEndOfTurn";
-    // A lone odd word over a reply is a scrap of its sound: it neither stops the reply nor
-    // becomes a message. More words, or one people interrupt with, still do.
+    // A lone word the speaker is saying right now is a scrap of its sound: it neither stops the
+    // reply nor becomes a message. Any other word does.
     const echo =
       this.classifyEcho(text, event.at, preliminary) ??
-      (text && !isWordForReply(text) && this.active && this.replyAudible(event.at)
+      (this.active && this.startedEchoGuards.some((guard) => guard.leaked(text, event.at, partial))
         ? "pending"
         : null);
     if (echo) {
       if (!partial) this.dropSpeculation();
       if (event.event === "EndOfTurn") {
         this.resolveBargeIn(echo === "echo" ? "echo" : "noise");
-        this.forget();
+        this.dropTurn(event.at);
       }
       if (echo === "echo") this.resolveBargeIn("echo");
       return;
@@ -847,7 +853,12 @@ export class VoiceRuntimeSession {
         // Only noise followed words that were waiting for more: they are the turn.
         const held = this.mergePrefix;
         this.forget();
-        if (held) this.finishTurn(held, event.at, this.start.mode === "handsfree" ? 0 : null);
+        if (held)
+          this.finishTurn(
+            held,
+            event.at,
+            this.start.mode === "handsfree" && !this.inChat ? 0 : null,
+          );
       }
       return;
     }
@@ -856,7 +867,10 @@ export class VoiceRuntimeSession {
       this.swallowTurn = false;
       this.pttForced = false;
       this.heard = "";
-      this.deps.send({ type: "transcript", kind: "final", text, at: event.at });
+      const said = this.inChat ? this.withPrefix(text) : text;
+      this.mergePrefix = null;
+      this.deps.send({ type: "transcript", kind: "final", text: said, at: event.at });
+      this.keepBeyondStop(said, this.turnSeq);
       return;
     }
     if (event.event === "EagerEndOfTurn") {
@@ -882,15 +896,15 @@ export class VoiceRuntimeSession {
     this.pttForced = false;
     if (this.lateBarge) {
       this.lateBarge = false;
-      if (/^(?:yeah|yes|mhm|okay|ok|uh|hmm|yep)[.!?]?$/i.test(text)) {
+      if (/^(?:yeah|yes|mhm|okay|ok|uh|hmm|yep)[.!?]?$/i.test(text) && !this.answersReply(text)) {
         this.dropSpeculation();
-        this.forget();
+        this.dropTurn(event.at);
         return;
       }
     }
     if (this.bargeIn && this.judgeBargeIn(text, true)) {
       this.dropSpeculation();
-      this.forget();
+      this.dropTurn(event.at);
       return;
     }
     const full = this.withPrefix(text);
@@ -922,6 +936,19 @@ export class VoiceRuntimeSession {
     if (this.holding) return;
     this.mergePrefix = null;
     if (this.heard) this.show("", this.now());
+  }
+
+  /** The turn was only a sound. In a chat, words held from before it still go out. */
+  private dropTurn(at: number) {
+    const held = this.inChat && !this.holding ? this.mergePrefix : null;
+    this.forget();
+    if (held) this.finishTurn(held, at, null);
+  }
+
+  /** "Yes" to the question just asked, over its last words or after it: an answer, not a nod. */
+  private answersReply(text: string) {
+    if (!this.inChat || !isVoiceAssent(text)) return false;
+    return !this.active || /\?["')\]\s]*$/.test(this.active.spoken);
   }
 
   private hold(text: string, delay: number, endOfTurnAt: number) {
@@ -970,9 +997,10 @@ export class VoiceRuntimeSession {
       this.cancelDelegation();
       this.dropSpeculation();
       this.say("Cancelled.", endOfTurnAt, text);
+      this.keepBeyondStop(text, this.turnSeq);
       return;
     }
-    if (/^(?:yeah[, ]+)?(stop|cancel|never ?mind|be quiet|shut up|enough)[.!]?$/i.test(text)) {
+    if (isVoiceStop(text)) {
       this.dropSpeculation();
       void this.passGate(gateFrom).then((pass) => {
         if (pass) this.cancelEverything("spoken stop");
@@ -989,7 +1017,7 @@ export class VoiceRuntimeSession {
         this.dropSpeculation();
         return;
       }
-      this.cancelDelegation();
+      this.cancelDelegation("superseded");
     }
     const spec = this.speculative;
     this.speculative = null;
@@ -1294,10 +1322,10 @@ export class VoiceRuntimeSession {
   private async steer(generation: Generation) {
     const threadId = this.start.activeThreadId;
     const { work, steer } = this.deps;
-    if (!threadId || !work || !steer) return this.failPlayback(generation);
-    this.routing = generation;
-    if (!(await this.passGate(generation.gateFrom)) || generation.cancelled || this.closed) return;
-    this.routing = null;
+    if (!threadId || !work || !steer) {
+      this.keepUnsent("This chat can't take spoken messages here.", generation.turnId);
+      return this.failPlayback(generation);
+    }
     const bot = this.start.voice?.expectedBotId !== undefined;
     const text = generation.text
       .replace(
@@ -1308,13 +1336,13 @@ export class VoiceRuntimeSession {
     const launch = bot ? null : voiceLaunchWords(text);
     if (launch) {
       if (launch.task) await this.proposeDelegation(generation, { ...launch });
-      else this.sayPhrase(generation, "Say what the new thread should do.");
+      else this.sayPhrase(generation, VOICE_LAUNCH_NEEDS_TASK);
       generation.llmDone = true;
       this.maybeFinish(generation);
       return;
     }
     const delivery = await this.deliver(generation.turnId, text, bot, threadId);
-    if (delivery.sent === false) this.keepUnsent(delivery.spoken);
+    if (delivery.sent === false) this.keepUnsent(delivery.spoken, generation.turnId);
     if (generation.cancelled || this.closed) return;
     this.sayPhrase(generation, delivery.spoken);
     generation.llmDone = true;
@@ -1342,8 +1370,16 @@ export class VoiceRuntimeSession {
   }
 
   /** The words reached nobody: the client keeps them in the chat, marked Not sent. */
-  private keepUnsent(reason: string) {
-    this.deps.send({ type: "error", fatal: false, code: "unsent", message: reason });
+  private keepUnsent(reason: string, turnId: number) {
+    if (!this.inChat || this.closed) return;
+    this.deps.send({ type: "error", fatal: false, code: `unsent:${turnId}`, message: reason });
+  }
+
+  /** "No, do it in this chat": the "no" stopped a launch, and the rest went nowhere. */
+  private keepBeyondStop(text: string, turnId: number) {
+    const rest = text.replace(/^yeah[, ]+/i, "").replace(STOP_WORDS, "");
+    if ((rest.match(/[\p{L}\p{N}'’]+/gu)?.length ?? 0) >= 3)
+      this.keepUnsent("The message wasn't sent.", turnId);
   }
 
   private async routeGlobal(generation: Generation, global: GlobalVoice) {
@@ -1702,12 +1738,14 @@ export class VoiceRuntimeSession {
       generation.cancelled ||
       this.active !== generation ||
       (generation.gateFrom !== null && this.speechAt > generation.gateFrom)
-    )
+    ) {
+      this.keepUnsent("The thread wasn't started.", generation.turnId);
       return;
+    }
     if (!target.ok) {
-      if (this.inChat)
-        this.keepUnsent(target.reason ?? "No agent account can take that right now.");
-      this.sayPhrase(generation, target.reason ?? "No agent account can take that right now.");
+      const reason = target.reason ?? "No agent account can take that right now.";
+      this.keepUnsent(reason, generation.turnId);
+      this.sayPhrase(generation, reason);
       return;
     }
     this.cancelDelegation();
@@ -1724,7 +1762,7 @@ export class VoiceRuntimeSession {
     };
     if (voiceSpeech("")(line) !== line) {
       this.cancelDelegation();
-      if (this.inChat) this.keepUnsent("Please start that task in chat.");
+      this.keepUnsent("Please start that task in chat.", generation.turnId);
       this.sayPhrase(generation, "Please start that task in chat.");
       return;
     }
@@ -1763,6 +1801,7 @@ export class VoiceRuntimeSession {
         outcome: "failed",
         deadlineAt: this.now(),
       });
+      this.keepUnsent("Four jobs are already active.", pending.turnId);
       return;
     }
     const result = await this.deps
@@ -1800,15 +1839,17 @@ export class VoiceRuntimeSession {
       outcome: result.ok ? "started" : "failed",
     });
     if (!result.ok && !this.closed) {
-      if (this.inChat) this.keepUnsent(result.spoken);
+      this.keepUnsent(result.spoken, pending.turnId);
       this.say(result.spoken, this.now(), "");
     }
   }
 
-  private cancelDelegation() {
+  /** `superseded`: nobody said stop, so what the thread was asked to do is kept as not sent. */
+  private cancelDelegation(why: "stopped" | "superseded" = "stopped") {
     const pending = this.delegation;
     if (!pending) return;
     this.delegation = null;
+    if (why === "superseded") this.keepUnsent("The thread wasn't started.", pending.turnId);
     if (pending.timer) clearTimeout(pending.timer);
     this.deps.send({
       type: "confirm",
@@ -1942,6 +1983,10 @@ export class VoiceRuntimeSession {
 
   private judgeBargeIn(transcript: string, final = false) {
     const words = transcript.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
+    if (final && this.answersReply(transcript)) {
+      this.resolveBargeIn("interrupt");
+      return false;
+    }
     if (!words.length || (words.length <= 3 && words.every((word) => BACKCHANNEL.has(word)))) {
       if (final) this.resolveBargeIn(words.length ? "backchannel" : "noise");
       return true;
@@ -1982,7 +2027,8 @@ export class VoiceRuntimeSession {
     }
     clearTimeout(generation.drainTimer);
     if (this.active === generation) this.resolveBargeIn("noise");
-    if (this.delegation?.turnId === generation.turnId) this.cancelDelegation();
+    if (this.delegation?.turnId === generation.turnId)
+      this.cancelDelegation(outcome === "interrupted" ? "superseded" : "stopped");
     generation.cancelled = true;
     generation.echo.cancel(this.now());
     generation.llm?.abort();
@@ -2003,15 +2049,17 @@ export class VoiceRuntimeSession {
 
   private cancelEverything(reason: string) {
     this.global?.cancel(true);
-    this.mergePrefix = null;
     this.deps.log("voice runtime cancelled", { reason });
     this.dropSpeculation();
     if (this.active) this.cancelGeneration(this.active, true);
     this.cancelDelegation();
+    this.resolveBargeIn("noise");
+    // Cutting the reply off in a chat leaves the words being said to go on their way.
+    if (this.inChat && !this.closed) return;
+    this.mergePrefix = null;
     if (this.holding) clearTimeout(this.holding.timer);
     this.holding = null;
     this.heard = "";
-    this.resolveBargeIn("noise");
   }
 
   private recordHistory(user: string, assistant: string) {

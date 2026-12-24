@@ -7,6 +7,9 @@ import type { makeThreadAction } from "./threadAction.ts";
 import { voiceLaunchWords, voiceNamedDestination } from "./voiceChatWords.ts";
 import { requestedVoiceDriver } from "./voiceDelegationGuard.ts";
 
+/** "Start a new thread" alone. The next words would go to this chat, so it asks for both at once. */
+export const VOICE_LAUNCH_NEEDS_TASK = "Say it in one go: start a thread to, then the task.";
+
 /** What is said before a thread starts, while "stop" can still keep it from starting. */
 export function voiceLaunchLine(label: string, task: string): string {
   // "to Add dark mode" reads wrong; a leading capital only stays on a name or acronym ("API").
@@ -32,7 +35,7 @@ export const sendVoiceChatMessage = Effect.fn("VoiceAssistant.sendVoiceChatMessa
   const text = input.text.trim();
   const launch = voiceLaunchWords(text);
   if (launch) {
-    if (!launch.task) return { outcome: "said", spoken: "Say what the new thread should do." };
+    if (!launch.task) return { outcome: "said", spoken: VOICE_LAUNCH_NEEDS_TASK };
     const requestedDriver = requestedVoiceDriver(text);
     if (input.launch) {
       const started = yield* runtime.launchThread({

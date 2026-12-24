@@ -44,14 +44,19 @@ describe("what Voice Mode adds to a chat", () => {
   it("adds saved turns once, without the cues meant for the voice", () => {
     const store = createVoiceTranscriptStore();
     const saved = [
-      { id: "a1", role: "assistant", text: "[softly] It's done.", at: "2026-12-23T20:00:01.000Z" },
+      {
+        id: "a1",
+        role: "assistant",
+        text: "[softly, almost whispering] It's done: arr[index] on the [main] branch.",
+        at: "2026-12-23T20:00:01.000Z",
+      },
       { id: "u1", role: "user", text: "Rename [draft] files", at: "2026-12-23T20:00:00.000Z" },
     ] as const;
     store.add("chat", saved);
     store.add("chat", saved);
     expect(store.messages("chat").map((message) => message.text)).toEqual([
       "Rename [draft] files",
-      "It's done.",
+      "It's done: arr[index] on the [main] branch.",
     ]);
   });
 });

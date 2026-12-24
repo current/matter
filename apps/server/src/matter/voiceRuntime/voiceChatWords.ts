@@ -5,7 +5,7 @@ const LEAD_IN =
   /^(?:(?:hey|ok|okay)[, ]+)?(?:matter[, ]+)?(?:(?:please|can you|could you|would you|will you)[, ]+)*/i;
 
 const LAUNCH =
-  /^(?:(?:start|open|create|launch|spin up|kick off|make) (?:a |another |one )?(?:new )?(?:(?:claude|codex|coding|background) )?thread|(?:start|launch|spin up|kick off) (?:a |an |another |one )?(?:new )?(?:(?:claude|codex|coding|background) )?agent|(?:have|ask|get) (?:an|another|a new|a coding|a background) agent)(?: in (?:the |my )?(.+?)(?: project)?)?(?:$|[,:.]? (?:to|for|and|on|about) |[,:.] )(.*)$/is;
+  /^(?:(?:start|open|create|launch|spin up|kick off|make) (?:a |another |one )?(?:new )?(?:(?:claude|codex|coding|background) )?thread|(?:start|launch|spin up|kick off) (?:a |an |another |one )?(?:new )?(?:(?:claude|codex|coding|background) )?agent|(?:have|ask|get) (?:an|another|a new|a coding|a background) agent)(?: in (?:the |my )?(.+?)(?: project)?)?(?:$|[,:.]? (?:to|for|and|on|about)(?: |$)|[,:.] )(.*)$/is;
 
 export interface VoiceLaunchWords {
   /** Everything after the words that ask for a thread; "" when nothing was. */

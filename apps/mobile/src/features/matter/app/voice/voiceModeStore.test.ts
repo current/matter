@@ -535,7 +535,9 @@ describe("voiceModeController regression suite", () => {
     expect(h.controller.getSnapshot().runtime.lastReply).toBe("On it.");
     expect(voiceSendingText(h.controller.getSnapshot().runtime)).toBe("");
     said("Ship it.");
-    h.emit({ type: "error", message: "A request waits.", fatal: false, code: "unsent" });
+    h.emit({ type: "turn", turnId: 2, state: "thinking" });
+    said("And the docs.");
+    h.emit({ type: "error", message: "A request waits.", fatal: false, code: "unsent:2" });
     const { runtime } = h.controller.getSnapshot();
     expect(runtime.error).toBeNull();
     expect(runtime.turns.filter((turn) => turn.unsent).map((turn) => turn.text)).toEqual([

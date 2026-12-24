@@ -13,6 +13,7 @@ import { mSource as m, msg } from "gt-react";
 
 import { matterApiConfigFor, matterApiRequest } from "../addons/matterApi";
 import {
+  BOT_TALK_WAITS,
   readBotTalkBaseline,
   readBotTalkRunId,
   readBotTalkWaiting,
@@ -112,7 +113,14 @@ export function voiceChatRelay(
       };
       const off = appAtomRegistry.subscribe(itemsAtom, hearQuickAnswer);
       return {
-        outcome: waitForBotTalkReply(ref, { ...baseline, messageId }, signal, onProgress, onSection)
+        outcome: waitForBotTalkReply(
+          ref,
+          { ...baseline, messageId },
+          signal,
+          onProgress,
+          onSection,
+          { ...BOT_TALK_WAITS, working: Infinity },
+        )
           .then((outcome) => (superseded(messageId) ? null : outcome))
           .finally(off),
       };

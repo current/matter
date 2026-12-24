@@ -2,8 +2,6 @@
 // messages. Words said to the chat's own agent are real messages and are never kept here; these are
 // from clients and sessions that spoke to the voice model instead.
 
-import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
-
 export const VOICE_TRANSCRIPTS_FILENAME = "matter-voice-transcripts.json";
 
 const MAX_THREADS = 200;
@@ -48,16 +46,20 @@ export function decodeVoiceTranscriptMessage(value: unknown): VoiceTranscriptMes
   return {
     id: value.id,
     role: value.role,
-    text: (value.role === "assistant" ? withoutSpeechTags(value.text) : value.text).slice(
-      0,
-      MAX_TEXT_LENGTH,
-    ),
+    text: value.text.slice(0, MAX_TEXT_LENGTH),
     at: value.at,
     ...((value as { cut?: unknown }).cut === true && value.role === "assistant"
       ? { cut: true as const }
       : {}),
   };
 }
+
+/**
+ * An iPhone app from before chats took spoken words themselves still saves both sides of a session
+ * here. They are real messages in the chat now, so keeping these would show everything twice.
+ */
+export const isRepeatedVoiceTranscript = (message: VoiceTranscriptMessage) =>
+  message.id.startsWith("voice-ios-");
 
 export const encodeVoiceTranscriptFile = (file: VoiceTranscriptFile) => JSON.stringify(file);
 

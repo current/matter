@@ -45,7 +45,10 @@ import { makeVoiceAssistantFluxRoute } from "./voiceAssistantFluxWs.ts";
 import { makeVoiceRuntimeRoute } from "../matter/voiceRuntime/voiceRuntimeWs.ts";
 import { sendVoiceChatMessage } from "../matter/voiceRuntime/voiceChatMessage.ts";
 import { isStateFileError, type StateFileError } from "../matter/stateFile.ts";
-import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
+import {
+  decodeVoiceTranscriptMessage,
+  isRepeatedVoiceTranscript,
+} from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
 import { readVoiceLibraryQuery } from "./voicePicker.ts";
@@ -710,7 +713,8 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
             { status: 400, headers: NO_STORE_HEADERS },
           );
         }
-        yield* assistant.transcripts.upsert(threadId, message);
+        if (!isRepeatedVoiceTranscript(message))
+          yield* assistant.transcripts.upsert(threadId, message);
         return HttpServerResponse.jsonUnsafe({ ok: true }, { headers: NO_STORE_HEADERS });
       }).pipe(catchAuthErrors),
     );

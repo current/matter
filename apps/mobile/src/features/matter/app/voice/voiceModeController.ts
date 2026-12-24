@@ -273,7 +273,7 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   function startIdleWatch() {
     if (idleTimer !== null) return;
     idleTimer = setInterval(() => {
-      if (voiceRuntimeIdle(snapshot.runtime, now())) {
+      if (voiceRuntimeIdle(snapshot.runtime, now(), snapshot.scope?.threadId)) {
         clearIdleWatch();
         native?.stop();
         commit(pauseVoiceRuntime(snapshot.runtime, "idle"));

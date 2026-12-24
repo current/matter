@@ -23,6 +23,7 @@ import type {
   VoiceWorkspaceContext,
 } from "../../../../matter/voice-assistant/types";
 import {
+  isVoiceStop,
   voiceLocalCommand,
   type VoiceLocalCommand,
 } from "../../../../matter/voice-assistant/voiceLocalCommand";
@@ -179,17 +180,6 @@ const PAUSE_HANDS_FREE_PHRASES = new Set([
   "turn off voice mode",
 ]);
 
-const CANCEL_SPEECH_PHRASES = new Set([
-  "stop",
-  "cancel",
-  "never mind",
-  "nevermind",
-  "stop talking",
-  "stop speaking",
-  "be quiet",
-  "quiet",
-]);
-
 function normalizeCommandPhrase(raw: string): string {
   return raw
     .trim()
@@ -214,7 +204,7 @@ export function tryFastPathIntent(utterance: string): FastPathIntent | null {
     };
   }
 
-  if (CANCEL_SPEECH_PHRASES.has(normalized)) {
+  if (isVoiceStop(utterance)) {
     return {
       kind: "cancel-speech",
       spokenReply: null,
@@ -623,6 +613,9 @@ function keepUnsentWords(text: string): void {
   appendTurn({ role: "user", text, unsent: true });
   emit({ liveTranscript: "" });
 }
+
+/** The last finished words, and so what a turn that is no longer current gave way to. */
+let latestUtterance = "";
 let turnSequence = 0;
 let briefingSequence = 0;
 let briefingQueue: QueuedBriefing[] = [];
@@ -695,7 +688,8 @@ function emit(patch: Partial<VoiceAssistantStoreState>): void {
   // New words move on from the last problem.
   if (patch.liveTranscript) patch = { problem: null, ...patch };
   state = { ...state, ...patch };
-  if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript) armIdleEnd();
+  if (patch.sessionOpen !== undefined || patch.recentTurns || patch.liveTranscript || patch.work)
+    armIdleEnd();
   if (patch.sessionOpen !== undefined || patch.scopedThread !== undefined) syncTalkWatch();
   else if (patch.relayStatus !== undefined) syncTalkWaiting();
   for (const listener of listeners) listener();
@@ -714,7 +708,17 @@ function armIdleEnd(): void {
   idleEndTimer = setTimeout(() => {
     idleEndTimer = null;
     if (!state.sessionOpen) return;
-    if (state.speaking || userSpeaking) {
+    // A long run in the chat still owes its reply.
+    const { scopedThread } = state;
+    const owed =
+      state.relayStatus === "working" ||
+      state.relayStatus === "answer" ||
+      state.work.some(
+        (job) =>
+          job.threadId === scopedThread?.threadId &&
+          (job.status === "running" || job.status === "queued"),
+      );
+    if (state.speaking || userSpeaking || owed) {
       armIdleEnd();
       return;
     }
@@ -746,6 +750,12 @@ function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): s
   const nextTurns = [...state.recentTurns, entry].slice(-MAX_RECENT_TURNS);
   emit({ recentTurns: nextTurns });
   return entry.id;
+}
+
+/** Your newest words, unless the native runtime already took them up as a turn. */
+function newestUnnumberedTurn(): IslandVoiceAssistantTurn | undefined {
+  const said = state.recentTurns.findLast((turn) => turn.role === "user");
+  return said?.nativeTurn === undefined ? said : undefined;
 }
 
 /**
@@ -1838,6 +1848,16 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
         emit({ liveTranscript: event.text });
       }
       return;
+    case "turn": {
+      const said = newestUnnumberedTurn();
+      if (said)
+        emit({
+          recentTurns: state.recentTurns.map((turn) =>
+            turn === said ? { ...turn, nativeTurn: event.turnId } : turn,
+          ),
+        });
+      return;
+    }
     case "interrupted":
       emit({ interrupted: true });
       return;
@@ -1895,11 +1915,13 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       endIdleSession();
       return;
     case "error":
-      if (event.unsent) {
+      if (event.unsentTurn !== undefined) {
         // The runtime says why aloud; the words stay in the chat, marked Not sent.
-        const said = state.recentTurns.findLast((turn) => turn.role === "user");
+        const said =
+          state.recentTurns.findLast((turn) => turn.nativeTurn === event.unsentTurn) ??
+          newestUnnumberedTurn();
         emit({
-          sendingWords: null,
+          ...(said?.text === state.sendingWords ? { sendingWords: null } : {}),
           recentTurns: state.recentTurns.map((turn) =>
             turn === said ? { ...turn, unsent: true } : turn,
           ),
@@ -2761,6 +2783,7 @@ export async function submitVoiceAssistantUtterance(
     return null;
   }
 
+  latestUtterance = utterance;
   emit({ pendingLaunch: false, interrupted: false });
   ttsPlayer?.stop();
   stopActiveReply();
@@ -3133,13 +3156,30 @@ async function submitRelayedUtterance(
   if ("said" in sent) {
     relayJobs.delete(controller);
     if (talkSession !== session) return null;
-    if (sent.said.unsent) keepUnsentWords(utterance);
-    else appendTurn({ role: "user", text: utterance, relayed: true });
+    const said = sent.said.unsent
+      ? null
+      : appendTurn({ role: "user", text: utterance, relayed: true });
+    if (said === null) keepUnsentWords(utterance);
     if (!isCurrent()) return null;
     emit({ relayStatus: null });
     activeTurnRunning = true;
     try {
       await sayRelaySaid(relay, sent.said, utterance, isCurrent);
+      // Other words came before the thread started, and nobody said stop: it was asked for in vain.
+      if (
+        said !== null &&
+        sent.said.launch &&
+        !isCurrent() &&
+        talkSession === session &&
+        latestUtterance !== utterance &&
+        !isVoiceStop(latestUtterance) &&
+        !voiceLocalCommand(latestUtterance)
+      )
+        emit({
+          recentTurns: state.recentTurns.map((turn) =>
+            turn.id === said ? { ...turn, unsent: true as const } : turn,
+          ),
+        });
     } finally {
       if (turnId === activeTurnCounter) activeTurnRunning = false;
     }

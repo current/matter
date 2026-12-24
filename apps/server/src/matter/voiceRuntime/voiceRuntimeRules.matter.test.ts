@@ -126,6 +126,28 @@ describe("VoiceEchoGuard", () => {
     assert.isNull(reply.classify("I am checking Website", 6_100, false));
   });
 
+  it("takes a near-miss of the word playing as its leak, and any other word as a person's", () => {
+    const heard = (spoken: string, text: string) => {
+      const reply = new VoiceEchoGuard(8);
+      reply.audio(spoken, 96_000, 0);
+      reply.start(0);
+      return reply.classify(text, 1_500, false) !== null || reply.leaked(text, 1_500, false);
+    };
+    assert.isTrue(heard("The status shows two runs.", "The status shoes"));
+    assert.isTrue(heard("The status shows two runs.", "Shoes."));
+    for (const [spoken, text] of [
+      ["Should I push to main?", "Push to staging"],
+      ["I'll run the tests now.", "Skip the tests"],
+      ["I'll remove the old one.", "Keep the old"],
+      ["I'll install the package.", "Uninstall the package"],
+      ["Which database do you want?", "Postgres"],
+      ...["Pause", "Hold", "Skip", "Undo", "Continue", "Why"].map(
+        (word) => ["The status shows two runs.", word] as const,
+      ),
+    ] as const)
+      assert.isFalse(heard(spoken, text), text);
+  });
+
   it("preserves distinct short words and respects cancel fallback plus later client flush", () => {
     const shortReply = new VoiceEchoGuard(6);
     shortReply.audio("Open Main.", 48_000, 0);
@@ -931,7 +953,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       );
       try {
         await h.say("Ship it");
-        assert.isTrue(h.sent.some((m) => m.type === "error" && !m.fatal && m.code === "unsent"));
+        assert.isTrue(h.sent.some((m) => m.type === "error" && !m.fatal && m.code === "unsent:1"));
         assert.deepStrictEqual(h.spoken(), ["A request needs your attention in chat."]);
         h.drain();
         h.flux("EndOfTurn", "The sidebar jumps.");
@@ -956,6 +978,85 @@ describe("VoiceRuntimeSession synthetic regression", () => {
           ["fix the login page, but leave the tests alone"],
         );
         assert.isEmpty(h.llmCalls);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("loses no words: a cough, a mute or newer words leave them sent or marked", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness();
+      const unsent = () =>
+        h.sent.flatMap((m) => (m.type === "error" && m.code !== "idle" ? [m.code] : []));
+      const turnOf = (text: string) =>
+        h.sent.flatMap((m) => (m.type === "turn" && m.userText === text ? [m.turnId] : [])).at(-1);
+      try {
+        for (const [index, noise] of ["", "Mhm."].entries()) {
+          const words = `Fix header ${index}.`;
+          h.flux("EndOfTurn", words);
+          h.advance(200);
+          h.session.onClientMessage({ type: "speech-start", at: h.now() });
+          h.flux("StartOfTurn", "");
+          h.advance(100);
+          h.flux("EndOfTurn", noise);
+          h.advance(2_000);
+          await vi.advanceTimersByTimeAsync(3_000);
+          assert.strictEqual(h.messages[index]?.startsWith(words), true, noise);
+          h.drain();
+        }
+        h.flux("EndOfTurn", "Ship the fix.");
+        h.session.setMuted(true);
+        await h.flushMicrotasks();
+        assert.strictEqual(h.messages.at(-1), "Ship the fix.");
+        h.session.setMuted(false);
+        h.drain();
+        h.flux("StartOfTurn", "");
+        const launch = "Start a thread to fix the login.";
+        await h.say(launch);
+        await h.say("The header is still wrong.");
+        assert.strictEqual(h.messages.at(-1), "The header is still wrong.");
+        assert.deepStrictEqual(unsent(), [`unsent:${turnOf(launch)!}`]);
+        h.drain();
+        await h.say(launch);
+        h.flux("Update", "No, do it");
+        h.flux("EndOfTurn", "No, do it in this chat.");
+        await h.flushMicrotasks();
+        assert.lengthOf(unsent(), 2);
+        assert.isEmpty(h.launched);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("sends no stop word to the agent, and asks for a new thread and its task in one go", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness();
+      try {
+        for (const stop of [
+          "Stop.",
+          "Wait.",
+          "Hold on!",
+          "Stop talking.",
+          "Stop speaking",
+          "Quiet, please.",
+          "Never mind.",
+        ])
+          await h.say(stop);
+        assert.isEmpty(h.messages);
+        await h.say("Wait for the build, then ship it.");
+        assert.deepStrictEqual(h.messages, ["Wait for the build, then ship it."]);
+        h.drain();
+        for (const ask of ["Start a new thread.", "Start a thread to"]) {
+          await h.say(ask);
+          assert.strictEqual(
+            h.spoken().at(-1),
+            "Say it in one go: start a thread to, then the task.",
+          );
+          h.drain();
+        }
+        assert.lengthOf(h.messages, 1);
       } finally {
         h.session.close();
         vi.useRealTimers();

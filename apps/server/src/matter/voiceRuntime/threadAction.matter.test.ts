@@ -199,6 +199,10 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
       outcome: "said",
       spoken: "Started: fix the build",
     });
+    assert.deepEqual(yield* chat("Start a new thread."), {
+      outcome: "said",
+      spoken: "Say it in one go: start a thread to, then the task.",
+    });
     assert.lengthOf(sends, 6);
     waiting = true;
     assert.equal((yield* chat("Yes, go ahead.")).outcome, "unsent");

@@ -4,6 +4,7 @@ import {
   decodeVoiceTranscriptFile,
   decodeVoiceTranscriptMessage,
   EMPTY_VOICE_TRANSCRIPTS,
+  isRepeatedVoiceTranscript,
   upsertVoiceTranscriptMessage,
 } from "./voiceThreadTranscripts.ts";
 
@@ -53,6 +54,15 @@ describe("voice thread transcripts", () => {
     });
     expect(Object.keys(file.threads)).toEqual(["t1"]);
     expect(file.threads.t1?.messages).toHaveLength(1);
+  });
+
+  it("keeps text as it came, and none of an older iPhone app's copies", () => {
+    const at = "2026-12-05T10:00:00.000Z";
+    const reply = { id: "voice:1", role: "assistant", text: "[softly] See arr[index].", at };
+    const kept = decodeVoiceTranscriptMessage(reply)!;
+    expect(kept.text).toBe(reply.text);
+    expect(isRepeatedVoiceTranscript(kept)).toBe(false);
+    expect(isRepeatedVoiceTranscript(message("voice-ios-abc-1", at))).toBe(true);
   });
 
   it("keeps a cut-off reply's mark, and only on replies", () => {
