@@ -65,7 +65,12 @@ import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane } from "../orchestrate/OrchestrateAsksLane";
 import { LiveCallLane } from "../phone/LiveCallLane";
-import { useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
+import {
+  useChatColumn,
+  useBarReach,
+  useLayoutMargin,
+  useAccessibilityTextSize,
+} from "../ui/tokens";
 import { useMatterReply } from "../../replies/matterReplies";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { ChatFocusedReplyStage } from "./ChatFocusedReply";
@@ -178,7 +183,6 @@ export function ChatComposerDock(props: {
   readonly thread: ScopedThreadRef;
   /** The dock's height over the list's end, set on every layout. */
   readonly contentInsetEndAdjustment: SharedValue<number>;
-  readonly fromEnd: SharedValue<number>;
   readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
 }) {
@@ -187,6 +191,7 @@ export function ChatComposerDock(props: {
   const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
   const replyActive = useMatterReply(threadKey) !== null;
   const windowHeight = useWindowDimensions().height;
+  const largeText = useAccessibilityTextSize();
   const layoutMargin = useLayoutMargin();
   const stage = useDuoStage();
   const margin = stage ? DUO_STAGE.composer.leading : layoutMargin;
@@ -324,6 +329,8 @@ export function ChatComposerDock(props: {
   const bandRoom =
     handedOff || (cramped && composerHidden) ? 0 : stage ? DUO_STAGE.workRoom : CHAT_BAND.room;
 
+  const bandEmpty = line.shown === null && props.pill === null;
+
   return (
     <KeyboardStickyView
       pointerEvents="box-none"
@@ -342,7 +349,12 @@ export function ChatComposerDock(props: {
           onLayout={measureOverlay}
           style={[styles.overlay, pad > 0 ? styles.grow : null]}
         >
-          {pad > 0 || replyActive ? null : <DockGround fromEnd={props.fromEnd} />}
+          {pad > 0 || replyActive ? null : (
+            <DockGround
+              raised={props.pill !== null}
+              spare={{ room: bandEmpty ? bandRoom : 0, above: overBand }}
+            />
+          )}
           <View pointerEvents="box-none" onLayout={measureRest("above")}>
             <View style={handedOff ? { paddingBottom: composerBottomInset } : undefined}>
               <ThreadHandoffCard thread={shell} />
@@ -463,7 +475,7 @@ export function ChatComposerDock(props: {
                 <ChatWorkPill
                   {...thread}
                   work={work}
-                  clock={!line.shown?.startedAt}
+                  clock={largeText || !line.shown?.startedAt}
                   providers={serverConfig?.providers}
                   stop={{
                     enabled: canOperateThread,

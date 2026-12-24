@@ -54,7 +54,6 @@ import { chatKey } from "../navigation/chatPlacement";
 import { LatestReplyCapture } from "../drawer/latestReplies";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
-import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
 import { useChatGround } from "./chatColors";
 import { COMPOSER_HIT } from "../composer/composerLogic";
@@ -214,15 +213,13 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     ),
   );
   const dockHeight = useSharedValue(openingComposerHeight);
-  // In the Duo's tabletop pose the transcript's end rests above the crease, clear of its soft
-  // edge, and the dock and the keyboard share the lower half, so the keyboard lifts the
+  // In the Duo's tabletop pose the transcript's end rests above the crease, and the dock and the keyboard share the lower half, so the keyboard lifts the
   // transcript only past it.
   const deck = useTabletopDeck();
-  const deckRoom = deck > 0 ? deck + TABLETOP_EDGE_FADE : 0;
-  const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deckRoom);
+  const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deck);
   const contentInsetEndAdjustment = useSharedValue(openingRoom);
   useAnimatedReaction(
-    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deckRoom),
+    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deck),
     (room) => contentInsetEndAdjustment.set(room),
   );
   const keyboardOffset =
@@ -311,6 +308,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     placement={props.placement}
                     pill={pill}
                     onJumpToLatest={latest}
+                    fromEnd={end.fromEnd}
                   />
                 ) : null}
                 {readOnly ? (
@@ -323,7 +321,6 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       onJumpToLatest={latest}
                       canOperate={canReply && (!reserved || discussion !== null)}
                       onHeight={(height) => dockHeight.set(height)}
-                      fromEnd={end.fromEnd}
                     />
                   )
                 ) : (
@@ -331,7 +328,6 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     pane={props.placement}
                     thread={thread}
                     contentInsetEndAdjustment={dockHeight}
-                    fromEnd={end.fromEnd}
                     pill={pill}
                     onJumpToLatest={latest}
                   />

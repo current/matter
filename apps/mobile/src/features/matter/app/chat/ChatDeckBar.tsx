@@ -2,6 +2,7 @@ import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll
 import { useGT } from "gt-react-native";
 import { use } from "react";
 import { useKeyboardState } from "react-native-keyboard-controller";
+import type { SharedValue } from "react-native-reanimated";
 
 import { HeaderDisc } from "../home/HeaderDisc";
 import { MenuDisc } from "../home/MenuDisc";
@@ -30,6 +31,7 @@ export function ChatDeckBar(props: {
   readonly placement: "pushed" | "page";
   readonly pill: ChatScrollState["pill"];
   readonly onJumpToLatest: () => void;
+  readonly fromEnd: SharedValue<number>;
 }) {
   const gt = useGT();
   const chrome = use(ShellChromeContext);
@@ -43,7 +45,10 @@ export function ChatDeckBar(props: {
   return (
     <TabletopDeck
       ground={ground.hex}
-      fade={`linear-gradient(180deg, rgba(${ground.rgb}, 0) 0%, rgb(${ground.rgb}) 100%)`}
+      fade={{
+        gradient: `linear-gradient(180deg, rgba(${ground.rgb}, 0) 0%, rgb(${ground.rgb}) 100%)`,
+        fromEnd: props.fromEnd,
+      }}
       column={PAGE_COLUMN + 2 * margin}
       leading={
         disc !== null ? (

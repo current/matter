@@ -1697,7 +1697,7 @@ function RoomPage(props: {
             },
           ]}
         >
-          <DockGround fromEnd={end.fromEnd} height={dockHeight + dockBottom} />
+          <DockGround raised={!search && pill !== null} height={dockHeight + dockBottom} />
           <JumpToLatestButton
             pill={search ? null : pill}
             onPress={() => end.latest.set(end.latest.get() + 1)}

@@ -36,7 +36,7 @@ import { LiveGlint } from "../../ui/LiveGlint";
 import { MatterStatusText } from "../../ui/MatterStatusText";
 import { MStateMark } from "../../ui/MStateMark";
 import { MText } from "../../ui/MText";
-import { MatterColors } from "../../ui/tokens";
+import { MatterColors, useAccessibilityTextSize } from "../../ui/tokens";
 import { MatterBotAvatar } from "../../bots/avatar/MatterBotAvatar";
 import {
   type BotChatPresentation,
@@ -394,6 +394,9 @@ export function LiveStatus(props: {
     transform: [{ translateX: (trail.get() - 1) * clockWidth.get() }],
   }));
   const { glyph, lane, gap } = useWorkLane();
+  // At the accessibility sizes the time would leave room for a few letters of what it does.
+  const large = useAccessibilityTextSize();
+  const clockStart = large ? null : props.startedAt;
   return (
     // The row's own shell fades the first phase in; only later phases swap.
     <LayoutAnimationConfig skipEntering>
@@ -479,9 +482,9 @@ export function LiveStatus(props: {
             onChange={(next) => setDrawn({ words: next, mark })}
             {...(asks || waiting || reduced ? {} : { over: LiveGlint })}
             trailing={
-              props.startedAt !== null || steps !== null ? (
+              clockStart !== null || steps !== null ? (
                 <View style={styles.trailing}>
-                  {props.startedAt === null ? null : (
+                  {clockStart === null ? null : (
                     <Animated.View
                       style={clockStyle}
                       onLayout={(event) =>
@@ -492,7 +495,7 @@ export function LiveStatus(props: {
                         thread={props.thread}
                         detailRef={props.entries === null ? props.detailRef : null}
                         entries={entries}
-                        startedAt={props.startedAt}
+                        startedAt={clockStart}
                         ticking={works}
                       />
                     </Animated.View>

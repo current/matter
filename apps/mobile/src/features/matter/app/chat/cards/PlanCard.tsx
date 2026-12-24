@@ -18,6 +18,7 @@ import { useChatTranscript } from "../ChatTranscriptContext";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { SheetSides } from "../../ui/SheetSides";
 import {
   MatterColors,
   MatterRadius,
@@ -242,36 +243,38 @@ export function PlanSheet(props: {
       onRequestClose={props.onClose}
     >
       <View style={[styles.sheet, { backgroundColor: MatterColors.groupedCell }]}>
-        <View style={styles.sheetBar}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={props.onClose}
-            hitSlop={8}
-            style={({ pressed }) => [styles.sheetDone, { opacity: pressed ? 0.6 : 1 }]}
+        <SheetSides>
+          <View style={styles.sheetBar}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={props.onClose}
+              hitSlop={8}
+              style={({ pressed }) => [styles.sheetDone, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <MText variant="body" weight="600" style={{ color: tint }}>
+                {gt({ context: "closes a sheet" })`Done`}
+              </MText>
+            </Pressable>
+          </View>
+          <ScrollView
+            contentInsetAdjustmentBehavior="automatic"
+            contentContainerStyle={[styles.sheetBody, { paddingBottom: insets.bottom + 24 }]}
           >
-            <MText variant="body" weight="600" style={{ color: tint }}>
-              {gt({ context: "closes a sheet" })`Done`}
+            <MText variant="title2" accessibilityRole="header">
+              {props.title}
             </MText>
-          </Pressable>
-        </View>
-        <ScrollView
-          contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={[styles.sheetBody, { paddingBottom: insets.bottom + 24 }]}
-        >
-          <MText variant="title2" accessibilityRole="header">
-            {props.title}
-          </MText>
-          <SelectableMarkdownText
-            markdown={stripDisplayedPlanMarkdown(props.markdown)}
-            textStyle={transcript.markdownStyle}
-            {...transcript.links}
-          />
-          {props.approve ? (
-            <View style={[styles.sheetApprove, stacked ? null : styles.sheetApproveRow]}>
-              {props.approve}
-            </View>
-          ) : null}
-        </ScrollView>
+            <SelectableMarkdownText
+              markdown={stripDisplayedPlanMarkdown(props.markdown)}
+              textStyle={transcript.markdownStyle}
+              {...transcript.links}
+            />
+            {props.approve ? (
+              <View style={[styles.sheetApprove, stacked ? null : styles.sheetApproveRow]}>
+                {props.approve}
+              </View>
+            ) : null}
+          </ScrollView>
+        </SheetSides>
       </View>
     </Modal>
   );
