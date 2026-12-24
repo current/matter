@@ -5,42 +5,10 @@ import { interfaceFontFamily } from "@t3tools/client-runtime/matter/interface-fo
 import { useInterfaceFont } from "./interfaceFontStore";
 import { useLargeText } from "./largeText";
 import { withSoftHyphens } from "./softHyphens";
+import { TEXT_STEPS, type MatterTextVariant } from "./textSteps";
 import { MatterColors, type MatterColorName } from "./tokens";
 
-/**
- * Apple's text styles at the default content size; each scales with the user's text size. The named
- * steps under them are the Mac's hierarchy at a phone's sizes: weight belongs to what is unread or
- * leads a card, labels and states are medium, and line two is regular in the secondary ink.
- */
-const VARIANTS = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: 0.4 },
-  title1: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: 0.38 },
-  title2: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.26 },
-  title3: { fontSize: 20, lineHeight: 25, fontWeight: "600", letterSpacing: -0.45 },
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: "600", letterSpacing: -0.43 },
-  body: { fontSize: 17, lineHeight: 22, fontWeight: "400", letterSpacing: -0.43 },
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: "400", letterSpacing: -0.31 },
-  subheadline: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.23 },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: "400", letterSpacing: -0.08 },
-  caption1: { fontSize: 12, lineHeight: 16, fontWeight: "400", letterSpacing: 0 },
-  caption2: { fontSize: 11, lineHeight: 13, fontWeight: "400", letterSpacing: 0.06 },
-  /** A row's title; an unread one takes weight 600 and nothing else does. */
-  rowTitle: { fontSize: 17, lineHeight: 22, fontWeight: "400", letterSpacing: -0.43 },
-  /** A row's line two. */
-  rowDetail: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.23 },
-  /** The word for a state, in its tone's ink. */
-  rowState: { fontSize: 13, lineHeight: 18, fontWeight: "500", letterSpacing: -0.08 },
-  /** An age, a duration or a count at a row's edge. */
-  rowTime: { fontSize: 13, lineHeight: 18, fontWeight: "400", fontVariant: ["tabular-nums"] },
-  /** The title over a grouped section, in the label's ink as the Mac's settings groups are. */
-  sectionHeader: { fontSize: 15, lineHeight: 20, fontWeight: "600", letterSpacing: -0.23 },
-  /** The quiet label over a run of rows in a list or the sidebar. */
-  groupLabel: { fontSize: 13, lineHeight: 18, fontWeight: "500", letterSpacing: -0.08 },
-  /** The title that leads a card. */
-  cardTitle: { fontSize: 17, lineHeight: 22, fontWeight: "600", letterSpacing: -0.43 },
-} as const satisfies Record<string, TextStyle>;
-
-export type MatterTextVariant = keyof typeof VARIANTS;
+export type { MatterTextVariant };
 
 const RAMP: Record<MatterTextVariant, NonNullable<TextProps["dynamicTypeRamp"]>> = {
   largeTitle: "largeTitle",
@@ -68,14 +36,14 @@ const VARIANT_COLOR: Partial<Record<MatterTextVariant, MatterColorName>> = {
   rowDetail: "secondaryLabel",
   rowState: "secondaryLabel",
   rowTime: "secondaryLabel",
+  sectionHeader: "secondaryLabel",
   groupLabel: "secondaryLabel",
 };
 
-/** Words named by a state color take that state's ink: the mark is too light to read. */
+/** Words named orange or green take that state's ink: UIKit's are 2.2:1 on white, a mark's color. */
 const WORD_COLOR: Partial<Record<MatterColorName, MatterColorName>> = {
   green: "runningInk",
   orange: "needsInk",
-  red: "errorInk",
 };
 
 export interface MTextProps extends TextProps {
@@ -115,13 +83,13 @@ export function MText({
   const family =
     font === "system" || flat?.fontFamily !== undefined
       ? undefined
-      : interfaceFontFamily(font, flat?.fontWeight ?? weight ?? VARIANTS[variant].fontWeight);
+      : interfaceFontFamily(font, flat?.fontWeight ?? weight ?? TEXT_STEPS[variant].fontWeight);
   return (
     <Text
       dynamicTypeRamp={RAMP[variant]}
       {...props}
       style={[
-        VARIANTS[variant],
+        TEXT_STEPS[variant],
         { color: MatterColors[WORD_COLOR[color] ?? color] },
         weight === undefined ? null : { fontWeight: weight },
         align === undefined ? null : { textAlign: align },

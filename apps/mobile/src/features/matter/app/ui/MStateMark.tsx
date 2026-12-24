@@ -1,6 +1,7 @@
 import { ActivityIndicator, StyleSheet, View, type ColorValue } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 
+import { MSymbol } from "./MSymbol";
 import { MatterColors } from "./tokens";
 
 /** The states a chat or a bot shows, each with one mark. Resting shows none. */
@@ -20,7 +21,7 @@ const UIKIT_SPINNER = 20;
 const BADGE = 16;
 
 /**
- * The Mac Timeline's state mark, in one box for every state so a change never moves the words beside
+ * One mark per state, with the Mac's meanings, in one box for every state so a change never moves the words beside
  * it. The spinner is UIKit's: the render server turns it, so it never stalls in a busy frame. The row
  * says the state in words; VoiceOver never reads the mark.
  */
@@ -83,30 +84,19 @@ function Work(props: { readonly state: MatterState; readonly size: number }) {
       />
     );
   }
-  // MatterTimelineIcons.tsx: WaitingGlyph and StalledGlyph.
+  if (state === "background") {
+    return <MSymbol name="circle.dotted" size={size} weight="semibold" tintColor={color} />;
+  }
+  // A spinner held still, as the Mac draws a run gone quiet; SF Symbols has no such arc.
   return (
     <Svg width={size} height={size} viewBox="0 0 16 16" fill="none">
-      {state === "background" ? (
-        <Circle
-          cx={8}
-          cy={8}
-          r={5.5}
-          stroke={color}
-          strokeWidth={1.5}
-          strokeLinecap="round"
-          strokeDasharray="0.01 2.88"
-        />
-      ) : (
-        <>
-          <Circle cx={8} cy={8} r={5.5} stroke={color} strokeWidth={1.5} strokeOpacity={0.2} />
-          <Path
-            d="M8 2.5A5.5 5.5 0 0 1 13.5 8"
-            stroke={color}
-            strokeWidth={1.65}
-            strokeLinecap="round"
-          />
-        </>
-      )}
+      <Circle cx={8} cy={8} r={5.5} stroke={color} strokeWidth={1.5} strokeOpacity={0.2} />
+      <Path
+        d="M8 2.5A5.5 5.5 0 0 1 13.5 8"
+        stroke={color}
+        strokeWidth={1.65}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
