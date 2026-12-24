@@ -416,7 +416,8 @@ export function useChatScroll(options: {
       if (mounted.get()) tick.set(tick.get() + 1);
     });
   };
-  function update(input?: "input" | "scroll", offset?: number) {
+  /** With `carried`, UIKit takes the chat to its new place, so no scroll is sent. */
+  function update(input?: "input" | "scroll", offset?: number, carried = false) {
     "worklet";
     if (
       (!ready && !input) ||
@@ -661,13 +662,14 @@ export function useChatScroll(options: {
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
-      !waiting &&
-      (event === "latest" ||
-        (Math.abs(next.top - top) > 0.5 &&
-          (correcting || (!input && !end.dragging.get() && !momentum.get()))))
+      carried ||
+      (!waiting &&
+        (event === "latest" ||
+          (Math.abs(next.top - top) > 0.5 &&
+            (correcting || (!input && !end.dragging.get() && !momentum.get())))))
     ) {
       move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
-      scrollTo(scrollRef, 0, move.offset, false);
+      if (!carried) scrollTo(scrollRef, 0, move.offset, false);
     }
     anchorMove.set(move);
     if (move.owed !== 0) wake();
@@ -799,6 +801,19 @@ export function useChatScroll(options: {
       wake();
     },
   });
+  /**
+   * Where the chat rests once the keyboard covers `inset`, asked as the keyboard starts to move, so
+   * UIKit carries it there on the keyboard's own curve. The reader's own scroll is left alone.
+   */
+  const restingOffset = (inset: number) => {
+    "worklet";
+    end.insetBottom.set(inset);
+    if (end.dragging.get() || momentum.get()) return null;
+    const before = state.get();
+    update(undefined, undefined, true);
+    const next = state.get();
+    return next === before ? null : next.top - anchorMove.get().owed;
+  };
   const jump = (target: number) =>
     runOnUI(() => {
       "worklet";
@@ -821,6 +836,7 @@ export function useChatScroll(options: {
     spacer,
     roomStyle,
     onScroll,
+    restingOffset,
     onLayout: () => runOnUI(wake)(),
   };
 }
