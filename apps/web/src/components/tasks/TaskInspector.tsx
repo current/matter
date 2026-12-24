@@ -546,12 +546,14 @@ function TaskAgentSection({
       return;
     }
     setStarting(true);
-    const startKey = `task:${environmentId}:${task.id}`;
+    const prompt = taskPrompt(task);
+    // Edited or moved to another project, the task asks for another chat.
+    const startKey = `task:${environmentId}:${project.id}:${task.id}:${prompt}`;
     const outcome = await startTaskThread({
       startKey,
       project,
       title: task.title,
-      prompt: taskPrompt(task),
+      prompt,
       modelSelection: taskModelSelection(choice),
       runtimeMode: projectSettings.defaultRuntimeMode,
       interactionMode: task.interactionMode,

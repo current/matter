@@ -1,6 +1,7 @@
 import {
   CommandId,
   EnvironmentId,
+  OrchestrationV2DispatchCommandError,
   OrchestrationV2ThreadLaunchError,
   ProjectId,
 } from "@t3tools/contracts";
@@ -34,6 +35,22 @@ it("sends the same ids after a lost answer, a new command after a refusal, new i
 
   ids.settle("retry", AsyncResult.success(undefined));
   expect(ids.take("retry").messageId).not.toBe(first.messageId);
+});
+
+it("takes a new command when the host says a message can't go", () => {
+  let made = 0;
+  const ids = createResendIds(() => `id-${++made}`);
+  const first = ids.take("resume");
+  const cause = new Error("This thread can no longer be resumed from that run.");
+  cause.name = "OrchestratorDispatchError";
+  const refusal = new OrchestrationV2DispatchCommandError({
+    commandId: first.commandId,
+    commandType: "message.dispatch",
+    message: "Failed to dispatch orchestration command",
+    cause,
+  });
+  ids.settle("resume", AsyncResult.failure(Cause.fail(refusal)));
+  expect(ids.take("resume").commandId).not.toBe(first.commandId);
 });
 
 it("keeps a chat's id until the tap is done, and finds the chat an earlier tap made", async () => {

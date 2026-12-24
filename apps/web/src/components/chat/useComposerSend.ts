@@ -1303,6 +1303,7 @@ export function useComposerSend(input: ComposerSendInput) {
     const firstSend = isLocalDraftThread
       ? JSON.stringify([
           environmentId,
+          activeProject.id,
           threadIdForSend,
           messageTextForSend,
           outgoingMessageContext?.records.map((record) => record.contextId) ?? [],
