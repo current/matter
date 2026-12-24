@@ -1090,8 +1090,7 @@ export function ChatTranscript({
       const row = rows.find((shown) => shown.key === key);
       return row?.kind === "assistant" ? reflowShare(row.item.text, share, from, to, scale) : share;
     },
-    // The bot stage's slide holds the very line itself.
-    holdsLine: stage === null,
+    slidesLine: stage !== null,
     onPill: props.onPill,
     onCramped: props.onCramped,
     onHistory: (event, begin) => {
