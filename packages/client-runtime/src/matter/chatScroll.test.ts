@@ -237,6 +237,21 @@ describe("reading and streaming", () => {
     expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
     expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
   });
+  it("shows the end under a short answer as the keyboard comes, while its first line stays", () => {
+    const answered = { ...later, working: true, end: 6240 } as const;
+    const following = step(work, { ...answered, end: 6640, answerTop: 6500 });
+    expect(following).toMatchObject({ mode: "FOLLOW", top: 6040 });
+    const typing = { ...answered, end: 6640, answerTop: 6500, viewport: 180 };
+    expect(step(following, typing)).toMatchObject({ mode: "ANSWER_HOLD", top: 6460, room: 0 });
+    // So does one that lands whole over it, but one that grows past stops at its first lines.
+    const next = { ...typing, end: 6760, answerTop: 6620 };
+    expect(step({ ...following, top: 6460, viewport: 180 }, next).top).toBe(6580);
+    const growing = { ...following, answerTop: 6620, top: 6460, viewport: 180 };
+    expect(step(growing, next).top).toBe(6575);
+    // Too tall for that, it still stops with its first lines in view.
+    const tall = { ...typing, end: 6900 };
+    expect(step(following, tall).top).toBe(6455);
+  });
   it("opens at an unread answer even with a step under it", () => {
     const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
     expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
