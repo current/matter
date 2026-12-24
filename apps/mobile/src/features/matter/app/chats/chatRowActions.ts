@@ -234,8 +234,8 @@ export function useChatRowActions() {
         ? [
             {
               id: "move-workspace",
-              title: gt`Move to project…`,
-              image: "folder",
+              title: gt`Move to Project…`,
+              image: "arrow.forward.folder",
               imageColor: menuTint(dark),
               attributes: threadCanArchive(thread.runtime) ? undefined : { disabled: true },
             },

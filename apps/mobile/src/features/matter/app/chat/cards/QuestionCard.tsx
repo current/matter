@@ -1,8 +1,8 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import { getQuestionAnswerHistory } from "@t3tools/client-runtime/work-log/user-input";
 import type { RunId } from "@t3tools/contracts";
-import { getQuestionAnswerText } from "@t3tools/shared/questionAnswers";
-import { part, plural, useGT } from "gt-react-native";
-import { useEffect, useRef, useState } from "react";
+import { part, plural, useGT, useMessages } from "gt-react-native";
+import { use, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -28,9 +28,10 @@ import {
   matterOptionKeyLabel,
   shouldShowQuestionTopicPill,
 } from "../../../cards/matterQuestions";
+import { ChatAttachments } from "../ChatAttachments";
 import { ChatSwap } from "../ChatMotionHeight";
 import { useChatThread } from "../ChatThreadContext";
-import { useChatTranscript } from "../ChatTranscriptContext";
+import { ChatColumnContext, useChatTranscript } from "../ChatTranscriptContext";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
@@ -596,6 +597,9 @@ export function SubmitButton(props: {
 
 function SettledQuestions(props: { readonly item: QuestionItem }) {
   const gt = useGT();
+  const m = useMessages();
+  const column = use(ChatColumnContext);
+  const { environmentId, onPreview } = useChatTranscript();
   const tintOnFill = useMatterTintOnFill();
   const answer = props.item.questionAnswer;
   const questions = props.item.questions;
@@ -610,33 +614,37 @@ function SettledQuestions(props: { readonly item: QuestionItem }) {
       />
     );
   }
-  const pairs = questions.map((question) => ({
-    id: question.id,
-    question: answer.questionTextById?.[question.id] ?? question.question,
-    answer: getQuestionAnswerText(answer.answers[question.id]),
-  }));
-  const summary = pairs
-    .map((pair) => pair.answer)
-    .filter(Boolean)
-    .join(" · ");
+  const { entries, preview } = getQuestionAnswerHistory(answer, questions, m);
   return (
     <SettledRow
       symbol="checkmark.bubble"
       tone="secondary"
       label={gt`${plural(
-        { count: pairs.length },
-        { one: part`Answered`, other: part`Answered ${{ count: pairs.length }} questions` },
+        { count: entries.length },
+        { one: part`Answered`, other: part`Answered ${{ count: entries.length }} questions` },
       )}`}
-      detail={summary}
+      detail={preview}
     >
-      {pairs.map((pair) => (
-        <View key={pair.id} style={styles.answerPair}>
-          <MText variant="footnote" color="secondaryLabel">
-            {pair.question}
-          </MText>
-          <MText variant="subheadline" style={{ color: tintOnFill }}>
-            {pair.answer || gt`No answer`}
-          </MText>
+      {entries.map((entry) => (
+        <View key={entry.id} style={styles.answerPair}>
+          {entry.question ? (
+            <MText variant="footnote" color="secondaryLabel">
+              {entry.question}
+            </MText>
+          ) : null}
+          {entry.text || entry.attachments.length === 0 ? (
+            <MText variant="subheadline" selectable style={{ color: tintOnFill }}>
+              {entry.text || gt`No answer`}
+            </MText>
+          ) : null}
+          <ChatAttachments
+            environmentId={environmentId}
+            attachments={entry.attachments}
+            width={Math.min(column.width / 2, 240)}
+            align="leading"
+            onPreview={onPreview}
+            messageActions={[]}
+          />
         </View>
       ))}
     </SettledRow>

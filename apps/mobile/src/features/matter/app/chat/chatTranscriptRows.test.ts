@@ -221,6 +221,25 @@ describe("buildChatRows", () => {
     ]);
   });
 
+  it("leaves an answer to its question's row, unless it started a turn of its own", () => {
+    const requestId = RuntimeRequestId.make("ask");
+    const question: OrchestrationV2TurnItem = {
+      ...base("q", 1),
+      type: "user_input_request",
+      requestId,
+      questions: [],
+      questionAnswer: { requestId, answers: { db: "Postgres" }, attachmentsByQuestionId: {} },
+    };
+    const answer = { ...user("a", 2), messageId: MessageId.make("async-answer:ask") };
+    const shown = (item: OrchestrationV2TurnItem) =>
+      buildChatRows(entries([user("u", 0), question, item, assistant("r", 3)]), [], {
+        ...idle,
+        hasCard: (type) => type === "user_input_request",
+      }).map((row) => row.key);
+    expect(shown(answer)).toEqual(["msg:m-u", "item:q", "item:r"]);
+    expect(shown({ ...answer, runId: RunId.make("next") })).toContain("msg:async-answer:ask");
+  });
+
   it("folds a settled turn's work into one line that spans the whole turn", () => {
     const rows = buildChatRows(
       entries([user("u", 0), reasoning("r", 1), command("c", 9), assistant("a", 10)]),

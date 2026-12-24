@@ -20,6 +20,7 @@ import {
   foldMatterTurnSteps,
   matterStepsCount,
   tallyMatterSteps,
+  withoutAnswerMessages,
   type MatterStepsTally,
   type MatterTurnSteps,
 } from "@t3tools/client-runtime/matter/turn-steps";
@@ -334,7 +335,7 @@ export function buildChatTranscriptRows(
 ): ChatTranscriptRows {
   // Side answers go back in under their messages once the turn's own rows stand.
   const side = takeSideAnswers(
-    allEntries,
+    withoutAnswerMessages(allEntries),
     (entry) => sideAnswerMessageId(entry.item),
     (entry) => (entry.item.type === "user_message" ? entry.item.messageId : null),
   );

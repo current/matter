@@ -1363,6 +1363,8 @@ export function ChatAssistantMarkdown(props: {
   readonly bubbleTextWidth?: number;
   /** What moves with the flat Duo's sidebar as it slides: each block, in its own view, or all of it. */
   readonly slideAs?: "blocks" | "whole";
+  /** Quotes, tables and code keep copy menus of their own where no message menu is around them. */
+  readonly blockMenus?: boolean;
 }) {
   const transcript = useChatTranscript();
   const { bubbleTextWidth } = props;
@@ -1387,6 +1389,7 @@ export function ChatAssistantMarkdown(props: {
   const { onTextPress } = props;
   const links = {
     ...transcript.links,
+    blockMenus: props.blockMenus ?? false,
     linkCustomization: (href: string) =>
       withChipIcon(transcript.links.linkCustomization?.(href), chipIcons.get(href)),
   };

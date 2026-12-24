@@ -2443,7 +2443,13 @@ function BotMarkdown(props: {
   };
   return (
     <View ref={ref} {...roomMessageAccessibility({ speaker, markdown, menu }, open)}>
-      <SelectableMarkdownText markdown={markdown} textStyle={style} {...links} onLinkPress={open} />
+      <SelectableMarkdownText
+        markdown={markdown}
+        textStyle={style}
+        blockMenus={false}
+        {...links}
+        onLinkPress={open}
+      />
     </View>
   );
 }
@@ -2470,7 +2476,12 @@ function PlainBotMarkdown(props: {
   const open = (href: string) => void tryOpenWebLink(href);
   return (
     <View ref={ref} {...roomMessageAccessibility({ speaker, markdown, menu }, open)}>
-      <SelectableMarkdownText markdown={markdown} textStyle={style} onLinkPress={open} />
+      <SelectableMarkdownText
+        markdown={markdown}
+        textStyle={style}
+        blockMenus={false}
+        onLinkPress={open}
+      />
     </View>
   );
 }

@@ -71,6 +71,7 @@ export function ChatSelectTextSheet(props: {
           <View style={{ width: "100%", maxWidth: columnWidth, alignSelf: "center" }}>
             {shown === null ? null : (
               <ChatAssistantMarkdown
+                blockMenus
                 markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
               />
             )}

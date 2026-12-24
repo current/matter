@@ -119,6 +119,24 @@ export interface MatterTurnSteps {
   readonly idleMs: number;
 }
 
+/**
+ * As on the Mac, an answer sent within the turn that asked shows only in its question's row. One
+ * that started a later turn stays a message, since it is that turn's prompt.
+ */
+export function withoutAnswerMessages<E extends Entry>(
+  entries: ReadonlyArray<E>,
+): ReadonlyArray<E> {
+  const askedIn = new Map<string, Item["runId"]>();
+  for (const { item } of entries) {
+    if (item.type === "user_input_request" && item.questionAnswer)
+      askedIn.set(`async-answer:${item.questionAnswer.requestId}`, item.runId);
+  }
+  if (askedIn.size === 0) return entries;
+  return entries.filter(
+    ({ item }) => item.type !== "user_message" || askedIn.get(item.messageId) !== item.runId,
+  );
+}
+
 interface Turn {
   readonly startMs: number;
   readonly entries: Array<{
