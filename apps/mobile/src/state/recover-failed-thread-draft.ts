@@ -11,15 +11,9 @@ import {
   mergeComposerDraftContent,
 } from "./use-composer-drafts";
 
-export function recoverFailedThreadDraft(message: QueuedThreadMessage): Promise<void> {
-  return moveDraftBehind(
-    scopedThreadKey(message.environmentId, message.threadId),
-    restoredNewTaskDraftKey(message.messageId),
-  );
-}
-
-/** Puts everything one draft holds after what the other does, saved before the first lets go. */
-export async function moveDraftBehind(sourceKey: string, targetKey: string): Promise<void> {
+export async function recoverFailedThreadDraft(message: QueuedThreadMessage): Promise<void> {
+  const sourceKey = scopedThreadKey(message.environmentId, message.threadId);
+  const targetKey = restoredNewTaskDraftKey(message.messageId);
   const source = getComposerDraftSnapshot(sourceKey);
   if (source.text.length === 0 && source.attachments.length === 0) {
     abortComposerDraftOperations(sourceKey);

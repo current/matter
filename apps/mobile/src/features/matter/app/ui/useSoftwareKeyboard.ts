@@ -43,9 +43,12 @@ function subscribe(listener: () => void) {
 
 const isShown = () => (stop === null ? readShown() : shown);
 
+/** Whether the on-screen keyboard is up, on any device. */
+export const useKeyboardShown = () => useSyncExternalStore(subscribe, isShown);
+
 /** Whether the on-screen keyboard covers part of an iPhone's page; an iPad's has a hide key. */
 function useSoftwareKeyboard(): boolean {
-  const up = useSyncExternalStore(subscribe, isShown);
+  const up = useKeyboardShown();
   return up && !(Platform.OS === "ios" && Platform.isPad);
 }
 

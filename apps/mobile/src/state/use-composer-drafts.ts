@@ -534,8 +534,12 @@ export interface ComposerDraftProject {
 }
 
 export interface FailedChatStamp {
+  /** The machine that refused it; the draft's own project may move to another. */
+  readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly messageId: MessageId;
+  /** That machine has Orchestrate on for the chat. */
+  readonly orchestrate?: true;
   /** The machine already has a chat under that id, so the next send needs new ones. */
   readonly idTaken?: true;
 }
@@ -592,8 +596,10 @@ const ComposerDraftProjectSchema = Schema.Struct({
   createdAt: Schema.String,
   failed: Schema.optional(
     Schema.Struct({
+      environmentId: EnvironmentIdSchema,
       threadId: ThreadIdSchema,
       messageId: MessageIdSchema,
+      orchestrate: Schema.optional(Schema.Literal(true)),
       idTaken: Schema.optional(Schema.Literal(true)),
     }),
   ),
@@ -2014,6 +2020,27 @@ export function moveComposerDraftContent(from: string, to: string): void {
     });
     return clearComposerDraftContentState(moved, from);
   });
+}
+
+/**
+ * Joins drafts, in order, into `to`; the first one's settings win. All in one update, so a letter
+ * typed or a file added in any of them is kept, on screen and on disk.
+ */
+export function joinComposerDrafts(keys: ReadonlyArray<string>, to: string): void {
+  const held = keys.filter((key, index) => {
+    const draft = getComposerDraftSnapshot(key);
+    return index === 0 || draft.text.length > 0 || draft.attachments.length > 0;
+  });
+  if (held.length === 1 && held[0] === to) return;
+  for (const key of new Set([...held, to])) markComposerDraftReset(key);
+  updateComposerDrafts((current) => {
+    const next = { ...current };
+    for (const key of held) delete next[key];
+    const joined = held.map((key) => normalizeDraft(current[key])).reduce(mergeSavedComposerDraft);
+    return { ...next, [to]: joined };
+  });
+  const { text } = getComposerDraftSnapshot(to);
+  rememberComposerDraftSelection(to, text, { start: text.length, end: text.length });
 }
 
 export function clearComposerDraftContentState(

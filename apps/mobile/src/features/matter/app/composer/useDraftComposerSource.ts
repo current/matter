@@ -15,7 +15,7 @@ import {
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../../../../lib/commandMetadata";
@@ -61,19 +61,21 @@ import {
   resolveMatterMobileModeSend,
 } from "../../composer/matterComposerLogic";
 import {
-  clearDraftOrchestrate,
   useApplyDraftOrchestrate,
   useDraftOrchestrate,
 } from "../orchestrate/useComposerOrchestrate";
+import { draftOrchestrates, setDraftOrchestrate } from "../orchestrate/draftOrchestrate";
+import { useKeyboardShown } from "../ui/useSoftwareKeyboard";
 import { refusedForAgentSetup } from "../../agentSetup";
 import {
   holdsWords,
   MATTER_HOME_DRAFT_FLOW_KEY,
+  orchestratesAlready,
+  putBackRefusedChat,
   sendIds,
-  waitingFailedDraft,
+  waitingRefusedChat,
 } from "./carriedDrafts";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
-import { reopenFailedChat } from "./reopenFailedChat";
 import { useDraftShareImport } from "./useDraftShareImport";
 import {
   buildDraftProjectMenuActions,
@@ -168,26 +170,22 @@ export function useDraftComposerSource(input: {
     submitting,
   ]);
 
-  // Words from a chat its machine refused, now or before the app was closed, come back here. Never
-  // over what is being written: they wait for the page's button or the next time Home opens.
+  // Words from a chat its machine refused, now or before the app was closed, come back here.
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
   const queued = useThreadOutboxMessages();
-  const failedDraftKey = waitingFailedDraft({
+  const keyboardShown = useKeyboardShown();
+  const refusedChat = waitingRefusedChat({
     drafts,
     queuedMessageIds: new Set(
       Object.values(queued).flatMap((messages) => messages.map((message) => message.messageId)),
     ),
     environmentIds: new Set(projects.map((project) => project.environmentId)),
-  });
-  const reopenFailed = useEffectEvent((key: string) => {
-    if (submitting || key === flow.draftKey) return;
-    if (flow.draftKey !== null && holdsWords(getComposerDraftSnapshot(flow.draftKey))) return;
-    void settlePromise(() => reopenFailedChat(key));
+    busy: !hasDraft || submitting || keyboardShown || holdsWords(draft),
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the outbox hands a refused chat's words back at any time, and the saved ones load from disk after launch
   useEffect(() => {
-    if (failedDraftKey !== null) reopenFailed(failedDraftKey);
-  }, [failedDraftKey]);
+    if (refusedChat !== null) putBackRefusedChat(refusedChat);
+  }, [refusedChat]);
 
   const rememberProject = (project: EnvironmentProject) => {
     if (isScratch(project)) return;
@@ -378,18 +376,22 @@ export function useDraftComposerSource(input: {
       });
     // Home keeps its draft after a send, so every thread it starts needs its own ids.
     // Words a machine refused keep the ids they had, so a chat it made after all is not made twice.
-    const message = flow.buildPendingTaskMessage(sendIds(snapshot, makeTurnCommandMetadata()), {
+    const built = flow.buildPendingTaskMessage(sendIds(snapshot, makeTurnCommandMetadata()), {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
       textOverride: modeSend.text,
       interactionModeOverride: modeSend.interactionMode,
     });
-    if (!message) return NOT_SENT;
+    if (!built) return NOT_SENT;
+    const orchestrates = draftOrchestrates(draftKey);
+    const message = orchestrates ? { ...built, orchestrate: true as const } : built;
     // Orchestrate is saved on the thread's id before the message can start its first turn.
     flow.setSubmitting(true);
-    const orchestrated = await applyDraftOrchestrate(draftKey, {
-      environmentId: message.environmentId,
-      threadId: message.threadId,
-    });
+    const thread = { environmentId: message.environmentId, threadId: message.threadId };
+    const orchestrated = await applyDraftOrchestrate(
+      thread,
+      orchestrates,
+      orchestratesAlready(snapshot, thread),
+    );
     if (!orchestrated) {
       flow.setSubmitting(false);
       return NOT_SENT;
@@ -407,7 +409,8 @@ export function useDraftComposerSource(input: {
       return NOT_SENT;
     }
     rememberProject(project);
-    clearDraftOrchestrate(draftKey);
+    // The next chat starts without Orchestrate, as the mode resets.
+    setDraftOrchestrate(draftKey, false);
     // The message owns the draft's content now; a pick still converting would resurrect it.
     abortComposerDraftOperations(draftKey);
     const sentSnapshot = getComposerDraftSnapshot(draftKey);
@@ -420,10 +423,7 @@ export function useDraftComposerSource(input: {
       deferAttachmentCleanup: true,
     });
     scheduleUnusedComposerAttachmentCleanup(sentSnapshot.attachments);
-    return {
-      sent: true,
-      thread: { environmentId: message.environmentId, threadId: message.threadId },
-    };
+    return { sent: true, thread };
   };
 
   const machineLabels = new Map(

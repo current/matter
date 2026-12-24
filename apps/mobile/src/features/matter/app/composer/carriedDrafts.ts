@@ -1,16 +1,21 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, MessageId, ScopedThreadRef } from "@t3tools/contracts";
 
 import type { TurnCommandMetadata } from "../../../../lib/commandMetadata";
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
-import { moveDraftBehind } from "../../../../state/recover-failed-thread-draft";
+import { appAtomRegistry } from "../../../../state/atom-registry";
+import { abortComposerDraftOperations } from "../../../../state/composerDraftOperations";
 import {
   clearComposerDraftContent,
+  composerDraftsAtom,
+  createNewTaskDraft,
   getComposerDraftSnapshot,
+  joinComposerDrafts,
   rememberComposerDraftSelection,
   setComposerDraftText,
   type ComposerDraft,
 } from "../../../../state/use-composer-drafts";
 import { readNewTaskFlowState, updateNewTaskFlowState } from "../../../threads/new-task-flow-state";
+import { setDraftOrchestrate } from "../orchestrate/draftOrchestrate";
 
 /** The flow the Home composer's draft lives in; the classic draft routes never use it. */
 export const MATTER_HOME_DRAFT_FLOW_KEY = "matter-home-composer";
@@ -39,43 +44,57 @@ export function moveTypedAfterSend(homeKey: string | null, held: string, threadK
   if (homeKey !== null && typed !== "") clearComposerDraftContent(homeKey);
 }
 
-/** The newest words a machine refused to start a chat with, unless they are on their way again. */
-export function waitingFailedDraft(input: {
+/**
+ * The refused chat whose words Home should take back now: the newest one that is not on its way
+ * again. None while Home is `busy` (its box holds words, a send is being saved or the keyboard is
+ * up), so nothing lands under the reader's fingers; it comes back once Home is free.
+ */
+export function waitingRefusedChat(input: {
   readonly drafts: Readonly<Record<string, ComposerDraft>>;
   readonly queuedMessageIds: ReadonlySet<string>;
   /** Machines whose projects have loaded: a draft opened before would show another project. */
   readonly environmentIds: ReadonlySet<EnvironmentId>;
-}): string | null {
-  let newest: { readonly key: string; readonly createdAt: string } | null = null;
-  for (const [key, draft] of Object.entries(input.drafts)) {
+  readonly busy: boolean;
+}): MessageId | null {
+  if (input.busy) return null;
+  let newest: { readonly messageId: MessageId; readonly createdAt: string } | null = null;
+  for (const draft of Object.values(input.drafts)) {
     const { project } = draft;
     if (project?.failed === undefined || !holdsWords(draft)) continue;
     if (input.queuedMessageIds.has(project.failed.messageId)) continue;
     if (!input.environmentIds.has(project.environmentId)) continue;
     if (newest === null || project.createdAt > newest.createdAt) {
-      newest = { key, createdAt: project.createdAt };
+      newest = { messageId: project.failed.messageId, createdAt: project.createdAt };
     }
   }
-  return newest?.key ?? null;
+  return newest?.messageId ?? null;
 }
 
 /**
- * Opens a refused chat's words in Home's message box: the first message with its settings, then what
- * was typed in the chat meanwhile, then what Home's own draft held. False when it already is there.
+ * Puts a refused chat back in Home's own draft: the first message with its settings, ids and
+ * Orchestrate, then what was typed in the chat meanwhile, then what Home held. The outbox recovers
+ * each refusal into a draft of its own, so Home never writes in the one a second refusal lands in.
  */
-export async function reopenFailedDraft(draftKey: string): Promise<boolean> {
-  const { project } = getComposerDraftSnapshot(draftKey);
-  if (project?.failed === undefined) return false;
-  await moveDraftBehind(scopedThreadKey(project.environmentId, project.failed.threadId), draftKey);
-  const homeKey = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY).draftKey;
-  if (homeKey === draftKey) return false;
-  if (homeKey !== null) await moveDraftBehind(homeKey, draftKey);
+export function putBackRefusedChat(messageId: MessageId): void {
+  const home = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
+  // A send being saved empties the box when it is done. The words come back after that.
+  if (home.submitting) return;
+  const refused = Object.entries(appAtomRegistry.get(composerDraftsAtom)).find(
+    ([, draft]) => draft.project?.failed?.messageId === messageId,
+  );
+  const project = refused?.[1].project;
+  if (refused === undefined || project?.failed === undefined) return;
+  const { environmentId, threadId, orchestrate } = project.failed;
+  const chatKey = scopedThreadKey(environmentId, threadId);
+  const homeKey = home.draftKey ?? createNewTaskDraft(project);
+  abortComposerDraftOperations(chatKey);
+  joinComposerDrafts([...new Set([refused[0], chatKey, homeKey])], homeKey);
+  if (refused[0] !== homeKey) setDraftOrchestrate(homeKey, orchestrate === true);
   updateNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY, {
-    draftKey,
+    draftKey: homeKey,
     environmentId: project.environmentId,
     projectKey: scopedProjectKey(project.environmentId, project.projectId),
   });
-  return true;
 }
 
 /** The ids a draft's send takes: a refused chat's own, with the new command the host asks for. */
@@ -83,4 +102,14 @@ export function sendIds(draft: ComposerDraft, fresh: TurnCommandMetadata): TurnC
   const failed = draft.project?.failed;
   if (failed === undefined || failed.idTaken) return fresh;
   return { ...fresh, threadId: failed.threadId, messageId: failed.messageId };
+}
+
+/** Whether the machine a draft is sent to still has Orchestrate on for the chat it starts. */
+export function orchestratesAlready(draft: ComposerDraft, thread: ScopedThreadRef): boolean {
+  const failed = draft.project?.failed;
+  return (
+    failed?.orchestrate === true &&
+    failed.environmentId === thread.environmentId &&
+    failed.threadId === thread.threadId
+  );
 }

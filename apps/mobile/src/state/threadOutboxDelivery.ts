@@ -639,8 +639,10 @@ function stampRecoveryDraftProject(
       projectId: queuedMessage.creation.projectId,
       createdAt: queuedMessage.createdAt,
       failed: {
+        environmentId: queuedMessage.environmentId,
         threadId: queuedMessage.threadId,
         messageId: queuedMessage.messageId,
+        ...(queuedMessage.orchestrate ? { orchestrate: true } : {}),
         ...(idTaken ? { idTaken } : {}),
       },
     },
