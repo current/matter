@@ -167,7 +167,6 @@ function AccountRow(props: { readonly onPress: () => void }) {
   return (
     <MRow
       leading={<AccountFace />}
-      prominent
       title={
         isSignedIn
           ? (user?.fullName ?? email ?? MATTER_CONNECT)
@@ -183,13 +182,12 @@ function AccountRow(props: { readonly onPress: () => void }) {
   );
 }
 
-/** The account's face at the size Settings gives the Apple Account. */
 function AccountFace() {
   const scale = useMatterGlyphScale();
   return (
     <MSymbol
       name="person.crop.circle.fill"
-      size={52 * scale}
+      size={40 * scale}
       type="hierarchical"
       color="secondaryLabel"
     />

@@ -74,7 +74,7 @@ export function agentPages(Stack: MatterSettingsStack, gt: ReturnType<typeof use
       key="Threads"
       name="Threads"
       component={ThreadsScreen}
-      options={pageOptions(gt`Chats`)}
+      options={pageOptions(gt`New Chats & Auto-Settle`)}
     />,
     <Stack.Screen
       key="Delegation"

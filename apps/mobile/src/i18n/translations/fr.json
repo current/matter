@@ -10788,6 +10788,7 @@
   "b8769de4131b9f99": "Autorise les agents à utiliser le navigateur partagé. Les projets peuvent remplacer ce paramètre.",
   "eaaff507e57b5fac": "Limites d’utilisation",
   "4aade0e144617518": "Navigateur",
+  "8dff2401e1d4c973": "Nouveaux chats et archivage automatique",
   "fa6f617339772e2c": "Reprendre après les limites d’utilisation",
   "8bdbaef0bb41819b": "Reprend automatiquement les discussions quand leurs limites d’utilisation sont réinitialisées. Vous pouvez annuler la reprise automatique dans chaque discussion.",
   "55490cc6b60966e2": "Reporter jusqu’à la réinitialisation des limites",

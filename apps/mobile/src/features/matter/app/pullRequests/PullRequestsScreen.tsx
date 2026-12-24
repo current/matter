@@ -36,7 +36,6 @@ import { MachinesAway } from "../tasks/MachinesAway";
 import { SectionHeader } from "../ui/SectionHeader";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { PullRequestRow } from "./PullRequestRow";
-import { useMinuteClock } from "./pullRequestPresentation";
 import type { PullRequestPagesParamList } from "./routes";
 
 const STATES: readonly PullRequestListState[] = ["open", "merged", "closed", "all"];
@@ -51,7 +50,6 @@ export function PullRequestsScreen() {
   const gt = useGT();
   const m = useMessages();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
-  const now = useMinuteClock();
   const large = useLargeTitle();
   const [typed, setTyped] = useState("");
   const query = useDebouncedValue(typed.trim(), 180);
@@ -433,7 +431,6 @@ export function PullRequestsScreen() {
               <PullRequestRow
                 key={scopedPullRequestListKey(entry)}
                 entry={entry}
-                now={now}
                 machine={severalMachines ? (machineLabels.get(entry.environmentId) ?? null) : null}
                 onOpen={open}
               />
