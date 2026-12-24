@@ -6,6 +6,7 @@ import {
   shortTimelineBranchLabel,
   timelineRowState,
   withDescendantWork,
+  withMachinesAway,
   withNativeSubagentWork,
   withOrchestratorAsks,
   workingDescendantSince,
@@ -19,6 +20,7 @@ import {
   type MatterTimelineSectionKind,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";
 import {
@@ -100,6 +102,8 @@ export function buildMatterTimelineItems(input: {
   readonly nowIso: string;
   /** Orchestrate threads' ask counts by scoped thread key; their decisions file them under Needs you. */
   readonly orchestrator?: ReadonlyMap<string, MatterOrchestratorRowSummary>;
+  /** Machines out of reach, whose requests can't be answered. */
+  readonly away?: ReadonlySet<EnvironmentId>;
 }): ReadonlyMap<string, MatterThreadItem> {
   const items = input.threads.flatMap((thread) => {
     if (thread.archivedAt !== null) return [];
@@ -128,7 +132,8 @@ export function buildMatterTimelineItems(input: {
   const lifted = withDescendantWork(withNative, since);
   const marked =
     input.orchestrator === undefined ? lifted : withOrchestratorAsks(lifted, input.orchestrator);
-  return new Map(marked.map((item) => [item.key, item]));
+  const reachable = input.away === undefined ? marked : withMachinesAway(marked, input.away);
+  return new Map(reachable.map((item) => [item.key, item]));
 }
 
 /** Threads whose subagent or delegated task, at any depth, waits on the user. */

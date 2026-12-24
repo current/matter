@@ -2,15 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
 
 import { environmentCatalog } from "../../../../connection/catalog";
 import { useEnvironmentConnection } from "../../../../state/presentation";
 import { useSavedRemoteConnection } from "../../../../state/use-remote-environment-registry";
 import { useRetryEnvironment } from "../../../connection/useRetryEnvironment";
-
-/** A server that restarts, or an app coming back, is connected again within a moment. */
-const RECONNECT_GRACE_MS = 2_000;
+import { machinesAwayAtom } from "./machinesAwayAtom";
 
 export interface MachineAway {
   readonly name: string;
@@ -34,7 +31,10 @@ export function useMachineAway(environmentId: EnvironmentId | null): MachineAway
   const deviceOffline = useAtomValue(environmentCatalog.networkStatusValueAtom) === "offline";
   const retry = useRetryEnvironment();
   const phase = connection?.phase;
-  const lost = useHeld(phase === "reconnecting" ? environmentId : null);
+  const lost = useAtomValue(
+    machinesAwayAtom,
+    (away) => environmentId !== null && away.has(environmentId),
+  );
   if (!isReady || environmentId === null || phase === undefined || phase === "connected")
     return null;
   const name = saved?.environmentLabel ?? gt`This machine`;
@@ -84,17 +84,4 @@ export function useMachineAway(environmentId: EnvironmentId | null): MachineAway
     pending: back,
     retry: tryAgain,
   };
-}
-
-/** Whether `key` has stayed the same non-null value for the grace period. */
-function useHeld(key: string | null): boolean {
-  const [held, setHeld] = useState<string | null>(null);
-  if (key === null && held !== null) setHeld(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a short drop never shows
-  useEffect(() => {
-    if (key === null) return;
-    const timer = setTimeout(() => setHeld(key), RECONNECT_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, [key]);
-  return key !== null && held === key;
 }

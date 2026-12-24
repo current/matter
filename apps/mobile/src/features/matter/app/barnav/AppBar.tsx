@@ -1,5 +1,6 @@
 import { chatRowTime, useChatRowTimeLabel } from "../chats/chatRowTime";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { openNewChat } from "../composer/newChatFocus";
 import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 import { requireNativeView } from "expo";
 import { useGT } from "gt-react-native";
@@ -284,7 +285,7 @@ export function AppBar() {
     if (target.kind === "bot") setBotModeBot(target.botKey);
     if (chat) open(chat);
   };
-  const start = () => (bot ? ask(bot.entry) : show("HomeTab"));
+  const start = () => (bot ? ask(bot.entry) : openNewChat(chrome));
   const startBarVoice = () => {
     if (bot === null) return root.navigate("MatterVoiceMode");
     if (botVoiceChat === null) return;

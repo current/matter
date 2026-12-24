@@ -181,6 +181,12 @@ export function ComposerCard(props: {
             </View>
           ) : (
             <>
+              {/* Everything in the card that isn't a control is the message box. */}
+              <Pressable
+                accessible={false}
+                style={StyleSheet.absoluteFill}
+                onPress={() => props.editorRef.current?.focus()}
+              />
               <Attachments controller={controller} metrics={metrics} />
               <EditorRow
                 controller={controller}

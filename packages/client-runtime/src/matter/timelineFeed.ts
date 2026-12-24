@@ -3,6 +3,7 @@ import {
   isMatterBotTopicThreadId,
   matterBotFamilyBotId,
   matterBotMainThreadId,
+  type EnvironmentId,
   type MatterDecision,
   type ProviderDriverKind,
   type ProviderInstanceId,
@@ -96,6 +97,8 @@ export interface MatterThreadItem {
   readonly orchestrator?: boolean;
   /** Asks its lead marked waiting on the user: decisions that file it under Needs you. */
   readonly decisions?: number;
+  /** It waits on the user, but on a machine out of reach: the row says so in place of the request. */
+  readonly machineAway?: boolean;
   /** A Claude Cloud session shown as a chat; its `ref` is synthetic and names no thread. */
   readonly cloud?: MatterCloudChatRef | null;
 }
@@ -127,6 +130,30 @@ export function withOrchestratorAsks<T extends MatterThreadItem>(
       ...item,
       orchestrator: true,
       decisions: matterOrchestratorNeedsUser(summary) ? summary.waitingOnUser : 0,
+    };
+  });
+}
+
+/**
+ * What waits on the user on a machine out of reach can't be answered, so it raises no hand until
+ * the machine is back. A failure still does: it only wants reading. Goes last, after every step
+ * that files a chat under Needs you.
+ */
+export function withMachinesAway<T extends MatterThreadItem>(
+  items: ReadonlyArray<T>,
+  away: ReadonlySet<EnvironmentId>,
+): ReadonlyArray<T> {
+  if (away.size === 0) return items;
+  return items.map((item) => {
+    if (!away.has(item.ref.environmentId)) return item;
+    const asks = item.attention === "needs";
+    if (!asks && (item.decisions ?? 0) === 0) return item;
+    return {
+      ...item,
+      attention: asks ? (item.unread ? "review" : "idle") : item.attention,
+      needsKind: null,
+      decisions: 0,
+      machineAway: true,
     };
   });
 }

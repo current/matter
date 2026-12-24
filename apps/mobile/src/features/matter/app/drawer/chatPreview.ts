@@ -28,6 +28,8 @@ export type ChatPreview =
   | { readonly kind: "quiet"; readonly since: string }
   /** It resumes by itself once its background work ends. */
   | { readonly kind: "waiting" }
+  /** It waits on the user, on a machine out of reach: `machine` names it. */
+  | { readonly kind: "away"; readonly machine: string | null }
   | { readonly kind: "plan" }
   | { readonly kind: "none" };
 
@@ -61,12 +63,13 @@ export function shellRunningSubagentCount(shell: ChatPreviewShell | undefined): 
 
 export function chatPreview(input: {
   readonly state: MatterTimelineRowState;
-  readonly item: Pick<MatterThreadItem, "preparing" | "preparingWorktree">;
+  readonly item: Pick<MatterThreadItem, "preparing" | "preparingWorktree" | "machineAway">;
   readonly shell: ChatPreviewShell | undefined;
   /** The latest reply this device read, kept only while it ended the chat's latest run. */
   readonly reply: LatestReply | null;
   /** How long a running chat's agent has sent nothing, once that is worth saying. */
   readonly quietFor?: string | null;
+  readonly machine?: string | null;
 }): ChatPreview {
   const { state, shell, item, quietFor = null } = input;
   switch (state.tone) {
@@ -84,6 +87,7 @@ export function chatPreview(input: {
     case "idle":
       break;
   }
+  if (item.machineAway === true) return { kind: "away", machine: input.machine ?? null };
   if (shell?.hasActionableProposedPlan) return { kind: "plan" };
   // Shells carry no message bodies (thread detail owns them), so only a reply this device read
   // in the chat itself can show.

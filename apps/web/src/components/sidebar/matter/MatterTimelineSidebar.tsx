@@ -395,6 +395,7 @@ function rowSummary(
       if (state.age !== "") parts.push(state.age);
       break;
     case "idle":
+      if (item.machineAway === true) parts.push(gt`Not connected`);
       if (item.unread) parts.push(gt`Unread`);
       if (state.age !== "") parts.push(state.age);
       break;
@@ -722,7 +723,9 @@ function TimelineRowView({
                 })`Waiting`,
                 live: true,
               }
-            : null;
+            : item.machineAway === true
+              ? { tone: "quiet", text: gt`Not connected`, live: false }
+              : null;
   // The closed sidebar's rail shows this pin with the project's icon, so a list scoped to one
   // project, whose rows lead with the provider, has no glyph in common with it.
   const railPin =

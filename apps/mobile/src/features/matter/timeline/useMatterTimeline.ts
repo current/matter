@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import {
   emptyTimelineSettledSection,
   isTimelineSectionOpen,
@@ -13,6 +14,7 @@ import {
   buildMatterTimelineItems,
   type MatterTimelineListItem,
 } from "./matterTimelineList";
+import { machinesAwayAtom } from "../app/machines/machinesAwayAtom";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "./matterTimelineFolds";
 
 export interface MatterTimelineState {
@@ -54,6 +56,7 @@ export function useMatterTimelineListItems(input: {
   readonly selectedThreadKey: string | null;
 }): ReadonlyArray<MatterTimelineListItem> {
   const { active, folds } = input.timeline;
+  const away = useAtomValue(machinesAwayAtom);
   const timelineItems = useMemo(
     () =>
       active
@@ -61,9 +64,10 @@ export function useMatterTimelineListItems(input: {
             threads: input.threads,
             projectNameByKey: input.projectNameByKey,
             nowIso: input.now,
+            away,
           })
         : null,
-    [active, input.threads, input.projectNameByKey, input.now],
+    [active, input.threads, input.projectNameByKey, input.now, away],
   );
   return useMemo(
     () =>

@@ -7,6 +7,7 @@ import {
   createEnvironmentPresentationAtoms,
   createEnvironmentSummaryAtoms,
 } from "@t3tools/client-runtime/state/presentation";
+import { createMachinesAwayAtom } from "@t3tools/client-runtime/matter/machines-away";
 import { createMcpFailuresAtom } from "@t3tools/client-runtime/tools-settings";
 import type { EnvironmentId, HostPressure, ServerConfig } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -35,6 +36,11 @@ export const environmentPresentations = createEnvironmentPresentationAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   stateAtom: environmentCatalog.stateAtom,
   serverConfigValueAtom: presentationConfigAtom,
+});
+
+export const machinesAwayAtom = createMachinesAwayAtom({
+  catalogValueAtom: environmentCatalog.catalogValueAtom,
+  presentationAtom: environmentPresentations.presentationAtom,
 });
 
 export const mcpFailuresByEnvironmentAtom = createMcpFailuresAtom({

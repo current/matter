@@ -39,6 +39,7 @@ import { listedThreadShellsAtom } from "./refusedChats";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
+import { machinesAwayAtom } from "../machines/machinesAwayAtom";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { buildHomeList, homeBotItems, type HomeBotRef } from "../homenav/homeList";
@@ -246,6 +247,7 @@ export function useChatsTimeline(
   });
 
   const orchestrator = useAtomValue(matterOrchestratorSummariesAtom);
+  const away = useAtomValue(machinesAwayAtom);
   const allItems = useMemo(
     () => [
       ...buildMatterTimelineItems({
@@ -253,9 +255,10 @@ export function useChatsTimeline(
         projectNameByKey,
         nowIso: now,
         orchestrator,
+        away,
       }).values(),
     ],
-    [threads, projectNameByKey, now, orchestrator],
+    [threads, projectNameByKey, now, orchestrator, away],
   );
   const replies = useLatestReplies();
   const configs = useAtomValue(environmentServerConfigsAtom);

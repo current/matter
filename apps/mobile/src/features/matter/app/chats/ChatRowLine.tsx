@@ -60,7 +60,11 @@ export function chatMark(entry: Pick<ChatEntry, "item" | "state" | "preview">): 
 /** The state word at line two's end, as the Mac sets it; none at rest. */
 export interface RowState {
   readonly word: string;
-  readonly state: MatterState;
+  readonly state: MatterState | "away";
+}
+
+export function rowStateInk({ state }: RowState) {
+  return state === "away" ? "secondaryLabel" : MATTER_STATE_INK[state];
 }
 
 interface LineLook {
@@ -81,7 +85,7 @@ export function RowLine(
     <MText
       variant={variant}
       weight="500"
-      color={MATTER_STATE_INK[state.state]}
+      color={rowStateInk(state)}
       numberOfLines={stacked ? undefined : 1}
       style={[style, styles.fixed]}
     >
@@ -168,7 +172,15 @@ export function ChatRowLine(
   }
   const said = chatPreviewDetail(preview, m);
   const project = props.projectNamed ? null : (item.projectName ?? gt`No Project`);
-  const text = [tell, said ?? (tell === item.projectName ? null : project)]
+  const away = preview.kind === "away";
+  // The word at the end is about the machine, so the line names it.
+  const text = [
+    ...new Set([
+      away ? preview.machine : null,
+      tell,
+      said ?? (tell === item.projectName ? null : project),
+    ]),
+  ]
     .filter(Boolean)
     .join(" · ");
   if (word !== null) {
@@ -176,7 +188,7 @@ export function ChatRowLine(
       <RowLine
         {...props}
         text={text}
-        state={{ word, state: state.tone === "failed" ? "failed" : "needs" }}
+        state={{ word, state: away ? "away" : state.tone === "failed" ? "failed" : "needs" }}
       />
     );
   }

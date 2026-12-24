@@ -6,10 +6,12 @@ import {
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { MenuAction } from "@react-native-menu/menu";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { LegendList } from "@legendapp/list/react-native";
+import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import {
   use,
+  useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -53,6 +55,7 @@ import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
+import { openNewChat } from "../composer/newChatFocus";
 import { chatKey } from "../navigation/chatPlacement";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
@@ -343,6 +346,7 @@ export function MatterDrawer() {
   };
   const rowsShow = useSidebarShows();
   const onScreen = useRowsOnScreen();
+  const list = useRef<LegendListRef>(null);
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -481,7 +485,7 @@ export function MatterDrawer() {
   };
   const newChat = () => {
     tapHaptic();
-    chrome.openSection("HomeTab");
+    openNewChat(chrome);
   };
   const openSearch = useOpenSearch();
   const search = () => {
@@ -600,6 +604,20 @@ export function MatterDrawer() {
   // The list runs to the bottom edge, keeping only the inset the system reports there, and room
   // for the floating bottom bar/capsule so the last row scrolls completely clear above it.
   const listBottom = crew ? railFoot + 74 : insets.bottom + (capsule ? CAPSULE_HEIGHT + 16 : 8);
+  const openRow = entries.findIndex((entry) => entry.key === selectedKey);
+  const showOpenRow = useEffectEvent(() => {
+    void list.current?.scrollIndexIntoView({
+      index: openRow,
+      animated: false,
+      viewportMargin: { start: 24, end: listBottom },
+    });
+  });
+  // The row marked while the list sits beside its chat. Rows that move later pull nothing along.
+  const besideRow = rowsShow && !slidesIn && openRow >= 0 ? selectedKey : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the native list to the open chat, whose row can lie far below what needs you; one in view stays put
+  useEffect(() => {
+    if (besideRow !== null) showOpenRow();
+  }, [besideRow]);
 
   return (
     <>
@@ -684,6 +702,7 @@ export function MatterDrawer() {
         ) : null}
         <ListRows shows={rowsShow} onScreen={onScreen}>
           <LegendList
+            ref={list}
             onViewableItemsChanged={onScreen.update}
             renderScrollComponent={NativeScrollView}
             scrollsToTop={!suppressScrollToTop}

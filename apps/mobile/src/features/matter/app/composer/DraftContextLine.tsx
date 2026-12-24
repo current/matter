@@ -2,10 +2,11 @@ import { useGT } from "gt-react-native";
 import { StyleSheet, View } from "react-native";
 
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { selectionHaptic } from "../ui/haptics";
-import { useLayoutMargin } from "../ui/tokens";
-import { draftContextRows } from "./composerLogic";
+import { MatterColors, useLayoutMargin, useMatterGlyphScale } from "../ui/tokens";
+import { draftContextRows, FULL_ACCESS } from "./composerLogic";
 import { ComposerMenu, useComposerQuietInk } from "./ComposerRow";
 import type { ComposerController } from "./useComposerController";
 
@@ -17,13 +18,18 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
   const gt = useGT();
   const ink = useComposerQuietInk();
   const margin = useLayoutMargin();
+  const glyphScale = useMatterGlyphScale();
   const { source, plus, locked, composerMenu } = props.controller;
   const machine = useWorkspaceEnvironments().find(
     (environment) => environment.environmentId === source.environmentId,
   )?.environmentLabel;
   const rows = draftContextRows(plus.actions);
   const project = source.project?.label;
-  const access = rows.find((row) => row.id === "permissions")?.subtitle;
+  const permissions = rows.find((row) => row.id === "permissions");
+  const access = permissions?.subtitle;
+  const fullAccess = permissions?.subactions?.some(
+    (choice) => choice.id === FULL_ACCESS && choice.state === "on",
+  );
   if (source.projectId === null || !project) return null;
   const disabled = plus.disabled || locked;
   const spoken = [project, machine, access].filter(Boolean).join(", ");
@@ -45,8 +51,21 @@ export function DraftContextLine(props: { readonly controller: ComposerControlle
         </MText>
       ) : null}
       {access ? (
-        <MText variant="footnote" numberOfLines={1} style={{ color: ink }}>{`· ${access}`}</MText>
+        <MText variant="footnote" numberOfLines={1} style={{ color: ink }}>
+          {"· "}
+          <MText variant="footnote" style={{ color: fullAccess ? MatterColors.needsInk : ink }}>
+            {access}
+          </MText>
+        </MText>
       ) : null}
+      {disabled ? null : (
+        <MSymbol
+          name="chevron.up.chevron.down"
+          size={10 * glyphScale}
+          weight="semibold"
+          tintColor={ink}
+        />
+      )}
     </View>
   );
   return (

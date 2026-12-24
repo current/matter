@@ -1,6 +1,6 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
-import { useGT } from "gt-react-native";
+import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
@@ -35,6 +35,8 @@ import {
   botPillGlyphSize,
   botPillMetrics,
   composerCircleLook,
+  PLUS_ACTION,
+  PLUS_MENU_COPY,
   type ComposerCircleKind,
 } from "./composerLogic";
 import { useComposerMotion } from "./composerMotion";
@@ -60,6 +62,7 @@ export function useComposerQuietInk(): ColorValue {
  * unless it names a colour, so every symbol takes the label ink (system red when destructive).
  */
 export function ComposerMenu(props: {
+  readonly title?: string;
   readonly actions: MenuAction[];
   readonly onPick: (id: string) => void;
   readonly openOnLongPress?: boolean;
@@ -80,6 +83,7 @@ export function ComposerMenu(props: {
   return (
     <AccessibleMenuView
       {...props.accessibility}
+      {...(props.title ? { title: props.title } : {})}
       actions={actions}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress={props.openOnLongPress === true}
@@ -279,10 +283,10 @@ export function ComposerQuietChip(props: {
 }
 
 /**
- * The context window, as a quiet count of what it holds ("286K used"): compacting before the next
- * send is a toggle, shown the way iOS shows a toggled toolbar item, on a soft fill, and led by the
- * compact glyph so it reads as a control. Words stay in the card's grey either way, so the count
- * never reads as a link.
+ * The context window, as a quiet count of what it holds ("286K used"). It opens a menu that says
+ * what the next send does with that history and holds the toggle for it; while the next send
+ * compacts, the count sits on the soft fill of a toggled toolbar item. Words stay in the card's
+ * grey either way, so the count never reads as a link.
  */
 export function ComposerCompactChip(props: {
   readonly metrics: ComposerMetrics;
@@ -292,23 +296,25 @@ export function ComposerCompactChip(props: {
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const quietInk = useComposerQuietInk();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled: props.disabled }}
-      accessibilityLabel={gt`Context: ${{ tokens: props.tokens }} used`}
-      accessibilityValue={props.compacts ? { text: gt`Compacts before sending` } : undefined}
-      accessibilityHint={
-        props.compacts
-          ? gt`Keeps the full history with your next message instead of compacting it`
-          : gt`Compacts the history before your next message is sent`
-      }
-      disabled={props.disabled}
-      onPress={props.onToggle}
-      style={({ pressed }) => [
+  const { tokens } = props;
+  const effect = props.compacts
+    ? gt`Next send compacts ${{ tokens }} tokens first.`
+    : gt`Next send keeps all ${{ tokens }} tokens.`;
+  const accessibility: AccessibilityProps = {
+    accessible: true,
+    accessibilityRole: "button",
+    accessibilityLabel: gt`Context: ${{ tokens }} used`,
+    accessibilityValue: { text: effect },
+    accessibilityState: { disabled: props.disabled },
+  };
+  const content = (
+    <View
+      {...(props.disabled ? accessibility : null)}
+      style={[
         styles.countTarget,
-        { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : pressed ? 0.5 : 1 },
+        { minHeight: props.metrics.target, opacity: props.disabled ? 0.45 : 1 },
       ]}
     >
       <Animated.View
@@ -337,10 +343,28 @@ export function ComposerCompactChip(props: {
         >
           {gt({
             context: "the conversation's context window, e.g. 286K used",
-          })`${{ tokens: props.tokens }} used`}
+          })`${{ tokens }} used`}
         </MText>
       </Animated.View>
-    </Pressable>
+    </View>
+  );
+  if (props.disabled) return content;
+  return (
+    <ComposerMenu
+      title={effect}
+      actions={[
+        {
+          id: PLUS_ACTION.compact,
+          title: m(PLUS_MENU_COPY.compact),
+          subtitle: gt`Summarizes the history, then sends`,
+          state: props.compacts ? "on" : "off",
+        },
+      ]}
+      onPick={props.onToggle}
+      accessibility={accessibility}
+    >
+      {content}
+    </ComposerMenu>
   );
 }
 

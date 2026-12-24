@@ -93,6 +93,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/machines-away": {
+      "types": "./src/matter/machinesAway.ts",
+      "default": "./src/matter/machinesAway.ts"
+    },
     "./matter/machine-scope": {
       "types": "./src/matter/machineScope.ts",
       "default": "./src/matter/machineScope.ts"
