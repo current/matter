@@ -24,6 +24,8 @@ import { asideSheets } from "./aside/routes";
 import { botSheets } from "./bots/routes";
 import { canvasPages } from "./canvas/routes";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
+import { isComposerFocusHandedOff } from "./composer/composerFocusHandoff";
+import { KeyboardHolder } from "./composer/KeyboardHolder";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
   MATTER_INTERFACE_AVAILABLE,
@@ -123,10 +125,17 @@ export function MatterApp() {
               <Root.Screen
                 name="Chat"
                 component={ChatScreen}
-                options={{
+                options={({ route }) => ({
                   ...pageOptions("", false),
                   contentStyle: { backgroundColor: ground },
-                }}
+                  // UIKit's push carries the keyboard off with the page that had it, so a chat just
+                  // sent takes New Chat's place at once, its composer where that one was.
+                  animation: isComposerFocusHandedOff(
+                    `${route.params.environmentId}:${route.params.threadId}`,
+                  )
+                    ? "none"
+                    : "default",
+                })}
               />
               {CHAT_ROUTES.map((route) => (
                 <Root.Screen
@@ -179,6 +188,7 @@ export function MatterApp() {
           />
         </Root.Navigator>
       </RootPageNet>
+      {hasMachines ? <KeyboardHolder /> : null}
     </NavigationContainer>
   );
 }

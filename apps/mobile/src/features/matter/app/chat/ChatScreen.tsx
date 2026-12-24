@@ -68,6 +68,7 @@ import { ChatFocusedReplyBackdrop } from "./ChatFocusedReply";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
+import { ComposerStandIn } from "../composer/ComposerStandIn";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
@@ -324,13 +325,19 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     />
                   )
                 ) : (
-                  <ChatComposerDock
-                    pane={props.placement}
-                    thread={thread}
-                    contentInsetEndAdjustment={dockHeight}
-                    pill={pill}
-                    onJumpToLatest={latest}
-                  />
+                  <>
+                    <ComposerStandIn
+                      thread={thread}
+                      height={openingComposerHeight - CHAT_BAND.room}
+                    />
+                    <ChatComposerDock
+                      pane={props.placement}
+                      thread={thread}
+                      contentInsetEndAdjustment={dockHeight}
+                      pill={pill}
+                      onJumpToLatest={latest}
+                    />
+                  </>
                 )}
                 {conversations && owner.bot.mainThreadId === thread.threadId ? (
                   <BotTopicUndo bottom={openingRoom + 8} />

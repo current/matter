@@ -211,6 +211,7 @@ export function V5CardStackView(
               activityMode={
                 attached || screens.nativeCompletingPops.has(route.key) ? "attached" : "detached"
               }
+              animatesPush={options.animation !== "none"}
               preventNativeDismiss={
                 preventedRoutes[route.key]?.preventRemove || options.gestureEnabled === false
               }

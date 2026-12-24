@@ -41,8 +41,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { appAtomRegistry } from "../../../../state/atom-registry";
-import { environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { BotChatInvite } from "../bots/BotChatInvite";
 import { BotTitleHeightContext } from "../chat/ChatHeaderEdge";
@@ -60,6 +58,7 @@ import {
   clearComposerFocusHandoff,
   handOffComposerFocus,
 } from "../composer/composerFocusHandoff";
+import { holdKeyboard } from "../composer/KeyboardHolder";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -84,7 +83,6 @@ import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
-import { shouldHandOffHomeComposerFocus } from "./homeOpening";
 import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { MMeasured } from "../ui/MMeasured";
 import { MSymbol } from "../ui/MSymbol";
@@ -570,15 +568,9 @@ function HomePage() {
   // The outbox already owns the message. Open the chat immediately while the host creates the thread.
   const openQueuedChat = (thread: ComposerThreadRef) => {
     if (!mountedRef.current) return;
-    const hasThreadShell =
-      appAtomRegistry.get(environmentThreadShells.quietThreadShellAtom(thread)) !== null;
-    if (
-      shouldHandOffHomeComposerFocus({
-        keyboardVisible: KeyboardController.isVisible(),
-        hasThreadShell,
-      })
-    ) {
+    if (KeyboardController.isVisible()) {
       handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
+      if (!chrome.openChat) return holdKeyboard(() => openChat(thread));
     }
     openChat(thread);
   };
