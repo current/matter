@@ -294,6 +294,18 @@ describe("reading and streaming", () => {
     const read = step(held, { ...typing, top: 5900 }, "input");
     expect(step(read, { ...reply, end: 6200 }).top).toBe(5900);
   });
+  it("holds the page still as a line or a notice leaves the dock, until rows need the room", () => {
+    const docked = { ...step(start, { dock: 150, viewport: 450 }), explicitFollow: true };
+    expect(docked.top).toBe(5610);
+    const left = step(docked, { dock: 90, viewport: 510 });
+    expect(left).toMatchObject({ mode: "FOLLOW", top: 5610, room: 60, pill: null });
+    expect(step(left, { dock: 116, viewport: 484 }).top).toBe(5610);
+    expect(step(left, { dock: 90, viewport: 510, end: 6100 }).top).toBe(5610);
+    expect(step(left, { dock: 90, viewport: 510, end: 6200 }).top).toBe(5690);
+    // More than left it, or the keyboard, moves the end as ever.
+    expect(step(left, { dock: 180, viewport: 420 }).top).toBe(5640);
+    expect(step(left, { dock: 90, viewport: 800 }).top).toBe(5260);
+  });
   it("opens at an unread answer even with a step under it", () => {
     const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;
     expect(step(start, unread, "unread")).toMatchObject({ mode: "HOLD", top: 5861 });
