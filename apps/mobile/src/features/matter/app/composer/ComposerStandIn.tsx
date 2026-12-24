@@ -8,7 +8,11 @@ import Animated, { runOnJS, runOnUI } from "react-native-reanimated";
 import { ComposerEditor } from "../../../../components/ComposerEditor";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useQuietThreadShell } from "../../../../state/entities";
-import { setComposerDraftText, useComposerDraft } from "../../../../state/use-composer-drafts";
+import {
+  setComposerDraftText,
+  useComposerDraft,
+  useComposerDraftSelection,
+} from "../../../../state/use-composer-drafts";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useChatCreationDetail } from "../chat/chatCreation";
 import { usePageSlideDock } from "../navigation/PageSlideLayout";
@@ -73,6 +77,8 @@ function StandInCard(props: { readonly threadKey: string; readonly height: numbe
   const dockFrame = usePageSlideDock(reach.left, reach.right);
   const column = useChatColumn() + 2 * margin;
   const draft = useComposerDraft(props.threadKey);
+  // Only for the letters the handoff puts in front: the caret belongs after them.
+  const caret = useComposerDraftSelection(props.threadKey, draft.text);
   const editor = composerEditorMetrics({
     lineHeight: metrics.text.lineHeight,
     contentHeight: metrics.text.lineHeight,
@@ -104,6 +110,7 @@ function StandInCard(props: { readonly threadKey: string; readonly height: numbe
                 draftKey={props.threadKey}
                 multiline
                 value={draft.text}
+                {...(caret === null ? {} : { selection: caret })}
                 onChangeText={(text) => setComposerDraftText(props.threadKey, text)}
                 onFocus={() => rearmComposerFocusHandoff(props.threadKey)}
                 onBlur={() => disarmComposerFocusHandoff(props.threadKey)}

@@ -169,6 +169,7 @@ import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
   MATTER_HOME_DRAFT_FLOW_KEY,
+  moveTypedAfterSend,
   reopenFailedDraft,
   sendIds,
   waitingFailedDraft,
@@ -490,6 +491,15 @@ describe("words written around a new chat's send", () => {
 
   beforeEach(() => updateNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY, { draftKey: HOME }));
 
+  it("puts letters typed after Send in front of the new chat's, Home's before the holder's", () => {
+    appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+      [HOME]: words("an"),
+      [chatKey]: words("e more"),
+    });
+    moveTypedAfterSend(HOME, "d on", chatKey);
+    expect([textOf(chatKey), textOf(HOME)]).toEqual(["and one more", ""]);
+  });
+
   it.effect("brings a refused chat back after a relaunch, to be sent under the same ids", () =>
     Effect.gen(function* () {
       appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
@@ -507,6 +517,8 @@ describe("words written around a new chat's send", () => {
       });
       expect(waiting(drafts)).toBe(restoredKey);
       expect(waiting(drafts, ["refused"])).toBeNull();
+      // What the machine refused is not a letter typed after Send.
+      moveTypedAfterSend(restoredKey, "", chatKey);
 
       expect(yield* Effect.promise(() => reopenFailedDraft(restoredKey))).toBe(true);
       expect(yield* Effect.promise(() => reopenFailedDraft(restoredKey))).toBe(false);

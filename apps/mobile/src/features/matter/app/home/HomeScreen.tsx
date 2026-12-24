@@ -58,7 +58,9 @@ import {
   clearComposerFocusHandoff,
   handOffComposerFocus,
 } from "../composer/composerFocusHandoff";
-import { holdKeyboard } from "../composer/KeyboardHolder";
+import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
+import { MATTER_HOME_DRAFT_FLOW_KEY, moveTypedAfterSend } from "../composer/carriedDrafts";
+import { holdKeyboard, takeHeldText } from "../composer/KeyboardHolder";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -569,7 +571,12 @@ function HomePage() {
   const openQueuedChat = (thread: ComposerThreadRef) => {
     if (!mountedRef.current) return;
     if (KeyboardController.isVisible()) {
-      handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
+      const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
+      const homeKey = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY).draftKey;
+      handOffComposerFocus(threadKey);
+      afterComposerFocusHandoff(threadKey, () =>
+        moveTypedAfterSend(homeKey, takeHeldText(), threadKey),
+      );
       if (!chrome.openChat) return holdKeyboard(() => openChat(thread));
     }
     openChat(thread);

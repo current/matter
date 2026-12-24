@@ -4,7 +4,10 @@ import type { TurnCommandMetadata } from "../../../../lib/commandMetadata";
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { moveDraftBehind } from "../../../../state/recover-failed-thread-draft";
 import {
+  clearComposerDraftContent,
   getComposerDraftSnapshot,
+  rememberComposerDraftSelection,
+  setComposerDraftText,
   type ComposerDraft,
 } from "../../../../state/use-composer-drafts";
 import { readNewTaskFlowState, updateNewTaskFlowState } from "../../../threads/new-task-flow-state";
@@ -14,6 +17,27 @@ export const MATTER_HOME_DRAFT_FLOW_KEY = "matter-home-composer";
 
 export const holdsWords = (draft: ComposerDraft) =>
   draft.text.length > 0 || draft.attachments.length > 0;
+
+/**
+ * Letters typed between Send and the new chat's field taking the keyboard go in front of what that
+ * field already has: first the ones Home's field took, then the holder's.
+ */
+export function moveTypedAfterSend(homeKey: string | null, held: string, threadKey: string) {
+  const home = homeKey === null ? null : getComposerDraftSnapshot(homeKey);
+  // A refused chat's words may be back in Home already; those are not this chat's.
+  const typed =
+    home !== null &&
+    home.project?.failed === undefined &&
+    home.context === undefined &&
+    home.attachments.length === 0
+      ? home.text
+      : "";
+  if (typed + held === "") return;
+  const text = typed + held + getComposerDraftSnapshot(threadKey).text;
+  setComposerDraftText(threadKey, text);
+  rememberComposerDraftSelection(threadKey, text, { start: text.length, end: text.length });
+  if (homeKey !== null && typed !== "") clearComposerDraftContent(homeKey);
+}
 
 /** The newest words a machine refused to start a chat with, unless they are on their way again. */
 export function waitingFailedDraft(input: {
