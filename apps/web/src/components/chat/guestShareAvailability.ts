@@ -72,3 +72,12 @@ export const guestLinkDestinations = (
   environmentIds: ReadonlyArray<EnvironmentId>,
   access: GuestShareAccess,
 ) => guestLinkDestinationsAtom(`${access}\n${environmentIdsKey(environmentIds)}`);
+
+/** Whether the Matter there can hide what came before a link. Asked before a thread moves to it. */
+export const canHideEarlierAtom = Atom.family((environmentId: EnvironmentId) =>
+  Atom.make(
+    (get) =>
+      get(environmentPresentations.serverConfigsAtom).get(environmentId)?.environment.capabilities
+        .guestShareHideEarlier === true,
+  ).pipe(Atom.withLabel(`guest-share:hide-earlier:${environmentId}`)),
+);

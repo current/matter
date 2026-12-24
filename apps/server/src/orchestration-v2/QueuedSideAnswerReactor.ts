@@ -7,6 +7,7 @@ import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 
 import { forkParked } from "../serverActivation.ts";
+import { withBlindGuestNote } from "../matter/guests/guestAgentText.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -103,7 +104,7 @@ const make = Effect.gen(function* () {
         providerTurnId: providerTurn.id,
         message: {
           messageId: message.id,
-          text: message.text,
+          text: withBlindGuestNote(message, message.text),
           attachments: message.attachments,
           createdBy: message.createdBy,
           creationSource: message.creationSource,

@@ -1,9 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import {
   GUEST_LINK_LASTS,
   guestLinkEndsText,
+  guestLinkHideEarlierAbout,
+  guestLinkHideEarlierLabel,
+  guestLinkHideEarlierNote,
+  guestLinkKindText,
   guestLinkLastsLabel,
   guestLinkNote,
 } from "@t3tools/client-runtime/matter/guest-link-end";
@@ -34,6 +39,7 @@ import * as Dialog from "../../components/ui/Dialog";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SheetHeader } from "../../components/ui/SheetHeader";
+import { ThemedSwitch } from "../../components/ui/ThemedSwitch";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
 import { useDeadlinePassed } from "../../lib/clock";
 import { tryCopyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -95,6 +101,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
   const [chosenAccess, setAccess] = useState<GuestShareAccess>("view");
   const access: GuestShareAccess = canGrantFull ? chosenAccess : "view";
   const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
+  const [hideEarlier, setHideEarlier] = useState(false);
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(environmentId, { threadId, access }),
   );
@@ -116,7 +123,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     setState({ status: "creating" });
     const result = await createGuestShare({
       environmentId,
-      input: { threadId, access, expiresInDays: lasts },
+      input: { threadId, access, expiresInDays: lasts, ...(hideEarlier ? { hideEarlier } : {}) },
     });
     if (result._tag === "Success") {
       setState({ status: "created", url: result.value.url, share: result.value.share });
@@ -129,7 +136,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : gt`Could not create a guest link.`,
+      message: errorDisplayMessage(error, m) ?? gt`Could not create a guest link.`,
     });
   };
 
@@ -193,6 +200,9 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               {createdLink.share.expiresAt === null
                 ? null
                 : ` ${guestLinkEndsText(createdLink.share.expiresAt, m, { locale, withTime: true })}`}
+              {createdLink.share.hidesBefore === undefined
+                ? null
+                : ` · ${guestLinkKindText(createdLink.share, m)}`}
             </Text>
             {createdLink.share.access === undefined ? (
               <Text className="px-1 text-xs text-foreground-muted">
@@ -234,10 +244,14 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               />
             </View>
             <Text className="min-w-0 flex-1 text-sm leading-normal text-foreground-secondary">
-              <T>
-                Anyone with the link sees the thread as you do, including command output and
-                reasoning. Stop sharing anytime.
-              </T>
+              {hideEarlier ? (
+                guestLinkHideEarlierAbout(m)
+              ) : (
+                <T>
+                  Anyone with the link sees the thread as you do, including command output and
+                  reasoning. Stop sharing anytime.
+                </T>
+              )}
             </Text>
           </View>
           <View className="gap-2">
@@ -265,6 +279,23 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
               {access === "full"
                 ? gt`Sends messages to the agent, stops turns, and answers questions and approvals.`
                 : gt`Watches the thread live without signing in. Cannot send messages.`}
+            </Text>
+          </View>
+          <View className="gap-2">
+            <View className="flex-row items-center gap-3 px-1">
+              <Text className="min-w-0 flex-1 text-sm text-foreground">
+                {guestLinkHideEarlierLabel(m)}
+              </Text>
+              <ThemedSwitch
+                accessibilityLabel={guestLinkHideEarlierLabel(m)}
+                accessibilityHint={guestLinkHideEarlierNote(m)}
+                disabled={creating}
+                value={hideEarlier}
+                onValueChange={setHideEarlier}
+              />
+            </View>
+            <Text className="px-1 text-xs text-foreground-muted">
+              {guestLinkHideEarlierNote(m)}
             </Text>
           </View>
           <View className="flex-row items-center gap-3 px-1">

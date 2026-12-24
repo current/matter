@@ -398,8 +398,14 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   const broadcasting = useBroadcastModeEnabled();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets document.title to the shared thread's title
   useEffect(() => {
-    if (stream.view) document.title = broadcasting ? APP_DISPLAY_NAME : stream.view.title;
-  }, [broadcasting, stream.view]);
+    if (stream.view) {
+      document.title = broadcasting
+        ? APP_DISPLAY_NAME
+        : stream.view.hidesEarlier
+          ? gt`Shared chat`
+          : stream.view.title;
+    }
+  }, [broadcasting, gt, stream.view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
@@ -550,7 +556,7 @@ const hasLiveRun = (projection: OrchestrationV2ThreadProjection) =>
 
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
 function GuestThread({
-  view: { shareId, title, guestName, expiresAt, messages, model, access },
+  view: { shareId, title, guestName, expiresAt, messages, model, access, hidesEarlier },
   projection,
   awaitingRowIds,
   historyControls,
@@ -580,11 +586,19 @@ function GuestThread({
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
-          {title}
+          {hidesEarlier ? <T>Shared chat</T> : title}
         </h1>
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
+        {hidesEarlier ? (
+          <p
+            className={cn(LANE, "shrink-0 pt-4 text-center text-xs text-muted-foreground")}
+            data-matter-guest-hides-earlier=""
+          >
+            <T>You’re joining a chat already under way. Earlier messages are hidden.</T>
+          </p>
+        ) : null}
         <HostImageUrlContext value={hostImageUrl}>
           <ReadOnlyThreadTimeline
             // No ":" so the timeline finds no environment thread behind the key.
@@ -596,6 +610,7 @@ function GuestThread({
             onImageExpand={openExpandedImage}
             onFileOpen={openFile}
             renderHtmlRender={renderHtmlRender}
+            hideEmptyPlaceholder={hidesEarlier === true}
             renderFooter={(items) => {
               const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
               return unplaced.length === 0 ? null : (
