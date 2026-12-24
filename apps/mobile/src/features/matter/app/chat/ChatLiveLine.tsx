@@ -10,6 +10,7 @@ import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2Pe
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { environmentThreadDetails } from "../../../../state/threads";
@@ -19,6 +20,7 @@ import { BotWorkingLine, LiveStatus } from "./cards/AiStatusRow";
 import { chatAiStatusPhase } from "./cards/chatAiStatus";
 import { useLivePhrase } from "./cards/livePhrase";
 import { useBotChat } from "./bot/BotChatContext";
+import { useBandRoom, useTakesBand } from "./chatBandSpace";
 import { CHAT_ACTIVITY } from "./chatSpacing";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatLiveFacts } from "./chatLiveLineStore";
@@ -26,8 +28,8 @@ import { useHoldWhileRevealing } from "./ChatMotionHeight";
 import { Presence } from "./JumpToLatestButton";
 
 /**
- * The working line's row over the composer, always kept, so nothing moves the transcript as a turn
- * starts, ends or the reader scrolls.
+ * The working line's row over the composer, always kept. An idle chat ends in it (see
+ * `useChatBandSpace`), and nothing moves the transcript as a turn ends or the reader scrolls.
  */
 export const CHAT_BAND = {
   height: CHAT_ACTIVITY.height,
@@ -158,6 +160,7 @@ function ChatLineContent(
   const { line, thread } = props;
   const m = useMessages();
   const bot = useBotChat();
+  useTakesBand();
   const { detailRef } = useChatCreationDetail(thread);
   const { steps } = useChatLiveFacts(
     `${props.pane}:${scopedThreadKey(thread.environmentId, thread.threadId)}`,
@@ -215,8 +218,9 @@ export function ChatBand(props: {
   readonly end: number;
   readonly children: React.ReactNode;
 }) {
+  const shows = useBandRoom(props.room);
   return (
-    <View
+    <Animated.View
       pointerEvents="box-none"
       style={[
         styles.band,
@@ -225,10 +229,11 @@ export function ChatBand(props: {
           paddingRight: props.margin + props.end,
           minHeight: props.room,
         },
+        shows,
       ]}
     >
       {props.children}
-    </View>
+    </Animated.View>
   );
 }
 
