@@ -7,12 +7,21 @@ import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { CHAT_ROW_LEAD, ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
+import { useWorkspaceState } from "../../../../state/workspace";
+import {
+  CHAT_ROW_LEAD,
+  ChatRow,
+  ChatRowsLoading,
+  closeOpenChatRow,
+  type ChatEntry,
+} from "../chats/ChatRow";
 import { ShowMoreRow } from "../chats/ChatsListParts";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
+import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
@@ -34,10 +43,12 @@ export function ArchivedScreen() {
   const navigation = useMatterNavigation<ArchivePagesParamList>();
   const openChat = useOpenChat();
   const margins = usePageMargins();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
   const timeline = useChatsTimeline(undefined, { archivedOpen: true });
   const { entries, archived, shellByKey, projectByKey } = timeline;
   const { rows } = archivedPageEntries(entries);
+  const reach = useMachinesReach();
+  const { state: workspace } = useWorkspaceState();
   const rowActions = useChatRowActions();
   const { actionsFor: rowActionsFor } = rowActions;
   // Rows draw at full strength here (`archivedPageEntries`), but every one is archived.
@@ -63,8 +74,8 @@ export function ArchivedScreen() {
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
         onScrollBeginDrag={closeOpenChatRow}
-        style={[styles.fill, reach.frame]}
-        contentContainerStyle={reach.content}
+        style={[styles.fill, barReach.frame]}
+        contentContainerStyle={barReach.content}
         ListHeaderComponent={
           <HiddenChatsRow
             title={gt`Archived Chats`}
@@ -73,15 +84,40 @@ export function ArchivedScreen() {
           />
         }
         ListEmptyComponent={
-          timeline.loaded ? (
+          reach.connected.length === 0 ? (
+            <MachinesAway
+              none={gt`Connect a machine to see its chats.`}
+              offline={gt`It may be asleep. Its chats come back when it is on.`}
+            />
+          ) : archived.failed && reach.note === null ? (
+            <View style={styles.empty}>
+              <MEmptyState
+                symbol="exclamationmark.triangle"
+                title={gt`Couldn’t Load Settled Chats`}
+                description={gt`Check that your machines are online, then try again.`}
+              >
+                <MButton
+                  title={gt`Try Again`}
+                  variant="tinted"
+                  size="small"
+                  onPress={archived.showMore}
+                />
+              </MEmptyState>
+            </View>
+          ) : !timeline.loaded ||
+            archived.loading ||
+            reach.connecting ||
+            workspace.hasSyncingConnectedEnvironment ? (
+            <ChatRowsLoading margins={margins} />
+          ) : (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="archivebox"
                 title={gt`No Settled Chats`}
-                description={gt`Chats you settle wait here until you unsettle them.`}
+                description={reach.note ?? gt`Chats you settle wait here until you unsettle them.`}
               />
             </View>
-          ) : undefined
+          )
         }
         renderItem={({ item: entry, index }) =>
           entry.type === "more" ? (

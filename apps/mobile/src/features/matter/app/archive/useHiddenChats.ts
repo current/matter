@@ -72,9 +72,20 @@ export function useHiddenChats() {
     setNowMs(Date.now());
     refresh();
   });
-  // One machine out of reach shouldn't hide what the others answered.
-  const failed = error !== null && snapshots.length === 0;
-  return { entries, shellByKey, projectByKey, failed, loading: isLoading, refresh: reload };
+  const answered = useMemo(
+    () => new Set(snapshots.map((entry) => entry.environmentId)),
+    [snapshots],
+  );
+  return {
+    entries,
+    shellByKey,
+    projectByKey,
+    /** The machines whose list is here. */
+    answered,
+    failed: error !== null,
+    loading: isLoading,
+    refresh: reload,
+  };
 }
 
 /** A hidden chat offers Unhide and Delete, where its machine lets this device change chats. */

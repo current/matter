@@ -20,7 +20,15 @@ import {
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffectEvent, useLayoutEffect, useState } from "react";
-import { AppState, Pressable, PlatformColor, StyleSheet, useColorScheme, View } from "react-native";
+import {
+  AccessibilityInfo,
+  AppState,
+  Pressable,
+  PlatformColor,
+  StyleSheet,
+  useColorScheme,
+  View,
+} from "react-native";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../../components/EnvironmentMachineSymbol";
 import * as Dialog from "../../../../../components/ui/Dialog";
@@ -45,12 +53,15 @@ import {
 import { settingsTargetsForProject } from "../../../../settings/settings-environment-filter.logic";
 import { useMatterNavigation } from "../../navigation/matterRoutes";
 import { useOpenChat } from "../../navigation/useOpenChat";
+import { MachineNotes } from "../../tasks/MachineNotes";
+import { MachinesAway, useMachinesReach } from "../../tasks/MachinesAway";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
-import { errorHaptic, successHaptic } from "../../ui/haptics";
+import { errorHaptic, successHaptic, tapHaptic } from "../../ui/haptics";
 import { MButton } from "../../ui/MButton";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
+import { MSkeletonSection } from "../../ui/MSkeleton";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
 import { MatterSpace, useMatterTint } from "../../ui/tokens";
@@ -58,7 +69,7 @@ import { MNoteRow } from "../kit/MSettingsRows";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { currentInputTarget } from "./RoutineInputsSection";
 import { hasRoutineInputs, routineChanged } from "./routineInputs";
-import { describeSchedule, scheduledRoutineStatus } from "./scheduledTaskFormat";
+import { describeSchedule, scheduledRoutineStatus, scheduledRunState } from "./scheduledTaskFormat";
 
 const PRESSED = PlatformColor("systemGray4");
 
@@ -104,6 +115,7 @@ export function ScheduledTasksScreen() {
     selectedTargets,
     selectedProjectKey === null ? null : selectedGroup,
   );
+  const reach = useMachinesReach();
   const { startEditor, draftForEnvironment } = useScheduledTaskEditor();
   const newTask = (target: SettingsTarget | undefined) => {
     if (!target) return;
@@ -245,15 +257,20 @@ export function ScheduledTasksScreen() {
     hasVisible,
   ]);
 
+  if (reach.connected.length === 0) {
+    return (
+      <MGroupedScreen>
+        <MachinesAway
+          none={gt`Connect a machine to view and create scheduled tasks.`}
+          offline={gt`It may be asleep. Its scheduled tasks come back when it is on.`}
+        />
+      </MGroupedScreen>
+    );
+  }
   if (availableTargets.length === 0) {
     return (
       <MGroupedScreen>
-        <MEmptyState
-          page
-          symbol="clock.badge.questionmark"
-          title={gt`No Machines Connected`}
-          description={gt`Connect a machine to view and create scheduled tasks.`}
-        />
+        <MSkeletonSection rows={4} />
       </MGroupedScreen>
     );
   }
@@ -264,13 +281,18 @@ export function ScheduledTasksScreen() {
           page
           symbol="line.3.horizontal.decrease.circle"
           title={gt`No Matching Machines`}
-          description={gt`No machines match this filter. Change it in the filter menu.`}
+          description={
+            reach.note ?? gt`No machines match this filter. Change it in the filter menu.`
+          }
         />
       </MGroupedScreen>
     );
   }
   return (
     <MGroupedScreen>
+      {filtered || reach.note === null ? null : (
+        <MachineNotes notes={[{ key: "away", text: reach.note }]} />
+      )}
       {visibleEnvironments.map((environment) => (
         <EnvironmentTasks
           key={environment.environmentId}
@@ -341,6 +363,8 @@ function EnvironmentTasks(props: {
   const httpBaseUrl =
     preparedConnection._tag === "Some" ? preparedConnection.value.httpBaseUrl : null;
 
+  const [starting, setStarting] = useState<ReadonlySet<string>>(new Set());
+
   const report = (title: string, result: AtomCommandResult<unknown, unknown>) => {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       errorHaptic();
@@ -396,12 +420,29 @@ function EnvironmentTasks(props: {
     }
     if (action === "run")
       return operate(async () => {
-        const ok = report(
-          task.matterTrigger?.type === "gmail" ? gt`Could Not Check Gmail` : gt`Could Not Run Task`,
-          await runScheduledTaskOnce(runNow, environmentId, task.id),
+        const failure =
+          task.matterTrigger?.type === "gmail" ? gt`Could Not Check Gmail` : gt`Could Not Run Task`;
+        tapHaptic();
+        setStarting((current) => new Set(current).add(task.id));
+        const result = await runScheduledTaskOnce(runNow, environmentId, task.id);
+        setStarting((current) => {
+          const next = new Set(current);
+          next.delete(task.id);
+          return next;
+        });
+        if (!report(failure, result) || result._tag !== "Success") return false;
+        const ran = result.value.task;
+        const state = scheduledRunState(ran, m);
+        if (state?.status === "failed") {
+          errorHaptic();
+          Dialog.alert(failure, plainErrorText(ran.lastRunError ?? state.word, m));
+          return false;
+        }
+        successHaptic();
+        AccessibilityInfo.announceForAccessibility(
+          [ran.title, state?.word ?? gt`Check succeeded`].join(", "),
         );
-        if (ok) successHaptic();
-        return ok;
+        return true;
       });
     if (action === "toggle")
       return operate(async () =>
@@ -457,7 +498,24 @@ function EnvironmentTasks(props: {
       : schedule;
   };
 
-  if (props.alone && visibleTasks?.length === 0) {
+  if (props.alone && tasks.error && !tasks.data) {
+    return (
+      <MEmptyState
+        page
+        symbol="exclamationmark.triangle"
+        title={gt`Couldn’t Load Scheduled Tasks`}
+        description={plainErrorText(tasks.error, m)}
+      >
+        <MButton
+          title={gt`Try Again`}
+          size="small"
+          variant="tinted"
+          onPress={() => tasks.refresh()}
+        />
+      </MEmptyState>
+    );
+  }
+  if (props.alone && !tasks.error && visibleTasks?.length === 0) {
     return (
       <MEmptyState
         page
@@ -487,11 +545,11 @@ function EnvironmentTasks(props: {
     >
       {tasks.error ? (
         <MNoteRow symbol="exclamationmark.triangle.fill" tone="red">
-          {tasks.error}
+          {plainErrorText(tasks.error, m)}
         </MNoteRow>
       ) : null}
       {!tasks.error && !tasks.data ? <MRow title={gt`Loading Tasks…`} accessory="spinner" /> : null}
-      {visibleTasks?.length === 0 ? (
+      {!tasks.error && visibleTasks?.length === 0 ? (
         <MNoteRow>
           {props.projectIds === null ? gt`No scheduled tasks yet.` : gt`No tasks in this project.`}
         </MNoteRow>
@@ -501,6 +559,7 @@ function EnvironmentTasks(props: {
           key={task.id}
           task={task}
           summary={summaryLine(task)}
+          starting={starting.has(task.id)}
           canOperate={canOperate}
           canRun={
             !hasRoutineInputs(task) ||
@@ -527,6 +586,8 @@ function EnvironmentTasks(props: {
 function TaskRow(props: {
   readonly task: ScheduledTask;
   readonly summary: string;
+  /** Run Now was tapped and the machine has not answered yet. */
+  readonly starting: boolean;
   readonly canOperate: boolean;
   readonly canRun: boolean;
   readonly canCopy: boolean;
@@ -536,7 +597,15 @@ function TaskRow(props: {
   const tint = useMatterTint();
   const scheme = useColorScheme();
   const { task } = props;
-  const routine = scheduledRoutineStatus(task, useMessages());
+  const m = useMessages();
+  const routine = scheduledRoutineStatus(task, m);
+  // A bot's routine tells its last run in its own lines, once it has any.
+  const lastRun = routine?.warning || routine?.activity ? null : scheduledRunState(task, m);
+  const runLine = props.starting
+    ? gt({ context: "a scheduled task was told to run now" })`Starting…`
+    : lastRun?.status === "failed" && task.lastRunError
+      ? null
+      : (lastRun?.line ?? null);
   const webhook = task.schedule.type === "webhook";
   const gmail = task.matterTrigger?.type === "gmail";
   const locked = props.canOperate ? undefined : { disabled: true };
@@ -557,7 +626,7 @@ function TaskRow(props: {
                 id: "run",
                 title: gmail ? gt`Check Now` : gt`Run Now`,
                 image: "play",
-                attributes: props.canRun ? locked : { disabled: true },
+                attributes: props.canRun && !props.starting ? locked : { disabled: true },
               },
             ]),
         {
@@ -647,7 +716,7 @@ function TaskRow(props: {
           accessibilityRole="button"
           accessibilityLabel={task.title}
           accessibilityValue={{
-            text: [props.summary, routine?.warning, routine?.activity, routine?.next]
+            text: [props.summary, runLine, routine?.warning, routine?.activity, routine?.next]
               .filter(Boolean)
               .join("\n"),
           }}
@@ -669,6 +738,20 @@ function TaskRow(props: {
             <MText variant="footnote" color="secondaryLabel">
               {props.summary}
             </MText>
+            {runLine ? (
+              <MText
+                variant="footnote"
+                color={
+                  props.starting || lastRun?.status === "running"
+                    ? "green"
+                    : lastRun?.status === "failed"
+                      ? "errorInk"
+                      : "secondaryLabel"
+                }
+              >
+                {runLine}
+              </MText>
+            ) : null}
             {routine?.warning ? (
               <MText variant="footnote" color="red">
                 {routine.warning}

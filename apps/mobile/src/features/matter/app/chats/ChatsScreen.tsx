@@ -33,6 +33,7 @@ import { isRegularShell } from "../navigation/regularShell";
 import { useSidebarFolded, type SidebarFoldSource } from "../navigation/sidebarFold";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { useMatterBots } from "../api/matterBots";
@@ -221,7 +222,8 @@ function ChatsList(props: {
 }) {
   const gt = useGT();
   const margins = usePageMargins();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
+  const reach = useMachinesReach();
   const filter = useChatsFilter();
   const timeline = useChatsTimeline(filter.scope);
   const { nowMs, projectByKey, empty, shellByKey, archived } = timeline;
@@ -263,9 +265,9 @@ function ChatsList(props: {
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[{ paddingBottom: props.footer }, reach.content]}
+        contentContainerStyle={[{ paddingBottom: props.footer }, barReach.content]}
         onScrollBeginDrag={closeOpenChatRow}
-        style={[styles.fill, reach.frame]}
+        style={[styles.fill, barReach.frame]}
         ListHeaderComponent={
           <>
             {props.header}
@@ -287,12 +289,17 @@ function ChatsList(props: {
         ListEmptyComponent={
           empty && connectionState === "connecting" ? (
             <ChatRowsLoading margins={margins} />
+          ) : empty && reach.connected.length === 0 ? (
+            <MachinesAway
+              none={gt`Connect a machine to see its chats.`}
+              offline={gt`It may be asleep. Its chats come back when it is on.`}
+            />
           ) : empty ? (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
                 title={gt`No Chats Yet`}
-                description={gt`Chats you start on your machines show up here.`}
+                description={reach.note ?? gt`Chats you start on your machines show up here.`}
               />
             </View>
           ) : filter.active ? (

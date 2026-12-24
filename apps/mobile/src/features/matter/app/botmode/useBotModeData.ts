@@ -21,6 +21,9 @@ import {
   useMatterBots,
 } from "../api/matterBots";
 import { BOT_STATE } from "../bots/CrewRowContent";
+import { botsEmpty } from "../bots/botsEmpty";
+import { useAddonMachines } from "../api/matterHttp";
+import { useMachinesReach } from "../tasks/MachinesAway";
 import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms } from "../api/matterBotRooms";
 import { useBotPins } from "../bots/botPins";
@@ -80,6 +83,8 @@ export function useBotModeContext() {
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   const rooms = useMatterBotRooms(hosts);
   const { items, shellByKey } = useChatsTimeline(undefined, { pageArchived: false });
+  const reach = useMachinesReach();
+  const addons = useAddonMachines();
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -136,6 +141,15 @@ export function useBotModeContext() {
 
   return {
     data,
+    reach,
+    empty: botsEmpty({
+      bots: data.crew.length,
+      online: online.size,
+      loaded: roster.loaded,
+      failed: roster.failed.length > 0,
+      reach,
+      addonsLoading: addons.loading,
+    }),
     roster,
     machines,
     labels,
