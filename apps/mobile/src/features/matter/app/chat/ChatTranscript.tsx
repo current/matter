@@ -457,7 +457,12 @@ export function ChatTranscript({
   for (const message of pending) if (message.queued) queued.add(message.messageId);
   const queuedKeys = Array.from(queued, (id) => "msg:" + id);
   // A turn's end never moves the line being read: where the page can't take the height its steps
-  // give up, they stay until the next message, until they are off the top, or until the chat reopens.
+  // give up, or no reply ends the turn (why it failed does), they stay until the next message, until
+  // they are off the top, or until the chat reopens.
+  const newest = entries.findLast(
+    ({ item }) =>
+      hasCard(item.type) || (item.type === "assistant_message" && item.text.trim().length > 0),
+  );
   const prompt =
     entries.findLast(({ item }) => item.type === "user_message" && !queued.has(item.messageId))
       ?.item.id ?? null;
@@ -466,7 +471,13 @@ export function ChatTranscript({
     held: null,
   });
   if (turnEnd.working !== working)
-    setTurnEnd({ working, held: working || end.takesFold.get() ? null : prompt });
+    setTurnEnd({
+      working,
+      held:
+        working || (newest?.item.type === "assistant_message" && end.takesFold.get())
+          ? null
+          : prompt,
+    });
   const holdsSteps = !working && turnEnd.held !== null && turnEnd.held === prompt;
   const foldSteps = () => setTurnEnd((current) => ({ ...current, held: null }));
   useAnimatedReaction(
