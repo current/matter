@@ -275,6 +275,23 @@ describe("reading and streaming", () => {
   });
 });
 
+describe("a reader who scrolled to the end", () => {
+  // UIKit rests on whole pixels, a fraction short of the end the rows add up to.
+  const page = { viewport: 493.7, end: 6700 } as const;
+  const bottom = page.end - page.viewport;
+  let read = step(start, { ...page, top: 5000 }, "input");
+  for (const top of [6100, bottom + 30, bottom + 4, bottom - 0.3])
+    read = step(read, { ...page, top }, "scroll");
+  it("is at the end wherever its pixels round to", () => {
+    expect(read).toMatchObject({ mode: "FOLLOW", explicitFollow: true, pill: null });
+  });
+  it("keeps the last line over the keyboard and follows what the turn adds", () => {
+    expect(step(read, { ...page, viewport: 205.7 }).top).toBeCloseTo(page.end - 205.7);
+    const grown = { ...page, end: 7100, kind: "work", working: true, now: 9000 } as const;
+    expect(step(read, grown)).toMatchObject({ mode: "FOLLOW", pill: null });
+  });
+});
+
 describe("identity and layout changes", () => {
   it("keeps the original clock when the optimistic row is acknowledged under a server id", () => {
     const lift = step(start, { now: 0 }, "send");
