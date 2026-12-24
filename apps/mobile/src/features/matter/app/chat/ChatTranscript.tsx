@@ -1015,6 +1015,7 @@ export function ChatTranscript({
     jump: jumpScroll,
     nativeAnchor,
     heldRow,
+    heldReply,
     holdsEnd,
     visibility: scrollVisibility,
     registry: scrollRowRegistry,
@@ -1287,9 +1288,10 @@ export function ChatTranscript({
                     holdsEnd,
                     end: shown.length + AROUND_ROWS,
                     row: heldRow,
-                    rowAt: paned
-                      ? (key) => shown.findIndex((item) => item.row.key === key) + 1
-                      : null,
+                    rowAt: (key) => shown.findIndex((item) => item.row.key === key) + 1,
+                    paned,
+                    reply: heldReply,
+                    folds,
                     sent: metadata.steered ? null : metadata.user,
                   }}
                 >

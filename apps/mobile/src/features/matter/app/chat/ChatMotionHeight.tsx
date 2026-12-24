@@ -533,7 +533,9 @@ export function ChatShell(props: {
       const grows = isOpen && to > start;
       if (grows) end.revealing.set(end.revealing.get() + 1);
       const done = (finished?: boolean) => {
-        releaseSpace();
+        // The controller sees the last step a frame after it, and its room mounts in the next one:
+        // without this space until then, UIKit pulls a chat at its end down and back.
+        inFrame(() => inFrame(releaseSpace));
         if (grows) end.revealing.set(Math.max(0, end.revealing.get() - 1));
         if (!finished) return;
         end.layoutVersion.set(end.layoutVersion.get() + 1);
