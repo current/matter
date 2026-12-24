@@ -26,7 +26,7 @@ import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
 import { selectionHaptic } from "../ui/haptics";
 import { COMPOSER_HIT } from "./composerLogic";
-import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
+import { MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { ComposerSurface } from "./ComposerSurface";
 
 const VISIBLE_ROWS = 5;
@@ -112,14 +112,14 @@ export function ComposerSuggestions(props: {
   const [entered, setEntered] = useState(false);
   const title = heading(props.triggerKind, props.items);
   const rowHeight = Math.max(COMPOSER_HIT, props.rowHeight);
-  const entering = FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 140)
+  const entering = FadeIn.duration(reduced ? MATTER_REDUCED_FADE_MS : 140)
     .easing(Easing.out(Easing.cubic))
     .reduceMotion(ReduceMotion.Never)
     .withCallback((finished) => {
       "worklet";
       if (finished) scheduleOnRN(setEntered, true);
     });
-  const exiting = FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 100)
+  const exiting = FadeOut.duration(reduced ? MATTER_REDUCED_FADE_MS : 100)
     .easing(Easing.out(Easing.cubic))
     .reduceMotion(ReduceMotion.Never);
   return (

@@ -14,11 +14,12 @@ import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GLASS_PLATTER, GlassLayer } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors, MatterSpace, menuTint } from "../ui/tokens";
+import { RAIL_CAPSULE, useRailHandoff } from "./railHandoff";
 
 // Matches ComposerCard's KEYBOARD_GAP so the pill's bottom aligns with the composer above the keys.
 const KEYBOARD_GAP = 8;
 const ITEM_PITCH = 50;
-const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
+const CAPSULE = RAIL_CAPSULE;
 const PRESSED = MatterColors.secondaryFill;
 
 export interface DuoKeyboardRailStore {
@@ -69,8 +70,9 @@ export function DuoKeyboardRail(props: {
 }) {
   const items = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);
   const keyboard = useReanimatedKeyboardAnimation();
+  const handoff = useRailHandoff("keys", props.side);
   const lift = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboard.height.get() }],
+    transform: [{ translateX: handoff.get() }, { translateY: keyboard.height.get() }],
   }));
   if (items === null || items.length === 0) return null;
   const lone = items.length === 1;

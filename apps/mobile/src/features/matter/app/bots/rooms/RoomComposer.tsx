@@ -38,7 +38,7 @@ import * as Dialog from "../../../../../components/ui/Dialog";
 import { useStableCallback } from "../../../../../lib/useStableCallback";
 import { ComposerDictationError } from "../../../../voice-input/ComposerDictationControl";
 import { ComposerDictation } from "../../composer/ComposerDictation";
-import { COMPOSER_REDUCED_FADE_MS } from "../../composer/composerMotion";
+import { MATTER_REDUCED_FADE_MS } from "../../ui/motion";
 import { botPillMetrics } from "../../composer/composerLogic";
 import {
   ComposerCircle,
@@ -109,7 +109,7 @@ function FloatingGlassPanel(props: {
   const parentOpaque = use(GlassOpaqueContext);
   const [entered, setEntered] = useState(!props.fade);
   const entering = props.fade
-    ? FadeIn.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 160)
+    ? FadeIn.duration(reduced ? MATTER_REDUCED_FADE_MS : 160)
         .easing(Easing.out(Easing.cubic))
         .reduceMotion(ReduceMotion.Never)
         .withCallback((finished) => {
@@ -117,7 +117,7 @@ function FloatingGlassPanel(props: {
           if (finished) scheduleOnRN(setEntered, true);
         })
     : undefined;
-  const exiting = FadeOut.duration(reduced ? COMPOSER_REDUCED_FADE_MS : 120)
+  const exiting = FadeOut.duration(reduced ? MATTER_REDUCED_FADE_MS : 120)
     .easing(Easing.out(Easing.cubic))
     .reduceMotion(ReduceMotion.Never);
   return (

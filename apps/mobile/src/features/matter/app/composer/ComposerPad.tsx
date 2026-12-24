@@ -16,7 +16,7 @@ import { tapHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
-import { COMPOSER_REDUCED_FADE_MS } from "./composerMotion";
+import { MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { useComposerQuietInk } from "./ComposerRow";
 import type { ComposerController } from "./useComposerController";
 
@@ -47,7 +47,7 @@ export function ComposerPad(props: {
     active.set(
       reduced
         ? withTiming(recording ? 1 : 0, {
-            duration: COMPOSER_REDUCED_FADE_MS,
+            duration: MATTER_REDUCED_FADE_MS,
             easing: Easing.out(Easing.cubic),
             reduceMotion: ReduceMotion.Never,
           })

@@ -106,7 +106,7 @@ import {
   type PendingThreadRequestFocus,
 } from "../../../threads/threadRequestFocus";
 import { MATTER_CHAT_CARDS, MatterChatFooterCards } from "./cards";
-import { AiStatusRow } from "./cards/AiStatusRow";
+import { setChatLiveFacts } from "./chatLiveLineStore";
 import { chatItemPhase } from "./cards/chatAiStatus";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
@@ -139,7 +139,12 @@ import { MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
-import { BotTitleHeightContext, RailChatTitle, useSideStatusBar } from "./ChatHeaderEdge";
+import {
+  BotTitleHeightContext,
+  FOLDED_BAR,
+  RailChatTitle,
+  useSideStatusBar,
+} from "./ChatHeaderEdge";
 import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
@@ -646,8 +651,9 @@ export function ChatTranscript({
   const showsRailTitle = sideBar && !chrome?.zen && source === null && botChat === null;
   const [railHeight, setRailHeight] = useState(TITLE_HEIGHT);
   const botHeight = use(BotTitleHeightContext);
+  const barInset = useChatBarInset();
   const topClearance = chatTopClearance(
-    useChatBarInset(),
+    showsRailTitle && chrome?.sidebarFold == null ? FOLDED_BAR : barInset,
     showsRailTitle
       ? { kind: "rail", height: railHeight }
       : botChat !== null && chrome?.sidebarFold
@@ -1229,6 +1235,18 @@ export function ChatTranscript({
       : new Date(
           last?.kind === "pending" ? toServerClock(thread.environmentId, sendingMs) : sendingMs,
         ).toISOString();
+  const liveFactsKey = source === null ? `${props.pane}:${threadKey}` : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the line over the composer, outside this tree, what only the rows know
+  useLayoutEffect(() => {
+    if (liveFactsKey !== null) setChatLiveFacts(liveFactsKey, { sendingSince, steps: liveWork });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- forgets a closed chat's facts
+  useLayoutEffect(
+    () => () => {
+      if (liveFactsKey !== null) setChatLiveFacts(liveFactsKey, null);
+    },
+    [liveFactsKey],
+  );
   const { reduced } = useMatterMotion();
   const rises = (row: ChatRow) => !reduced && (row.kind === "pending" || row.kind === "user");
 
@@ -1386,11 +1404,7 @@ export function ChatTranscript({
                                 ) : null}
                                 <ChatLiveWorkContext value={liveWork}>
                                   <BotGroupTailContext value={built.botTailMs}>
-                                    {source === null ? (
-                                      <AiStatusRow thread={thread} sendingSince={sendingSince} />
-                                    ) : (
-                                      source.status
-                                    )}
+                                    {source === null ? null : source.status}
                                   </BotGroupTailContext>
                                 </ChatLiveWorkContext>
                               </ChatColumnBox>
@@ -1453,12 +1467,7 @@ export function ChatTranscript({
                       </View>
                     ) : null}
                     {showsRailTitle ? (
-                      <RailChatTitle
-                        onHeight={setRailHeight}
-                        thread={thread}
-                        dragging={end.dragging}
-                        momentum={momentum}
-                      />
+                      <RailChatTitle onHeight={setRailHeight} thread={thread} />
                     ) : null}
                     <ChatSelectTextSheet selection={selecting} onClose={() => setSelecting(null)} />
                   </View>

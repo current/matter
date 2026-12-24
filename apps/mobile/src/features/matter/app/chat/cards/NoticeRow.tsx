@@ -4,6 +4,7 @@ import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { resolveHandoffEndpoints } from "@t3tools/client-runtime/handoff";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import {
   contextCompactionLabel,
   notificationLabel,
@@ -15,6 +16,7 @@ import type { SFSymbol } from "expo-symbols";
 
 import { serverEnvironment } from "../../../../../state/server";
 import { environmentThreadDetails } from "../../../../../state/threads";
+import { MText } from "../../ui/MText";
 import { useOpenLinkedChat } from "../../navigation/useOpenChat";
 import { useChatThread } from "../ChatThreadContext";
 import { useChatTranscript } from "../ChatTranscriptContext";
@@ -49,7 +51,7 @@ export function NoticeRow({ entry }: MatterChatCardProps) {
           symbol={item.status === "failed" ? "exclamationmark.circle" : "arrow.clockwise"}
           tone={item.status === "failed" ? "red" : "secondary"}
           label={label}
-          detail={detail}
+          detail={detail && rebrandTimelineServerText(detail)}
         />
       );
     }
@@ -142,13 +144,21 @@ function NotificationRow({ item }: { readonly item: Of<"notification"> }) {
   if (agent !== null) {
     return <SubagentLine item={agent} event={{ outcome: item.outcome, at: item.updatedAt }} />;
   }
+  const detail = item.detail?.trim();
+  // The line says the whole notice, so it wraps; what the agent was told opens under it.
   return (
     <SettledRow
       symbol={NOTICE_GLYPHS[source.kind] ?? "bolt"}
       tone={item.outcome === "failed" ? "red" : "secondary"}
-      label={notificationLabel(item, m)}
-      detail={item.detail?.trim() || null}
-    />
+      label={rebrandTimelineServerText(notificationLabel(item, m))}
+      disclosure
+    >
+      {detail ? (
+        <MText variant="footnote" color="secondaryLabel" selectable>
+          {rebrandTimelineServerText(detail)}
+        </MText>
+      ) : undefined}
+    </SettledRow>
   );
 }
 

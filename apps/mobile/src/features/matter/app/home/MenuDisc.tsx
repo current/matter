@@ -23,17 +23,11 @@ import { ShellChromeContext } from "../navigation/shellChrome";
 import { useShellPalette } from "../navigation/shellPalette";
 import { HeaderDisc } from "./HeaderDisc";
 import { MSymbol } from "../ui/MSymbol";
-import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
+import { MATTER_EASE_OUT, MATTER_QUICK_SPRING, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import { useScreenReaderEnabled } from "../ui/useScreenReaderEnabled";
 import { MenuMorphGlyph } from "./MenuMorphGlyph";
 import { StageSidebarGlyph } from "./StageSidebarGlyph";
-
-const BADGE_SPRING = {
-  duration: 240,
-  dampingRatio: 0.9,
-  reduceMotion: ReduceMotion.Never,
-} as const;
 
 const BADGE_IN: EntryExitAnimationFunction = () => {
   "worklet";
@@ -45,7 +39,7 @@ const BADGE_IN: EntryExitAnimationFunction = () => {
         easing: MATTER_EASE_OUT,
         reduceMotion: ReduceMotion.Never,
       }),
-      transform: [{ scale: withSpring(1, BADGE_SPRING) }],
+      transform: [{ scale: withSpring(1, MATTER_QUICK_SPRING) }],
     },
   };
 };
