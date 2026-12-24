@@ -4,10 +4,12 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { mSource as english } from "gt-react-native";
+import type { ComposerDraft } from "../../../../state/use-composer-drafts";
 import type { HomeProjectScope } from "../../../home/homeThreadList";
 import {
   buildDraftProjectMenuActions,
   chooseHomeDraftProject,
+  draftFollowsMachine,
   draftProjectLabel,
   parseDraftProjectAction,
   draftShareImportTarget,
@@ -127,6 +129,34 @@ describe("chooseHomeDraftProject", () => {
 
   it("waits while there are no projects", () => {
     expect(chooseHomeDraftProject({ ...base, projects: [], scopes: [] })).toBeNull();
+  });
+});
+
+describe("draftFollowsMachine", () => {
+  const stamp = { environmentId: PC, projectId: ProjectId.make("site"), createdAt: "" };
+  const empty = { text: "", attachments: [], project: stamp };
+  const follows = (draft: ComposerDraft, connected = [MAC]) =>
+    draftFollowsMachine({
+      draft,
+      target: project({ environmentId: MAC, id: "app" }),
+      connectedEnvironmentIds: new Set(connected),
+    });
+
+  it("moves an untouched draft off a machine that isn't connected, to one that is", () => {
+    expect(follows(empty)).toBe(true);
+    expect(follows(empty, [PC, MAC])).toBe(false);
+    expect(follows(empty, [])).toBe(false);
+  });
+
+  it("never moves words or anything the person chose", () => {
+    expect(follows({ ...empty, text: "Fix the build" })).toBe(false);
+    expect(follows({ ...empty, project: { ...stamp, picked: true } })).toBe(false);
+    expect(
+      follows({
+        ...empty,
+        workspaceSelection: { mode: "worktree", branch: "release", worktreePath: null },
+      }),
+    ).toBe(false);
   });
 });
 

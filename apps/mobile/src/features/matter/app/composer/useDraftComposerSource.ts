@@ -15,7 +15,7 @@ import {
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../../../../lib/commandMetadata";
@@ -48,6 +48,7 @@ import {
   clearComposerDraftContent,
   composerContextImportsAtom,
   getComposerDraftSnapshot,
+  markDraftProjectPicked,
   newTaskComposerDraftsAtom,
   scheduleUnusedComposerAttachmentCleanup,
   useComposerDraft,
@@ -56,6 +57,7 @@ import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-enviro
 import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { useNewTaskFlow } from "../../../threads/new-task-flow-provider";
+import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
 import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
@@ -80,6 +82,7 @@ import { useDraftShareImport } from "./useDraftShareImport";
 import {
   buildDraftProjectMenuActions,
   chooseHomeDraftProject,
+  draftFollowsMachine,
   draftProjectLabel,
   parseDraftProjectAction,
 } from "./draftComposerLogic";
@@ -92,6 +95,7 @@ const NOT_SENT: ComposerSendResult = { sent: false };
  * `<NewTaskFlowProvider active flowKey={MATTER_HOME_DRAFT_FLOW_KEY}>`.
  */
 export function useDraftComposerSource(input: {
+  /** The machine an unchosen draft starts on. Nobody filtered by it. */
   readonly environmentId: EnvironmentId | null;
 }): ComposerSource {
   const m = useMessages();
@@ -119,56 +123,35 @@ export function useDraftComposerSource(input: {
   // The remembered project decides the first pick, so wait for the saved preferences.
   const preferencesSettled =
     AsyncResult.isSuccess(preferences) || AsyncResult.isFailure(preferences);
+  const connectedEnvironmentIds = new Set(
+    workspaceEnvironments
+      .filter((environment) => environment.connectionState === "connected")
+      .map((environment) => environment.environmentId),
+  );
   const defaultProject = !preferencesSettled
     ? null
     : chooseHomeDraftProject({
         projects,
         scopes: flow.projectScopes,
         environmentId: input.environmentId,
-        connectedEnvironmentIds: new Set(
-          workspaceEnvironments
-            .filter((environment) => environment.connectionState === "connected")
-            .map((environment) => environment.environmentId),
-        ),
+        connectedEnvironmentIds,
         preferences: AsyncResult.isSuccess(preferences) ? preferences.value : undefined,
         isScratch,
       });
 
-  // Until a project is applied the flow has no draft to type into; a new machine filter on Home
-  // moves a draft that sits on another machine.
-  const appliedEnvironmentRef = useRef<EnvironmentId | null | undefined>(undefined);
+  // Until a project is applied the flow has no draft to type into.
   const { setProject, submitting } = flow;
   const hasDraft = flow.draftKey !== null;
-  const selectedEnvironmentId = selectedProject?.environmentId ?? null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and follows Home's machine filter
+  const nextProject =
+    defaultProject !== null &&
+    !submitting &&
+    (!hasDraft || draftFollowsMachine({ draft, target: defaultProject, connectedEnvironmentIds }))
+      ? defaultProject
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and moves an untouched one to a machine that comes online
   useEffect(() => {
-    const filterChanged =
-      appliedEnvironmentRef.current !== undefined &&
-      appliedEnvironmentRef.current !== input.environmentId;
-    const offFilter =
-      filterChanged &&
-      input.environmentId !== null &&
-      selectedEnvironmentId !== input.environmentId;
-    if (hasDraft && !offFilter) {
-      appliedEnvironmentRef.current = input.environmentId;
-      return;
-    }
-    if (submitting) return;
-    if (defaultProject === null) {
-      // A machine with no open project keeps the draft where it is.
-      if (hasDraft) appliedEnvironmentRef.current = input.environmentId;
-      return;
-    }
-    appliedEnvironmentRef.current = input.environmentId;
-    setProject(defaultProject);
-  }, [
-    defaultProject,
-    hasDraft,
-    input.environmentId,
-    selectedEnvironmentId,
-    setProject,
-    submitting,
-  ]);
+    if (nextProject !== null) setProject(nextProject);
+  }, [nextProject, setProject]);
 
   // Words from a chat its machine refused, now or before the app was closed, come back here.
   const drafts = useAtomValue(newTaskComposerDraftsAtom);
@@ -456,6 +439,8 @@ export function useDraftComposerSource(input: {
     );
     if (!project) return false;
     flow.setProject(project);
+    const { draftKey } = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
+    if (draftKey !== null) markDraftProjectPicked(draftKey);
     rememberProject(project);
     return true;
   };

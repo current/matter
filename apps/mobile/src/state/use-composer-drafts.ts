@@ -529,6 +529,8 @@ export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
+  /** The person chose this project, so the draft never moves off it by itself. */
+  readonly picked?: true;
   /** The new chat this draft's words were refused for. Sending them again keeps its ids. */
   readonly failed?: FailedChatStamp;
 }
@@ -594,6 +596,7 @@ const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
+  picked: Schema.optional(Schema.Literal(true)),
   failed: Schema.optional(
     Schema.Struct({
       environmentId: EnvironmentIdSchema,
@@ -2376,6 +2379,17 @@ export function createNewTaskDraft(project: {
     [draftKey]: { ...EMPTY_DRAFT, project: stamp },
   }));
   return draftKey;
+}
+
+export function markDraftProjectPicked(draftKey: string): void {
+  updateComposerDrafts((current) => {
+    const draft = current[draftKey];
+    if (draft?.project === undefined || draft.project.picked) return current;
+    return {
+      ...current,
+      [draftKey]: { ...draft, project: { ...draft.project, picked: true } },
+    };
+  });
 }
 
 /** The branch a new worktree starts from, when the draft chose one. */

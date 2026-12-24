@@ -13,6 +13,7 @@ import { type MessageResolver } from "../../../../i18n/messages";
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import type { HomeProjectScope } from "../../../home/homeThreadList";
 import type { IncomingShareDraft } from "../../../sharing/incoming-share-model";
+import type { ComposerDraft } from "../../../../state/use-composer-drafts";
 import type { ShareImportTarget } from "../../../threads/incomingShareImport";
 
 type WorkspaceMode = "local" | "worktree";
@@ -107,6 +108,31 @@ export function chooseHomeDraftProject(input: {
     }
   }
   return null;
+}
+
+/**
+ * Whether Home's draft moves by itself to `target`, on a machine that came online. Only one nobody
+ * has written in or chosen anything for does, and only off a machine that isn't connected.
+ */
+export function draftFollowsMachine(input: {
+  readonly draft: ComposerDraft;
+  readonly target: Pick<EnvironmentProject, "environmentId">;
+  readonly connectedEnvironmentIds: ReadonlySet<EnvironmentId>;
+}): boolean {
+  const { draft, connectedEnvironmentIds } = input;
+  return (
+    draft.project !== undefined &&
+    draft.project.picked === undefined &&
+    draft.project.failed === undefined &&
+    draft.text.length === 0 &&
+    draft.attachments.length === 0 &&
+    draft.context === undefined &&
+    draft.modelSelection === undefined &&
+    draft.interactionMode === undefined &&
+    draft.workspaceSelection === undefined &&
+    !connectedEnvironmentIds.has(draft.project.environmentId) &&
+    connectedEnvironmentIds.has(input.target.environmentId)
+  );
 }
 
 function projectChoice(
