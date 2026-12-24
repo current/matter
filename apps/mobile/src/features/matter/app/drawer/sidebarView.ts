@@ -56,5 +56,5 @@ export function setSidebarView(next: Partial<SidebarView>) {
 
 /** How this device files the sidebar's chats. */
 export function useSidebarView(): SidebarView {
-  return sidebarView.use().value;
+  return sidebarView.useChoice().value;
 }

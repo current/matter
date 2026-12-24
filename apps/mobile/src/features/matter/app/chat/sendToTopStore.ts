@@ -15,4 +15,4 @@ const sendToTop = createDeviceChoice<boolean>({
 
 export const setSendToTop = sendToTop.set;
 /** This device's "Scroll to New Messages". */
-export const useSendToTopSetting = sendToTop.use;
+export const useSendToTopSetting = sendToTop.useChoice;

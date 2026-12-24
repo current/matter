@@ -28,7 +28,7 @@ const sentBubbleColor = createDeviceChoice<SentBubbleColor>({
 export const setSentBubbleColor = sentBubbleColor.set;
 
 /** This device's sent message color. */
-export const useSentBubbleColorSetting = sentBubbleColor.use;
+export const useSentBubbleColorSetting = sentBubbleColor.useChoice;
 
 /** The fill a color choice gives a sent bubble carrying white words; null keeps the default bubble. */
 export function sentBubbleFill(color: SentBubbleColor, scheme: "light" | "dark"): string | null {

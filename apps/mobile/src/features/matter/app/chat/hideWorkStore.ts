@@ -12,4 +12,4 @@ const hideWork = createDeviceChoice<boolean>({
 
 export const setHideWork = hideWork.set;
 /** This device's "Hide Work Details". */
-export const useHideWorkSetting = hideWork.use;
+export const useHideWorkSetting = hideWork.useChoice;

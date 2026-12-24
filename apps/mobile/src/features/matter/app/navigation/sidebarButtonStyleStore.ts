@@ -10,4 +10,4 @@ const buttonStyle = createDeviceChoice<SidebarButtonStyle>({
 });
 
 export const setSidebarButtonStyle = buttonStyle.set;
-export const useSidebarButtonStyle = buttonStyle.use;
+export const useSidebarButtonStyle = buttonStyle.useChoice;

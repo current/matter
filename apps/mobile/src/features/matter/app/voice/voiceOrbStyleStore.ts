@@ -32,5 +32,5 @@ export const currentVoiceOrbStyle = (): VoiceOrbStyle => orbStyle.get().value;
 export const setVoiceOrbStyle = orbStyle.set;
 
 export function useVoiceOrbStyle(): VoiceOrbStyle {
-  return orbStyle.use().value;
+  return orbStyle.useChoice().value;
 }

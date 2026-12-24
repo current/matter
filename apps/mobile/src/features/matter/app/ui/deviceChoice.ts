@@ -51,6 +51,7 @@ export function createDeviceChoice<T>(options: {
       // One write at a time, so quick switches land in order.
       writing = writing.then(() => writeFileAtomically(file(), text)).catch(() => undefined);
     },
-    use: () => useSyncExternalStore(subscribe, get, get),
+    // Not `use`: the React Compiler knows a hook only by a name like useX, and caches any other call.
+    useChoice: () => useSyncExternalStore(subscribe, get, get),
   };
 }

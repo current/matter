@@ -26,7 +26,7 @@ function useLiveFirstName(): string | null | undefined {
 
 function useSignedInFirstName(): string | null {
   const live = useLiveFirstName();
-  const last = lastName.use().value;
+  const last = lastName.useChoice().value;
   return live === undefined ? last : live;
 }
 

@@ -105,7 +105,7 @@ function update({ value, zen, bot }: NavigationChoice) {
 
 /** This device's navigation. */
 export function useMatterNavigationMode(): NavigationChoice {
-  return navigation.use().value;
+  return navigation.useChoice().value;
 }
 
 /** The choice outside React. */
