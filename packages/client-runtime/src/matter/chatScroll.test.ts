@@ -27,6 +27,7 @@ function step(
 }
 const start = step(initialChatScroll(), { end: 6000 });
 const held = step(start, {}, "open");
+const later = { now: 5000, kind: "answer", answerTop: 6100 } as const;
 const work = step(held, { kind: "work", working: true, end: 6700 });
 describe("lifting the sent message", () => {
   it.each([0, 299, 301, 5000])(
@@ -269,6 +270,15 @@ describe("identity and layout changes", () => {
     const released = step(held, { top: 5700 }, "input");
     expect(released).toMatchObject({ top: 5700, room: 240, mode: "FREE" });
     expect(step(released, { top: 5400 }, "scroll")).toMatchObject({ room: 0, mode: "FREE" });
+  });
+  it("keeps the reader's line as a typing row, a reply or a notice arrives under it", () => {
+    const answered = step(held, { kind: "answer", answerTop: 6100, end: 6200 });
+    for (const reading of [step(work, { top: 5400, end: 6700 }, "input"), answered]) {
+      const end = reading.end + 74;
+      const typing = step(reading, { ...later, end });
+      const paused = step(typing, { ...later, end, viewport: 524 });
+      expect([typing.top, paused.top]).toEqual([reading.top, reading.top]);
+    }
   });
   it("does not rearm on a tiny upward scroll at the bottom or a layout clamp", () => {
     const released = step(work, { top: 6100, end: 6700 }, "input");
