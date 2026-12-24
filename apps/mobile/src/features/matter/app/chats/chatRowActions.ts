@@ -17,7 +17,6 @@ import { Atom } from "effect/reactivity";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
-import { useColorScheme } from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
@@ -36,7 +35,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-list";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
 import { matterSymbol } from "../ui/matterGlyphs";
-import { menuTint, type MatterColorName } from "../ui/tokens";
+import type { MatterColorName } from "../ui/tokens";
 
 /** One tile behind a swiped row, as Mail draws them. */
 export interface ChatSwipeAction {
@@ -89,7 +88,6 @@ const workspaceMoveEnvironmentIdsAtom = Atom.make((get) => {
 export function useChatRowActions() {
   const gt = useGT();
   const m = useMessages();
-  const dark = useColorScheme() === "dark";
   const navigation = useNavigation();
   const actions = useThreadListActions();
   const swipes = useDevicePreferences().preferences?.threadSwipes ?? DEFAULT_THREAD_SWIPES;
@@ -205,7 +203,6 @@ export function useChatRowActions() {
       id: action.id,
       title: menuTitle(action),
       image: action.symbol,
-      imageColor: menuTint(dark),
       ...(action.id === "settle" ? { subtitle: gt`Done, keep in list` } : {}),
       ...(action.menu ? { subactions: [...action.menu] } : {}),
     });
@@ -221,7 +218,6 @@ export function useChatRowActions() {
               id: "rename",
               title: gt({ context: "verb, thread action" })`Rename`,
               image: matterSymbol("rename"),
-              imageColor: menuTint(dark),
             },
           ]
         : []),
@@ -231,7 +227,6 @@ export function useChatRowActions() {
               id: "move-workspace",
               title: gt`Move to Project…`,
               image: "arrow.forward.folder",
-              imageColor: menuTint(dark),
               attributes: threadCanArchive(thread.runtime) ? undefined : { disabled: true },
             },
           ]
@@ -242,13 +237,11 @@ export function useChatRowActions() {
               id: "copy-thread",
               title: gt`Copy Link`,
               image: matterSymbol("link"),
-              imageColor: menuTint(dark),
             },
             {
               id: "copy-thread-id",
               title: gt`Copy Chat ID`,
               image: matterSymbol("copy"),
-              imageColor: menuTint(dark),
             },
           ]
         : []),
@@ -259,14 +252,12 @@ export function useChatRowActions() {
             id: MATTER_MORE_MENU_ID,
             title: gt({ context: "submenu of rarer thread actions" })`More`,
             image: matterSymbol("more"),
-            imageColor: menuTint(dark),
             subactions: [
               {
                 id: "archive",
                 title: gt({ context: "verb, thread action" })`Archive`,
                 subtitle: gt`Out of the list, kept in Hidden Chats`,
                 image: matterSymbol("hide"),
-                imageColor: menuTint(dark),
               },
             ],
           },
@@ -274,7 +265,6 @@ export function useChatRowActions() {
             id: "delete",
             title: gt({ context: "verb, thread action" })`Delete`,
             image: matterSymbol("delete"),
-            imageColor: menuTint(dark, true),
             attributes: { destructive: true },
           },
         ]

@@ -1,5 +1,5 @@
 import { Slider } from "@expo/ui/swift-ui";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import {
   type TextStyle,
 } from "react-native";
 
+import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRowTile, type MRowIcon } from "../../ui/MList";
 import { MNativeControl, MSegmented } from "../../ui/MNativeControl";
@@ -95,7 +96,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
       shouldOpenOnLongPress={false}
@@ -108,7 +109,7 @@ export function MMenuRow<Value extends string | number | null>(props: {
       }}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

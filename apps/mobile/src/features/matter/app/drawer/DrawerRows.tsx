@@ -395,7 +395,11 @@ export function SidebarSectionHeader(props: {
   if (moves.length === 0) return header;
   return (
     <AccessibleMenuView
-      actions={moves.map(({ id, title, image }) => ({ id, title, image }))}
+      actions={moves.map(({ id, title, image }) => ({
+        id,
+        title,
+        image,
+      }))}
       title={props.title}
       themeVariant={dark ? "dark" : "light"}
       shouldOpenOnLongPress

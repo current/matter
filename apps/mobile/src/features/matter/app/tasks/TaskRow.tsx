@@ -1,4 +1,4 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import type { MatterTaskStatus } from "@t3tools/contracts";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
@@ -22,13 +22,13 @@ import {
   type MatterLinkedThread,
   type MatterTaskEntry,
 } from "../../tasks/matterTasksList";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { tapHaptic } from "../ui/haptics";
 import { MChevron, useMatterRowText } from "../ui/MList";
 import { matterSymbol } from "../ui/matterGlyphs";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
-  menuTint,
   MatterColors,
   tileFill,
   MatterSpace,
@@ -154,10 +154,6 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
     act("toggle");
   };
 
-  const menuIcon = (image: SFSymbol, destructive = false) => ({
-    image,
-    imageColor: menuTint(scheme === "dark", destructive),
-  });
   const actions: MenuAction[] = [
     {
       id: "open",
@@ -169,11 +165,11 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "thread",
                 title: gt`Open Chat`,
-                ...menuIcon(matterSymbol("chat")),
+                image: matterSymbol("chat"),
               },
             ]
           : []),
-        { id: "edit", title: gt`Show Details`, ...menuIcon(matterSymbol("info")) },
+        { id: "edit", title: gt`Show Details`, image: matterSymbol("info") },
       ],
     },
     ...(readOnly
@@ -187,12 +183,12 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "toggle",
                 title: done ? gt`Mark as Not Done` : gt`Mark as Done`,
-                ...menuIcon(done ? "circle" : matterSymbol("done")),
+                image: done ? "circle" : matterSymbol("done"),
               },
               {
                 id: "move",
                 title: gt({ context: "menu, move a task to another status" })`Move To`,
-                ...menuIcon("arrow.right.circle"),
+                image: "arrow.right.circle",
                 subactions: MATTER_TASK_STATUS_OPTIONS.map((status) => ({
                   id: `status:${status}`,
                   title: taskStatusTitle(status, m),
@@ -209,7 +205,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "delete",
                 title: gt({ context: "verb, delete a task" })`Delete`,
-                ...menuIcon(matterSymbol("delete"), true),
+                image: matterSymbol("delete"),
                 attributes: { destructive: true },
               },
             ],
@@ -372,7 +368,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         if (openRow === opened.current) openRow = null;
       }}
     >
-      <MenuView
+      <AccessibleMenuView
         actions={actions}
         title={task.title}
         themeVariant={scheme === "dark" ? "dark" : "light"}
@@ -382,7 +378,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         onPressAction={({ nativeEvent }) => onMenu(nativeEvent.event)}
       >
         {row}
-      </MenuView>
+      </AccessibleMenuView>
     </ReanimatedSwipeable>
   );
 }, sameRow);

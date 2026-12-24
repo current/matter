@@ -5,7 +5,7 @@ import { Pressable, useColorScheme } from "react-native";
 
 import type { MachineRoom } from "../../api/matterBotRooms";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
-import { menuTint, useMatterGlyphScale } from "../../ui/tokens";
+import { useMatterGlyphScale } from "../../ui/tokens";
 import {
   CREW_CELL,
   CREW_FACE,
@@ -68,11 +68,10 @@ export function RoomRow(props: {
     .filter(Boolean)
     .join(" · ");
   const label = [room.title, line, state, props.machine].filter(Boolean).join(", ");
-  const imageColor = menuTint(dark);
   const menu = !props.writable
     ? []
     : [
-        { id: "settings", title: gt`Room Settings`, image: "gearshape", imageColor },
+        { id: "settings", title: gt`Room Settings`, image: "gearshape" },
         {
           id: "archive",
           title: gt`Archive Room`,

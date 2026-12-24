@@ -1,5 +1,4 @@
 import { useAuth, useUser } from "@clerk/expo";
-import { MenuView } from "@react-native-menu/menu";
 import { errorDisplayMessage, findErrorTraceId } from "@t3tools/client-runtime/errors";
 import {
   deleteAccountLines,
@@ -33,6 +32,7 @@ import {
   useMatterRootNavigation,
   type SettingsStackParamList,
 } from "../navigation/matterRoutes";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { clearConnectSignInEnded, useConnectSignInEnded } from "./connectSignInEnded";
 import { MButton } from "../ui/MButton";
@@ -347,7 +347,7 @@ function RegisteredServers(props: {
             ? gt`Managed tunnel`
             : gt`Activity publishing only`;
         return (
-          <MenuView
+          <AccessibleMenuView
             key={environment.environmentId}
             actions={[
               {
@@ -380,7 +380,7 @@ function RegisteredServers(props: {
               subtitle={`${kind} · ${linked}`}
               accessory={deregistering === environment.environmentId ? "spinner" : "none"}
             />
-          </MenuView>
+          </AccessibleMenuView>
         );
       })}
     </MSection>

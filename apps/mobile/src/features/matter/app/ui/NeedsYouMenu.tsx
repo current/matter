@@ -11,7 +11,6 @@ import { AccessibleMenuView } from "./AccessibleMenuView";
 import { matterSymbol } from "./matterGlyphs";
 import { useNeedsYouText } from "./NeedsYouBadge";
 import { matterStateWord } from "./stateWords";
-import { menuTint } from "./tokens";
 
 const MAX_ITEMS = 12;
 
@@ -37,7 +36,6 @@ export function NeedsYouMenu(props: {
     title: bot.name,
     subtitle: gt`Sign in needed on ${{ site: bot.signInSite ?? "" }}`,
     image: matterSymbol("machine"),
-    imageColor: menuTint(dark),
   }));
   const failed = matterStateWord("failed", useMessages());
   const waiting = gt`Waiting on you`;
@@ -53,7 +51,6 @@ export function NeedsYouMenu(props: {
     title: botName(chat) ?? chat.title,
     subtitle: chat.failed ? failed : botName(chat) ? chat.title || waiting : waiting,
     image: matterSymbol(chat.failed ? "warning" : "needsYou"),
-    imageColor: menuTint(dark),
   }));
   return (
     <AccessibleMenuView

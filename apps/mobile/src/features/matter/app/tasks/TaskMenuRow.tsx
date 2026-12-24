@@ -1,8 +1,9 @@
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useState } from "react";
 import { PlatformColor, StyleSheet, useColorScheme, View } from "react-native";
 
 import type { MChoice } from "../settings/kit/MSettingsRows";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { selectionHaptic } from "../ui/haptics";
 import { MRowTile, useMatterRowText, type MRowIcon } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -70,7 +71,7 @@ export function TaskMenuRow<Value extends string>(props: {
   );
   if (props.disabled) return row;
   return (
-    <MenuView
+    <AccessibleMenuView
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
       shouldOpenOnLongPress={false}
@@ -86,7 +87,7 @@ export function TaskMenuRow<Value extends string>(props: {
       }}
     >
       {row}
-    </MenuView>
+    </AccessibleMenuView>
   );
 }
 

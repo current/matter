@@ -1,17 +1,18 @@
 import { pullRequestRowStatus } from "@t3tools/client-runtime/matter/pull-request-row";
-import { MenuView, type MenuAction } from "@react-native-menu/menu";
+import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useMessages } from "gt-react-native";
 import { memo, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 
 import type { EnvironmentPullRequestListEntry } from "../../../pull-requests/pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "../../../pull-requests/pullRequestLink";
+import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { matterSymbol } from "../ui/matterGlyphs";
 import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
 import { PULL_REQUEST_LOOK } from "../ui/pullRequestLook";
 import { MText } from "../ui/MText";
-import { menuTint, MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
+import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { MChevron, useMatterRowText } from "../ui/MList";
 import {
   openInBrowser,
@@ -56,19 +57,14 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const place = (repository: string) =>
     [`#${entry.number}`, repository, props.machine].filter(Boolean).join("\u00a0· ");
 
-  // UIKit draws these menus' symbols only when tinted, and only with a plain colour.
-  const menuIcon = (image: string) => ({
-    image,
-    imageColor: menuTint(scheme === "dark"),
-  });
   const actions: MenuAction[] = [
     {
       id: "main",
       title: "",
       displayInline: true,
       subactions: [
-        { id: "open", title: gt`Open`, ...menuIcon(matterSymbol("pullRequests")) },
-        { id: "browser", title: gt`Open in Browser`, ...menuIcon(matterSymbol("web")) },
+        { id: "open", title: gt`Open`, image: matterSymbol("pullRequests") },
+        { id: "browser", title: gt`Open in Browser`, image: matterSymbol("web") },
       ],
     },
     {
@@ -76,8 +72,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
       title: "",
       displayInline: true,
       subactions: [
-        { id: "copy", title: gt`Copy Link`, ...menuIcon(matterSymbol("copy")) },
-        { id: "share", title: gt`Share…`, ...menuIcon(matterSymbol("share")) },
+        { id: "copy", title: gt`Copy Link`, image: matterSymbol("copy") },
+        { id: "share", title: gt`Share…`, image: matterSymbol("share") },
       ],
     },
   ];
@@ -89,7 +85,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   };
 
   return (
-    <MenuView
+    <AccessibleMenuView
       title={`${entry.repository} #${entry.number}`}
       actions={actions}
       themeVariant={scheme === "dark" ? "dark" : "light"}
@@ -162,7 +158,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           <MChevron />
         </View>
       </Pressable>
-    </MenuView>
+    </AccessibleMenuView>
   );
 });
 

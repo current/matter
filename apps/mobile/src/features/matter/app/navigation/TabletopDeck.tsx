@@ -19,7 +19,7 @@ import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { usePressScale } from "../ui/motion";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterSpace, menuTint, useLayoutMargin } from "../ui/tokens";
+import { MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { tabletopBarOpacity } from "./shellLayout";
 import { useTabletopCrease, useTabletopDeck } from "./useShellLayout";
 
@@ -170,7 +170,7 @@ export function TabletopMenu(props: {
   const dark = useColorScheme() === "dark";
   const width = use(ItemWidthContext);
   const run = new Map<string, () => void>();
-  const actions = menuActions(props.items, dark, run);
+  const actions = menuActions(props.items, run);
   return (
     <AccessibleMenuView
       accessible
@@ -192,14 +192,12 @@ export function TabletopMenu(props: {
 
 function menuActions(
   items: ReadonlyArray<AppBarMenuItem>,
-  dark: boolean,
   run: Map<string, () => void>,
 ): MenuAction[] {
   return items.map((item) => {
     const image = item.icon
       ? {
           image: item.icon,
-          imageColor: menuTint(dark, "destructive" in item && item.destructive === true),
         }
       : {};
     if ("items" in item) {
@@ -208,7 +206,7 @@ function menuActions(
         title: item.title ?? "",
         ...image,
         displayInline: item.inline === true,
-        subactions: menuActions(item.items, dark, run),
+        subactions: menuActions(item.items, run),
       };
     }
     run.set(item.id, item.onPress);
