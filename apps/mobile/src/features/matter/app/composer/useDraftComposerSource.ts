@@ -85,6 +85,7 @@ import {
   draftFollowsMachine,
   draftProjectLabel,
   parseDraftProjectAction,
+  pickedHomeProject,
 } from "./draftComposerLogic";
 
 const NOT_SENT: ComposerSendResult = { sent: false };
@@ -128,6 +129,7 @@ export function useDraftComposerSource(input: {
       .filter((environment) => environment.connectionState === "connected")
       .map((environment) => environment.environmentId),
   );
+  const savedPreferences = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
   const defaultProject = !preferencesSettled
     ? null
     : chooseHomeDraftProject({
@@ -135,7 +137,7 @@ export function useDraftComposerSource(input: {
         scopes: flow.projectScopes,
         environmentId: input.environmentId,
         connectedEnvironmentIds,
-        preferences: AsyncResult.isSuccess(preferences) ? preferences.value : undefined,
+        preferences: savedPreferences,
         isScratch,
       });
 
@@ -145,10 +147,16 @@ export function useDraftComposerSource(input: {
   const nextProject =
     defaultProject !== null &&
     !submitting &&
-    (!hasDraft || draftFollowsMachine({ draft, target: defaultProject, connectedEnvironmentIds }))
+    (!hasDraft ||
+      draftFollowsMachine({
+        draft,
+        target: defaultProject,
+        targetPicked: pickedHomeProject(projects, savedPreferences) !== null,
+        connectedEnvironmentIds,
+      }))
       ? defaultProject
       : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and moves an untouched one to a machine that comes online
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and moves an untouched one to the project picked before or to a machine that comes online
   useEffect(() => {
     if (nextProject !== null) setProject(nextProject);
   }, [nextProject, setProject]);
@@ -170,14 +178,20 @@ export function useDraftComposerSource(input: {
     if (refusedChat !== null) putBackRefusedChat(refusedChat);
   }, [refusedChat]);
 
-  const rememberProject = (project: EnvironmentProject) => {
+  const rememberProject = (project: EnvironmentProject, picked: boolean) => {
     if (isScratch(project)) return;
     const current = appAtomRegistry.get(mobilePreferencesAtom);
     if (!AsyncResult.isSuccess(current)) return;
     const last = current.value.lastThreadProject;
-    if (last?.environmentId === project.environmentId && last.projectId === project.id) return;
+    const same = last?.environmentId === project.environmentId && last.projectId === project.id;
+    // A send from the picked project keeps it picked.
+    if (same && (!picked || last.picked)) return;
     void runAtomCommand(appAtomRegistry, saveMobilePreferences, {
-      lastThreadProject: { environmentId: project.environmentId, projectId: project.id },
+      lastThreadProject: {
+        environmentId: project.environmentId,
+        projectId: project.id,
+        ...(picked ? { picked: true as const } : {}),
+      },
     });
   };
 
@@ -391,7 +405,7 @@ export function useDraftComposerSource(input: {
       );
       return NOT_SENT;
     }
-    rememberProject(project);
+    rememberProject(project, false);
     // The next chat starts without Orchestrate, as the mode resets.
     setDraftOrchestrate(draftKey, false);
     // The message owns the draft's content now; a pick still converting would resurrect it.
@@ -441,7 +455,7 @@ export function useDraftComposerSource(input: {
     flow.setProject(project);
     const { draftKey } = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
     if (draftKey !== null) markDraftProjectPicked(draftKey);
-    rememberProject(project);
+    rememberProject(project, true);
     return true;
   };
 

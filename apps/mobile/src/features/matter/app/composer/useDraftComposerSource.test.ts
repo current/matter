@@ -13,6 +13,7 @@ import {
   draftProjectLabel,
   parseDraftProjectAction,
   draftShareImportTarget,
+  pickedHomeProject,
 } from "./draftComposerLogic";
 
 const MAC = EnvironmentId.make("mac");
@@ -100,6 +101,24 @@ describe("chooseHomeDraftProject", () => {
     ).toBe(sitePc);
   });
 
+  it("brings a picked project back on its own machine, whichever connected first", () => {
+    const preferences = {
+      lastThreadProject: { environmentId: MAC, projectId: "app", picked: true as const },
+    };
+    const start = (projects: ReadonlyArray<EnvironmentProject>) =>
+      chooseHomeDraftProject({
+        ...base,
+        projects,
+        scopes: [scope("site", [sitePc])],
+        environmentId: PC,
+        connectedEnvironmentIds: new Set([PC]),
+        preferences,
+      });
+    expect(start([sitePc])).toBe(sitePc);
+    expect(start([sitePc, app])).toBe(app);
+    expect(pickedHomeProject([sitePc], preferences)).toBeNull();
+  });
+
   it("prefers a connected machine's copy", () => {
     expect(chooseHomeDraftProject({ ...base, connectedEnvironmentIds: new Set([PC]) })).toBe(
       sitePc,
@@ -135,9 +154,10 @@ describe("chooseHomeDraftProject", () => {
 describe("draftFollowsMachine", () => {
   const stamp = { environmentId: PC, projectId: ProjectId.make("site"), createdAt: "" };
   const empty = { text: "", attachments: [], project: stamp };
-  const follows = (draft: ComposerDraft, connected = [MAC]) =>
+  const follows = (draft: ComposerDraft, connected = [MAC], targetPicked = false) =>
     draftFollowsMachine({
       draft,
+      targetPicked,
       target: project({ environmentId: MAC, id: "app" }),
       connectedEnvironmentIds: new Set(connected),
     });
@@ -146,6 +166,14 @@ describe("draftFollowsMachine", () => {
     expect(follows(empty)).toBe(true);
     expect(follows(empty, [PC, MAC])).toBe(false);
     expect(follows(empty, [])).toBe(false);
+  });
+
+  it("moves an untouched draft to the picked project between connected machines, once", () => {
+    expect(follows(empty, [PC, MAC], true)).toBe(true);
+    const there = { ...stamp, environmentId: MAC, projectId: ProjectId.make("app") };
+    expect(follows({ ...empty, project: there }, [PC, MAC], true)).toBe(false);
+    expect(follows({ ...empty, text: "Fix the build" }, [PC, MAC], true)).toBe(false);
+    expect(follows({ ...empty, project: { ...stamp, picked: true } }, [PC, MAC], true)).toBe(false);
   });
 
   it("never moves words or anything the person chose", () => {
