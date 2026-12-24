@@ -518,6 +518,10 @@
     "./provider-clients": "./src/providerClients.ts",
     "./provider-instance-ids": "./src/providerInstanceIds.ts",
     "./pull-request-references": "./src/pullRequestReferences.ts",
+    "./matter/resend-ids": {
+      "types": "./src/matter/resendIds.ts",
+      "default": "./src/matter/resendIds.ts"
+    },
     "./matter/plan-approval": {
       "types": "./src/matter/planApproval.ts",
       "default": "./src/matter/planApproval.ts"

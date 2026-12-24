@@ -6,6 +6,7 @@ import type {
 } from "@t3tools/client-runtime/operations";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type {
+  CommandId,
   EnvironmentId,
   MessageId,
   OrchestrationV2PlanArtifact,
@@ -92,6 +93,7 @@ export async function approveMatterPlanMobile<E>(input: {
     readonly runtimeMode: RuntimeMode;
   };
   readonly messageId: MessageId;
+  readonly commandId?: CommandId;
   readonly createdAt: string;
   readonly clearDraftInteractionMode: () => void;
   readonly setInteractionMode: Command<SetThreadInteractionModeInput, E>;
@@ -113,6 +115,7 @@ export async function approveMatterPlanMobile<E>(input: {
   return input.startTurn({
     environmentId,
     input: {
+      ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
       creationSource: "mobile",
       threadId,
       message: {

@@ -6,6 +6,7 @@ import type {
 } from "../operations/index.ts";
 import type { AtomCommandResult } from "./runtime.ts";
 import type {
+  CommandId,
   EnvironmentId,
   MessageId,
   ModelSelection,
@@ -39,6 +40,8 @@ export async function resumeThread<E>(input: {
   readonly interactionMode: ProviderInteractionMode;
   readonly modelSelection: ModelSelection | null;
   readonly messageId: MessageId;
+  /** Kept by a caller that may send this again, so a lost answer never sends it twice. */
+  readonly commandId?: CommandId;
   readonly createdAt: string;
   readonly setRuntimeMode: Command<SetThreadRuntimeModeInput, E>;
   readonly setInteractionMode: Command<SetThreadInteractionModeInput, E>;
@@ -67,6 +70,7 @@ export async function resumeThread<E>(input: {
     const continued = await input.startTurn({
       environmentId,
       input: {
+        ...(input.commandId === undefined ? {} : { commandId: input.commandId }),
         creationSource: "mobile",
         threadId: thread.id,
         ...(input.retry || input.resumableRunId === null

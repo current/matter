@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import { failureReason, failureRemedy } from "@t3tools/client-runtime/matter/failure-reason";
+import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeline-server-text";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { canRetryFailure } from "@t3tools/client-runtime/state/thread-execution";
-import { isMatterBotFamilyThread, MessageId } from "@t3tools/contracts";
+import { isMatterBotFamilyThread } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";
@@ -28,6 +29,8 @@ import { SettledRow } from "./SettledRow";
 import { useWorkLane } from "./workLane";
 
 type ErrorItem = Extract<MatterChatCardProps["entry"]["item"], { type: "error" }>;
+
+const retries = createResendIds(uuidv4);
 
 const plain = (text: string) => text.trim().replace(/\.$/u, "");
 
@@ -128,7 +131,7 @@ function NextStep(props: {
         />
       )
     ) : retryable ? (
-      <TryAgain thread={shell} held={active} />
+      <TryAgain thread={shell} failure={item.id} held={active} />
     ) : null;
   if (button === null) return null;
   return <View style={[styles.next, { paddingLeft: lane + gap }]}>{button}</View>;
@@ -136,6 +139,8 @@ function NextStep(props: {
 
 function TryAgain(props: {
   readonly thread: NonNullable<ReturnType<typeof useQuietThreadShell>>;
+  /** The failure it retries: one message each, however often it is tapped. */
+  readonly failure: string;
   readonly held: boolean;
 }) {
   const { thread } = props;
@@ -155,7 +160,9 @@ function TryAgain(props: {
     selectionHaptic();
     setFailed(false);
     setSending(true);
-    const draft = getComposerDraftSnapshot(scopedThreadKey(thread.environmentId, thread.id));
+    const threadKey = scopedThreadKey(thread.environmentId, thread.id);
+    const draft = getComposerDraftSnapshot(threadKey);
+    const retried = `${threadKey}:${props.failure}`;
     const result = await resumeThread({
       thread,
       retry: true,
@@ -164,13 +171,14 @@ function TryAgain(props: {
       runtimeMode: draft.runtimeMode ?? thread.runtimeMode,
       interactionMode: draft.interactionMode ?? thread.interactionMode,
       modelSelection: draft.modelSelection ?? null,
-      messageId: MessageId.make(uuidv4()),
+      ...retries.take(retried),
       createdAt: new Date().toISOString(),
       setRuntimeMode,
       setInteractionMode,
       startTurn,
       resumeQueue,
     });
+    retries.settle(retried, result);
     if (result._tag !== "Failure") return;
     errorHaptic();
     setSending(false);
