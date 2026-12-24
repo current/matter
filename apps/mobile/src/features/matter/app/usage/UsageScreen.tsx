@@ -1,9 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { MaskedView } from "@expo/ui/community/masked-view";
+import { Host, Picker, Text as SwiftText } from "@expo/ui/swift-ui";
+import { pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
 import { useIsFocused } from "@react-navigation/native";
 import { paceOf, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useMessages } from "gt-react-native";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
 import { ProviderIcon } from "../../../../components/ProviderIcon";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
@@ -11,6 +14,8 @@ import { useNowMinuteMs } from "../../../../lib/clock";
 import { usageLimitsShowUsedAtom } from "../../../../state/preferences";
 import { environmentPresentations } from "../../../../state/presentation";
 import { useAtomValueWhileVisible } from "../../../home/home-route-visibility";
+import { selectionHaptic } from "../ui/haptics";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -37,17 +42,76 @@ import {
 } from "./usageModel";
 import { useUsageRefresh } from "./useUsageRefresh";
 import { useUsageResetLabel } from "./useUsageResetLabel";
+import { useSpendPage, type SpendMetric, type UsagePage } from "./useSpendPage";
 
 const ROW_PADDING = 16;
 /** At or under this much left a window reads as nearly spent, in red and in words. */
 const CRITICAL_PERCENT = 5;
 const LOW_PERCENT = 25;
 
-/** Every provider's limits across the connected machines, per account, with resets. */
+type UsageView = SpendMetric | "limits";
+
+/** The view last looked at, kept while the app runs, as Health keeps a chart's range. */
+let lastView: UsageView = "limits";
+
+/**
+ * Usage as the Mac orders it, on the page Settings gives Battery and Screen Time: what it cost,
+ * what it processed, or what is left of every plan's limits.
+ */
 export function UsageScreen() {
   const gt = useGT();
-  const m = useMessages();
+  const margins = usePageMargins();
+  const tint = useMatterTint();
   const focused = useIsFocused();
+  const [view, setView] = useState<UsageView>(lastView);
+  const limits = useLimitsPage(focused, view === "limits");
+  const spend = useSpendPage(view === "limits" ? null : view, focused);
+  const page = view === "limits" ? limits : spend;
+  const choices: ReadonlyArray<{ readonly value: UsageView; readonly label: string }> = [
+    { value: "cost", label: gt({ context: "usage view tab" })`Cost` },
+    { value: "tokens", label: gt({ context: "usage view tab" })`Tokens` },
+    { value: "limits", label: gt({ context: "usage view tab, subscription limits" })`Limits` },
+  ];
+  return (
+    <MGroupedScreen
+      refreshControl={
+        page.refresh ? (
+          <RefreshControl refreshing={page.refreshing} onRefresh={page.refresh} />
+        ) : undefined
+      }
+    >
+      {page.refresh ? (
+        <View style={[readableColumn(margins), styles.views]}>
+          <Host matchContents={{ vertical: true }} seedColor={tint} style={styles.stretch}>
+            <Picker
+              label={gt`Show`}
+              selection={view}
+              onSelectionChange={(value: UsageView | null) => {
+                if (value === null) return;
+                selectionHaptic();
+                lastView = value;
+                setView(value);
+              }}
+              modifiers={[pickerStyle("segmented")]}
+            >
+              {choices.map((choice) => (
+                <SwiftText key={choice.value} modifiers={[tag(choice.value)]}>
+                  {choice.label}
+                </SwiftText>
+              ))}
+            </Picker>
+          </Host>
+        </View>
+      ) : null}
+      {page.body}
+    </MGroupedScreen>
+  );
+}
+
+/** Every provider's limits across the connected machines, per account, with resets. */
+function useLimitsPage(focused: boolean, showing: boolean): UsagePage {
+  const gt = useGT();
+  const m = useMessages();
   const now = useNowMinuteMs(focused);
   const presentations = useAtomValueWhileVisible(
     environmentPresentations.presentationsWithProvidersAtom,
@@ -60,38 +124,25 @@ export function UsageScreen() {
   const usage = useUsageRefresh(
     machines.map(([environmentId]) => environmentId),
     connected.map(([environmentId]) => environmentId),
-    focused,
+    focused && showing,
   );
+  const page = (body: ReactNode): UsagePage => ({
+    refreshing: usage.refreshing,
+    refresh: machines.length === 0 ? null : () => void usage.refresh(),
+    body,
+  });
   const { sections, notices } = buildUsageSections(presentations, now, m);
   const empty = sections.length === 0 && notices.length === 0;
-  const refreshControl = (
-    <RefreshControl refreshing={usage.refreshing} onRefresh={() => void usage.refresh()} />
-  );
 
-  if (empty && connected.length === 0) {
-    return (
-      <MGroupedScreen refreshControl={machines.length === 0 ? undefined : refreshControl}>
-        <MachinesAway
-          none={gt`Connect a machine to see its providers’ usage limits.`}
-          offline={gt`It may be asleep. Its usage limits come back when it is on.`}
-        />
-      </MGroupedScreen>
+  if (empty && connected.length === 0)
+    return page(
+      <MachinesAway
+        none={gt`Connect a machine to see its providers’ usage limits.`}
+        offline={gt`It may be asleep. Its usage limits come back when it is on.`}
+      />,
     );
-  }
-  if (empty && connected.some(([, presentation]) => presentation.serverConfig === null)) {
-    return (
-      <MGroupedScreen refreshControl={refreshControl}>
-        <View
-          accessible
-          accessibilityLabel={gt`Loading Usage…`}
-          accessibilityLiveRegion="polite"
-          style={styles.loading}
-        >
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      </MGroupedScreen>
-    );
-  }
+  if (empty && connected.some(([, presentation]) => presentation.serverConfig === null))
+    return page(<MSkeletonSection leading={0} rows={4} />);
 
   const notes: MachineNote[] = machines.flatMap(([environmentId, presentation]) => {
     const machine = presentation.entry.target.label;
@@ -111,8 +162,8 @@ export function UsageScreen() {
       ];
     return [];
   });
-  return (
-    <MGroupedScreen refreshControl={refreshControl}>
+  return page(
+    <>
       <MachineNotes notes={notes} />
       {empty ? (
         <MEmptyState
@@ -131,7 +182,7 @@ export function UsageScreen() {
           ))}
         </MSection>
       ) : null}
-    </MGroupedScreen>
+    </>,
   );
 }
 
@@ -292,5 +343,6 @@ const styles = StyleSheet.create({
   reading: { flexDirection: "row", alignItems: "baseline", gap: 8, marginLeft: "auto" },
   noticeRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   flex: { flex: 1, minWidth: 0 },
-  loading: { paddingVertical: 96, alignItems: "center" },
+  views: { paddingBottom: 20 },
+  stretch: { alignSelf: "stretch" },
 });
