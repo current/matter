@@ -118,7 +118,7 @@ function MachineAddons(props: {
     board
       .set(entry.manifest.id, enabled)
       .then(reloadAddonMachines, (failure: unknown) =>
-        Dialog.alert(gt`Could not save settings`, plainErrorText(failure, m)),
+        Dialog.alert(gt`Could not save settings`, `${label}: ${plainErrorText(failure, m)}`),
       );
   return addonGroups(offeredAddonEntries({ entries: addons, source: "server" }, false)).map(
     (group) => (

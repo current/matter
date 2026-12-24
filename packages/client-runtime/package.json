@@ -93,6 +93,10 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/machine-scope": {
+      "types": "./src/matter/machineScope.ts",
+      "default": "./src/matter/machineScope.ts"
+    },
     "./matter/read-aloud-voice": {
       "types": "./src/matter/readAloudVoice.ts",
       "default": "./src/matter/readAloudVoice.ts"

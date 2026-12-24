@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT, useMessages } from "gt-react-native";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -36,6 +37,7 @@ import {
 } from "../../../connection/pairing";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { confirmBarItem } from "../ui/confirmBarItem";
+import { FormErrorReveal } from "../ui/formErrorReveal";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -50,6 +52,7 @@ import {
   usePageMargins,
 } from "../ui/tokens";
 import { shouldPrioritizeConnectSection } from "../onboarding/onboardingFlow";
+import { Footer } from "../settings/scheduled/ScheduledTaskFields";
 import { MatterConnectSection } from "./MatterConnectSection";
 
 const SCAN_HEIGHT = 236;
@@ -124,6 +127,7 @@ function MatterPairingFormContent(
   const cameraActive = permission?.granted === true && focused && !scanned && !cameraPaused;
   const canConnect = !connecting && canPair(host, code);
   const { onPaired } = props;
+  const reveal = use(FormErrorReveal);
   const codeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const mountedRef = useRef(true);
   const scanUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -160,7 +164,10 @@ function MatterPairingFormContent(
     if (outcome.ok) {
       successHaptic();
       onPaired();
-    } else errorHaptic();
+    } else {
+      errorHaptic();
+      reveal?.failed();
+    }
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a development link pairs on its own; once it lands, the form closes as its own Connect would
@@ -320,15 +327,11 @@ function MatterPairingFormContent(
       <MSection
         header={gt`Enter Manually`}
         footer={
-          <MText
-            variant="footnote"
-            color={error ? "errorInk" : "secondaryLabel"}
-            accessibilityLiveRegion="polite"
-            style={styles.footer}
-          >
-            {error ??
-              gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
-          </MText>
+          <Footer error={error}>
+            {error
+              ? null
+              : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
+          </Footer>
         }
       >
         <FieldRow
@@ -411,6 +414,8 @@ function FieldRow({
         placeholderTextColor={MatterColors.placeholder}
         keyboardType={props.keyboardType}
         returnKeyType={props.returnKeyType}
+        // The keyboard stays up for the next field, and to put right what Connect refused.
+        submitBehavior="submit"
         autoCapitalize="none"
         autoComplete="off"
         autoCorrect={false}
@@ -458,7 +463,6 @@ const styles = StyleSheet.create({
   scanTitle: { marginTop: 6 },
   liveTitle: { color: "#fff" },
   liveCaption: { color: "rgba(255,255,255,0.7)" },
-  footer: { paddingHorizontal: 16, paddingTop: 7 },
   field: {
     minHeight: MatterSpace.rowMinHeight + 8,
     flexDirection: "row",
