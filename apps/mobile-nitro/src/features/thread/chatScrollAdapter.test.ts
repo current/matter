@@ -127,14 +127,23 @@ describe("Nitro chat scroll bridge", () => {
         .top,
     ).toBe(1050);
   });
-  it("uses the measured keyboard viewport and follows at the end with lifting disabled", () => {
+  it("uses the measured keyboard viewport and glides to the end with lifting disabled", () => {
     const session = open("disabled");
     session.signal({ kind: "send", messageId: "sent" });
     session.update({ ...sent, enabled: false });
-    expect(session.measure({ ...next, viewport: 350 })).toMatchObject({
-      top: 2150,
-      animating: false,
-    });
+    const typing = { ...next, viewport: 350 };
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      expect(session.measure(typing)).toMatchObject({ top: 1800, animating: true });
+      clock.mockReturnValue(1000 + chatScrollTuning.duration);
+      expect(session.measure(typing)).toMatchObject({
+        top: 2150,
+        animating: false,
+        following: true,
+      });
+    } finally {
+      clock.mockRestore();
+    }
   });
   it("waits for a distant native cell and does not replay a local lift on reopen", () => {
     const session = open("distant");
