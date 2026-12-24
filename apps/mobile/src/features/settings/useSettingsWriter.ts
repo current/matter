@@ -1,6 +1,6 @@
 import { useGT, useMessages } from "gt-react-native";
 import type { EnvironmentId, ServerSettingsPatch } from "@t3tools/contracts";
-import { settingsWriteErrorText } from "@t3tools/client-runtime/matter/settings-write-queue";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { serverEnvironment } from "../../state/server";
@@ -35,7 +35,7 @@ export function useSettingsWriter() {
         const label =
           targets.find((target) => target.environment.environmentId === entry.environmentId)
             ?.environment.label ?? entry.environmentId;
-        return settingsWriteErrorText(label, result, m);
+        return commandErrorText(label, result, m);
       }),
     );
     const failures = outcomes.filter((outcome) => outcome !== null);

@@ -264,7 +264,14 @@ export function TasksScreen() {
           page
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Tasks`}
-          description={tasks.errors[0]!.message}
+          description={[
+            ...tasks.errors.map(({ environment, message }) =>
+              tasks.errors.length > 1 || reach.note !== null || several
+                ? gt`${{ machine: environment.label }}: ${{ message }}`
+                : message,
+            ),
+            ...(reach.note === null ? [] : [reach.note]),
+          ].join("\n")}
         >
           <MButton variant="tinted" size="small" title={gt`Try Again`} onPress={refresh} />
         </MEmptyState>

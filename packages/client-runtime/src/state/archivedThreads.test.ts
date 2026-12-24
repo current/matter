@@ -4,6 +4,7 @@ import {
   type ScopedThreadRef,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -111,5 +112,52 @@ it("drops a thread another client unarchived, keeping one with the same id on an
     snapshotsAtom(makeArchivedThreadsEnvironmentKey([environmentId])),
   );
   expect(snapshots[0]?.snapshot.threads.map((thread) => thread.id)).toEqual([archivedId]);
+  registry.dispose();
+});
+
+it("says which machines did not answer, one that failed after an earlier answer included", () => {
+  const [ready, loading, failed, stale, retrying] = ["a", "b", "c", "d", "e"].map((id) =>
+    EnvironmentId.make(id),
+  );
+  const empty: OrchestrationV2ArchivedShellSnapshot = {
+    schemaVersion: 1,
+    snapshotSequence: 1,
+    projects: [],
+    threads: [],
+  };
+  const failure = AsyncResult.fail<Error, OrchestrationV2ArchivedShellSnapshot>(new Error("no"));
+  const results = new Map<
+    EnvironmentId | undefined,
+    AsyncResult.AsyncResult<OrchestrationV2ArchivedShellSnapshot, Error>
+  >([
+    [ready, AsyncResult.success(empty)],
+    [loading, AsyncResult.initial()],
+    [failed, failure],
+    [
+      stale,
+      AsyncResult.fail(new Error("no"), {
+        previousSuccess: Option.some(AsyncResult.success(empty)),
+      }),
+    ],
+    [retrying, AsyncResult.waiting(failure)],
+  ]);
+  const snapshotsAtom = createArchivedThreadSnapshotsAtomFamily<Error>({
+    getSnapshotAtom: (environmentId) => Atom.make(results.get(environmentId)!),
+    hiddenThreadTagsAtom: () => Atom.make(null),
+    hiddenThreadKeysAtom: Atom.make((): ReadonlySet<string> => new Set()),
+    liveThreadRefsAtom: Atom.make((): ReadonlyArray<ScopedThreadRef> => []),
+    anyEnvironmentHidingAtom: Atom.make(false),
+    labelPrefix: "test:archived-thread-snapshots",
+  });
+  const registry = AtomRegistry.make();
+  const key = makeArchivedThreadsEnvironmentKey(
+    ["a", "b", "c", "d", "e"].map((id) => EnvironmentId.make(id)),
+  );
+  expect([...registry.get(snapshotsAtom(key)).unanswered]).toEqual([
+    [loading, "loading"],
+    [failed, "failed"],
+    [stale, "failed"],
+    [retrying, "loading"],
+  ]);
   registry.dispose();
 });

@@ -10172,6 +10172,8 @@
   "a7fdb6fbca468008": ["Avertissement : ", ["note"]],
   "6da0f0b711af07af": [["machine"], " n’est pas connecté. Son contenu s’affichera ici dès sa reconnexion."],
   "9bec178985bbad05": [["machines"], " ne sont pas connectés. Leur contenu s’affichera ici dès leur reconnexion."],
+  "ab6de2683f26a8e1": [["machine"], " est connecté, mais sa liste ne s’est pas chargée."],
+  "d0d827601c56d3b5": [["machines"], " sont connectés, mais leurs listes ne se sont pas chargées."],
   "78fa23cbf8e9df6c": "Cet appareil est hors ligne",
   "758b54da50e2a7de": "Vérifiez sa connexion internet. Votre travail est en sécurité sur vos machines.",
   "6c10998757b8e45c": [["machine"], " est désactivé ici"],

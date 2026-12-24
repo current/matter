@@ -328,6 +328,7 @@ export function useChatsTimeline(
     archived: {
       loading: shelf.loading,
       failed: shelf.failed,
+      failedEnvironments: shelf.failedEnvironments,
       showMore: () => {
         shelf.retry();
         setArchivedLimit((limit) => limit + THREAD_LIST_SETTLED_PAGE_COUNT);

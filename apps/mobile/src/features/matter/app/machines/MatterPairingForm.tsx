@@ -152,7 +152,6 @@ function MatterPairingFormContent(
   const submit = async () => {
     if (!canConnect) return;
     setOwnAttempt(true);
-    setSubmitError(null);
     setSubmitting(true);
     const outcome = await pairEnvironment(buildPairingUrl(host, code), props.routeFor);
     if (!mountedRef.current) return;
@@ -327,12 +326,14 @@ function MatterPairingFormContent(
       <MSection
         header={gt`Enter Manually`}
         footer={
-          <Footer error={error}>
+          <Footer
+            error={error}
+            // Also over the last try's error, which keeps its room until this one ends.
+            instead={connecting && (verticalBar || error) ? gt`Connecting…` : null}
+          >
             {error
               ? null
-              : connecting && verticalBar
-                ? gt`Connecting…`
-                : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
+              : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
           </Footer>
         }
       >

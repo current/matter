@@ -10116,6 +10116,8 @@
   "a7fdb6fbca468008": ["Aviso: ", ["note"]],
   "6da0f0b711af07af": [["machine"], " não está conectada. O conteúdo aparece aqui quando ela se reconectar."],
   "9bec178985bbad05": [["machines"], " não estão conectadas. O conteúdo aparece aqui quando elas se reconectarem."],
+  "ab6de2683f26a8e1": [["machine"], " está conectada, mas a lista não foi carregada."],
+  "d0d827601c56d3b5": [["machines"], " estão conectadas, mas as listas não foram carregadas."],
   "78fa23cbf8e9df6c": "Este dispositivo está offline",
   "758b54da50e2a7de": "Verifique a conexão com a internet. Seu trabalho está seguro nas suas máquinas.",
   "6c10998757b8e45c": [["machine"], " está desativado aqui"],

@@ -40,9 +40,11 @@ export function HiddenScreen() {
     openChat({ environmentId, threadId });
   });
   // A machine that is away never answers, so only the connected ones hold the list back.
-  const unanswered = reach.connected.some(
-    ({ environmentId }) => !hidden.answered.has(environmentId),
-  );
+  const unread = (state: "loading" | "failed") =>
+    reach.connected.flatMap(({ environmentId }) =>
+      hidden.unanswered.get(environmentId) === state ? [environmentId] : [],
+    );
+  const failed = unread("failed");
   const empty =
     reach.connected.length === 0 ? (
       <MachinesAway
@@ -50,14 +52,14 @@ export function HiddenScreen() {
         offline={gt`It may be asleep. Its chats come back when it is on.`}
         loading={<ChatRowsLoading margins={margins} />}
       />
-    ) : reach.connecting || (unanswered && hidden.loading) ? (
+    ) : reach.connecting || unread("loading").length > 0 ? (
       <ChatRowsLoading margins={margins} />
-    ) : unanswered && hidden.failed ? (
+    ) : failed.length > 0 ? (
       <View style={styles.empty}>
         <MEmptyState
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Archived Chats`}
-          description={gt`Check that your machines are online, then try again.`}
+          description={reach.missing(new Set(failed))}
         >
           <MButton title={gt`Try Again`} variant="tinted" size="small" onPress={refresh} />
         </MEmptyState>

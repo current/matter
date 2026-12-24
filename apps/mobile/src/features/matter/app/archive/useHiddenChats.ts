@@ -34,7 +34,7 @@ export function useHiddenChats() {
     () => Object.values(savedConnectionsById).map((connection) => connection.environmentId),
     [savedConnectionsById],
   );
-  const { snapshots, error, isLoading, refresh } = useArchivedThreadSnapshots(environmentIds);
+  const { snapshots, unanswered, refresh } = useArchivedThreadSnapshots(environmentIds);
   // Ages count from the last read, as the list's own times do between minute ticks.
   const [nowMs, setNowMs] = useState(Date.now);
   const { threads, projectByKey } = useMemo(() => {
@@ -72,18 +72,11 @@ export function useHiddenChats() {
     setNowMs(Date.now());
     refresh();
   });
-  const answered = useMemo(
-    () => new Set(snapshots.map((entry) => entry.environmentId)),
-    [snapshots],
-  );
   return {
     entries,
     shellByKey,
     projectByKey,
-    /** The machines whose list is here. */
-    answered,
-    failed: error !== null,
-    loading: isLoading,
+    unanswered,
     refresh: reload,
   };
 }

@@ -61,6 +61,9 @@ export function useOlderSettledShelf(input: {
   const pagesOf = (environmentId: EnvironmentId) => shelf.get(environmentId)?.pages;
   const frontier = settledShelfFrontier([...shelf.values()]);
   const loaded = shelfScopes.filter(({ pages }) => pages > 0);
+  const failedEnvironments = loaded.flatMap(({ scope }) =>
+    pagesOf(scope.environmentId)?.status === "failed" ? [scope.environmentId] : [],
+  );
   return {
     environments: shelf,
     visibleCount: input.expanded ? input.visibleCount : 0,
@@ -71,7 +74,8 @@ export function useOlderSettledShelf(input: {
     unloadedCount: (threads: ReadonlyArray<EnvironmentThreadShell>) =>
       unloadedOlderSettledCount({ olderSettled: olderOf, scopes, threads }),
     loading: loaded.some(({ scope }) => pagesOf(scope.environmentId)?.status === "pending"),
-    failed: loaded.some(({ scope }) => pagesOf(scope.environmentId)?.status === "failed"),
+    failed: failedEnvironments.length > 0,
+    failedEnvironments,
     retry: () => {
       for (const { scope, pages } of loaded) {
         olderSettledThreads.retryPages(appAtomRegistry, scope, pages);

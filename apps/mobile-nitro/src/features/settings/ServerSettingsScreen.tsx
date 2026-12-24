@@ -1,7 +1,7 @@
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   createSettingsWriteQueue,
   settingsTargetsKey,
-  settingsWriteErrorText,
   settingsWithWrites,
 } from "@t3tools/client-runtime/matter/settings-write-queue";
 import {
@@ -488,11 +488,7 @@ export function ServerSettingsScreen() {
         const target = targets.find(
           ({ environment }) => environment.environmentId === entry.environmentId,
         );
-        return settingsWriteErrorText(
-          target?.environment.label ?? entry.environmentId,
-          result,
-          mNow,
-        );
+        return commandErrorText(target?.environment.label ?? entry.environmentId, result, mNow);
       }),
     );
     const failures = outcomes.filter((outcome) => outcome !== null);

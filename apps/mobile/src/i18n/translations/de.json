@@ -10316,6 +10316,8 @@
   "a7fdb6fbca468008": ["Warnung: ", ["note"]],
   "6da0f0b711af07af": [["machine"], " ist nicht verbunden. Die Inhalte erscheinen hier, sobald die Verbindung wieder steht."],
   "9bec178985bbad05": [["machines"], " sind nicht verbunden. Die Inhalte erscheinen hier, sobald die Verbindung wieder steht."],
+  "ab6de2683f26a8e1": [["machine"], " ist verbunden, aber die Liste wurde nicht geladen."],
+  "d0d827601c56d3b5": [["machines"], " sind verbunden, aber ihre Listen wurden nicht geladen."],
   "78fa23cbf8e9df6c": "Dieses Gerät ist offline",
   "758b54da50e2a7de": "Prüfe seine Internetverbindung. Deine Arbeit ist auf deinen Rechnern sicher.",
   "6c10998757b8e45c": [["machine"], " ist hier ausgeschaltet"],

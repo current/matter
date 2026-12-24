@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@t3tools/contracts";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, type ReactNode } from "react";
@@ -49,15 +50,34 @@ export function useMachinesReach() {
       environment.connection.phase !== "connected" && !arriving.includes(environment),
   );
   const names = away.map((environment) => environment.label).join(", ");
+  const note =
+    away.length === 0
+      ? null
+      : away.length === 1
+        ? gt`${{ machine: names }} isn’t connected. What it has shows here once it reconnects.`
+        : gt`${{ machines: names }} aren’t connected. What they have shows here once they reconnect.`;
   return {
     connected: enabled.filter(({ connection }) => connection.phase === "connected"),
     connecting: !isReady || arriving.length > 0,
-    note:
-      away.length === 0
-        ? null
-        : away.length === 1
-          ? gt`${{ machine: names }} isn’t connected. What it has shows here once it reconnects.`
-          : gt`${{ machines: names }} aren’t connected. What they have shows here once they reconnect.`,
+    note,
+    /** Under a list that didn't load: the connected machines it failed on, then those away. */
+    missing: (failed: ReadonlySet<EnvironmentId>) => {
+      const silent = enabled.filter(
+        ({ connection, environmentId }) =>
+          connection.phase === "connected" && failed.has(environmentId),
+      );
+      const machines = silent.map((environment) => environment.label).join(", ");
+      const unread =
+        silent.length === 0
+          ? null
+          : silent.length === 1
+            ? gt`${{ machine: machines }} is connected, but its list didn’t load.`
+            : gt`${{ machines }} are connected, but their lists didn’t load.`;
+      return (
+        [unread, note].filter((line) => line !== null).join("\n") ||
+        gt`Check that your machines are online, then try again.`
+      );
+    },
   };
 }
 

@@ -10852,6 +10852,8 @@
   "a7fdb6fbca468008": ["Ostrzeżenie: ", ["note"]],
   "6da0f0b711af07af": ["Brak połączenia z ", ["machine"], ". Zawartość pojawi się tutaj po ponownym połączeniu."],
   "9bec178985bbad05": ["Brak połączenia z: ", ["machines"], ". Zawartość pojawi się tutaj po ponownym połączeniu."],
+  "ab6de2683f26a8e1": ["Połączono z ", ["machine"], ", ale lista się nie wczytała."],
+  "d0d827601c56d3b5": ["Połączono z: ", ["machines"], ", ale listy się nie wczytały."],
   "78fa23cbf8e9df6c": "To urządzenie jest offline",
   "758b54da50e2a7de": "Sprawdź jego połączenie z internetem. Twoja praca jest bezpieczna na Twoich komputerach.",
   "6c10998757b8e45c": [["machine"], " jest tu wyłączony"],

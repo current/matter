@@ -1,11 +1,12 @@
 import { runScheduledTaskOnce } from "../../../runScheduledTaskOnce";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
-  isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
@@ -367,13 +368,20 @@ function EnvironmentTasks(props: {
 
   const [starting, setStarting] = useState<ReadonlySet<string>>(new Set());
 
-  const report = (title: string, result: AtomCommandResult<unknown, unknown>) => {
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      errorHaptic();
+  const report = (
+    task: ScheduledTask,
+    title: string,
+    result: AtomCommandResult<unknown, unknown>,
+  ) => {
+    if (result._tag === "Success") return true;
+    errorHaptic();
+    // A lost answer is not a failure: the machine may have done it.
+    if (isAtomCommandOutcomeUnknown(result)) {
+      Dialog.alert(task.title, commandErrorText(props.environment.label, result, m));
+    } else {
       Dialog.alert(title, plainErrorText(squashAtomCommandFailure(result), m));
-      return false;
     }
-    return result._tag === "Success";
+    return false;
   };
   const operate = (run: () => Promise<boolean>) => {
     if (!readEnvironmentScope(environmentId, AuthOrchestrationOperateScope)) return;
@@ -432,7 +440,7 @@ function EnvironmentTasks(props: {
           next.delete(task.id);
           return next;
         });
-        if (!report(failure, result) || result._tag !== "Success") return false;
+        if (!report(task, failure, result) || result._tag !== "Success") return false;
         const ran = result.value.task;
         const state = scheduledRunState(ran, m);
         if (state?.status === "failed") {
@@ -449,6 +457,7 @@ function EnvironmentTasks(props: {
     if (action === "toggle")
       return operate(async () =>
         report(
+          task,
           gt`Could Not Update Task`,
           await setEnabled({ environmentId, input: { id: task.id, enabled: !task.enabled } }),
         ),
@@ -462,6 +471,7 @@ function EnvironmentTasks(props: {
         onConfirm: () =>
           operate(async () =>
             report(
+              task,
               gt`Could Not Rotate URL`,
               await rotate({ environmentId, input: { id: task.id } }),
             ),
@@ -475,6 +485,7 @@ function EnvironmentTasks(props: {
       onConfirm: () =>
         operate(async () =>
           report(
+            task,
             gt`Could Not Delete Task`,
             await remove({ environmentId, input: { id: task.id } }),
           ),

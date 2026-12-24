@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createEnvironmentShellSummaryAtom } from "@t3tools/client-runtime/state/shell";
+import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 
 import { environmentShell } from "./shell";
@@ -29,6 +30,21 @@ const hasSyncingConnectedEnvironmentAtom = Atom.make((get) =>
       isEnvironmentShellPending(get(environmentShell.stateValueAtom(environment.environmentId))),
   ),
 ).pipe(Atom.withLabel("mobile:has-syncing-connected-environment"));
+
+/** Connected machines whose chat list failed to sync, so an empty one says nothing about them. */
+const failedShellEnvironmentsAtom = Atom.make((get) =>
+  get(workspaceConnections.environmentsAtom).flatMap((environment) => {
+    if (!environment.isEnabled || environment.connectionState !== "connected") return [];
+    const shell = get(environmentShell.stateValueAtom(environment.environmentId));
+    return Option.isSome(shell.error) && !isEnvironmentShellPending(shell)
+      ? [environment.environmentId]
+      : [];
+  }),
+).pipe(Atom.withLabel("mobile:failed-shell-environments"));
+
+export function useFailedShellEnvironments() {
+  return useAtomValue(failedShellEnvironmentsAtom);
+}
 
 export function useWorkspaceEnvironments() {
   return useAtomValue(workspaceConnections.environmentsAtom);

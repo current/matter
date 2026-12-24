@@ -5,10 +5,7 @@ import type {
   ServerSettings,
   ServerSettingsPatch,
 } from "@t3tools/contracts";
-import type { M } from "gt-i18n";
 
-import { isAtomCommandOutcomeUnknown, squashAtomCommandFailure } from "../state/runtime.ts";
-import { noAnswerText, plainErrorText } from "./plainError.ts";
 import {
   planMobileScopedSettingsClear,
   planServerSettingsWrites,
@@ -50,22 +47,6 @@ interface SettingsChange<
 > extends SettingsRequest<E> {
   /** Its targets, as one name: changes made for the same ones merge while they wait. */
   readonly key: string;
-}
-
-/**
- * Why a machine didn't confirm a settings write, on its name. A connection that closed under the
- * write interrupts it, which is no answer at all: never a save.
- */
-export function settingsWriteErrorText(
-  machine: string,
-  result: Parameters<typeof squashAtomCommandFailure>[0] &
-    Parameters<typeof isAtomCommandOutcomeUnknown>[0],
-  resolve: M,
-): string {
-  const error = isAtomCommandOutcomeUnknown(result)
-    ? noAnswerText(resolve)
-    : plainErrorText(squashAtomCommandFailure(result), resolve);
-  return `${machine}: ${error}`;
 }
 
 const targetId = (target: ScopedMobileSettingsTarget) =>

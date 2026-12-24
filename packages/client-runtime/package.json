@@ -321,6 +321,10 @@
       "types": "./src/matter/pairingError.ts",
       "default": "./src/matter/pairingError.ts"
     },
+    "./matter/command-error": {
+      "types": "./src/matter/commandError.ts",
+      "default": "./src/matter/commandError.ts"
+    },
     "./matter/plain-error": {
       "types": "./src/matter/plainError.ts",
       "default": "./src/matter/plainError.ts"

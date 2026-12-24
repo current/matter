@@ -9668,6 +9668,8 @@
   "a7fdb6fbca468008": ["Warning: ", ["note"]],
   "6da0f0b711af07af": [["machine"], " isn’t connected. What it has shows here once it reconnects."],
   "9bec178985bbad05": [["machines"], " aren’t connected. What they have shows here once they reconnect."],
+  "ab6de2683f26a8e1": [["machine"], " is connected, but its list didn’t load."],
+  "d0d827601c56d3b5": [["machines"], " are connected, but their lists didn’t load."],
   "78fa23cbf8e9df6c": "This Device Is Offline",
   "758b54da50e2a7de": "Check its internet connection. Your work is safe on your machines.",
   "6c10998757b8e45c": [["machine"], " Is Turned Off Here"],

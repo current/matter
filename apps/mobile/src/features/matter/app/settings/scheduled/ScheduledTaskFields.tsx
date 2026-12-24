@@ -351,7 +351,12 @@ export function RepeatRow(props: {
 }
 
 /** A section footer that can carry an error line under its explanation. */
-export function Footer(props: { readonly children?: ReactNode; readonly error?: string | null }) {
+export function Footer(props: {
+  readonly children?: ReactNode;
+  readonly error?: string | null;
+  /** Shown for a moment in the room the footer keeps, so the rows below stay where they are. */
+  readonly instead?: string | null;
+}) {
   const reveal = use(FormErrorReveal);
   const line = useRef<ComponentRef<typeof View>>(null);
   const attempt = reveal?.attempt ?? 0;
@@ -364,18 +369,28 @@ export function Footer(props: { readonly children?: ReactNode; readonly error?: 
   if (!props.children && !props.error) return null;
   return (
     <View style={styles.footer}>
-      {props.error ? (
-        // One element, so VoiceOver focus sent here (an error about no one field) lands on it.
-        <View ref={line} collapsable={false} accessible accessibilityRole="alert">
-          <MText variant="footnote" color="errorInk">
-            {props.error}
+      <View
+        style={[styles.footerLines, props.instead ? styles.keptRoom : null]}
+        accessibilityElementsHidden={Boolean(props.instead)}
+      >
+        {props.error ? (
+          // One element, so VoiceOver focus sent here (an error about no one field) lands on it.
+          <View ref={line} collapsable={false} accessible accessibilityRole="alert">
+            <MText variant="footnote" color="errorInk">
+              {props.error}
+            </MText>
+          </View>
+        ) : null}
+        {props.children ? (
+          // Guidance on when a routine runs decides what gets saved: it reads at 4.5:1.
+          <MText variant="footnote" color="secondaryInk">
+            {props.children}
           </MText>
-        </View>
-      ) : null}
-      {props.children ? (
-        // Guidance on when a routine runs decides what gets saved: it reads at 4.5:1.
-        <MText variant="footnote" color="secondaryInk">
-          {props.children}
+        ) : null}
+      </View>
+      {props.instead ? (
+        <MText variant="footnote" color="secondaryInk" style={styles.instead}>
+          {props.instead}
         </MText>
       ) : null}
     </View>
@@ -428,5 +443,8 @@ const styles = StyleSheet.create({
     maxWidth: "60%",
   },
   valueText: { flexShrink: 1, textAlign: "right" },
-  footer: { paddingHorizontal: 16, paddingTop: 7, gap: 4 },
+  footer: { paddingHorizontal: 16, paddingTop: 7 },
+  footerLines: { gap: 4 },
+  keptRoom: { opacity: 0 },
+  instead: { position: "absolute", top: 7, left: 16, right: 16 },
 });

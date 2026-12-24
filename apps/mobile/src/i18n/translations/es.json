@@ -10152,6 +10152,8 @@
   "a7fdb6fbca468008": ["Advertencia: ", ["note"]],
   "6da0f0b711af07af": [["machine"], " no está conectado. Su contenido aparecerá aquí cuando vuelva a conectarse."],
   "9bec178985bbad05": [["machines"], " no están conectados. Su contenido aparecerá aquí cuando vuelvan a conectarse."],
+  "ab6de2683f26a8e1": [["machine"], " está conectado, pero su lista no se cargó."],
+  "d0d827601c56d3b5": [["machines"], " están conectados, pero sus listas no se cargaron."],
   "78fa23cbf8e9df6c": "Este dispositivo no tiene conexión",
   "758b54da50e2a7de": "Comprueba su conexión a internet. Tu trabajo está a salvo en tus máquinas.",
   "6c10998757b8e45c": [["machine"], " está desactivado aquí"],
