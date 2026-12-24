@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
   type TextInputInstance,
+  useWindowDimensions,
 } from "react-native";
 
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
@@ -30,6 +31,7 @@ import {
 } from "../../../cards/matterQuestions";
 import { ChatAttachments } from "../ChatAttachments";
 import { ChatSwap } from "../ChatMotionHeight";
+import { SHORT_PAGE } from "../crampedChat";
 import { useChatThread } from "../ChatThreadContext";
 import { ChatColumnContext, useChatTranscript } from "../ChatTranscriptContext";
 import { errorHaptic, selectionHaptic, successHaptic } from "../../ui/haptics";
@@ -500,6 +502,10 @@ function CustomAnswerRow(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const ref = useRef<TextInputInstance>(null);
+  const { fontScale, height } = useWindowDimensions();
+  const line = 22 * fontScale;
+  // Whole lines, then it scrolls: the field and Submit fit over the keyboard on the closed Duo.
+  const lines = Math.max(2, Math.min(height < SHORT_PAGE ? 2 : 4, Math.floor(136 / line)));
   const [initial] = useState(props.value);
   const native = useRef(props.value);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the uncontrolled native input when picking an option clears the custom answer
@@ -536,7 +542,11 @@ function CustomAnswerRow(props: {
           native.current = text;
           props.onChange(text);
         }}
-        style={[styles.input, props.stacked && styles.stackedText, { color: MatterColors.label }]}
+        style={[
+          styles.input,
+          props.stacked && styles.stackedText,
+          { color: MatterColors.label, maxHeight: line * lines },
+        ]}
       />
     </CardRow>
   );

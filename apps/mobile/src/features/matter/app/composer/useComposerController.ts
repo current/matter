@@ -160,10 +160,12 @@ export function useComposerController(input: {
   const queuedEdit = thread?.queuedEdit ?? null;
   const queuedEditAttachments =
     queuedEdit === null ? [] : keptQueuedEditAttachments(queuedEdit.edit, draft.context);
+  const choosesAbove = thread?.choosesAbove ?? false;
   const hasContent =
-    draft.text.trim().length > 0 ||
-    draft.attachments.length > 0 ||
-    queuedEditAttachments.length > 0;
+    !choosesAbove &&
+    (draft.text.trim().length > 0 ||
+      draft.attachments.length > 0 ||
+      queuedEditAttachments.length > 0);
   const connected = source.connectionState === "connected";
 
   const pendingPastedTextRef = useRef(0);
@@ -420,7 +422,7 @@ export function useComposerController(input: {
   };
   const voiceGlobal = useGlobalVoiceInput();
   const voiceInput = useVoiceInputController({
-    disabled: !source.canOperate || composerLocked,
+    disabled: !source.canOperate || composerLocked || choosesAbove,
     ownerKey: draftKey,
     recordingHandler:
       acceptsAudio && rawAudioEnabled && draftKey !== null
@@ -497,14 +499,19 @@ export function useComposerController(input: {
   );
   const dictating = voiceInput.state.phase !== "idle" && voiceInput.state.phase !== "error";
 
-  const locked = composerLocked || voiceInput.blocksSubmission;
+  const settingsLocked = composerLocked || voiceInput.blocksSubmission;
+  const locked = settingsLocked || choosesAbove;
   const sendBlockedReason =
     (queuedEdit?.saving === true ? gt`Saving…` : null) ??
     source.sendBlockedReason ??
     (pendingPastedTextCount > 0 ? gt`Attaching pasted text` : null) ??
     attachmentBlockReason;
   const canSendAfterDictation =
-    source.canOperate && !composerLocked && sendBlockedReason === null && !source.model.unavailable;
+    source.canOperate &&
+    !composerLocked &&
+    !choosesAbove &&
+    sendBlockedReason === null &&
+    !source.model.unavailable;
   const canSend = canSendAfterDictation && hasContent && !voiceInput.blocksSubmission;
 
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
@@ -748,6 +755,7 @@ export function useComposerController(input: {
   const voiceModeAvailable =
     voiceModeReady &&
     queuedEdit === null &&
+    !choosesAbove &&
     !(thread?.operateDenied ?? false) &&
     !voiceHere &&
     voiceTarget.kind !== "none";
@@ -911,7 +919,7 @@ export function useComposerController(input: {
           currentKey: currentModel?.key ?? null,
           currentLabel: effort?.label ? `${modelLabel} ${effort.label}` : modelLabel,
           effortMenu: effort?.menu,
-          canChange: source.model.canChange && !locked,
+          canChange: source.model.canChange && !settingsLocked,
           hasMoreOptions: source.model.openOptions !== null,
         };
   const permissions: PlusMenuPermissions | null =
@@ -919,14 +927,14 @@ export function useComposerController(input: {
       ? {
           choices: runtimeModeChoicesForSupportedModes(provider?.supportedRuntimeModes),
           current: source.permissions.current,
-          canChange: source.permissions.canChange && !locked,
+          canChange: source.permissions.canChange && !settingsLocked,
         }
       : null;
   const modeMenu =
     queuedEdit === null
       ? {
           current: modeState.mode,
-          canChange: source.mode.canChange && !locked,
+          canChange: source.mode.canChange && !settingsLocked,
           planSupported: modeState.planSupported,
           providerName: provider?.displayName,
         }
@@ -970,7 +978,7 @@ export function useComposerController(input: {
       attachmentsDisabled: locked || !source.canOperate,
       supportsFiles: source.serverConfig !== null,
       supportsCamera: COMPOSER_SUPPORTS_CAMERA,
-      supportsSecret: canAddSecret,
+      supportsSecret: canAddSecret && !choosesAbove,
       mode: botChat ? null : modeMenu,
       orchestrate: orchestrate === null || queuedEdit !== null ? null : orchestrate,
       permissions: botChat ? null : permissions,
@@ -1138,7 +1146,7 @@ export function useComposerController(input: {
       // is already live.
       showsMic: canShowComposerMic({ voiceHere, isAvailable: voiceInput.isAvailable }),
       // The tabletop pad offers its large mic only over an empty draft when dictation is available.
-      padPrompt: !hasContent && !voiceHere && voiceInput.isAvailable,
+      padPrompt: !hasContent && !choosesAbove && !voiceHere && voiceInput.isAvailable,
       // Another composer is dictating.
       micBusy: voiceGlobal.isBusy && voiceGlobal.ownerKey !== draftKey,
       error: voiceInput.state.phase === "error" ? voiceInput.state.error : null,
@@ -1195,7 +1203,7 @@ export function useComposerController(input: {
           : null,
       orchestrate:
         orchestrate?.enabled === true
-          ? { turnOff: () => void orchestrate.set(false), canChange: !locked }
+          ? { turnOff: () => void orchestrate.set(false), canChange: !settingsLocked }
           : null,
     },
     usageLimitsOffered,

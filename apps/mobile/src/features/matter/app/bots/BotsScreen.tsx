@@ -45,6 +45,7 @@ import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms, type MachineRoom } from "../api/matterBotRooms";
 import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
@@ -65,6 +66,7 @@ export function BotsScreen() {
   const navigation = useMatterNavigation();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
+  const large = useLargeTitle();
   const roster = useMatterBots();
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
@@ -129,11 +131,7 @@ export function BotsScreen() {
   useLayoutEffect(() => {
     navigation.setOptions({
       headerSearchBarOptions: {
-        placement: "stacked",
-        placeholder: gt`Search Bots`,
-        hideWhenScrolling: true,
-        allowToolbarIntegration: false,
-        autoCapitalize: "none",
+        ...searchFieldOptions(gt`Search Bots`, large),
         onChangeText: (event) => setQuery(event.nativeEvent.text),
         onCancelButtonPress: () => setQuery(""),
       },
@@ -173,7 +171,7 @@ export function BotsScreen() {
                 },
               ],
     });
-  }, [navigation, gt, canAdd, canRoom, newBot, newRoom]);
+  }, [navigation, gt, large, canAdd, canRoom, newBot, newRoom]);
 
   const onRoomAction = useStableCallback((entry: MachineRoom, action: RoomRowAction) => {
     if (

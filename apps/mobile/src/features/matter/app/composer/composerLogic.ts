@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
 import { formatSelectedEffort } from "@t3tools/client-runtime/state/thread-execution";
+import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
 import type { ModelSelection, ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
 import { formatModelSlugName } from "@t3tools/shared/model";
@@ -44,6 +45,20 @@ export function composerSecretOptions(
     canFill,
     canStore: canFill && mayStore && source.serverConfig?.pastedSecretFiles === true,
   };
+}
+
+/**
+ * A question with fixed choices only is answered on its card. A message sent meanwhile would end the
+ * question and drop what was picked, so the field waits, as on the Mac.
+ */
+export function questionTakesChoicesOnly(question: ThreadPendingUserInput | null): boolean {
+  return (
+    question !== null &&
+    question.responseCapability !== "not_resumable" &&
+    question.responseMode !== "message" &&
+    question.questions.length > 0 &&
+    question.questions.every((entry) => entry.allowCustomAnswer === false)
+  );
 }
 
 /** The composer's three interaction modes, as the + menu and the mode pill name them. */

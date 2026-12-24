@@ -9,7 +9,12 @@ import { MachinesScreen } from "../machines/MachinesScreen";
 import { MaintenanceScreen } from "../machines/MaintenanceScreen";
 import { UnusedWorktreesScreen } from "../machines/UnusedWorktreesScreen";
 import { MatterConnectScreen } from "../machines/MatterConnectScreen";
-import { pageOptions, rootPageOptions, useLargeTitle } from "../navigation/matterScreenOptions";
+import {
+  pageOptions,
+  rootPageOptions,
+  searchFieldOptions,
+  useLargeTitle,
+} from "../navigation/matterScreenOptions";
 import { UsageScreen } from "../usage/UsageScreen";
 import { AddonsScreen } from "./AddonsScreen";
 import { AdvancedScreen } from "./AdvancedScreen";
@@ -58,7 +63,10 @@ export function MatterSettingsTab() {
         <SettingsStack.Screen
           name="Settings"
           component={SettingsScreen}
-          options={rootPageOptions(gt`Settings`, large)}
+          options={{
+            ...rootPageOptions(gt`Settings`, large),
+            headerSearchBarOptions: searchFieldOptions(gt`Search`, large),
+          }}
         />
         <SettingsStack.Screen
           name="Addons"

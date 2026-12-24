@@ -26,13 +26,15 @@ const PRESSED = PlatformColor("systemGray4");
 type RowAction = "open" | "browser" | "copy" | "share";
 
 /**
- * A pull request in the list: its state glyph and title, then one line with its number, repository,
- * and the one thing it waits on. The author, age, labels and line counts are on its own page.
+ * A pull request in the list: its state glyph and title, then its number, repository and the one
+ * thing it waits on, which takes a line of its own before it would cut the repository's name. The author, age, labels and line counts are on its own page.
  * A touch and hold opens the row's menu.
  */
 export const PullRequestRow = memo(function PullRequestRow(props: {
   readonly entry: EnvironmentPullRequestListEntry;
-  /** Set when several machines list pull requests. */
+  /** The repository's name in this list, with its owner where the name alone isn't enough. */
+  readonly repository: string;
+  /** Set when several machines list this repository. */
   readonly machine: string | null;
   readonly onOpen: (entry: EnvironmentPullRequestListEntry) => void;
 }) {
@@ -51,9 +53,8 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
   const waits = pullRequestRowStatus(entry);
   const waitsLook = waits ? ROW_STATUS_LOOK[waits] : null;
   const waitsLabel = waits ? rowStatusLabel(waits, entry.baseBranch, m) : stateLabel;
-  const detail = [`#${entry.number}`, entry.repository, props.machine]
-    .filter(Boolean)
-    .join("\u00a0· ");
+  const place = (repository: string) =>
+    [`#${entry.number}`, repository, props.machine].filter(Boolean).join("\u00a0· ");
 
   // UIKit draws these menus' symbols only when tinted, and only with a plain colour.
   const menuIcon = (image: string) => ({
@@ -107,7 +108,7 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           entry.title,
           stateLabel,
           waits === null || waits === "draft" ? null : waitsLabel,
-          detail,
+          place(entry.repository),
         ]
           .filter(Boolean)
           .join(", ")}
@@ -134,14 +135,9 @@ export const PullRequestRow = memo(function PullRequestRow(props: {
           <MText variant="rowTitle" numberOfLines={stacked ? undefined : 2}>
             {entry.title}
           </MText>
-          <View style={stacked ? styles.stacked : styles.line}>
-            <MText
-              variant="rowDetail"
-              numberOfLines={stacked ? undefined : 1}
-              ellipsizeMode="middle"
-              style={styles.place}
-            >
-              {detail}
+          <View style={styles.line}>
+            <MText variant="rowDetail" numberOfLines={stacked ? undefined : 1} style={styles.place}>
+              {place(props.repository)}
             </MText>
             <View style={styles.state}>
               {waitsLook ? (
@@ -181,16 +177,14 @@ const styles = StyleSheet.create({
   },
   glyph: { alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  line: { flexDirection: "row", alignItems: "center", gap: 8 },
-  stacked: { gap: 2 },
-  // Cut in the middle, before the state is: a repository's own name comes last.
+  line: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 2 },
   place: { flexShrink: 1, minWidth: 0 },
   state: {
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    flexShrink: 0,
-    maxWidth: "60%",
+    flexShrink: 1,
+    minWidth: 0,
   },
   shrink: { flexShrink: 1, minWidth: 0 },
   chevron: { alignSelf: "center" },

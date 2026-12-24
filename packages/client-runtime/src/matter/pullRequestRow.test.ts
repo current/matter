@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupPullRequestRows, pullRequestRowStatus } from "./pullRequestRow.ts";
+import {
+  groupPullRequestRows,
+  pullRequestRepositoryNames,
+  pullRequestRowStatus,
+} from "./pullRequestRow.ts";
 
 type Row = Parameters<typeof pullRequestRowStatus>[0];
 const row = (overrides: Partial<Row>): Row => ({
@@ -52,5 +56,17 @@ describe("groupPullRequestRows", () => {
       ["review-requested", ["review"]],
       ["others", ["other"]],
     ]);
+  });
+});
+
+describe("pullRequestRepositoryNames", () => {
+  it("names the owner only where two repositories share a name", () => {
+    const names = pullRequestRepositoryNames([
+      "example/aurora",
+      "group/team/notes",
+      "example/site",
+      "sam/Site",
+    ]);
+    expect([...names.values()]).toEqual(["aurora", "notes", "example/site", "sam/Site"]);
   });
 });

@@ -3,8 +3,15 @@ import { useIsFocused } from "@react-navigation/native";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useGT } from "gt-react-native";
-import { use, useEffectEvent, useLayoutEffect, useMemo } from "react";
-import { Pressable, StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
+import { Fragment, use, useEffectEvent, useLayoutEffect, useMemo } from "react";
+import {
+  Pressable,
+  StyleSheet,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+  type ColorValue,
+} from "react-native";
 import Svg, { Path } from "react-native-svg";
 import {
   MATTER_MARK_ASPECT,
@@ -66,6 +73,8 @@ type MenuAction = Extract<
   { type: "action" }
 >;
 
+/** A chat row's height at the default text size. */
+const ROW_ESTIMATE = 80;
 const HERO_FACE = 88;
 const HERO_FOOT = 18;
 
@@ -130,7 +139,19 @@ export function HomeNavPage() {
     () => foldHomeNeeds(timeline.entries, fold.lists),
     [timeline.entries, fold.lists],
   );
-  const more = entries.find((entry) => entry.type === "needs-more");
+  const moreAt = entries.findIndex((entry) => entry.type === "needs-more");
+  const more = entries[moreAt];
+  const folded = entries.filter(
+    (entry): entry is ChatEntry =>
+      entry.type === "chat" && more?.type === "needs-more" && more.folded.has(entry.key),
+  );
+  const { height } = useWindowDimensions();
+  const belowFold = fold.holdsBelow
+    ? entries
+        .slice(moreAt + 1 + folded.length)
+        .slice(0, Math.ceil(height / ROW_ESTIMATE) + 1)
+        .map((entry) => entry.key)
+    : [];
   const { nowMs, projectByKey, shellByKey, archived } = timeline;
 
   const restingText = useBotRestingText();
@@ -300,6 +321,45 @@ export function HomeNavPage() {
   const margin = useLayoutMargin();
   const noticeBottom = 32;
 
+  const chatRow = (entry: ChatEntry, below: HomeEntry | undefined) => {
+    const shell = shellByKey.get(entry.key);
+    const bot = botByKey.get(entry.key);
+    return bot ? (
+      <ChatRow
+        separator={hasRowBelow(below)}
+        entry={entry}
+        margins={margins}
+        ground={ground}
+        project={undefined}
+        selected={false}
+        onOpen={openEntry}
+        bot={{
+          id: bot.entry.bot.id,
+          avatar: bot.entry.bot.avatar,
+          activity: bot.quietSince === null ? bot.activity : "idle",
+          ...botRowLine(bot, restingText(bot.entry)),
+        }}
+      />
+    ) : (
+      <ChatRow
+        separator={hasRowBelow(below)}
+        entry={entry}
+        margins={margins}
+        ground={ground}
+        project={entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined}
+        selecting={bulk.selectionMode}
+        selected={
+          bulk.selectionMode && !!shell && bulk.selectedThreadKeys.has(threadSelectionKey(shell))
+        }
+        onOpen={openEntry}
+        shell={shell}
+        actionsFor={rowActions.actionsFor}
+        onAction={runAction}
+        onSelectThread={selectThread}
+      />
+    );
+  };
+
   return (
     <PageRows>
       <View style={styles.fill}>
@@ -307,7 +367,10 @@ export function HomeNavPage() {
           itemLayoutAnimation={fold.layout}
           renderScrollComponent={NativeScrollView}
           data={entries}
-          estimatedItemSize={80}
+          estimatedItemSize={ROW_ESTIMATE}
+          // Sizes are averaged by type, so a row not measured yet takes a chat's height at once.
+          getItemType={(entry) => entry.type}
+          alwaysRender={{ keys: belowFold }}
           // Rows re-render only for extraData: a fold or turn that moves the margins must reach them too.
           extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${archived.loading}:${archived.failed}:${fold.open}:${margins.left}:${margins.right}:${botsKey}`}
           recycleItems={false}
@@ -351,7 +414,6 @@ export function HomeNavPage() {
             ) : undefined
           }
           renderItem={({ item: entry, index }: { item: HomeEntry; index: number }) => {
-            const shell = shellByKey.get(entry.key);
             // The home list has no section headers.
             if (entry.type === "section") return null;
             if (entry.type === "needs-more") {
@@ -360,6 +422,15 @@ export function HomeNavPage() {
                   count={entry.folded.size}
                   open={fold.open}
                   margins={margins}
+                  leaving={
+                    fold.leaves
+                      ? folded.map((row, place) => (
+                          <Fragment key={row.key}>
+                            {chatRow(row, entries[moreAt + place + 2])}
+                          </Fragment>
+                        ))
+                      : null
+                  }
                   onToggle={fold.toggle}
                 />
               );
@@ -375,51 +446,14 @@ export function HomeNavPage() {
                 />
               );
             }
-            const bot = botByKey.get(entry.key);
-            const row = bot ? (
-              <ChatRow
-                separator={hasRowBelow(entries[index + 1])}
-                entry={entry}
-                margins={margins}
-                ground={ground}
-                project={undefined}
-                selected={false}
-                onOpen={openEntry}
-                bot={{
-                  id: bot.entry.bot.id,
-                  avatar: bot.entry.bot.avatar,
-                  activity: bot.quietSince === null ? bot.activity : "idle",
-                  ...botRowLine(bot, restingText(bot.entry)),
-                }}
-              />
+            const row = chatRow(entry, entries[index + 1]);
+            const place = folded.findIndex((row) => row.key === entry.key);
+            return place === -1 ? (
+              row
             ) : (
-              <ChatRow
-                separator={hasRowBelow(entries[index + 1])}
-                entry={entry}
-                margins={margins}
-                ground={ground}
-                project={
-                  entry.item.projectKey ? projectByKey.get(entry.item.projectKey) : undefined
-                }
-                selecting={bulk.selectionMode}
-                selected={
-                  bulk.selectionMode &&
-                  !!shell &&
-                  bulk.selectedThreadKeys.has(threadSelectionKey(shell))
-                }
-                onOpen={openEntry}
-                shell={shell}
-                actionsFor={rowActions.actionsFor}
-                onAction={runAction}
-                onSelectThread={selectThread}
-              />
-            );
-            return more?.folded.has(entry.key) ? (
-              <HomeFoldedRow arrives={fold.arrives} leaves={!fold.open}>
+              <HomeFoldedRow arrives={fold.arrives} place={place} of={folded.length}>
                 {row}
               </HomeFoldedRow>
-            ) : (
-              row
             );
           }}
         />

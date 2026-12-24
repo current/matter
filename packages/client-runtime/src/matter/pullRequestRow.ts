@@ -65,3 +65,25 @@ export function groupPullRequestRows<
     .map((id) => ({ id, entries: groups[id] }))
     .filter((group) => group.entries.length > 0);
 }
+
+/**
+ * What a narrow list calls each repository: its own name, with the owner only where two listed
+ * repositories share that name.
+ */
+export function pullRequestRepositoryNames(
+  repositories: Iterable<string>,
+): ReadonlyMap<string, string> {
+  const ownName = (repository: string) => repository.slice(repository.lastIndexOf("/") + 1);
+  const all = new Set(repositories);
+  const taken = new Map<string, Set<string>>();
+  for (const repository of all) {
+    const name = ownName(repository).toLowerCase();
+    taken.set(name, (taken.get(name) ?? new Set()).add(repository.toLowerCase()));
+  }
+  return new Map(
+    [...all].map((repository) => {
+      const name = ownName(repository);
+      return [repository, taken.get(name.toLowerCase())!.size > 1 ? repository : name];
+    }),
+  );
+}

@@ -7,6 +7,7 @@ import { pageSlideLayout } from "../navigation/PageSlideLayout";
 import {
   pageOptions,
   rootPageOptions,
+  searchFieldOptions,
   sheetOptions,
   useLargeTitle,
 } from "../navigation/matterScreenOptions";
@@ -29,7 +30,10 @@ export function MatterAsideTab() {
       <AsideStack.Screen
         name="Aside"
         component={AsideScreen}
-        options={rootPageOptions(gt`Aside`, large)}
+        options={{
+          ...rootPageOptions(gt`Aside`, large),
+          headerSearchBarOptions: searchFieldOptions(gt`Search Chats`, large),
+        }}
       />
     </AsideStack.Navigator>
   );
@@ -50,7 +54,11 @@ export function asidePage<ParamList extends ParamListBase & { Aside: undefined }
       key="Aside"
       name="Aside"
       component={AsideScreen}
-      options={{ ...pageOptions(gt`Aside`), headerLargeTitle: large }}
+      options={{
+        ...pageOptions(gt`Aside`),
+        headerLargeTitle: large,
+        headerSearchBarOptions: searchFieldOptions(gt`Search Chats`, large),
+      }}
     />
   );
 }

@@ -1,5 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import { ComposerContextId, type ModelSelection } from "@t3tools/contracts";
+import { ComposerContextId, RuntimeRequestId, type ModelSelection } from "@t3tools/contracts";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -25,6 +25,7 @@ import {
   modeForAction,
   modelForAction,
   permissionsForAction,
+  questionTakesChoicesOnly,
   composerRowChips,
   rampMetrics,
   resolveCircleKind,
@@ -32,6 +33,34 @@ import {
   withoutContextTokens,
   type PlusMenuPermissions,
 } from "./composerLogic";
+
+it("rests the field only while a live question takes nothing but its choices", () => {
+  const choice = {
+    id: "q",
+    header: "Q",
+    question: "Which?",
+    options: [],
+    multiSelect: false,
+    allowCustomAnswer: false,
+  };
+  const request = {
+    requestId: RuntimeRequestId.make("request"),
+    createdAt: "2026-01-01T00:00:00.000Z",
+    questions: [choice],
+    responseCapability: "live",
+    dismissible: false,
+  } as const;
+  expect(questionTakesChoicesOnly(request)).toBe(true);
+  expect(questionTakesChoicesOnly(null)).toBe(false);
+  expect(questionTakesChoicesOnly({ ...request, responseMode: "message" })).toBe(false);
+  expect(questionTakesChoicesOnly({ ...request, responseCapability: "not_resumable" })).toBe(false);
+  expect(
+    questionTakesChoicesOnly({
+      ...request,
+      questions: [choice, { ...choice, id: "own", allowCustomAnswer: true }],
+    }),
+  ).toBe(false);
+});
 
 it("keeps New Chat secret actions inactive before the draft has a thread or machine", () => {
   const options = composerSecretOptions(
