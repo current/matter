@@ -91,6 +91,8 @@ export interface DrawerSplit {
    * speed to the fold's spring. Pinned, none.
    */
   readonly motion: DrawerMotion | null;
+  /** The sidebar is the Duo's own, flat or half-open, on its cooler ground. */
+  readonly pushes: boolean;
   /** Where on the shut page a drag opens it, as the phone's drawer: open, the whole page closes it. */
   readonly drags: "page" | "edge" | "none";
   /** The page's toggle where the page rests, in the page: a second tap there while it slides turns it back. */
@@ -657,7 +659,7 @@ export function PushRevealDrawer(props: {
     };
   });
   const pushStack = dragsOn && !anchored;
-  const sidebarGround = useSidebarSurface(dragsOn).ground;
+  const sidebarGround = useSidebarSurface(split?.pushes === true).ground;
   const pageLeft = splitting ? (dragsOn ? 0 : narrowest) : -before;
   const pageStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pushStack ? edge.get() : slides ? offset.get() : 0 }],

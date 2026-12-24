@@ -273,6 +273,9 @@ function MatterShellNavigator({
     layout.hinge?.axis === "horizontal" ? ("upright" as const) : ("book" as const);
   const foldSource = pushes ? { folds, posture: foldPosture } : null;
   const landscape = pushes && foldPosture === "book";
+  const half = wide && !botMode && layout.fold > 0;
+  const sidebarLook =
+    half || landscape ? ("landscape" as const) : pushes ? ("upright" as const) : null;
   const sidebarEdge = useSharedValue(0);
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
@@ -576,6 +579,7 @@ function MatterShellNavigator({
     menuDisc,
     sidebarMode: wide ? ("column" as const) : ("drawer" as const),
     sidebarFold: foldSource,
+    sidebarLook,
     sidebarWidth: wide ? layout.sidebarWidth : layout.drawerTravel,
     toggleSidebar: () => menuMotion?.toggle(),
     verticalBar,
@@ -888,6 +892,7 @@ function MatterShellNavigator({
                       // In light mode every page is nearly the sidebar's grey, as Settings' two panes.
                       line: light,
                       motion: pushes ? sidebarFold : null,
+                      pushes: sidebarLook !== null,
                       drags: pushes ? pageDrags : "none",
                       toggle: landscape
                         ? {

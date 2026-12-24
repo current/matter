@@ -161,7 +161,8 @@ export function MatterDrawer() {
   const glyphScale = useMatterGlyphScale();
   const title = useRef<ComponentRef<typeof Text>>(null);
   const mode = overlay ? "overlay" : chrome.sidebarMode;
-  const pushes = chrome.sidebarFold !== null;
+  // The Duo's inner display has one sidebar, flat or half-open.
+  const pushes = chrome.sidebarLook !== null;
   const slidesIn = mode === "drawer" || mode === "overlay";
   // Moves VoiceOver into the drawer as it opens, without a render: one of the whole drawer kept a
   // tap sent while it slid waiting until the slide had ended. Only while VoiceOver runs: the event
@@ -179,8 +180,8 @@ export function MatterDrawer() {
     [drawerOffset],
   );
 
-  // The flat Duo held sideways: its header sits level with the toggle beside it.
-  const landscape = chrome.sidebarFold?.posture === "book";
+  // Held sideways its header sits level with the toggle beside it.
+  const landscape = chrome.sidebarLook === "landscape";
   const surface = useSidebarSurface(pushes);
   const place = !pushes ? "drawer" : landscape ? "landscape" : "upright";
   const edge = landscape
@@ -612,7 +613,8 @@ export function MatterDrawer() {
           <View
             style={{
               marginTop: landscape ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
-              paddingHorizontal: edge,
+              paddingLeft: edge,
+              paddingRight: trailing,
               flexDirection: "row",
               justifyContent: "flex-end",
               gap: landscape ? 8 : 10,
@@ -657,10 +659,14 @@ export function MatterDrawer() {
           </SidebarHeader>
         )}
         {pushes && filterTrailing ? (
-          <View style={{ alignItems: "flex-end", paddingHorizontal: edge }}>{filterTrailing}</View>
+          <View style={{ alignItems: "flex-end", paddingLeft: edge, paddingRight: trailing }}>
+            {filterTrailing}
+          </View>
         ) : null}
         {pushes && !crew ? (
-          <View style={{ alignItems: "flex-end", paddingHorizontal: edge }}>{filterButton}</View>
+          <View style={{ alignItems: "flex-end", paddingLeft: edge, paddingRight: trailing }}>
+            {filterButton}
+          </View>
         ) : null}
         {!crew && rows === null ? (
           <SidebarDestinations

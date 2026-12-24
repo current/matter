@@ -33,6 +33,8 @@ export interface ShellChrome {
    * re-renders only its readers, never the shell or its pages.
    */
   readonly sidebarFold: SidebarFoldSource | null;
+  /** The Duo's own sidebar on its inner display, flat or half-open; null for any other. */
+  readonly sidebarLook: "landscape" | "upright" | null;
   /** The sidebar's full width as a column, or the drawer's. */
   readonly sidebarWidth: number;
   /** Opens or closes the drawer, or folds the pinned sidebar. */
