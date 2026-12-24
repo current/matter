@@ -5,12 +5,12 @@ import { useChatGround } from "./chatColors";
 
 /** How softly words end over the ground: less than the gap a dock keeps under the chat's last line. */
 const FADE = 14;
-/** Where the jump pill floats over a dock, clear of what stands in it. */
-export const JUMP_LIFT = 42;
+/** The jump pill's gap to what it floats over. */
+export const JUMP_GAP = 8;
 /** The jump pill's place over a dock of its own. By its top: "100%" leaves out the dock's padding. */
 export const JUMP_OVER_DOCK = {
   position: "absolute",
-  top: -(JUMP_LIFT + MatterSpace.hit),
+  top: -(JUMP_GAP + MatterSpace.hit),
   alignSelf: "center",
 } as const;
 /** Taller than any composer and the keyboard it rides on. */

@@ -7,6 +7,7 @@ import Animated, {
   ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withSpring,
   withTiming,
 } from "react-native-reanimated";
@@ -18,6 +19,7 @@ import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace } from "../ui/tokens";
+import { useChatGround } from "./chatColors";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, matterSpring, useMatterMotion } from "./chatMotion";
 
 const COMPACT_DISC = 33;
@@ -27,6 +29,14 @@ const JUMP_FADE = {
   duration: MATTER_REDUCED_FADE_MS,
   easing: JUMP_EASE,
   reduceMotion: ReduceMotion.Never,
+} as const;
+
+// The live line stands on a ground of its own: that comes before the line and leaves after it, so
+// the chat's words never cross the line's.
+const LOOK_FADES = {
+  glass: { in: [0, MATTER_REDUCED_FADE_MS], out: [0, MATTER_REDUCED_FADE_MS] },
+  line: { in: [70, 110], out: [0, 70] },
+  ground: { in: [0, 70], out: [70, 110] },
 } as const;
 
 export function JumpToLatestButton(props: {
@@ -41,6 +51,7 @@ export function JumpToLatestButton(props: {
   const [lastPill, setLastPill] = useState(props.pill);
   if (props.pill !== null && props.pill !== lastPill) setLastPill(props.pill);
   const label = useJumpLabel(props.pill ?? lastPill);
+  const ground = useChatGround().hex;
   const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
   const frame = { minWidth: size, height: size };
   const [mounted, setMounted] = useState(visible);
@@ -63,7 +74,7 @@ export function JumpToLatestButton(props: {
               !NATIVE_LIQUID_GLASS_SUPPORTED && pressed ? styles.pressed : null
             }
           >
-            <GlassControl washed radius={size / 2} style={[styles.circle, frame]}>
+            <GlassControl ground={ground} radius={size / 2} style={[styles.circle, frame]}>
               <JumpLabel label={label} />
               <MSymbol
                 name={props.compact ? "chevron.down" : "arrow.down"}
@@ -87,7 +98,7 @@ export function Presence(props: {
   readonly visible: boolean;
   readonly onGone: () => void;
   /** It carries glass, or it has none and fades in place. */
-  readonly look?: "glass" | "line";
+  readonly look?: keyof typeof LOOK_FADES;
   readonly children: ReactNode;
 }) {
   const { visible, look = "glass" } = props;
@@ -98,23 +109,28 @@ export function Presence(props: {
     onGone.current = props.onGone;
   });
   const [gone] = useState(() => () => onGone.current());
-  const small = reduced || look === "line" ? 1 : 0.9;
+  const small = reduced || look !== "glass" ? 1 : 0.9;
   const opacity = useSharedValue(look === "glass" ? 1 : 0);
   const scale = useSharedValue(small);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the pill's native scale and fade when it shows or leaves
   useEffect(() => {
+    const [wait, duration] = LOOK_FADES[look][visible ? "in" : "out"];
     opacity.set(
-      withTiming(visible ? 1 : 0, JUMP_FADE, (finished) => {
-        "worklet";
-        if (finished && !visible) scheduleOnRN(gone);
-      }),
+      withDelay(
+        wait,
+        withTiming(visible ? 1 : 0, { ...JUMP_FADE, duration }, (finished) => {
+          "worklet";
+          if (finished && !visible) scheduleOnRN(gone);
+        }),
+        ReduceMotion.Never,
+      ),
     );
     scale.set(
       reduced
         ? 1
         : withSpring(visible ? 1 : small, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
     );
-  }, [gone, opacity, reduced, scale, small, visible]);
+  }, [gone, look, opacity, reduced, scale, small, visible]);
   const presence = useAnimatedStyle(() => ({
     opacity: opacity.get(),
     transform: [{ scale: scale.get() }],

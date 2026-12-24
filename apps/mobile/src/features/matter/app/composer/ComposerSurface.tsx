@@ -7,8 +7,8 @@ import { GlassLayer } from "../ui/GlassMaterial";
 export function ComposerSurface(props: {
   readonly children?: ReactNode;
   readonly radius: number;
-  /** It floats over the chat's words. */
-  readonly washed?: boolean;
+  /** The page's ground, where it floats over the chat's words. */
+  readonly ground?: string;
   /** Clips the content to the corners; the shadow stays outside. */
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;

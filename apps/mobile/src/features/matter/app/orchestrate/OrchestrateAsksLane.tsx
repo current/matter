@@ -5,8 +5,9 @@ import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 
+import { useChatGround } from "../chat/chatColors";
 import { ComposerFold } from "../composer/ComposerFold";
-import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useFloatingQuietInk } from "../composer/ComposerRow";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -63,7 +64,8 @@ export function OrchestrateAsksLane(props: {
 function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts }) {
   const gt = useGT();
   const root = useMatterRootNavigation();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const { open, decisions } = props.counts;
   const asks = gt`${plural(
     { count: open },
@@ -93,7 +95,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl washed radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl ground={ground} radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol name={ORCHESTRATE_SYMBOL} size={13} weight="medium" tintColor={quietInk} />
         <MText variant="subheadline" weight="500" numberOfLines={1} maxFontSizeMultiplier={1.6}>
           {asks}

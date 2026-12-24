@@ -26,8 +26,8 @@ export function GlassLayer(props: {
   readonly children?: ReactNode;
   readonly radius: number;
   readonly lightTint?: number;
-  /** It floats over the words of a page and has words of its own. */
-  readonly washed?: boolean;
+  /** The page's ground, where it floats over the page's words and has words of its own. */
+  readonly ground?: string | undefined;
   /** Clips the content to the corners; the shadow stays outside. */
   readonly clip?: boolean;
   readonly style?: StyleProp<ViewStyle>;
@@ -42,10 +42,9 @@ export function GlassLayer(props: {
         pointerEvents="none"
         style={StyleSheet.absoluteFill}
       >
+        {props.ground ? <GlassBacking radius={props.radius} ground={props.ground} /> : null}
         <GlassSurface radius={props.radius} style={StyleSheet.absoluteFill} />
-        {props.washed && glass.ready ? (
-          <GlassWash radius={props.radius} />
-        ) : light && (props.lightTint ?? 0) > 0 && glass.ready ? (
+        {light && (props.lightTint ?? 0) > 0 && glass.ready ? (
           <View
             style={[
               StyleSheet.absoluteFill,
@@ -77,23 +76,27 @@ export function GlassLayer(props: {
   );
 }
 
-/** The quiet ink keeps 4.5:1 on it over a black picture in light and a white one in dark. */
-const GLASS_WASH = { light: "rgba(255, 255, 255, 0.78)", dark: "rgba(32, 32, 34, 0.9)" } as const;
+/** Under the glass's own edge, so it never shows past the rim. */
+const BACKING_INSET = 1;
 
-/** Laid in glass that floats over words, so those under it don't read through its own. */
-function GlassWash(props: { readonly radius: number }) {
-  const dark = useColorScheme() === "dark";
+/**
+ * Behind glass that floats over a page's words: the page's own ground, for the glass to sample and
+ * light as it does over the bare page. Painted on the glass, it would hide the rim and highlights.
+ */
+function GlassBacking(props: { readonly radius: number; readonly ground: string }) {
   return (
     <View
       pointerEvents="none"
-      style={[
-        StyleSheet.absoluteFill,
-        {
-          borderRadius: props.radius,
-          borderCurve: "continuous",
-          backgroundColor: dark ? GLASS_WASH.dark : GLASS_WASH.light,
-        },
-      ]}
+      style={{
+        position: "absolute",
+        top: BACKING_INSET,
+        bottom: BACKING_INSET,
+        left: BACKING_INSET,
+        right: BACKING_INSET,
+        borderRadius: props.radius - BACKING_INSET,
+        borderCurve: "continuous",
+        backgroundColor: props.ground,
+      }}
     />
   );
 }
@@ -111,14 +114,14 @@ export function GlassControl(props: {
    * overhang the capsule's rounded ends, as UIKit's do.
    */
   readonly overlay?: ReactNode;
-  /** It floats over the words of a page and has words of its own. */
-  readonly washed?: boolean;
+  /** The page's ground, where it floats over the page's words and has words of its own. */
+  readonly ground?: string | undefined;
 }) {
   const glass = useGlassEffect();
   return (
     <View key={glass.key} collapsable={false}>
+      {props.ground ? <GlassBacking radius={props.radius} ground={props.ground} /> : null}
       <GlassSurface radius={props.radius} style={props.style}>
-        {props.washed && glass.ready ? <GlassWash radius={props.radius} /> : null}
         {props.children}
       </GlassSurface>
       {props.overlay ? (

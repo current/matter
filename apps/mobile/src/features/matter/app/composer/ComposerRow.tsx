@@ -55,6 +55,11 @@ export function useComposerQuietInk(): ColorValue {
   return useColorScheme() === "dark" ? COMPOSER_QUIET_INK.dark : COMPOSER_QUIET_INK.light;
 }
 
+/** The same for a capsule that floats over the chat, whose dark glass takes light from a white picture. */
+export function useFloatingQuietInk(): ColorValue {
+  return useColorScheme() === "dark" ? "#BEBEC3" : COMPOSER_QUIET_INK.light;
+}
+
 /**
  * A native menu in the current scheme. The menu bridge draws an action's symbol transparent
  * unless it names a colour, so every symbol takes the label ink (system red when destructive).

@@ -40,7 +40,7 @@ import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
 import { composerCircleLook } from "../composer/composerLogic";
-import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useFloatingQuietInk } from "../composer/ComposerRow";
 import { ComposerSurface } from "../composer/ComposerSurface";
 import { tapHaptic } from "../ui/haptics";
 import { matterSymbol, type MatterGlyphName } from "../ui/matterGlyphs";
@@ -50,6 +50,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { useBotChat } from "./bot/BotChatContext";
+import { useChatGround } from "./chatColors";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
@@ -153,6 +154,7 @@ function SideChatLane(props: {
 }) {
   const gt = useGT();
   const reduced = useReducedMotion();
+  const quietInk = useFloatingQuietInk();
   const [expanded, setExpanded] = useState(false);
   const multiple = props.chats.length > 1;
   if (!multiple && expanded) setExpanded(false);
@@ -200,7 +202,7 @@ function SideChatLane(props: {
                 <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
                   {label}
                 </MText>
-                <MText variant="footnote" tabular color="secondaryLabel">
+                <MText variant="footnote" tabular style={{ color: quietInk }}>
                   {props.chats.length}
                 </MText>
                 <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
@@ -245,8 +247,9 @@ function SideChatLane(props: {
 }
 
 function PillGlass({ children }: { readonly children: ReactNode }) {
+  const ground = useChatGround().hex;
   return (
-    <ComposerSurface washed radius={PILL_HEIGHT / 2}>
+    <ComposerSurface ground={ground} radius={PILL_HEIGHT / 2}>
       {children}
     </ComposerSurface>
   );
@@ -460,7 +463,7 @@ function Glyph(props: {
   readonly color?: ColorValue;
   readonly size?: number;
 }) {
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
   return (
     <MSymbol
       name={props.name}
@@ -487,7 +490,7 @@ function Count(props: { readonly children: ReactNode }) {
 /** Ticks alone, so the capsule around it doesn't re-render every second. */
 function Elapsed(props: { readonly startedAtMs: number }) {
   const messages = useMessages();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
   const nowMs = useVisibleSecondClock(true);
   const elapsed = Math.max(0, nowMs - props.startedAtMs);
   if (elapsed < 1000) return null;
