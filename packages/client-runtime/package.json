@@ -189,6 +189,10 @@
       "types": "./src/matter/botInbox.ts",
       "default": "./src/matter/botInbox.ts"
     },
+    "./matter/addon-catalog": {
+      "types": "./src/matter/addonCatalog.ts",
+      "default": "./src/matter/addonCatalog.ts"
+    },
     "./matter/needs-you": {
       "types": "./src/matter/needsYou.ts",
       "default": "./src/matter/needsYou.ts"

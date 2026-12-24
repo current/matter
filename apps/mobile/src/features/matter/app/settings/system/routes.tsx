@@ -56,7 +56,7 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="Voice"
       name="Voice"
       component={VoiceScreen}
-      options={{ ...pageOptions(gt`Voice`), headerBackTitle: gt`Back` }}
+      options={{ ...pageOptions(gt`Voice & Dictation`), headerBackTitle: gt`Back` }}
     />,
     <Stack.Screen
       key="VoiceModels"
@@ -99,7 +99,7 @@ export function systemPages(Stack: MatterSettingsStack, gt: ReturnType<typeof us
       key="Licenses"
       name="Licenses"
       component={LicensesScreen}
-      options={pageOptions(gt`Licenses`)}
+      options={pageOptions(gt`Open Source Licenses`)}
     />,
     <Stack.Screen
       key="License"

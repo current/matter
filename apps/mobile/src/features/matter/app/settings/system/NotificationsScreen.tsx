@@ -62,7 +62,6 @@ import { useMatterRootNavigation } from "../../navigation/matterRoutes";
 import { MEmptyState } from "../../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../../ui/MList";
 import { MGroupedScreen } from "../../ui/MScreen";
-import { MatterColors } from "../../ui/tokens";
 import { supportsLocalRunActivity } from "../../widgets/widgetNative";
 import { MatterCompletionSoundsSection } from "./MatterCompletionSoundsSection";
 
@@ -507,16 +506,14 @@ function ConfiguredNotificationsScreen() {
           footer={gt`Notifications and Live Activities reach this device through Matter Connect. Sign in to turn them on.`}
         >
           <MRow
-            icon={{ name: "person.crop.circle.fill", tile: MatterColors.blue }}
+            icon={{ glyph: "person" }}
             title={gt`Sign in to ${{ product: "T3 Connect" }}`}
-            subtitle={gt`Reach your machines from anywhere.`}
             onPress={() => root.navigate("Account")}
           />
         </MSection>
       ) : null}
       {signedOut ? null : (
         <MSection
-          header={gt`Agent Activity`}
           footer={
             pushAvailable
               ? gt`Get a notification when an agent needs you or finishes, and follow running agents on the Lock Screen and in the Dynamic Island.`
@@ -524,7 +521,7 @@ function ConfiguredNotificationsScreen() {
           }
         >
           <MSwitchRow
-            title={gt`Device Notifications`}
+            title={gt`Thread Notifications`}
             disabled={
               !pushAvailable ||
               notificationStatus === "checking" ||
@@ -533,13 +530,20 @@ function ConfiguredNotificationsScreen() {
             value={pushAvailable && notificationStatus === "enabled" && notificationsReady}
             onValueChange={changeDeviceNotifications}
           />
+        </MSection>
+      )}
+      {signedOut ? null : (
+        <MSection footer={gt`Approvals, questions and failures. Finished turns stay quiet.`}>
           <MSwitchRow
-            title={gt`Only When a Chat Needs You`}
-            subtitle={gt`Approvals, questions and failures. Finished turns stay quiet.`}
+            title={gt`Only When a Thread Needs You`}
             disabled={!pushAvailable || !preferencesReady || savingOnlyWhenNeeded}
             value={notificationsOnlyWhenNeeded}
             onValueChange={(value) => void handleOnlyWhenNeededChange(value)}
           />
+        </MSection>
+      )}
+      {signedOut ? null : (
+        <MSection>
           <MSwitchRow
             title={gt`Live Activity Updates`}
             disabled={

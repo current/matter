@@ -22,11 +22,11 @@ export function MatterCompletionSoundsSection() {
 
   return (
     <MSection
-      header={gt`Completion Sounds`}
+      header={gt`Sounds`}
       footer={gt`Played in-app when a main agent or subagent task finishes.`}
     >
       <MMenuRow
-        title={gt`Agent Complete`}
+        title={gt`Agent Completion Sound`}
         choices={choices}
         selected={sounds.agentComplete}
         onSelect={(agentComplete) => {
@@ -37,7 +37,7 @@ export function MatterCompletionSoundsSection() {
         }}
       />
       <MMenuRow
-        title={gt`Subagent Complete`}
+        title={gt`Subagent Completion Sound`}
         choices={choices}
         selected={sounds.subagentComplete}
         onSelect={(subagentComplete) => {

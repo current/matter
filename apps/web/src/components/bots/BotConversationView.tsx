@@ -30,7 +30,7 @@ import {
 } from "react";
 import { matterErrorText } from "../../addons/matterErrorText";
 
-import { ADDON_STATUS_LABELS } from "../../addons/addonRegistry";
+import { ADDON_STATUS_LABELS } from "@t3tools/client-runtime/matter/addon-catalog";
 import {
   MatterApiError,
   matterApiRequest,

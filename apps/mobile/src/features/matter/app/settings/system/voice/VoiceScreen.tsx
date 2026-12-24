@@ -171,7 +171,7 @@ export function VoiceScreen() {
   return (
     <MGroupedScreen>
       <MSection
-        header={gt`Transcribe On`}
+        header={gt`Transcribe With`}
         footer={
           !grant && transcriber === null
             ? gt`Dictation on this device needs iOS 26 or later, a supported device, and a supported language. Your keyboard’s dictation is separate.`
