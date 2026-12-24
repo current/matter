@@ -19,10 +19,10 @@ import {
   matterTaskPriorityLabel,
   matterTaskPriorityMark,
   matterTaskRowDetail,
-  type MatterTaskDetailPart,
   type MatterLinkedThread,
   type MatterTaskEntry,
 } from "../../tasks/matterTasksList";
+import { useOrchestrateNeedsInk } from "../orchestrate/OrchestrateMark";
 import { tapHaptic } from "../ui/haptics";
 import { MChevron, useMatterRowTextEdge } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -35,6 +35,7 @@ import {
   useMatterTint,
   type MatterColorName,
 } from "../ui/tokens";
+import { StateWords, type StateTone } from "./StateWords";
 import { taskStatusTitle } from "./taskTitles";
 
 const PRESSED = PlatformColor("systemGray4");
@@ -44,12 +45,13 @@ const CHECK_SIZE = 22;
 const CHECK_PADDING_LEFT = 16;
 const CHECK_PADDING_RIGHT = 12;
 
-const TONE_COLOR: Partial<Record<NonNullable<MatterTaskDetailPart["tone"]>, MatterColorName>> = {
-  overdue: "red",
-  needs: "orange",
-  plan: "orange",
-  failed: "red",
-  running: "green",
+const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], StateTone>> = {
+  needs: "needs",
+  plan: "needs",
+  failed: "failed",
+  running: "running",
+  done: "done",
+  idle: "quiet",
 };
 
 // One swiped row at a time, as UITableView keeps it.
@@ -79,8 +81,8 @@ export type TaskRowAction =
   | { readonly status: MatterTaskStatus };
 
 /**
- * A task as Reminders draws one: a ring to check it off, the title with its priority marks, and
- * a line of what it's waiting on. Swipe right to finish, left to delete; touch and hold for the rest.
+ * A task as the Mac lists one: a ring to check it off, the title (struck through once done), then
+ * its priority, due date, project and agent. Swipe right to finish, left to delete; touch and hold for the rest.
  */
 type TaskRowProps = {
   readonly entry: MatterTaskEntry;
@@ -116,6 +118,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
   const gt = useGT();
   const m = useMessages();
   const tint = useMatterTint();
+  const needsInk = useOrchestrateNeedsInk();
   const scale = useMatterGlyphScale();
   const scheme = useColorScheme();
   const swipeable = useRef<SwipeableMethods>(null);
@@ -134,6 +137,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
   const { linked } = props;
   const done = props.checked;
   const readOnly = props.readOnly;
+  const muted = done || readOnly;
   const mark = matterTaskPriorityMark(task.priority);
   const detail = matterTaskRowDetail({
     due: matterTaskDueLabel(task, props.today, m),
@@ -250,7 +254,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         ]}
       >
         <MSymbol
-          name={done ? "largecircle.fill.circle" : readOnly ? "circle.dashed" : "circle"}
+          name={done ? "checkmark.circle.fill" : readOnly ? "circle.dashed" : "circle"}
           size={checkSize}
           weight="light"
           tintColor={done ? tint : MatterColors.tertiaryLabel}
@@ -285,30 +289,37 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
       >
         <View style={styles.text} onLayout={onTextLayout}>
-          <MText color={done || readOnly ? "secondaryLabel" : "label"}>
-            {/* A no-break space keeps the mark on the title's first line at any text size. */}
-            {mark ? (
-              <MText
-                weight="700"
-                style={{ color: done || readOnly ? MatterColors.secondaryLabel : tint }}
-              >{`${mark} `}</MText>
-            ) : null}
+          <MText color={muted ? "secondaryInk" : "label"} style={done ? styles.finished : null}>
             {task.title}
           </MText>
-          {detail.length > 0 ? (
-            <MText variant="subheadline" color="secondaryLabel">
-              {detail.map((part, index) => {
-                const color =
-                  done || readOnly || part.tone === null ? undefined : TONE_COLOR[part.tone];
-                return (
-                  <Fragment key={part.kind}>
-                    {index === 0 ? null : "\u00a0· "}
-                    <MText variant="subheadline" color={color ?? "secondaryLabel"}>
+          {mark || detail.length > 0 ? (
+            <MText variant="subheadline" color="secondaryInk">
+              {mark ? (
+                <MText
+                  variant="subheadline"
+                  weight="600"
+                  color={!muted && task.priority === "high" ? "errorInk" : "secondaryInk"}
+                  style={!muted && task.priority === "medium" ? { color: needsInk } : null}
+                >
+                  {mark}
+                </MText>
+              ) : null}
+              {detail.map((part, index) => (
+                <Fragment key={part.kind}>
+                  {index === 0 && !mark ? null : "\u00a0· "}
+                  {part.kind === "agent" && part.tone !== null && part.tone !== "overdue" ? (
+                    <StateWords tone={muted ? "quiet" : AGENT_TONE[part.tone]}>
+                      {part.text}
+                    </StateWords>
+                  ) : part.tone === "overdue" && !muted ? (
+                    <MText variant="subheadline" color="errorInk">
                       {part.text}
                     </MText>
-                  </Fragment>
-                );
-              })}
+                  ) : (
+                    part.text
+                  )}
+                </Fragment>
+              ))}
             </MText>
           ) : null}
         </View>
@@ -465,6 +476,10 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
+  finished: {
+    textDecorationLine: "line-through",
+    textDecorationColor: MatterColors.tertiaryLabel,
+  },
   tiles: { flexDirection: "row", alignItems: "stretch" },
   tile: {
     width: TILE_WIDTH,
