@@ -84,7 +84,7 @@ import { useMatterMotion } from "./chatMotion";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { ChatBand, CHAT_BAND, ChatLiveLine, useChatLine, useShownChatLine } from "./ChatLiveLine";
-import { useBandAbove } from "./chatBandSpace";
+import { ChatBandContext, useBandAbove } from "./chatBandSpace";
 import { DockGround } from "./DockGround";
 import { DOCK_ARROW, KEYBOARD_SHORT_PAGE, type DockKeyboard } from "./dockKeyboard";
 import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
@@ -253,7 +253,8 @@ export function ChatComposerDock(props: {
   // the chat would drop by the whole line at once. So the dock is measured without the line, whose
   // height joins on the UI thread as it animates.
   const { contentInsetEndAdjustment } = props;
-  const queuedHeight = useSharedValue(0);
+  const ownLine = useSharedValue(0);
+  const queuedHeight = use(ChatBandContext)?.queuedLine ?? ownLine;
   const restHeight = useSharedValue(-1);
   const restParts = useRef<{ above?: number; below?: number }>({});
   const aboveHeight = useSharedValue(0);
