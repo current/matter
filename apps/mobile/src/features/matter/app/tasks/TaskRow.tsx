@@ -23,7 +23,7 @@ import {
   type MatterTaskEntry,
 } from "../../tasks/matterTasksList";
 import { tapHaptic } from "../ui/haptics";
-import { MChevron, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, useMatterRowText } from "../ui/MList";
 import { matterSymbol } from "../ui/matterGlyphs";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
@@ -36,7 +36,8 @@ import {
   useMatterTint,
   type MatterColorName,
 } from "../ui/tokens";
-import { StateWords, type StateTone } from "./StateWords";
+import { MStateLine } from "../ui/MStateLine";
+import type { MatterState } from "../ui/MStateMark";
 import { taskStatusTitle } from "./taskTitles";
 
 const PRESSED = PlatformColor("systemGray4");
@@ -46,13 +47,13 @@ const CHECK_SIZE = 22;
 const CHECK_PADDING_LEFT = 16;
 const CHECK_PADDING_RIGHT = 12;
 
-const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], StateTone>> = {
+const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], MatterState | "done" | "rest">> = {
   needs: "needs",
   plan: "needs",
   failed: "failed",
   running: "running",
   done: "done",
-  idle: "quiet",
+  idle: "rest",
 };
 
 // One swiped row at a time, as UITableView keeps it.
@@ -74,8 +75,8 @@ export type TaskRowAction =
   | { readonly status: MatterTaskStatus };
 
 /**
- * A task as the Mac lists one: a ring to check it off, the title (struck through once done), then
- * its priority, due date, project and agent. Swipe right to finish, left to delete; touch and hold for the rest.
+ * A task as the Mac lists one: a ring to check it off, its priority mark and title (grey once done, as
+ * Reminders leaves it), then its due date, project and agent. Swipe right to finish, left to delete; touch and hold for the rest.
  */
 type TaskRowProps = {
   readonly entry: MatterTaskEntry;
@@ -139,7 +140,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
     environmentLabel: props.environmentLabel,
   });
   const checkSize = CHECK_SIZE * scale;
-  const onTextLayout = useMatterRowTextEdge(CHECK_PADDING_LEFT + checkSize + CHECK_PADDING_RIGHT);
+  const rowText = useMatterRowText();
   const linkedRef = linked ? task.linkedThreadRef : null;
   // An awaiting task's agent waits on the user, so the row goes straight to its chat.
   const opensThread = props.awaiting && linkedRef !== null && !readOnly;
@@ -280,38 +281,33 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         onPress={() => act(opensThread ? "thread" : "edit")}
         style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
       >
-        <View style={styles.text} onLayout={onTextLayout}>
-          <MText
-            variant="rowTitle"
-            color={muted ? "secondaryLabel" : "label"}
-            style={done ? styles.finished : null}
-          >
+        <View style={styles.text} {...rowText}>
+          <MText variant="rowTitle" color={muted ? "secondaryLabel" : "label"}>
+            {mark ? (
+              <MText
+                variant="rowTitle"
+                color={
+                  muted || task.priority === "low"
+                    ? "secondaryLabel"
+                    : task.priority === "high"
+                      ? "errorInk"
+                      : "needsInk"
+                }
+              >
+                {`${mark} `}
+              </MText>
+            ) : null}
             {task.title}
           </MText>
-          {mark || detail.length > 0 ? (
+          {detail.length > 0 ? (
             <MText variant="rowDetail">
-              {mark ? (
-                <MText
-                  variant="rowDetail"
-                  weight="600"
-                  color={
-                    muted || task.priority === "low"
-                      ? "secondaryLabel"
-                      : task.priority === "high"
-                        ? "errorInk"
-                        : "needsInk"
-                  }
-                >
-                  {mark}
-                </MText>
-              ) : null}
               {detail.map((part, index) => (
                 <Fragment key={part.kind}>
-                  {index === 0 && !mark ? null : "\u00a0· "}
+                  {index === 0 ? null : "\u00a0· "}
                   {part.kind === "agent" && part.tone !== null && part.tone !== "overdue" ? (
-                    <StateWords tone={muted ? "quiet" : AGENT_TONE[part.tone]}>
+                    <MStateLine state={muted ? "rest" : AGENT_TONE[part.tone]}>
                       {part.text}
-                    </StateWords>
+                    </MStateLine>
                   ) : part.tone === "overdue" && !muted ? (
                     <MText variant="rowDetail" color="errorInk">
                       {part.text}
@@ -477,10 +473,6 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  finished: {
-    textDecorationLine: "line-through",
-    textDecorationColor: MatterColors.tertiaryLabel,
-  },
   tiles: { flexDirection: "row", alignItems: "stretch" },
   tile: {
     width: TILE_WIDTH,

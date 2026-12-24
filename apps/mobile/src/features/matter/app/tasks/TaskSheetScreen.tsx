@@ -42,7 +42,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MRowTile, MSection, useMatterRowTextEdge, type MRowIcon } from "../ui/MList";
+import { MRow, MRowTile, MSection, useMatterRowText, type MRowIcon } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import {
@@ -454,9 +454,9 @@ function TitleNoteSection(props: {
 }
 
 function TextRow(props: { readonly children: React.ReactNode }) {
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View style={styles.textRow} onLayout={onLayout}>
+    <View style={styles.textRow} {...rowText}>
       {props.children}
     </View>
   );
@@ -603,7 +603,7 @@ function DueDateRow(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const track = useMatterSwitchTrack();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const scale = useMatterGlyphScale();
   // At accessibility sizes the switch goes under the label, as UIKit's stacked cells put it.
   const stack = useAccessibilityTextSize();
@@ -633,7 +633,7 @@ function DueDateRow(props: {
         <View style={props.disabled ? styles.dimmed : null}>
           <MRowTile icon={{ name: "calendar" }} />
         </View>
-        <View style={styles.dueText} onLayout={onTextLayout}>
+        <View style={styles.dueText} {...rowText}>
           <MText color={props.disabled ? "secondaryLabel" : "label"}>{gt`Due Date`}</MText>
           {stack ? toggle : null}
         </View>

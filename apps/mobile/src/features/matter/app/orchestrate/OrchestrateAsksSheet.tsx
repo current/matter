@@ -13,7 +13,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { SFSymbol } from "expo-symbols";
 import { part, plural, useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
+import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { useComposerQuietInk } from "../composer/ComposerRow";
 import {
@@ -22,8 +22,9 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, MSection, useMatterRowText } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
@@ -63,9 +64,9 @@ export function OrchestrateAsksSheet() {
   );
   if (state === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection leading={22} round />
+      </MGroupedScreen>
     );
   }
   const { open, closed } = groupMatterAsks(state.asks);
@@ -149,7 +150,7 @@ function AskRow(props: { readonly ask: MatterOrchestratorAsk; readonly onOpenChi
   const word = useStateWord();
   const quietInk = useComposerQuietInk();
   const scale = useMatterGlyphScale();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const { ask } = props;
   const waiting = ask.state === "waiting_on_user";
   const opens = ask.state === "delegated" && ask.childThreadId !== null;
@@ -162,7 +163,7 @@ function AskRow(props: { readonly ask: MatterOrchestratorAsk; readonly onOpenChi
       <View style={[styles.glyph, { width: 22 * scale, paddingTop: 2 * scale }]}>
         <MSymbol name={look.symbol} size={18 * scale} color={look.color} />
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <MText numberOfLines={2}>{title}</MText>
         <MText variant="subheadline" style={{ color: waiting ? MatterColors.needsInk : quietInk }}>
           {state}
@@ -205,7 +206,7 @@ function FinishedToggle(props: {
 }) {
   const gt = useGT();
   const scale = useMatterGlyphScale();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const tint = useMatterTint();
   const count = props.count;
   const finished = gt`${plural(
@@ -224,7 +225,7 @@ function FinishedToggle(props: {
       onPress={props.onToggle}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <MText style={{ color: tint }}>{label}</MText>
       </View>
       <MSymbol
@@ -250,10 +251,4 @@ const styles = StyleSheet.create({
   },
   glyph: { alignSelf: "flex-start", alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
 });

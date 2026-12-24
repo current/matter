@@ -4,7 +4,7 @@ import { PlatformColor, StyleSheet, useColorScheme, View } from "react-native";
 
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { selectionHaptic } from "../ui/haptics";
-import { MRowTile, useMatterRowTextEdge, type MRowIcon } from "../ui/MList";
+import { MRowTile, useMatterRowText, type MRowIcon } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MatterSpace, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
@@ -26,7 +26,7 @@ export function TaskMenuRow<Value extends string>(props: {
   const scheme = useColorScheme();
   const scale = useMatterGlyphScale();
   const stack = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const [open, setOpen] = useState(false);
   const current = props.choices.find((choice) => choice.value === props.selected);
   const actions: MenuAction[] = props.choices.map((choice, index) => ({
@@ -61,7 +61,7 @@ export function TaskMenuRow<Value extends string>(props: {
       <View style={props.disabled ? styles.dimmed : null}>
         <MRowTile icon={props.icon} />
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <MText color={props.disabled ? "secondaryLabel" : "label"}>{props.title}</MText>
         {stack ? value : null}
       </View>

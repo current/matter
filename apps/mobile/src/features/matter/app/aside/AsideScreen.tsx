@@ -7,7 +7,7 @@ import {
 import type { AsideChild, AsideSession, EnvironmentId } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
+import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { relativeTime } from "../../relativeTime";
@@ -17,13 +17,14 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { MachinesAway, useNoMachineConnected } from "../tasks/MachinesAway";
 import { MachineNotes } from "../tasks/MachineNotes";
 import { SectionHeader } from "../tasks/SectionHeader";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, MSection, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MText } from "../ui/MText";
-import { MatterColors, useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
+import { useAccessibilityTextSize, useMatterGlyphScale } from "../ui/tokens";
 import { ASIDE_ACTIVITY_LABELS, asideErrorMessage, asideModelLabel } from "./asideCopy";
 import { useAsideSeen } from "./asideSeenStore";
 import {
@@ -136,11 +137,7 @@ export function AsideScreen() {
 
   const content = (() => {
     if (loading && failed.length < list.machines.length) {
-      return (
-        <View accessible accessibilityLabel={gt`Loading Aside chats…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      );
+      return <MSkeletonSection rows={4} />;
     }
     if (count === 0 && failed.length > 0) {
       return (
@@ -259,7 +256,7 @@ function AsideRow(props: {
   const messages = useMessages();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const { session } = props;
   const unread = isAsideUnread(
     { ...session, activity: props.activity },
@@ -291,7 +288,7 @@ function AsideRow(props: {
           size={Math.round(DOT * Math.min(1.6, scale))}
         />
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <View style={styles.titleLine}>
           <MText
             weight={unread ? "600" : "400"}
@@ -337,7 +334,7 @@ function AsideChildRow(props: { readonly child: AsideChild; readonly onPress: ()
   const messages = useMessages();
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const { child } = props;
   const title = child.title.trim() || gt`Subagent`;
   const state = messages(ASIDE_ACTIVITY_LABELS[child.activity]);
@@ -356,7 +353,7 @@ function AsideChildRow(props: { readonly child: AsideChild; readonly onPress: ()
       <View style={[styles.gutter, { width: Math.round(GUTTER * Math.min(1.6, scale)) }]}>
         <MStateMark state={MARK[child.activity]} size={Math.round(DOT * Math.min(1.6, scale))} />
       </View>
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <MText variant="subheadline" numberOfLines={stacked ? 3 : 1}>
           {title}
         </MText>
@@ -367,7 +364,6 @@ function AsideChildRow(props: { readonly child: AsideChild; readonly onPress: ()
 }
 
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
   row: {
     flexDirection: "row",
     alignItems: "center",

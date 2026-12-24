@@ -1,7 +1,7 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect } from "react";
-import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
+import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { useMachineBot } from "../api/matterBots";
 import { useMatterPhone } from "../api/matterPhone";
@@ -11,12 +11,14 @@ import {
   useMatterRoute,
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
-import { StateWords, type StateTone } from "../tasks/StateWords";
+import { MSkeletonSection } from "../ui/MSkeleton";
+import { MStateLine } from "../ui/MStateLine";
+import type { MatterState } from "../ui/MStateMark";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, MSection, useMatterRowText } from "../ui/MList";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
-import { MatterColors, useAccessibilityTextSize, useMatterTintFill } from "../ui/tokens";
+import { useAccessibilityTextSize, useMatterTintFill } from "../ui/tokens";
 import { CallQuietText, useOutcomeWords, useStandingWords } from "./CallParts";
 import {
   callLengthMs,
@@ -84,9 +86,9 @@ export function BotCallsSheet() {
   }
   if (!on || !loaded) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection rows={4} leading={0} />
+      </MGroupedScreen>
     );
   }
   const calls = callsForBot(phone.calls.values(), params);
@@ -128,10 +130,10 @@ const OUTCOME_TONE = {
   green: "done",
   orange: "needs",
   red: "failed",
-  gray: "quiet",
-} as const satisfies Record<CallOutcomeTone, StateTone>;
+  gray: "rest",
+} as const satisfies Record<CallOutcomeTone, MatterState | "done" | "rest">;
 
-const standingTone = (standing: CallStanding): StateTone =>
+const standingTone = (standing: CallStanding): MatterState | "done" | "rest" =>
   standing === "asking" || standing === "ringing-you" || standing === "not-answered"
     ? "needs"
     : standing === "transfer-failed"
@@ -145,7 +147,7 @@ const standingTone = (standing: CallStanding): StateTone =>
 function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () => void }) {
   const standing = useStandingWords();
   const outcome = useOutcomeWords();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   // At the accessibility sizes the name takes the row's width and a second line; the day joins the time.
   const largeText = useAccessibilityTextSize();
   const { call } = props.entry;
@@ -169,7 +171,7 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
       onPress={props.onPress}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <View style={styles.titleLine}>
           <MText numberOfLines={largeText ? 2 : 1} style={styles.name}>
             {call.recipientName}
@@ -181,7 +183,7 @@ function CallListRow(props: { readonly entry: MachineCall; readonly onPress: () 
           )}
         </View>
         <CallQuietText variant="subheadline">
-          <StateWords tone={tone}>{state}</StateWords>
+          <MStateLine state={tone}>{state}</MStateLine>
           {`\u00a0· ${largeText ? `${day}, ${facts}` : facts}`}
         </CallQuietText>
         {call.summary ? (
@@ -212,10 +214,4 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0, gap: 2 },
   titleLine: { flexDirection: "row", alignItems: "baseline", gap: 8 },
   name: { flex: 1, minWidth: 0 },
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
 });

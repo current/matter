@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   LinearTransition,
   ReduceMotion,
@@ -27,6 +27,7 @@ import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
@@ -252,11 +253,7 @@ export function TasksScreen() {
       );
     }
     if ((!tasks.loaded || tasks.settling) && tasks.entries.length === 0) {
-      return (
-        <View accessible accessibilityLabel={gt`Loading Tasks…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      );
+      return <MSkeletonSection rows={5} leading={24} round />;
     }
     if (tasks.entries.length === 0 && tasks.errors.length > 0) {
       return (
@@ -371,5 +368,4 @@ function FoldButton(props: { readonly folded: boolean; readonly onToggle: () => 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: MatterColors.groupedBackground },
   content: { paddingTop: 8, paddingBottom: 24 },
-  loading: { paddingVertical: 96, alignItems: "center" },
 });

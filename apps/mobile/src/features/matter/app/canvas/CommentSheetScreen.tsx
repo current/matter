@@ -23,7 +23,7 @@ import {
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
@@ -329,9 +329,9 @@ export function CommentSheetScreen() {
 }
 
 function InputRow(props: { readonly children: React.ReactNode }) {
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View style={styles.inputRow} onLayout={onLayout}>
+    <View style={styles.inputRow} {...rowText}>
       {props.children}
     </View>
   );
@@ -351,9 +351,9 @@ function MessageRow(props: {
     message.author.kind === "user"
       ? gt({ context: "author of a design comment written by the user" })`You`
       : (chatTitle ?? gt({ context: "author of a design comment written by an agent" })`Agent`);
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View accessible style={styles.message} onLayout={onLayout}>
+    <View accessible style={styles.message} {...rowText}>
       <View style={styles.messageHead}>
         <MText variant="subheadline" weight="600" numberOfLines={1} style={styles.author}>
           {author}
