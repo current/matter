@@ -12,9 +12,11 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type ReactNode,
 } from "react";
 import { PlatformColor, StyleSheet, Text, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useComposerHidesKeyboard } from "../features/matter/app/ui/useSoftwareKeyboard";
 import { isDuoDevice } from "../lib/device-type";
 import { deriveSharedTopBand } from "../lib/reserved-regions";
@@ -25,7 +27,7 @@ import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BarSlideContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
 } from "./header-shell-items";
@@ -48,6 +50,9 @@ const BAR_BUTTON_WIDTH = 44;
 // Clearance between adjacent trailing buttons and between trailing controls and Duo's status block.
 const BAR_ITEM_GAP = 8;
 const STATUS_BAND_GAP = 14;
+const NARROW_BAR_INSET = 4;
+/** The bar keeps one height, so its title stops growing there, as UIKit's own does. */
+const TITLE_TEXT_LIMIT = 1.2;
 const BAR_TRAILING_RESERVE_ID = "bar-trailing-reserve";
 const LABEL_COLOR = PlatformColor("label");
 const SECONDARY_LABEL_COLOR = PlatformColor("secondaryLabel");
@@ -88,6 +93,35 @@ export function resolveReservedTitleMaxWidth(
     Math.floor(
       input.barWidth - BAR_MARGINS - statusOcclusion - horizontalLeading - horizontalTrailing,
     ),
+  );
+}
+
+/** The inline title's words, which slide clear of the shell's fixed toggle as the sidebar opens. */
+function BesideToggle(props: {
+  readonly reserve: number;
+  readonly open: boolean;
+  readonly edge: SharedValue<number>;
+  readonly children: ReactNode;
+}) {
+  const { reserve, edge } = props;
+  const kept = props.open ? 0 : reserve;
+  const slide = useAnimatedStyle(() => ({
+    transform: [{ translateX: Math.max(0, reserve - edge.get()) - kept }],
+  }));
+  return <Animated.View style={slide}>{props.children}</Animated.View>;
+}
+
+/** As wide as the bar has slid past the window's edge, so the items before it hold still. */
+function TrailingHold(props: { readonly edge: SharedValue<number> }) {
+  const { edge } = props;
+  const width = useAnimatedStyle(() => ({ width: edge.get() }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ height: 1 }, width]}
+    />
   );
 }
 
@@ -277,26 +311,19 @@ export function V5StackHeader(props: {
     ],
     "leading",
   );
-  // UIKit lays trailing items out from the far end, so the reserve comes first. It is a blank view:
+  // UIKit lays trailing items out from the far end, so what holds them comes first. It is a blank view:
   // iOS 26 draws a fixed space as the standard gap between glass groups, whatever its width.
-  const reserve = card ? use(BarTrailingReserveContext) : 0;
   const anchoredLeading = card ? use(BarAnchoredLeadingContext) : 0;
+  const barSlide = card ? use(BarSlideContext) : null;
   const barAvailableWidth = card ? use(BarAvailableWidthContext) : null;
   const rawTrailing: NativeStackHeaderItem[] = [
-    ...(reserve > 0
+    ...(barSlide?.sliding
       ? [
           {
             type: "custom" as const,
             identifier: BAR_TRAILING_RESERVE_ID,
             hidesSharedBackground: true,
-            element: (
-              <View
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={{ width: reserve, height: 1 }}
-              />
-            ),
+            element: <TrailingHold edge={barSlide.edge} />,
           },
         ]
       : []),
@@ -460,6 +487,9 @@ export function V5StackHeader(props: {
           ? shellTitleReserve
           : 0
       : 0;
+  const beside = titleLeadingReserve > 0 && !hasVerticalBar ? barSlide : null;
+  // At rest the narrow bar's own margin is less than the page's, whose words the title stands over.
+  const keptLeading = !beside?.open ? titleLeadingReserve : beside.sliding ? 0 : NARROW_BAR_INSET;
   const useReservedTitle =
     !isValidElement(titleElement) &&
     !options.headerLargeTitle &&
@@ -505,17 +535,12 @@ export function V5StackHeader(props: {
   });
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
-  const reservedTitleElement = useReservedTitle ? (
-    <View
-      style={{
-        paddingLeft: titleLeadingReserve,
-        ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
-        justifyContent: "center",
-      }}
-    >
+  const titleWords = (
+    <>
       <Text
         accessibilityRole="header"
         numberOfLines={1}
+        maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
         ellipsizeMode="tail"
         style={{
           fontSize: titleStyle?.fontSize ?? 17,
@@ -529,6 +554,7 @@ export function V5StackHeader(props: {
       {subtitle ? (
         <Text
           numberOfLines={1}
+          maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
           ellipsizeMode="tail"
           style={{
             fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
@@ -539,6 +565,23 @@ export function V5StackHeader(props: {
           {subtitle}
         </Text>
       ) : null}
+    </>
+  );
+  const reservedTitleElement = useReservedTitle ? (
+    <View
+      style={{
+        paddingLeft: keptLeading,
+        ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
+        justifyContent: "center",
+      }}
+    >
+      {beside ? (
+        <BesideToggle reserve={titleLeadingReserve} open={beside.open} edge={beside.edge}>
+          {titleWords}
+        </BesideToggle>
+      ) : (
+        titleWords
+      )}
     </View>
   ) : null;
   const appearance = {
@@ -564,7 +607,11 @@ export function V5StackHeader(props: {
         backButtonHidden={backHidden}
         ios={{
           titleMenu: options.headerTitleMenu,
-          navigationItemStyle: options.unstable_navigationItemStyle,
+          // A centred title is laid out anew on every frame the bar slides, now centred, now beside
+          // Back; a leading one rides with Back, and stands as a chat's title does.
+          navigationItemStyle:
+            options.unstable_navigationItemStyle ??
+            (barSlide && props.canGoBack ? "editor" : undefined),
           // Opt-ins apply only where the Duo is short: folded, or held landscape. The Duo
           // resolves `automatic` to minimize on scroll, so the tall unfolded display opts out.
           minimizationBehavior: !isDuoDevice(deviceType)

@@ -87,6 +87,7 @@ import {
 } from "./drawerChats";
 import {
   chatPillMargin,
+  conversationText,
   DrawerChatRow,
   DrawerRowsLoading,
   ProjectMoreRow,
@@ -180,10 +181,11 @@ export function MatterDrawer() {
 
   // The flat Duo held sideways: its header sits level with the toggle beside it.
   const landscape = chrome.sidebarFold?.posture === "book";
-  const surface = useSidebarSurface(landscape);
+  const surface = useSidebarSurface(pushes);
+  const place = !pushes ? "drawer" : landscape ? "landscape" : "upright";
   const edge = landscape
     ? DUO_LANDSCAPE_DISCS.inset
-    : mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN
+    : !pushes && mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN
       ? 16
       : 20;
   // Half-open as a book the sidebar reaches across the crease, whose band stands in for its
@@ -471,7 +473,7 @@ export function MatterDrawer() {
         alert={nav.alert}
         edge={edge}
         flush={crew}
-        conversation={crew && pushes ? (landscape ? "landscape" : "upright") : undefined}
+        conversation={crew && pushes ? place : undefined}
         onPress={() => {
           selectionHaptic();
           nav.onPress();
@@ -852,7 +854,7 @@ export function MatterDrawer() {
               return (
                 <DrawerChatRow
                   messenger={pushes}
-                  landscape={landscape}
+                  place={place}
                   outline={!pushes && crew && entry.grouped}
                   entry={entry}
                   selecting={bulk.selectionMode}
@@ -906,6 +908,7 @@ export function MatterDrawer() {
                 navs={columnNavs.filter((nav) => !nav.badge && nav.key !== "SettingsTab")}
                 filter={filterMenu}
                 edge={edge}
+                words={place === "upright" ? conversationText(place) : undefined}
                 trailing={landscape ? 11.5 + crease : trailing}
                 bottom={landscape ? LANDSCAPE_FOOT : railFoot}
                 trouble={trouble}

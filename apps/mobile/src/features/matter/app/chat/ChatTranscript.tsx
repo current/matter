@@ -145,7 +145,7 @@ import {
   RailChatTitle,
   useSideStatusBar,
 } from "./ChatHeaderEdge";
-import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
+import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
 import {
@@ -352,14 +352,12 @@ export function ChatTranscript({
     };
   });
   // On the flat Duo the list keeps the whole page's width, so nothing clips a row while the
-  // sidebar slides. In landscape its rows take the pane's width as the slide starts; upright they
-  // keep the page's, and the page slides off.
+  // sidebar slides, and its rows take the pane's width as the slide starts.
   const pageSlide = use(PageContentWidthContext);
   const readingWidth = pageSlide?.openPaneWidth == null ? null : pageSlide.shellWidth;
   const paned = pageSlide?.contentEdge != null;
   const lead = readingWidth === null ? barReach.left + barReach.right : 0;
-  const pageWidth = (paned ? null : readingWidth) ?? pageSlide?.width ?? null;
-  const picking = pageSlide?.pickEdge != null;
+  const pageWidth = pageSlide?.width ?? null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
   // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
   // the frame that changes it, and rows above it take the change.
@@ -873,16 +871,9 @@ export function ChatTranscript({
       })(),
     );
   }, [drawable, drawn, drawnKey]);
-  const completed = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the upright Duo sidebar its slide can start: this commit holds the rows, not the spinner
-  useLayoutEffect(() => {
-    if (!drawable || loading || holdsRows || completed.current === drawnKey) return;
-    completed.current = drawnKey;
-    chatPageComplete(drawnKey);
-  }, [drawable, loading, holdsRows, drawnKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
-    if (!drawn || holdsRows || picking) return;
+    if (!drawn || holdsRows) return;
     const settle = setTimeout(() => {
       end.settled.set(true);
       setOpened(true);
@@ -892,7 +883,7 @@ export function ChatTranscript({
       clearTimeout(settle);
       clearTimeout(grow);
     };
-  }, [drawn, holdsRows, picking, end]);
+  }, [drawn, holdsRows, end]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
   useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();

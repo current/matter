@@ -24,9 +24,10 @@ export const DUO_LANDSCAPE_DISCS = { inset: 18, top: 25 } as const;
  * drawer at rest.
  */
 const DUO_PAGE_RADIUS = 6.5;
-/** The Duo's pinned sidebar held sideways, and narrower upright. */
+/** The Duo's pinned sidebar held sideways. */
 const SIDEBAR_WIDTH = 320;
-const SIDEBAR_WIDTH_UPRIGHT = 290;
+/** Upright it takes at most this much of the window, so the chat beside it is always the wider. */
+const SIDEBAR_SHARE_UPRIGHT = 0.4;
 /** How much wider it gets at the largest text sizes. */
 const SIDEBAR_TEXT_GROWTH = 40;
 /** Closed and held sideways, the drawer stops short so the page keeps a strip worth reading. */
@@ -312,9 +313,9 @@ export function matterShellLayout(input: ShellLayoutInput): ShellLayout {
   };
 }
 
-/** The Duo's pinned sidebar, wider as text grows, up to 40pt at accessibility sizes. */
+/** The Duo's pinned sidebar: sideways it widens as text grows, up to 40pt at accessibility sizes. */
 function sidebarColumn(window: Box & { readonly fontScale: number }): number {
-  const base = window.height > window.width ? SIDEBAR_WIDTH_UPRIGHT : SIDEBAR_WIDTH;
+  if (window.height > window.width) return Math.floor(window.width * SIDEBAR_SHARE_UPRIGHT);
   const growth = Math.min(1, Math.max(0, (window.fontScale - 1) / 0.6));
-  return Math.round(base + growth * SIDEBAR_TEXT_GROWTH);
+  return Math.round(SIDEBAR_WIDTH + growth * SIDEBAR_TEXT_GROWTH);
 }

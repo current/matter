@@ -123,10 +123,12 @@ describe("matterShellLayout on the iPhone Duo", () => {
     expect(layout.railWidth).toBe(84);
   });
 
-  it("pins a narrower sidebar upright, and grows it with the text", () => {
+  it("keeps the upright sidebar narrower than the page at every text size, and grows the sideways one", () => {
     const upright = matterShellLayout(portrait);
     expect(upright.split).toBe(true);
-    expect(upright.sidebarWidth).toBe(290);
+    expect(upright.sidebarWidth).toBe(267);
+    const uprightLarge = { ...portrait, window: { ...portrait.window, fontScale: 3 } };
+    expect(matterShellLayout(uprightLarge).sidebarWidth).toBe(267);
     // The bar shares the top band with the status block.
     expect(upright.barTop).toBe(24);
     expect(upright.statusBand).toBe(true);

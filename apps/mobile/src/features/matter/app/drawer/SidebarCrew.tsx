@@ -8,7 +8,9 @@ import {
   ConversationContent,
   conversationFace,
   conversationRow,
-  landscapeConversationRow,
+  conversationPlaceRow,
+  conversationText,
+  useConversationStacked,
   SidebarNavRow,
   useConversationSelectionFill,
 } from "./DrawerRows";
@@ -62,9 +64,8 @@ export function SidebarCrew({
   children?: ReactNode;
 }) {
   const gt = useGT();
-  const selectedFill = useConversationSelectionFill(landscape);
-  const ground = useSidebarSurface(landscape).ground;
-  const accessibilitySize = useAccessibilityTextSize();
+  const selectedFill = useConversationSelectionFill(pushes);
+  const ground = useSidebarSurface(pushes).ground;
   const { data, rooms, online, labels } = useBotModeContext();
   const restingText = useBotRestingText();
   const root = useMatterRootNavigation();
@@ -81,6 +82,8 @@ export function SidebarCrew({
     chrome.drawer?.closeAfterMount();
     root.navigate("BotRoom", target.params);
   };
+  const place = !pushes ? "drawer" : landscape ? "landscape" : "upright";
+  const stacked = useConversationStacked(place);
   const counts = new Map(
     rooms.rooms.map(({ environmentId, room }) => [
       environmentId + ":" + room.id,
@@ -105,7 +108,7 @@ export function SidebarCrew({
     selected: false,
     edge,
     flush: true,
-    conversation: pushes ? (landscape ? "landscape" : "upright") : undefined,
+    conversation: pushes ? place : undefined,
   } as const;
   return (
     <View>
@@ -148,7 +151,7 @@ export function SidebarCrew({
             }}
             style={({ pressed }) => [
               conversationRow,
-              landscape && landscapeConversationRow,
+              conversationPlaceRow(place),
               {
                 backgroundColor: selected
                   ? selectedFill
@@ -163,7 +166,7 @@ export function SidebarCrew({
                 <MatterBotAvatar
                   avatar={bot.entry.bot.avatar}
                   identity={bot.entry.bot.id}
-                  size={conversationFace(landscape)}
+                  size={conversationFace(place)}
                   bleed={landscape}
                   // The badge says a run goes; a still face would freeze its typing dots.
                   activity={
@@ -176,13 +179,14 @@ export function SidebarCrew({
               }
               mark={mark}
               ground={ground}
+              stacked={stacked}
               title={bot.name}
               unread={item?.unread ?? false}
               time={item ? chatRowTime(item.activityAt, nowMs) : null}
             >
               <RowLine
                 variant="rowDetail"
-                stacked={accessibilitySize}
+                stacked={stacked}
                 text={duplicate ? machine + " · " + line.text : line.text}
                 state={line.state}
               />
@@ -200,7 +204,11 @@ export function SidebarCrew({
           }}
           style={({ pressed }) => [
             styles.allBotsRow,
-            { paddingRight: edge, opacity: pressed ? 0.55 : 1 },
+            {
+              paddingLeft: conversationText(place),
+              paddingRight: edge,
+              opacity: pressed ? 0.55 : 1,
+            },
           ]}
         >
           <MText variant="rowDetail">{gt`All Bots`}</MText>
@@ -317,7 +325,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     minHeight: 40,
     gap: 5,
-    paddingLeft: 84,
   },
   bar: { flexDirection: "row", paddingHorizontal: 5, paddingVertical: 3, minHeight: 50 },
   action: {

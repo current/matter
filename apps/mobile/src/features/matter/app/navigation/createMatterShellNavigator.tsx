@@ -49,7 +49,7 @@ import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/
 import { handOverChatPlace } from "../chat/useChatScroll";
 import { openNewChat } from "../composer/newChatFocus";
 import { DuoActionRail } from "../drawer/SidebarRail";
-import { PushRevealDrawer, prepareSidebarTransition } from "../drawer/PushRevealDrawer";
+import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
 import { useDrawerMotion, useDrawerRevealed, type DrawerMotion } from "../drawer/useDrawerMotion";
 import { shouldWaitForDrawerClose } from "../home/homeOpening";
 import { MenuDisc } from "../home/MenuDisc";
@@ -272,46 +272,30 @@ function MatterShellNavigator({
   const foldPosture =
     layout.hinge?.axis === "horizontal" ? ("upright" as const) : ("book" as const);
   const foldSource = pushes ? { folds, posture: foldPosture } : null;
-  // In landscape the page beside the open sidebar is a whole column, so the sidebar stays until its
-  // toggle or a drag shuts it. Upright there is no room for both, so choosing a page shuts it.
-  const sidebarStays = pushes && foldPosture === "book";
+  const landscape = pushes && foldPosture === "book";
   const sidebarEdge = useSharedValue(0);
-  const foldReduced = drawer.reducedMotion;
   const fold = (next: boolean) => {
     if (next === folds.get(foldPosture)) return;
-    // Upright the sidebar leaves no page to type in, and the keyboard would cover its foot.
-    if (!next && !sidebarStays && KeyboardController.isVisible()) void KeyboardController.dismiss();
-    if (foldReduced || sidebarStays) prepareChatRelayout();
+    // The chat takes the width the fold leaves it, in the commit that folds.
+    prepareChatRelayout();
     folds.set(foldPosture, next);
   };
-  // On the flat Duo, a chat taking Home's place shuts the sidebar in the commit that mounts it, so it lays
-  // out once, at the page's new width; the slide waits for its rows (`PushRevealDrawer`).
-  const shutForChat = (chat: ChatParams) => {
-    if (!pushes || sidebarStays || folds.get(foldPosture)) return;
-    if (!foldReduced) prepareSidebarTransition();
-    prepareChatRelayout();
-    folds.set(foldPosture, true, { chat: chatOpeningKey(chat.environmentId, chat.threadId) });
-  };
   // The UI-thread pan outlives a rotation. Read the current fold when JS receives its request.
-  const currentFold = useRef({ foldPosture, foldReduced });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native pan survives rotation and must target the current posture and motion setting
+  const currentFold = useRef(foldPosture);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native pan survives rotation and must target the current posture
   useLayoutEffect(() => {
-    currentFold.current = { foldPosture, foldReduced };
-  }, [foldPosture, foldReduced]);
+    currentFold.current = foldPosture;
+  }, [foldPosture]);
   const lastFoldToken = useRef(0);
-  const [requestFold] = useState(() => (open: boolean, start: "tap" | "gesture", uiToken = 0) => {
+  const [requestFold] = useState(() => (open: boolean, uiToken = 0) => {
     if (uiToken > 0) {
       if (uiToken < lastFoldToken.current) return;
       lastFoldToken.current = uiToken;
     }
-    const current = currentFold.current;
-    if (open !== folds.get(current.foldPosture)) return;
-    if (open && current.foldPosture === "upright" && KeyboardController.isVisible()) {
-      void KeyboardController.dismiss();
-    }
-    // In landscape the chat takes the width the fold leaves it, in the commit that folds.
-    if (current.foldReduced || current.foldPosture === "book") prepareChatRelayout();
-    folds.set(current.foldPosture, !open, start, uiToken);
+    const posture = currentFold.current;
+    if (open !== folds.get(posture)) return;
+    prepareChatRelayout();
+    folds.set(posture, !open, uiToken);
   });
   const bookFoldable = wide && layout.collapsible;
   const reveal = drawer.reveal;
@@ -447,15 +431,9 @@ function MatterShellNavigator({
       });
   };
 
-  const closeDrawer = () => {
-    if (pushes) {
-      if (!sidebarStays) fold(true);
-    } else drawer.closeAfterMount();
-  };
   // A chat's rows mount after its page does; a slide under way then would stall halfway.
   const closeWhenDrawn = useEffectEvent((params: object) => {
     if (
-      !(pushes && !sidebarStays && !folds.get(foldPosture)) &&
       !shouldWaitForDrawerClose({
         offset: pageOffset.get(),
         revealed: drawer.reveal.get(),
@@ -464,18 +442,13 @@ function MatterShellNavigator({
       return undefined;
     }
     const chat = (params as { readonly selected?: ChatParams }).selected;
-    if (chat !== undefined && inPage && pushes) {
-      shutForChat(chat);
-      return undefined;
-    }
     if (chat === undefined || !inPage) {
-      // On the flat Duo the sidebar folds by a render of its own, so it waits for this commit's frame.
-      const frame = requestAnimationFrame(closeDrawer);
-      return () => cancelAnimationFrame(frame);
+      drawer.closeAfterMount();
+      return undefined;
     }
     return afterChatPageDrawn(
       chatOpeningKey(chat.environmentId, chat.threadId),
-      closeDrawer,
+      drawer.closeAfterMount,
       CHAT_DRAW_LIMIT_MS,
     );
   });
@@ -614,16 +587,12 @@ function MatterShellNavigator({
     openSection: (section: MatterSection) => {
       const index = state.routeNames.indexOf(section);
       if (index >= 0) select(index);
-      // A new Home closes the drawer once it has drawn (above). On the flat Duo the sidebar folds in the
-      // same commit, so the new page first shows at its new width in the slide's first frame.
+      // A new Home closes the drawer once it has drawn (above). The flat Duo's sidebar stays open.
       if ((inPage || homeNav) && section === "HomeTab") setHomeChat(undefined);
-      if (pushes) {
-        if (!sidebarStays) fold(true);
-      } else if (!(inPage && section === "HomeTab")) drawer.close();
+      if (!pushes && !(inPage && section === "HomeTab")) drawer.close();
     },
     openChat: inPage
       ? (next: ChatParams) => {
-          shutForChat(next);
           // One action: jumpTo replaces the tab's params, so a setParams before it would be lost.
           navigation.dispatch({
             ...TabActions.jumpTo("HomeTab", { selected: next }),
@@ -895,7 +864,7 @@ function MatterShellNavigator({
 
   return (
     <NavigationContent>
-      <PlainGlassContext value={sidebarStays}>
+      <PlainGlassContext value={landscape}>
         <ShellChromeContext value={chrome}>
           {/* One tree for every navigation, split or not, so folding the Duo, turning it or
             switching navigations keeps every section's place: under the Tab Bar the drawer stays
@@ -920,15 +889,14 @@ function MatterShellNavigator({
                       line: light,
                       motion: pushes ? sidebarFold : null,
                       drags: pushes ? pageDrags : "none",
-                      toggle: sidebarStays
+                      toggle: landscape
                         ? {
                             left: insets.left + DUO_LANDSCAPE_DISCS.inset,
                             top: DUO_LANDSCAPE_DISCS.top,
                           }
                         : { left: insets.left + margin, top: layout.barTop },
-                      hasBack: !focusedFirstPage,
                       hideToggle: !focusedFirstPage || focusedSearching,
-                      chatBack: onHome && !sidebarStays,
+                      chatBack: onHome && !landscape,
                     }
                   : null
               }

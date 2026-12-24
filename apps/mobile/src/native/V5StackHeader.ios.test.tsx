@@ -1,12 +1,13 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { act, createContext } from "react";
 import { createRoot } from "react-dom/client";
+import type { SharedValue } from "react-native-reanimated";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BarSlideContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
 } from "./header-shell-items";
@@ -27,6 +28,10 @@ vi.mock("react-native", () => ({
   StyleSheet: { flatten: (style: unknown) => style },
   Text: "Text",
   View: "View",
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: "View" },
+  useAnimatedStyle: (style: () => unknown) => style(),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
@@ -297,6 +302,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     safeArea: { top: 0, bottom: 20, left: 0, right: 84 },
     reservedRegions: [],
   };
+  const edge = { get: () => 267 } as SharedValue<number>;
   const renderTitleStyle = () =>
     (
       (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem?.render() as {
@@ -346,12 +352,12 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     );
     expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
 
-    // Portrait opening slide (barTrailingReserve = 290, barAvailableWidth = 379):
-    // synthetic reserve spacer is not double-counted, so maxWidth matches settled open with zero jump.
+    // Opening, the title takes the toggle's room, and the blank item that holds More still is not
+    // counted, so its width is the settled bar's.
     act(() =>
       root.render(
         <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
-          <BarTrailingReserveContext value={290}>
+          <BarSlideContext value={{ open: true, sliding: true, edge }}>
             <BarAvailableWidthContext value={379}>
               <V5StackHeader
                 canGoBack={false}
@@ -363,11 +369,11 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
                 }}
               />
             </BarAvailableWidthContext>
-          </BarTrailingReserveContext>
+          </BarSlideContext>
         </ShellBarItemsContext>,
       ),
     );
-    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 0, maxWidth: 155 });
 
     // Portrait closed with two trailing actions (Git + More) accounts for both buttons and their gap.
     act(() =>

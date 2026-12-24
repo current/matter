@@ -77,7 +77,7 @@ const STAGE_DARK: DuoStage = { colors: null, neutral: DUO_STAGE_NEUTRAL.dark };
 
 /** Whether the page is the flat Duo's beside its rail, where the sidebar slides over a still stack. */
 export function useDuoLandscapePage(): boolean {
-  return use(PageSlideContext)?.contentEdge != null;
+  return use(PageSlideContext)?.anchored === true;
 }
 
 /** The stage a chat stands on when `direct` (a bot's own conversation); null in any other pose. */

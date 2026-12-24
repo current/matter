@@ -68,11 +68,7 @@ import { useLastChat } from "../navigation/lastChatStore";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
-import {
-  PageContentWidthContext,
-  PageSlideContext,
-  useShellChrome,
-} from "../navigation/shellChrome";
+import { PageSlideContext, useShellChrome } from "../navigation/shellChrome";
 import { DUO_LANDSCAPE_DISCS, tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
 import {
@@ -326,7 +322,7 @@ export function HomeScreen() {
           style={[
             styles.menu,
             {
-              top: edge ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
+              top: slide?.anchored ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
               left: 0,
               width: windowWidth - layout.railWidth,
               alignItems: "center",
@@ -421,22 +417,15 @@ function HomeLayer(props: {
   const chrome = useShellChrome();
   const drawerOffset = chrome.drawer?.offset ?? null;
   const { leaving } = props;
-  // An upright pick mounts the chat wide under Home. Keep Home at its old width until the
-  // rows replace it, even when the fold commits before the navigation action.
-  const page = use(PageContentWidthContext);
-  const pageSlide = use(PageSlideContext);
-  const picking = page?.pickEdge != null;
-  const leavingNow = leaving !== null && !picking;
-  const picked = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the greeting on the UI thread as Home starts leaving, on the steady clock so the chat mounting under it can't make it jump
   useLayoutEffect(() => {
-    if (!leavingNow) greeting.set(1);
+    if (leaving === null) greeting.set(1);
     else if (!reduced) {
       greeting.set(
         withSteadyClock(withTiming(0, { duration: GREETING_LEAVE_MS, easing: HOME_FADE_EASING })),
       );
     }
-  }, [leavingNow, reduced, greeting]);
+  }, [leaving, reduced, greeting]);
   const environmentId = leaving?.environmentId ?? null;
   const threadId = leaving?.threadId ?? null;
   const fade = useEffectEvent(() => props.onFade());
@@ -482,24 +471,15 @@ function HomeLayer(props: {
         cancelFocus = afterComposerFocusHandoff(threadKey, start);
       },
       HOME_LEAVE_LIMIT_MS,
-      picking,
     );
     return () => {
       if (!started) clearComposerFocusHandoff(threadKey);
       cancel();
     };
-  }, [environmentId, threadId, reduced, opacity, drawerOffset, picking]);
+  }, [environmentId, threadId, reduced, opacity, drawerOffset]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the fade on the UI thread once the commit that put up the chat's bar has mounted
   useLayoutEffect(() => {
-    if (!props.fading) {
-      picked.current = false;
-      return;
-    }
-    if (picking) {
-      picked.current = true;
-      return;
-    }
-    if (picked.current && !reduced) return left();
+    if (!props.fading) return;
     let active = true;
     afterCommitMount(() => {
       if (!active) return;
@@ -525,13 +505,8 @@ function HomeLayer(props: {
     return () => {
       active = false;
     };
-  }, [props.fading, opacity, picking, reduced]);
-  // Read the same edge as the page, so the greeting leaves on the first moving frame.
-  const edge = picking ? page.pickEdge : null;
-  const sidebarWidth = chrome.sidebarWidth;
-  const style = useAnimatedStyle(() => ({
-    opacity: !reduced && edge !== null && edge.get() < sidebarWidth - 0.5 ? 0 : opacity.get(),
-  }));
+  }, [props.fading, opacity, reduced]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
     // Home goes at once when it has left: a control's own exit morph would keep its ancestors, the
     // composer's circle among them, drawn over the chat until the morph ends.
@@ -540,15 +515,11 @@ function HomeLayer(props: {
         // Home keeps its touches until it fades: "none" turns off interaction under it, which
         // resigns its field before the chat's can take the keyboard.
         pointerEvents={props.fading ? "none" : "auto"}
-        style={[StyleSheet.absoluteFill, picking ? { width: page.narrowest } : null, style]}
+        style={[StyleSheet.absoluteFill, style]}
       >
-        <PageContentWidthContext value={picking ? null : page}>
-          <PageSlideContext value={picking ? null : pageSlide}>
-            <GlassOpaqueContext value={parentOpaque && !props.fading}>
-              <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
-            </GlassOpaqueContext>
-          </PageSlideContext>
-        </PageContentWidthContext>
+        <GlassOpaqueContext value={parentOpaque && !props.fading}>
+          <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+        </GlassOpaqueContext>
       </Animated.View>
     </LayoutAnimationConfig>
   );
