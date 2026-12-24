@@ -1,20 +1,29 @@
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { AccessibilityInfo } from "react-native";
+
+let enabled = false;
+let following = false;
+const listeners = new Set<() => void>();
+
+function follow(value: boolean) {
+  if (enabled === value) return;
+  enabled = value;
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (!following) {
+    following = true;
+    AccessibilityInfo.addEventListener("screenReaderChanged", follow);
+    void AccessibilityInfo.isScreenReaderEnabled().then(follow);
+  }
+  return () => listeners.delete(listener);
+}
+
+const getEnabled = () => enabled;
 
 /** Whether VoiceOver runs. */
 export function useScreenReaderEnabled(): boolean {
-  const [enabled, setEnabled] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system's VoiceOver setting
-  useEffect(() => {
-    let current = true;
-    void AccessibilityInfo.isScreenReaderEnabled().then((value) => {
-      if (current) setEnabled(value);
-    });
-    const subscription = AccessibilityInfo.addEventListener("screenReaderChanged", setEnabled);
-    return () => {
-      current = false;
-      subscription.remove();
-    };
-  }, []);
-  return enabled;
+  return useSyncExternalStore(subscribe, getEnabled, getEnabled);
 }

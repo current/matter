@@ -44,6 +44,7 @@ import { useSideStatusBar } from "../chat/ChatHeaderEdge";
 import {
   type MatterColorName,
   MatterColors,
+  tileFill,
   type PageMargins,
   useAccessibilityTextSize,
   useMatterGlyphScale,
@@ -603,7 +604,7 @@ function SwipeTiles(props: {
           pointerEvents="none"
           style={[
             styles.overshootFill,
-            { right: trayWidth, backgroundColor: MatterColors[overshootAction.color] },
+            { right: trayWidth, backgroundColor: tileFill(MatterColors[overshootAction.color]) },
             overshootFillStyle,
           ]}
         />
@@ -613,7 +614,7 @@ function SwipeTiles(props: {
           pointerEvents="none"
           style={[
             styles.fullOverlay,
-            { backgroundColor: MatterColors[primaryAction.color] },
+            { backgroundColor: tileFill(MatterColors[primaryAction.color]) },
             fullOverlayStyle,
           ]}
         />
@@ -626,7 +627,7 @@ function SwipeTiles(props: {
           <View
             style={[
               styles.tile,
-              { backgroundColor: MatterColors[action.color], opacity: pressed ? 0.8 : 1 },
+              { backgroundColor: tileFill(MatterColors[action.color]), opacity: pressed ? 0.8 : 1 },
             ]}
           >
             <Animated.View style={[styles.tileContent, contentStyle]}>

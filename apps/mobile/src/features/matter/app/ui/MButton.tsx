@@ -51,31 +51,40 @@ export function MButton(props: {
     : variant === "tinted"
       ? tintOnFill
       : tint;
-  const filledColor = props.destructive ? MatterColors.red : fill;
+  const filledColor = props.destructive ? MatterColors.dangerFill : fill;
   const ink = variant === "filled" ? (props.destructive ? MatterColors.white : fillInk) : color;
   const inactive = props.disabled === true || props.loading === true;
   const nativeGlass = variant === "glass" && NATIVE_LIQUID_GLASS_SUPPORTED;
   const press = usePressScale({ disabled: inactive || nativeGlass });
+  const iconSize = (large ? 19 : 15) * scale;
+  // UIKit's button keeps its size while it works: the spinner takes the icon's place, or the words'.
+  const spinnerOverWords = props.loading === true && !props.icon;
   const label = (
     <View style={styles.label}>
-      {props.loading ? (
-        <ActivityIndicator color={ink} />
-      ) : props.icon ? (
-        <MSymbol
-          name={props.icon}
-          size={(large ? 19 : 15) * scale}
-          weight="semibold"
-          tintColor={ink}
-        />
+      {props.icon ? (
+        <View style={{ width: iconSize, height: iconSize }}>
+          {props.loading ? (
+            <View style={styles.spinner}>
+              <ActivityIndicator color={ink} />
+            </View>
+          ) : (
+            <MSymbol name={props.icon} size={iconSize} weight="semibold" tintColor={ink} />
+          )}
+        </View>
       ) : null}
       <MText
         variant={large ? "headline" : "subheadline"}
         weight="600"
         align="center"
-        style={{ color: ink, flexShrink: 1 }}
+        style={{ color: ink, flexShrink: 1, opacity: spinnerOverWords ? 0 : 1 }}
       >
         {props.title}
       </MText>
+      {spinnerOverWords ? (
+        <View style={styles.spinner}>
+          <ActivityIndicator color={ink} />
+        </View>
+      ) : null}
     </View>
   );
   const shape = [styles.base, large ? styles.large : styles.small];
@@ -125,5 +134,6 @@ const styles = StyleSheet.create({
   },
   large: { minHeight: 50, paddingHorizontal: 24, paddingVertical: 8 },
   small: { minHeight: SMALL_HEIGHT, minWidth: 44, paddingHorizontal: 14, paddingVertical: 6 },
+  spinner: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
   label: { flexDirection: "row", alignItems: "center", gap: 7, flexShrink: 1 },
 });

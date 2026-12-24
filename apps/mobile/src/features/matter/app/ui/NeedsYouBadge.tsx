@@ -4,9 +4,10 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-na
 import { MatterColors } from "./tokens";
 
 /**
- * UIKit's badge: a white count on a system-red capsule, 18pt at the default text size. It grows
- * a little with Dynamic Type, never enough to cover what it sits on. VoiceOver reads the count
- * from the control it marks (`useNeedsYouText`), not from the badge.
+ * The Mac's count of what waits on you, in UIKit's badge shape: 18pt at the default text size, on
+ * amber, since red means something failed. It grows a little with Dynamic Type, never enough to
+ * cover what it sits on. VoiceOver reads the count from the control it marks (`useNeedsYouText`),
+ * not from the badge.
  */
 export function NeedsYouBadge(props: {
   readonly count: number;
@@ -43,13 +44,13 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: MatterColors.red,
+    backgroundColor: MatterColors.needsFill,
   },
   count: {
-    color: MatterColors.white,
+    color: MatterColors.needsFillInk,
     fontSize: 13,
     lineHeight: 16,
-    fontWeight: "500",
+    fontWeight: "600",
     fontVariant: ["tabular-nums"],
     textAlign: "center",
   },

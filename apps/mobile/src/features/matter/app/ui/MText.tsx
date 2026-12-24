@@ -5,24 +5,10 @@ import { interfaceFontFamily } from "@t3tools/client-runtime/matter/interface-fo
 import { useInterfaceFont } from "./interfaceFontStore";
 import { useLargeText } from "./largeText";
 import { withSoftHyphens } from "./softHyphens";
+import { TEXT_STEPS, type MatterTextVariant } from "./textSteps";
 import { MatterColors, type MatterColorName } from "./tokens";
 
-/** Apple's text styles at the default content size; each scales with the user's text size. */
-const VARIANTS = {
-  largeTitle: { fontSize: 34, lineHeight: 41, fontWeight: "700", letterSpacing: 0.4 },
-  title1: { fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: 0.38 },
-  title2: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.26 },
-  title3: { fontSize: 20, lineHeight: 25, fontWeight: "600", letterSpacing: -0.45 },
-  headline: { fontSize: 17, lineHeight: 22, fontWeight: "600", letterSpacing: -0.43 },
-  body: { fontSize: 17, lineHeight: 22, fontWeight: "400", letterSpacing: -0.43 },
-  callout: { fontSize: 16, lineHeight: 21, fontWeight: "400", letterSpacing: -0.31 },
-  subheadline: { fontSize: 15, lineHeight: 20, fontWeight: "400", letterSpacing: -0.23 },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: "400", letterSpacing: -0.08 },
-  caption1: { fontSize: 12, lineHeight: 16, fontWeight: "400", letterSpacing: 0 },
-  caption2: { fontSize: 11, lineHeight: 13, fontWeight: "400", letterSpacing: 0.06 },
-} as const satisfies Record<string, TextStyle>;
-
-export type MatterTextVariant = keyof typeof VARIANTS;
+export type { MatterTextVariant };
 
 const RAMP: Record<MatterTextVariant, NonNullable<TextProps["dynamicTypeRamp"]>> = {
   largeTitle: "largeTitle",
@@ -36,6 +22,28 @@ const RAMP: Record<MatterTextVariant, NonNullable<TextProps["dynamicTypeRamp"]>>
   footnote: "footnote",
   caption1: "caption1",
   caption2: "caption2",
+  rowTitle: "body",
+  rowDetail: "subheadline",
+  rowState: "footnote",
+  rowTime: "footnote",
+  sectionHeader: "subheadline",
+  groupLabel: "footnote",
+  cardTitle: "headline",
+};
+
+/** The steps that aren't in the label's ink unless asked. */
+const VARIANT_COLOR: Partial<Record<MatterTextVariant, MatterColorName>> = {
+  rowDetail: "secondaryLabel",
+  rowState: "secondaryLabel",
+  rowTime: "secondaryLabel",
+  sectionHeader: "secondaryLabel",
+  groupLabel: "secondaryLabel",
+};
+
+/** Words named orange or green take that state's ink: UIKit's are 2.2:1 on white, a mark's color. */
+const WORD_COLOR: Partial<Record<MatterColorName, MatterColorName>> = {
+  green: "runningInk",
+  orange: "needsInk",
 };
 
 export interface MTextProps extends TextProps {
@@ -61,7 +69,7 @@ const hyphenated = (children: ReactNode): ReactNode =>
  */
 export function MText({
   variant = "body",
-  color = "label",
+  color = VARIANT_COLOR[variant] ?? "label",
   weight,
   align,
   tabular,
@@ -75,14 +83,14 @@ export function MText({
   const family =
     font === "system" || flat?.fontFamily !== undefined
       ? undefined
-      : interfaceFontFamily(font, flat?.fontWeight ?? weight ?? VARIANTS[variant].fontWeight);
+      : interfaceFontFamily(font, flat?.fontWeight ?? weight ?? TEXT_STEPS[variant].fontWeight);
   return (
     <Text
       dynamicTypeRamp={RAMP[variant]}
       {...props}
       style={[
-        VARIANTS[variant],
-        { color: MatterColors[color] },
+        TEXT_STEPS[variant],
+        { color: MatterColors[WORD_COLOR[color] ?? color] },
         weight === undefined ? null : { fontWeight: weight },
         align === undefined ? null : { textAlign: align },
         tabular ? { fontVariant: ["tabular-nums"] } : null,

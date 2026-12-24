@@ -8,7 +8,7 @@ import { isMatterBotsRequestError } from "../api/matterBots";
 import { useComposerQuietInk } from "../composer/ComposerRow";
 import { MSymbol } from "../ui/MSymbol";
 import { MText, type MTextProps } from "../ui/MText";
-import { MatterColors, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
+import { MatterColors, tileFill, useMatterGlyphScale, useMatterTint } from "../ui/tokens";
 import {
   callElapsedMs,
   callStanding,
@@ -186,7 +186,7 @@ export function CallDisc(props: { readonly call: PhoneCall; readonly size: numbe
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: callColor(props.call),
+          backgroundColor: tileFill(callColor(props.call)),
         },
       ]}
     >

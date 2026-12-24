@@ -29,6 +29,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
   MatterColors,
+  tileFill,
   MatterSpace,
   useMatterGlyphScale,
   useMatterTint,
@@ -419,7 +420,7 @@ function SwipeTiles(props: {
           onPress={() => props.onAction(tile.id)}
           style={({ pressed }) => [
             styles.tile,
-            { backgroundColor: MatterColors[tile.color], opacity: pressed ? 0.8 : 1 },
+            { backgroundColor: tileFill(MatterColors[tile.color]), opacity: pressed ? 0.8 : 1 },
           ]}
         >
           <Animated.View style={[styles.tileContent, contentStyle]}>

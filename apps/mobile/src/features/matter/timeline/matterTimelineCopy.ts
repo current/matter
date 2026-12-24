@@ -1,10 +1,8 @@
-import type {
-  MatterTimelineNeedsKind,
-  MatterTimelineSectionKind,
-} from "@t3tools/client-runtime/matter/timeline-feed";
+import type { MatterTimelineSectionKind } from "@t3tools/client-runtime/matter/timeline-feed";
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
+import { matterStateWord } from "../app/ui/stateWords";
 import type { MatterTimelineRowInfo } from "./matterTimelineList";
 
 /** This list files by activity only, so the other groupings' sections never reach it. */
@@ -40,24 +38,6 @@ export function matterTimelineSectionLabel(
   ).format(new Date(section.monthStartMs));
 }
 
-const NEEDS_LABEL: Record<MatterTimelineNeedsKind, string | Msg> = {
-  approval: msg({ context: "a thread is waiting for the user to approve an action" })`Approval`,
-  input: msg({ context: "a thread is waiting for the user to answer a question" })`Question`,
-  limited: msg({ context: "a thread stopped at its provider's usage limit" })`Usage limit`,
-  subagent: msg({ context: "one of a thread's subagents is waiting for the user" })`Subagent`,
-  request: msg({ context: "a guest of a thread is waiting for its owner" })`Guest`,
-  decision: msg({ context: "an Orchestrate thread's lead waits on the user's decision" })`Decision`,
-};
-
-const STATE_LABEL = {
-  failed: msg({ context: "thread status" })`Failed`,
-  running: msg({ context: "a thread's agent is running now" })`Working`,
-  background: msg({
-    context: "a thread's agent resumes by itself once its background work ends",
-  })`Waiting`,
-  quiet: msg({ context: "thread status, the agent has sent nothing" })`No activity`,
-} as const;
-
 /**
  * The state named at a row's right edge; idle rows name none. A working run whose agent has gone
  * quiet says No activity, as desktop's Timeline does.
@@ -67,17 +47,9 @@ export function matterTimelineStateLabel(
   resolve: MessageResolver,
   quietFor: string | null = null,
 ): string | null {
-  switch (info.tone) {
-    case "needs":
-      return resolve(NEEDS_LABEL[info.needsKind ?? "request"]);
-    case "running":
-      return resolve(STATE_LABEL[quietFor === null ? "running" : "quiet"]);
-    case "failed":
-    case "background":
-      return resolve(STATE_LABEL[info.tone]);
-    case "idle":
-      return null;
-  }
+  if (info.tone === "idle") return null;
+  const state = info.tone === "running" && quietFor !== null ? "quiet" : info.tone;
+  return matterStateWord(state, resolve, info.needsKind ?? "request");
 }
 
 /** What a screen reader hears for a row: everything its two lines show. */
@@ -100,7 +72,7 @@ export function matterTimelineRowAccessibilityLabel(
   return [
     input.title,
     info.tone === "needs" && state !== null ? resolve(msg`Needs you: ${{ reason: state }}`) : state,
-    info.tone === "idle" && info.unread ? resolve(msg({ context: "thread status" })`Unread`) : null,
+    info.tone === "idle" && info.unread ? matterStateWord("unread", resolve) : null,
     (quietFor ?? input.timeText) || null,
     input.pinned ? resolve(msg({ context: "thread is pinned" })`Pinned`) : null,
     info.projectName,

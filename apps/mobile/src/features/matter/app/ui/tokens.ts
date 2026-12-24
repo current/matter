@@ -2,6 +2,7 @@ import {
   Platform,
   DynamicColorIOS,
   PlatformColor,
+  StyleSheet,
   useWindowDimensions,
   type ColorValue,
 } from "react-native";
@@ -13,7 +14,16 @@ import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics
 import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { layoutMarginForWidth, readableTint } from "./metrics";
 
-/** UIKit's semantic colors. They follow the app's light/dark choice, which sets the scheme. */
+/** An ink UIKit has no name for, in both schemes; Increase Contrast takes the second pair. */
+const ink = (light: string, dark: string, highContrastLight = light, highContrastDark = dark) =>
+  DynamicColorIOS({ light, dark, highContrastLight, highContrastDark });
+
+/**
+ * UIKit's colors, with the Mac's meanings: green works, orange needs you, red failed or destroys,
+ * and nothing else has a hue. Those three light marks and glyphs. Small words in the same meaning
+ * take `runningInk`, `needsInk` and `errorInk`, 4.5:1 or more on cells and grouped pages. They
+ * follow the app's light/dark choice, which sets the scheme.
+ */
 export const MatterColors =
   Platform.OS === "android"
     ? ({
@@ -21,6 +31,14 @@ export const MatterColors =
         secondaryLabel: PlatformColor("?android:attr/textColorSecondary"),
         secondaryInk: PlatformColor("?android:attr/textColorSecondary"),
         errorInk: PlatformColor("?android:attr/colorError", "@android:color/holo_red_dark"),
+        needsInk: "#C65D00",
+        runningInk: "#198754",
+        needsTint: "rgba(217, 119, 6, 0.15)",
+        errorTint: "rgba(251, 44, 54, 0.13)",
+        runningTint: "rgba(0, 188, 125, 0.14)",
+        needsFill: "#B45309",
+        needsFillInk: "#ffffff",
+        dangerFill: "#C9252D",
         tertiaryLabel: PlatformColor("?android:attr/textColorTertiary"),
         quaternaryLabel: PlatformColor("?android:attr/textColorHint"),
         placeholder: PlatformColor("?android:attr/textColorHint"),
@@ -49,9 +67,22 @@ export const MatterColors =
         label: PlatformColor("label"),
         secondaryLabel: PlatformColor("secondaryLabel"),
         /** Guidance a reader must be able to act on: quieter than label, 4.5:1 on cells, glass and grouped pages. */
-        secondaryInk: DynamicColorIOS({ light: "#5A5A5E", dark: "#B0B0B5" }),
-        /** An error line in small text: UIKit's increased-contrast red, 4.5:1 on grouped pages. */
-        errorInk: DynamicColorIOS({ light: "#D70015", dark: "#FF6961" }),
+        secondaryInk: ink("#5A5A5E", "#B0B0B5", "#3F3F46", "#D4D4D8"),
+        /** An error line in small text: UIKit's increased-contrast red. */
+        errorInk: ink("#D70015", "#FF6961", "#A30010"),
+        /** Words that say something waits on you. UIKit's darker orange reads as red beside it. */
+        needsInk: ink("#9A5200", "#FFB340", "#703C00"),
+        /** Words that say something runs. */
+        runningInk: ink("#1F7A35", "#30DB5B", "#0B5C22"),
+        /** The quiet ground of a tile or pill whose glyph or words take the ink of the same name. */
+        needsTint: "rgba(255, 149, 0, 0.16)",
+        errorTint: "rgba(255, 59, 48, 0.14)",
+        runningTint: "rgba(52, 199, 89, 0.16)",
+        /** A count of what waits on you, and the words on it. */
+        needsFill: ink("#C55300", "#FFB340", "#9A3F00"),
+        needsFillInk: ink("#FFFFFF", "#000000"),
+        /** Behind white words on a destructive button. */
+        dangerFill: PlatformColor("systemRed"),
         tertiaryLabel: PlatformColor("tertiaryLabel"),
         quaternaryLabel: PlatformColor("quaternaryLabel"),
         placeholder: PlatformColor("placeholderText"),
@@ -68,13 +99,26 @@ export const MatterColors =
         red: PlatformColor("systemRed"),
         blue: PlatformColor("systemBlue"),
         /** The mark's ink, for marks no theme colours: the unread dot, a found message's ring. */
-        ink: DynamicColorIOS({ light: "#1A1A1C", dark: "#EDEDEF" }),
+        ink: ink("#1A1A1C", "#EDEDEF"),
         indigo: PlatformColor("systemIndigo"),
         gray: PlatformColor("systemGray"),
         white: "#ffffff",
       } as const satisfies Record<string, ColorValue>);
 
 export type MatterColorName = keyof typeof MatterColors;
+
+/** A Settings tile's hues, UIKit's own as in Settings and Reminders; white glyphs stand on them. */
+export const MatterTile = {
+  gray: MatterColors.gray,
+  violet: MatterColors.indigo,
+  green: MatterColors.green,
+  red: MatterColors.red,
+  blue: MatterColors.blue,
+  amber: MatterColors.orange,
+} as const;
+
+/** The fill behind a white glyph. UIKit's hues carry white in both schemes, so it is the color. */
+export const tileFill = (color: ColorValue): ColorValue => color;
 
 /**
  * The user's theme accent for tinted words and glyphs (actions, checks, tab bar), lightened in
@@ -127,6 +171,23 @@ export function useMatterGlyphScale(): number {
   return useMatterTextScale(2);
 }
 
+/**
+ * Corners, stepped as the Mac's are and sized as UIKit's. All are continuous; an inner corner is
+ * the outer one less the gap between them.
+ */
+export const MatterRadius = {
+  /** A 29pt icon tile. */
+  tile: 7,
+  /** A button, a field or a chip in a card that isn't a capsule. */
+  control: 10,
+  /** A selected or pressed row's pill, a well of code. */
+  item: 12,
+  /** A card in a chat or on a page. */
+  card: 18,
+  /** A grouped section, UIKit's own. */
+  group: 26,
+} as const;
+
 /** UIKit layout metrics. */
 export const MatterSpace = {
   /** Smallest tappable size. */
@@ -134,10 +195,22 @@ export const MatterSpace = {
   rowMinHeight: 44,
   rowVertical: 11,
   sectionGap: 35,
-  groupRadius: 26,
+  groupRadius: MatterRadius.group,
   iconTile: 29,
-  iconTileRadius: 7,
+  iconTileRadius: MatterRadius.tile,
 } as const;
+
+/** The line between rows, an inner edge of a card, a rule: one device pixel of UIKit's separator. */
+export const MATTER_HAIRLINE = {
+  height: StyleSheet.hairlineWidth,
+  backgroundColor: MatterColors.separator,
+} as const;
+
+/** What a native menu's symbols need: a plain colour, the label's or UIKit's destructive red. */
+export function menuTint(dark: boolean, destructive = false): string {
+  if (destructive) return dark ? "#FF453A" : "#FF3B30";
+  return dark ? "#FFFFFF" : "#000000";
+}
 
 /**
  * How far a page's empty state sits below its title: about the middle of what the bar leaves,

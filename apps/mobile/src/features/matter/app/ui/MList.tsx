@@ -5,9 +5,12 @@ import {
   Fragment,
   isValidElement,
   use,
-  useCallback,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
+  type ComponentRef,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import {
@@ -20,9 +23,12 @@ import {
   type ColorValue,
 } from "react-native";
 
+import { MGlyph } from "./MGlyph";
+import type { MatterGlyphName } from "./matterGlyphs";
 import { MSymbol } from "./MSymbol";
 import { MText } from "./MText";
 import {
+  MATTER_HAIRLINE,
   MatterColors,
   MatterSpace,
   readableColumn,
@@ -30,40 +36,69 @@ import {
   useMatterGlyphScale,
   useMatterSwitchTrack,
   useMatterTint,
+  tileFill,
   usePageMargins,
 } from "./tokens";
 
 const ROW_PADDING = 16;
 const ICON_GAP = 12;
+/** UIKit's disclosure indicator, at the default text size. */
+const CHEVRON = 14;
 const PRESSED = MatterColors.pressed;
 
-/** Where each row's text starts, by row key, so the hairline under a row starts there. */
-const RowTextEdges = createContext<{
-  readonly rowKey: string;
+type RowTexts = {
+  /** A row's text column, whose leading edge the hairline under it starts at. */
+  readonly set: (rowKey: string, text: ComponentRef<typeof View> | null) => void;
+  readonly read: () => void;
   readonly report: (rowKey: string, x: number) => void;
-} | null>(null);
+};
+const RowTextEdges = createContext<(RowTexts & { readonly rowKey: string }) | null>(null);
 
-// Keyed by the row's own key, not its index: a row that moves keeps its layout and never
-// re-reports, so an index would hand it the edge of whichever row stood there before.
+// Keyed by the row's own key, not its index: a row that moves would otherwise be handed the edge
+// of whichever row stood there before.
 function RowTextEdgeScope(props: {
   readonly rowKey: string;
-  readonly report: (rowKey: string, x: number) => void;
+  readonly texts: RowTexts;
   readonly children: ReactNode;
 }) {
-  const { rowKey, report } = props;
-  const value = useMemo(() => ({ rowKey, report }), [rowKey, report]);
+  const { rowKey, texts } = props;
+  const value = useMemo(() => ({ rowKey, ...texts }), [rowKey, texts]);
   return <RowTextEdges value={value}>{props.children}</RowTextEdges>;
 }
 
 /**
- * `onLayout` for a row's text column: the hairline under the row then starts at the text, as
- * UIKit's separator follows a cell's content at every text size. Rows that don't report fall
- * back to the section's fixed inset.
+ * Spread on a custom row's text column (`<View style={styles.text} {...text}>`): the hairline under
+ * the row starts at the text, as UIKit's separator follows a cell's content at every text size. The
+ * edge is read before the row is first drawn, so the line never moves.
+ */
+export function useMatterRowText() {
+  const edges = use(RowTextEdges);
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the native view to the section, which reads its place
+  useLayoutEffect(() => {
+    if (!edges) return;
+    edges.set(edges.rowKey, ref.current);
+    edges.read();
+    return () => edges.set(edges.rowKey, null);
+  }, [edges]);
+  return { ref, onLayout: edges?.read };
+}
+
+/**
+ * The older form: an `onLayout` for the text column, which learns the edge a frame after the row
+ * shows. `useMatterRowText` replaces it.
  */
 export function useMatterRowTextEdge(offset = 0): ((event: LayoutChangeEvent) => void) | undefined {
   const edges = use(RowTextEdges);
   if (!edges) return undefined;
   return (event) => edges.report(edges.rowKey, offset + event.nativeEvent.layout.x);
+}
+
+/** Where a row's text starts as far as its props tell; what stands in `leading` is measured. */
+function rowTextInset(row: ReactElement, tile: number, sectionInset: number): number {
+  if (row.type !== MRow && row.type !== MSwitchRow) return sectionInset;
+  const { icon } = row.props as { readonly icon?: MRowIcon };
+  return ROW_PADDING + (icon ? tile + ICON_GAP : 0);
 }
 
 /** An inset grouped section: a header, rounded rows split by hairlines, a footer. */
@@ -79,22 +114,46 @@ export function MSection(props: {
   const margins = usePageMargins();
   const captionInk = props.captionInk ? { color: props.captionInk } : null;
   const [textEdges, setTextEdges] = useState<Readonly<Record<string, number>>>({});
+  const card = useRef<ComponentRef<typeof View>>(null);
+  const tile = MatterSpace.iconTile * useMatterGlyphScale();
+  const sectionInset = ROW_PADDING + (props.iconInset ? tile + ICON_GAP : 0);
   const rows = Children.toArray(props.children)
     .filter(isValidElement)
-    .map((row, index) => ({ row, key: String(row.key ?? index) }));
-  const separatorInset = ROW_PADDING + (props.iconInset ? MatterSpace.iconTile + ICON_GAP : 0);
-  const report = useCallback(
-    (rowKey: string, x: number) =>
-      setTextEdges((edges) => (edges[rowKey] === x ? edges : { ...edges, [rowKey]: x })),
-    [],
-  );
+    .map((row, index) => ({
+      row,
+      key: String(row.key ?? index),
+      inset: rowTextInset(row, tile, sectionInset),
+    }));
+  const [texts] = useState((): RowTexts => {
+    const columns = new Map<string, ComponentRef<typeof View>>();
+    const save = (found: ReadonlyArray<readonly [string, number]>) =>
+      setTextEdges((edges) =>
+        found.every(([key, x]) => edges[key] === x)
+          ? edges
+          : { ...edges, ...Object.fromEntries(found) },
+      );
+    return {
+      set: (rowKey, text) => void (text ? columns.set(rowKey, text) : columns.delete(rowKey)),
+      // Null until the card itself is mounted: its own effect then reads every row at once.
+      read: () => {
+        const edge = card.current?.getBoundingClientRect();
+        if (!edge) return;
+        const found = [...columns].flatMap(([key, column]) => {
+          const text = column.getBoundingClientRect();
+          return text.width > 0 ? [[key, Math.round(text.left - edge.left)] as const] : [];
+        });
+        if (found.length > 0) save(found);
+      },
+      report: (rowKey, x) => save([[rowKey, x]]),
+    };
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the native layout before it is drawn, so no hairline moves
+  useLayoutEffect(() => texts.read(), [texts]);
   return (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
       {props.header ? (
         <MText
-          variant="subheadline"
-          weight="600"
-          color="secondaryLabel"
+          variant="sectionHeader"
           accessibilityRole="header"
           style={[styles.header, captionInk]}
         >
@@ -102,20 +161,17 @@ export function MSection(props: {
         </MText>
       ) : null}
       {rows.length > 0 ? (
-        <View style={styles.card}>
+        <View ref={card} style={styles.card}>
           {rows.map(({ row, key }, index) => {
             const above = rows[index - 1];
             return (
               <Fragment key={key}>
                 {above ? (
                   <View
-                    style={[
-                      styles.separator,
-                      { marginLeft: textEdges[above.key] ?? separatorInset },
-                    ]}
+                    style={[MATTER_HAIRLINE, { marginLeft: textEdges[above.key] ?? above.inset }]}
                   />
                 ) : null}
-                <RowTextEdgeScope rowKey={key} report={report}>
+                <RowTextEdgeScope rowKey={key} texts={texts}>
                   {row}
                 </RowTextEdgeScope>
               </Fragment>
@@ -136,13 +192,22 @@ export function MSection(props: {
 
 export type MRowAccessory = "chevron" | "check" | "spinner" | "none";
 
+/**
+ * A row's leading tile: the glyph for a thing, or an SF Symbol the map has no thing for. `tile`
+ * draws it white on a hue, as Settings and Reminders do; without one it is a quiet square, and
+ * `tone` colors that for a row whose state it says.
+ */
+export type MRowIcon = (
+  | { readonly glyph: MatterGlyphName; readonly name?: undefined }
+  | { readonly name: SFSymbol; readonly glyph?: undefined }
+) & { readonly tile?: ColorValue; readonly tone?: "needs" | "failed" | "running" };
+
 export interface MRowProps {
   readonly title: string;
   readonly subtitle?: string | null;
   /** Trailing secondary text, like a setting's current value. */
   readonly value?: string | null;
-  /** A Settings-style tile: a white glyph on a colored rounded square. */
-  readonly icon?: { readonly name: SFSymbol; readonly tile: ColorValue };
+  readonly icon?: MRowIcon;
   /** Custom leading content (a status light, a provider mark). */
   readonly leading?: ReactNode;
   readonly accessory?: MRowAccessory | ReactNode;
@@ -156,13 +221,25 @@ export interface MRowProps {
   readonly detailColor?: "secondaryLabel" | "secondaryInk";
 }
 
+const TONE_TILE = {
+  needs: { fill: MatterColors.needsTint, ink: MatterColors.needsInk },
+  failed: { fill: MatterColors.errorTint, ink: MatterColors.errorInk },
+  running: { fill: MatterColors.runningTint, ink: MatterColors.runningInk },
+} as const;
+
 /**
- * A Settings icon tile: a white glyph on a colored rounded square. It grows with Dynamic Type up
- * to 2x, so the leading column keeps its proportion beside accessibility-size titles.
+ * An `MRowIcon` on its rounded square. It grows with Dynamic Type up to 2x, so the leading column
+ * keeps its proportion beside accessibility-size titles.
  */
-export function MRowTile(props: { readonly icon: NonNullable<MRowProps["icon"]> }) {
+export function MRowTile(props: { readonly icon: MRowIcon }) {
   const scale = useMatterGlyphScale();
   const size = MatterSpace.iconTile * scale;
+  const { icon } = props;
+  const look = icon.tone
+    ? TONE_TILE[icon.tone]
+    : icon.tile
+      ? { fill: tileFill(icon.tile), ink: MatterColors.white }
+      : { fill: MatterColors.fill, ink: MatterColors.secondaryLabel };
   return (
     <View
       style={[
@@ -171,16 +248,15 @@ export function MRowTile(props: { readonly icon: NonNullable<MRowProps["icon"]> 
           width: size,
           height: size,
           borderRadius: MatterSpace.iconTileRadius * scale,
-          backgroundColor: props.icon.tile,
+          backgroundColor: look.fill,
         },
       ]}
     >
-      <MSymbol
-        name={props.icon.name}
-        size={17 * scale}
-        tintColor={MatterColors.white}
-        weight="medium"
-      />
+      {icon.glyph ? (
+        <MGlyph name={icon.glyph} size={17 * scale} tintColor={look.ink} weight="medium" />
+      ) : (
+        <MSymbol name={icon.name} size={17 * scale} tintColor={look.ink} weight="medium" />
+      )}
     </View>
   );
 }
@@ -203,7 +279,12 @@ export function MCheckmark(props: { readonly disabled?: boolean }) {
 export function MChevron() {
   const scale = useMatterGlyphScale();
   return (
-    <MSymbol name="chevron.forward" size={14 * scale} weight="semibold" color="tertiaryLabel" />
+    <MSymbol
+      name="chevron.forward"
+      size={CHEVRON * scale}
+      weight="semibold"
+      color="tertiaryLabel"
+    />
   );
 }
 
@@ -224,7 +305,8 @@ export function MRow(props: MRowProps) {
   // on its own, so it sits outside the grouped part of a row that isn't itself a button.
   const splitAccessory = isValidElement(props.accessory);
   const [groupPressed, setGroupPressed] = useState(false);
-  const onTextLayout = useMatterRowTextEdge(splitAccessory ? ROW_PADDING : 0);
+  const text = useMatterRowText();
+  const scale = useMatterGlyphScale();
   const dimmed = props.disabled ? styles.dimmed : null;
   const main = (
     <>
@@ -234,7 +316,7 @@ export function MRow(props: MRowProps) {
         </View>
       ) : null}
       {props.leading ? <View style={dimmed}>{props.leading}</View> : null}
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...text}>
         {/* The default tint is ink like the labels, so weight tells an action row from a plain one. */}
         <MText weight={props.action ? "500" : undefined} style={{ color: titleColor }}>
           {props.title}
@@ -265,7 +347,10 @@ export function MRow(props: MRowProps) {
     ) : accessory === "check" ? (
       <MCheckmark disabled={props.disabled} />
     ) : accessory === "spinner" ? (
-      <ActivityIndicator />
+      // In the chevron's lane, so a row that turns busy keeps its words where they were.
+      <View style={{ width: CHEVRON * scale, alignItems: "center" }}>
+        <ActivityIndicator />
+      </View>
     ) : accessory === "none" ? null : (
       accessory
     );
@@ -322,13 +407,13 @@ export function MRow(props: MRowProps) {
 export function MSwitchRow(props: {
   readonly title: string;
   readonly subtitle?: string | null;
-  readonly icon?: MRowProps["icon"];
+  readonly icon?: MRowIcon;
   readonly value: boolean;
   readonly disabled?: boolean;
   readonly onValueChange: (value: boolean) => void;
 }) {
   const track = useMatterSwitchTrack();
-  const onTextLayout = useMatterRowTextEdge();
+  const text = useMatterRowText();
   return (
     <View
       accessible
@@ -344,7 +429,7 @@ export function MSwitchRow(props: {
           <MRowTile icon={props.icon} />
         </View>
       ) : null}
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...text}>
         <MText color={props.disabled ? "tertiaryLabel" : "label"}>{props.title}</MText>
         {props.subtitle ? (
           <MText variant="footnote" color="secondaryLabel">
@@ -372,7 +457,6 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     overflow: "hidden",
   },
-  separator: { height: StyleSheet.hairlineWidth, backgroundColor: MatterColors.separator },
   row: {
     minHeight: MatterSpace.rowMinHeight + 8,
     paddingHorizontal: ROW_PADDING,

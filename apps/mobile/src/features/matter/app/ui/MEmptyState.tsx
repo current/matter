@@ -1,7 +1,7 @@
 import { ContentUnavailableView, Host } from "@expo/ui/swift-ui";
 import { fixedSize, lineLimit } from "@expo/ui/swift-ui/modifiers";
 import type { SFSymbol } from "expo-symbols";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
 import { useTabletopDeck } from "../navigation/useShellLayout";
@@ -21,6 +21,9 @@ export function MEmptyState(props: {
   readonly page?: boolean;
 }) {
   const margin = useLayoutMargin();
+  // The system view reports its height a frame after it mounts. Nothing shows until then, or the words
+  // and buttons would jump; the buttons mount late because glass under a clear parent never draws.
+  const [measured, setMeasured] = useState(false);
   // In tabletop the state centres in the half above the crease, which faces the reader.
   const height = useWindowDimensions().height - useTabletopDeck();
   return (
@@ -36,7 +39,10 @@ export function MEmptyState(props: {
     >
       {/* One element for its words: the glyph is decoration, which VoiceOver would read by name. */}
       <View
-        style={{ alignSelf: "stretch" }}
+        style={{ alignSelf: "stretch", opacity: measured ? 1 : 0 }}
+        onLayout={(event) => {
+          if (event.nativeEvent.layout.height > 0) setMeasured(true);
+        }}
         accessible
         accessibilityLabel={[props.title, props.description].filter(Boolean).join(", ")}
       >
@@ -49,7 +55,7 @@ export function MEmptyState(props: {
           />
         </Host>
       </View>
-      {props.children ? (
+      {props.children && measured ? (
         <View style={{ alignSelf: "stretch", alignItems: "center", paddingHorizontal: margin }}>
           {props.children}
         </View>
