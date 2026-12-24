@@ -45,6 +45,16 @@ export function useFormErrorReveal() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const form = useRef<ComponentRef<typeof View>>(null);
   const [errorPlaces] = useState(() => new Set<FormErrorPlace>());
+  // The keyboard's top on the screen. `Keyboard.metrics` keeps the frame it rose with, so a phone
+  // turned while typing would place the error by the keyboard of the other way up.
+  const keysTop = useRef(Keyboard.metrics()?.screenY ?? Infinity);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system keyboard
+  useEffect(() => {
+    const moving = Keyboard.addListener("keyboardWillChangeFrame", ({ endCoordinates }) => {
+      keysTop.current = endCoordinates.screenY;
+    });
+    return () => moving.remove();
+  }, []);
   const viewportHeight = useWindowDimensions().height;
   const barInset = useBarInset();
   const reveal = useMemo(
@@ -86,7 +96,7 @@ export function useFormErrorReveal() {
               formHeight,
               windowHeight: viewportHeight,
               barFoot: barInset,
-              keysTop: Math.min(height, (Keyboard.metrics()?.screenY ?? Infinity) - listTop),
+              keysTop: Math.min(height, keysTop.current - listTop),
             });
             list.scrollTo({ y: offset ?? -barInset, animated: true });
           }),
