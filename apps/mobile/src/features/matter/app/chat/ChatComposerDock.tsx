@@ -78,6 +78,7 @@ import { useChatGround } from "./chatColors";
 import { useBotChat } from "./bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "./bot/duoStage";
 import { ChatBand, CHAT_BAND, ChatLiveLine, useChatLine, useShownChatLine } from "./ChatLiveLine";
+import { useBandAbove } from "./chatBandSpace";
 import { DockGround } from "./DockGround";
 import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
 import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
@@ -252,6 +253,7 @@ export function ChatComposerDock(props: {
     if (above !== undefined && below !== undefined) restHeight.set(above + below);
   };
   const overBand = useDerivedValue(() => aboveHeight.get() + queuedHeight.get() + bandTop.get());
+  useBandAbove(overBand);
   useAnimatedReaction(
     () => (pad > 0 || restHeight.get() < 0 ? null : restHeight.get() + queuedHeight.get()),
     (height) => {

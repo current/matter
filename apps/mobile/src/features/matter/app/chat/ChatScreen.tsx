@@ -3,6 +3,7 @@ import { useAtomMount } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { NavigationRouteContext, useIsFocused } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
@@ -61,6 +62,7 @@ import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { CrampedChatContext } from "./crampedChat";
+import { ChatBandContext, opensWorking, useChatBandSpace } from "./chatBandSpace";
 import { CHAT_BAND } from "./ChatLiveLine";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
@@ -218,10 +220,19 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   // In the Duo's tabletop pose the transcript's end rests above the crease, and the dock and the keyboard share the lower half, so the keyboard lifts the
   // transcript only past it.
   const deck = useTabletopDeck();
-  const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deck);
+  const [opening] = useState(() => ({
+    open: opensWorking(shell),
+    room:
+      readOnly || stage || threadHandoffClosesComposer(shell?.handoff ?? null) ? 0 : CHAT_BAND.room,
+  }));
+  const { space, spare } = useChatBandSpace(opening, end);
+  const openingRoom = Math.max(
+    openingComposerHeight + TRANSCRIPT_DOCK_GAP - (opening.open ? 0 : opening.room),
+    deck,
+  );
   const contentInsetEndAdjustment = useSharedValue(openingRoom);
   useAnimatedReaction(
-    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deck),
+    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP - spare.get(), deck),
     (room) => contentInsetEndAdjustment.set(room),
   );
   const keyboardOffset =
@@ -332,13 +343,15 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       thread={thread}
                       height={openingComposerHeight - CHAT_BAND.room}
                     />
-                    <ChatComposerDock
-                      pane={props.placement}
-                      thread={thread}
-                      contentInsetEndAdjustment={dockHeight}
-                      pill={pill}
-                      onJumpToLatest={latest}
-                    />
+                    <ChatBandContext value={space}>
+                      <ChatComposerDock
+                        pane={props.placement}
+                        thread={thread}
+                        contentInsetEndAdjustment={dockHeight}
+                        pill={pill}
+                        onJumpToLatest={latest}
+                      />
+                    </ChatBandContext>
                   </>
                 )}
                 {conversations && owner.bot.mainThreadId === thread.threadId ? (
