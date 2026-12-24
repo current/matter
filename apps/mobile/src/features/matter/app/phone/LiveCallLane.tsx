@@ -6,8 +6,9 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useEnvironmentScope } from "../../../../state/session";
 import { matterPhoneActions, useMatterPhone } from "../api/matterPhone";
+import { useChatGround } from "../chat/chatColors";
 import { ComposerFold } from "../composer/ComposerFold";
-import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useFloatingQuietInk } from "../composer/ComposerRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -26,7 +27,6 @@ import {
 import {
   CallClock,
   CallDisc,
-  CallQuietText,
   callColor,
   describeCallError,
   useStandingWords,
@@ -104,7 +104,8 @@ function CallRow(props: { readonly entry: MachineCall }) {
   );
   const tintFill = useMatterTintFill();
   const fillInk = useMatterFillInk();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const largeText = useAccessibilityTextSize();
   const [ending, setEnding] = useState(false);
   const standing = callStanding(call);
@@ -140,7 +141,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
     );
   };
   return (
-    <GlassControl washed radius={ROW_HEIGHT / 2} style={styles.row}>
+    <GlassControl ground={ground} radius={ROW_HEIGHT / 2} style={styles.row}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -193,7 +194,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
               asking || (call.error !== null && call.status !== "taken-over") ? (
                 <MText variant="footnote">{`  ${detail}`}</MText>
               ) : (
-                <CallQuietText variant="footnote">{`  ${detail}`}</CallQuietText>
+                <MText variant="footnote" style={{ color: quietInk }}>{`  ${detail}`}</MText>
               )
             ) : null}
           </MText>
@@ -234,7 +235,8 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const tint = useMatterTint();
   const words = useStandingWords();
   const { environmentId, call } = props.entry;
@@ -260,7 +262,7 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl washed radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl ground={ground} radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol
           name={asking ? "questionmark.bubble.fill" : "phone.fill"}
           size={asking ? 15 : 13}

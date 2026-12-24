@@ -321,8 +321,6 @@ export function LiveStatus(props: {
   /** It waits (for its subagents, background work or an account) rather than works. */
   readonly waiting?: boolean;
   readonly steps: ChatLiveWorkToggle | null;
-  /** What a tap does with no steps to unfold. */
-  readonly onPress?: (() => void) | null;
   readonly entries: Atom.Atom<ReadonlyArray<ChatTurnEntry>> | null;
   readonly awaitingUser: boolean;
   readonly startedAt: string | null;
@@ -406,9 +404,7 @@ export function LiveStatus(props: {
         disabled={props.covered}
         accessibilityLabel={label}
         {...(steps === null
-          ? props.onPress
-            ? { accessibilityRole: "button", onPress: props.onPress }
-            : {}
+          ? {}
           : {
               accessibilityRole: "button",
               accessibilityState: { expanded: steps.open },

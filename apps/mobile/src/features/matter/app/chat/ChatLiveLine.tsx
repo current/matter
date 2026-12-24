@@ -20,7 +20,6 @@ import { chatAiStatusPhase } from "./cards/chatAiStatus";
 import { useLivePhrase } from "./cards/livePhrase";
 import { useBotChat } from "./bot/BotChatContext";
 import { CHAT_ACTIVITY } from "./chatSpacing";
-import { useChatGround } from "./chatColors";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatLiveFacts } from "./chatLiveLineStore";
 import { useHoldWhileRevealing } from "./ChatMotionHeight";
@@ -35,9 +34,6 @@ export const CHAT_BAND = {
   gap: 8,
   room: CHAT_ACTIVITY.height + 8,
 } as const;
-
-/** How softly the line's own ground ends over and under it. */
-const LINE_FADE = 8;
 
 export interface ChatLine {
   readonly kind: "input" | "work" | "wait";
@@ -105,9 +101,10 @@ function sentAt(run: EnvironmentThreadShell["latestRun"], workingSince: string |
 
 /**
  * The line as it shows, its last words held until it has left: a turn's end waits for its reply to
- * finish growing in, and what stands in the dock around the line waits with it.
+ * finish growing in, and what stands in the dock around the line waits with it. While the reader is
+ * scrolled up it steps `aside` for the jump pill, which says what it would in the same row.
  */
-export function useShownChatLine(line: ChatLine | null) {
+export function useShownChatLine(line: ChatLine | null, aside: boolean) {
   const live = useHoldWhileRevealing(line !== null);
   const [shown, setShown] = useState(line);
   // From one turn straight into the next, the clock runs on until the new one has its start.
@@ -116,7 +113,16 @@ export function useShownChatLine(line: ChatLine | null) {
       ? { ...line, startedAt: shown.startedAt }
       : line;
   if (next !== null && JSON.stringify(next) !== JSON.stringify(shown)) setShown(next);
-  return { shown, live, settling: line === null, onGone: () => setShown(null) };
+  // One that ends out of sight has nothing left to fade.
+  if (aside && !live && shown !== null) setShown(null);
+  return {
+    shown,
+    showing: live && !aside,
+    settling: line === null,
+    onGone: () => {
+      if (!live) setShown(null);
+    },
+  };
 }
 
 /** The line itself. */
@@ -125,34 +131,21 @@ export function ChatLiveLine(props: {
   readonly pane: string;
   readonly title: string;
   readonly line: ReturnType<typeof useShownChatLine>;
-  /** Reading above the end, a tap goes to it in place of unfolding steps nobody sees. */
-  readonly onJump: (() => void) | null;
   /** A waiting card that needs the page says it all. */
   readonly covered: boolean;
 }) {
-  const { shown, live, settling, onGone } = props.line;
+  const { shown, showing, settling, onGone } = props.line;
   if (shown === null) return null;
   return (
-    <Presence visible={live} onGone={onGone} look="line">
-      {props.covered ? null : <LineGround />}
-      <ChatLineContent {...props} line={shown} settling={settling} />
-    </Presence>
-  );
-}
-
-/** The line has no glass, so where the chat runs on behind it, it brings a little ground of its own. */
-function LineGround() {
-  const { rgb } = useChatGround();
-  return (
     <View
-      pointerEvents="none"
-      style={[
-        styles.ground,
-        {
-          experimental_backgroundImage: `linear-gradient(to bottom, rgba(${rgb}, 0), rgb(${rgb}) ${LINE_FADE}px, rgb(${rgb}) ${CHAT_BAND.height + LINE_FADE}px, rgba(${rgb}, 0))`,
-        },
-      ]}
-    />
+      pointerEvents={showing ? "box-none" : "none"}
+      accessibilityElementsHidden={!showing}
+      importantForAccessibility={showing ? "auto" : "no-hide-descendants"}
+    >
+      <Presence visible={showing} onGone={onGone} look="line">
+        <ChatLineContent {...props} line={shown} settling={settling} />
+      </Presence>
+    </View>
   );
 }
 
@@ -162,7 +155,7 @@ function ChatLineContent(
     readonly settling: boolean;
   },
 ) {
-  const { line, thread, onJump } = props;
+  const { line, thread } = props;
   const m = useMessages();
   const bot = useBotChat();
   const { detailRef } = useChatCreationDetail(thread);
@@ -188,8 +181,7 @@ function ChatLineContent(
       entries={null}
       text={text}
       waiting={line.kind === "wait"}
-      steps={onJump ? null : steps}
-      onPress={onJump}
+      steps={steps}
       awaitingUser={line.kind === "input"}
       startedAt={line.startedAt}
       settling={props.settling}
@@ -232,6 +224,5 @@ export function ChatBand(props: {
 }
 
 const styles = StyleSheet.create({
-  ground: { position: "absolute", top: -LINE_FADE, bottom: -LINE_FADE, left: -100, right: -100 },
   band: { justifyContent: "center", paddingBottom: CHAT_BAND.gap },
 });

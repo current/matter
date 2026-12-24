@@ -82,6 +82,7 @@ import { DockGround } from "./DockGround";
 import { ChatWorkPill, useChatWork } from "./ChatWorkPill";
 import { CrampedChatContext, SHORT_PAGE } from "./crampedChat";
 import { DockJump } from "./DockJump";
+import { Presence } from "./JumpToLatestButton";
 import { SubagentBar } from "./SubagentBar";
 
 const NO_QUEUE = Atom.make(null);
@@ -275,7 +276,9 @@ export function ChatComposerDock(props: {
     awaitingUser,
     pill: work !== null && work.summary.agents.length + work.summary.commands.length > 0,
   });
-  const line = useShownChatLine(chatLine);
+  const pill = !replyActive && (pad === 0 || keyboardShown) ? props.pill : null;
+  const line = useShownChatLine(chatLine, pill !== null);
+  const rowPlace = useAnimatedStyle(() => ({ transform: [{ translateY: bandTop.get() }] }));
 
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, {
     label: "thread interrupt",
@@ -319,7 +322,6 @@ export function ChatComposerDock(props: {
     else contentInsetEndAdjustment.set(height);
   };
 
-  const pill = !replyActive && (pad === 0 || keyboardShown) ? props.pill : null;
   // Voice Mode's stage holds the jump button while it runs here, clear of the orb.
   const voiceJump = voiceHere && !composerHidden && stage === null && pad === 0;
   // Over a chat scrolled up the stage is a bar, and the messages above it take their own touches.
@@ -424,6 +426,17 @@ export function ChatComposerDock(props: {
             onLayout={measureRest("below")}
             style={pad > 0 ? styles.grow : null}
           >
+            {pad > 0 || replyActive ? null : (
+              <Animated.View pointerEvents="none" style={[styles.under, styles.row, rowPlace]}>
+                <Presence
+                  visible={line.showing && !covered && bandRoom > 0}
+                  onGone={() => undefined}
+                  look="ground"
+                >
+                  <DockGround />
+                </Presence>
+              </Animated.View>
+            )}
             {replyActive ? null : (
               <OrchestrateAsksLane thread={thread} latestRun={shell.latestRun ?? null} />
             )}
@@ -445,7 +458,6 @@ export function ChatComposerDock(props: {
                       pane={props.pane}
                       title={shell.title}
                       line={line}
-                      onJump={props.pill === null ? null : props.onJumpToLatest}
                       covered={covered}
                     />
                   )}
@@ -456,8 +468,7 @@ export function ChatComposerDock(props: {
                   pill={voiceJump ? null : pill}
                   onPress={props.onJumpToLatest}
                   compact={stage !== null}
-                  over={line.shown !== null || bandRoom === 0}
-                  room={bandRoom}
+                  rowless={bandRoom === 0}
                   above={overBand}
                 />
               )}
@@ -467,7 +478,7 @@ export function ChatComposerDock(props: {
                 <ChatWorkPill
                   {...thread}
                   work={work}
-                  clock={largeText || !line.shown?.startedAt}
+                  clock={largeText || !line.showing || !line.shown?.startedAt}
                   providers={serverConfig?.providers}
                   stop={{
                     enabled: canOperateThread,
@@ -565,5 +576,7 @@ const styles = StyleSheet.create({
   band: { zIndex: 1 },
   // Its fade reaches over the composer's edge, behind the capsules there.
   under: { zIndex: -1 },
+  // At the chat's end the line has no glass, so the ground starts over its row while it shows.
+  row: { position: "absolute", top: 0, left: 0, right: 0 },
   request: { paddingHorizontal: 16, paddingBottom: 12, gap: 12 },
 });
