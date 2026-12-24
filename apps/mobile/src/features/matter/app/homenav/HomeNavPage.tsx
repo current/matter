@@ -43,7 +43,13 @@ import { MEmptyState } from "../ui/MEmptyState";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
-import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
+import {
+  MatterColors,
+  MatterTile,
+  useLayoutMargin,
+  usePageMargins,
+  useUnderBarReach,
+} from "../ui/tokens";
 import { useAccountFirstName } from "./accountName";
 import { homeAccountSymbol, type HomeBotRef } from "./homeList";
 
@@ -454,7 +460,7 @@ const styles = StyleSheet.create({
     borderRadius: STAR / 2,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: MatterColors.orange,
+    backgroundColor: MatterTile.amber,
     borderWidth: 2,
     borderColor: MatterColors.background,
   },

@@ -16,6 +16,7 @@ import { MText } from "../../ui/MText";
 import {
   MatterColors,
   MatterSpace,
+  tileFill,
   useAccessibilityTextSize,
   useMatterFillInk,
   useMatterGlyphScale,
@@ -70,7 +71,7 @@ export function CardHeader(props: {
             width: tile,
             height: tile,
             borderRadius: tile * 0.27,
-            backgroundColor: props.tint ?? accent,
+            backgroundColor: props.tint === undefined ? accent : tileFill(props.tint),
           },
         ]}
       >

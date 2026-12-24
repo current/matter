@@ -71,6 +71,13 @@ const VARIANT_COLOR: Partial<Record<MatterTextVariant, MatterColorName>> = {
   groupLabel: "secondaryLabel",
 };
 
+/** Words named by a state color take that state's ink: the mark is too light to read. */
+const WORD_COLOR: Partial<Record<MatterColorName, MatterColorName>> = {
+  green: "runningInk",
+  orange: "needsInk",
+  red: "errorInk",
+};
+
 export interface MTextProps extends TextProps {
   readonly variant?: MatterTextVariant;
   readonly color?: MatterColorName;
@@ -115,7 +122,7 @@ export function MText({
       {...props}
       style={[
         VARIANTS[variant],
-        { color: MatterColors[color] },
+        { color: MatterColors[WORD_COLOR[color] ?? color] },
         weight === undefined ? null : { fontWeight: weight },
         align === undefined ? null : { textAlign: align },
         tabular ? { fontVariant: ["tabular-nums"] } : null,
