@@ -12,8 +12,8 @@ import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import { MatterSpace, useLayoutMargin } from "../ui/tokens";
-import { ORCHESTRATE_SYMBOL, useOrchestrateNeedsInk } from "./OrchestrateMark";
+import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
+import { ORCHESTRATE_SYMBOL } from "./OrchestrateMark";
 import { useMatterOrchestratorThread } from "./orchestratorStore";
 
 const PILL_HEIGHT = 36;
@@ -64,7 +64,6 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
   const gt = useGT();
   const root = useMatterRootNavigation();
   const quietInk = useComposerQuietInk();
-  const needsInk = useOrchestrateNeedsInk();
   const { open, decisions } = props.counts;
   const asks = gt`${plural(
     { count: open },
@@ -105,7 +104,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
             weight="600"
             numberOfLines={1}
             maxFontSizeMultiplier={1.6}
-            style={[styles.shrink, { color: needsInk }]}
+            style={[styles.shrink, { color: MatterColors.needsInk }]}
           >
             {`· ${decisionText}`}
           </MText>

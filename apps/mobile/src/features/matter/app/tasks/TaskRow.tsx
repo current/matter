@@ -19,15 +19,16 @@ import {
   matterTaskPriorityLabel,
   matterTaskPriorityMark,
   matterTaskRowDetail,
-  type MatterTaskDetailPart,
   type MatterLinkedThread,
   type MatterTaskEntry,
 } from "../../tasks/matterTasksList";
 import { tapHaptic } from "../ui/haptics";
-import { MChevron, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, useMatterRowText } from "../ui/MList";
+import { matterSymbol } from "../ui/matterGlyphs";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import {
+  menuTint,
   MatterColors,
   tileFill,
   MatterSpace,
@@ -35,6 +36,8 @@ import {
   useMatterTint,
   type MatterColorName,
 } from "../ui/tokens";
+import { MStateLine } from "../ui/MStateLine";
+import type { MatterState } from "../ui/MStateMark";
 import { taskStatusTitle } from "./taskTitles";
 
 const PRESSED = PlatformColor("systemGray4");
@@ -44,12 +47,13 @@ const CHECK_SIZE = 22;
 const CHECK_PADDING_LEFT = 16;
 const CHECK_PADDING_RIGHT = 12;
 
-const TONE_COLOR: Partial<Record<NonNullable<MatterTaskDetailPart["tone"]>, MatterColorName>> = {
-  overdue: "red",
-  needs: "orange",
-  plan: "orange",
-  failed: "red",
-  running: "green",
+const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], MatterState | "done" | "rest">> = {
+  needs: "needs",
+  plan: "needs",
+  failed: "failed",
+  running: "running",
+  done: "done",
+  idle: "rest",
 };
 
 // One swiped row at a time, as UITableView keeps it.
@@ -59,14 +63,6 @@ let openRow: SwipeableMethods | null = null;
 export function closeOpenTaskRow() {
   openRow?.close();
   openRow = null;
-}
-
-// UIKit draws these menus' symbols only when they come tinted, and the tint must be a plain
-// colour: a PlatformColor stops the menu from building.
-function menuIconTint(scheme: ReturnType<typeof useColorScheme>, tone: "label" | "red") {
-  const dark = scheme === "dark";
-  if (tone === "red") return dark ? "#FF453A" : "#FF3B30";
-  return dark ? "#FFFFFF" : "#000000";
 }
 
 export type TaskRowAction =
@@ -79,8 +75,8 @@ export type TaskRowAction =
   | { readonly status: MatterTaskStatus };
 
 /**
- * A task as Reminders draws one: a ring to check it off, the title with its priority marks, and
- * a line of what it's waiting on. Swipe right to finish, left to delete; touch and hold for the rest.
+ * A task as the Mac lists one: a ring to check it off, its priority mark and title (grey once done, as
+ * Reminders leaves it), then its due date, project and agent. Swipe right to finish, left to delete; touch and hold for the rest.
  */
 type TaskRowProps = {
   readonly entry: MatterTaskEntry;
@@ -134,6 +130,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
   const { linked } = props;
   const done = props.checked;
   const readOnly = props.readOnly;
+  const muted = done || readOnly;
   const mark = matterTaskPriorityMark(task.priority);
   const detail = matterTaskRowDetail({
     due: matterTaskDueLabel(task, props.today, m),
@@ -143,7 +140,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
     environmentLabel: props.environmentLabel,
   });
   const checkSize = CHECK_SIZE * scale;
-  const onTextLayout = useMatterRowTextEdge(CHECK_PADDING_LEFT + checkSize + CHECK_PADDING_RIGHT);
+  const rowText = useMatterRowText();
   const linkedRef = linked ? task.linkedThreadRef : null;
   // An awaiting task's agent waits on the user, so the row goes straight to its chat.
   const opensThread = props.awaiting && linkedRef !== null && !readOnly;
@@ -157,9 +154,9 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
     act("toggle");
   };
 
-  const menuIcon = (image: SFSymbol, tone: "label" | "red" = "label") => ({
+  const menuIcon = (image: SFSymbol, destructive = false) => ({
     image,
-    imageColor: menuIconTint(scheme, tone),
+    imageColor: menuTint(scheme === "dark", destructive),
   });
   const actions: MenuAction[] = [
     {
@@ -172,11 +169,11 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "thread",
                 title: gt`Open Chat`,
-                ...menuIcon("bubble.left.and.text.bubble.right"),
+                ...menuIcon(matterSymbol("chat")),
               },
             ]
           : []),
-        { id: "edit", title: gt`Show Details`, ...menuIcon("info.circle") },
+        { id: "edit", title: gt`Show Details`, ...menuIcon(matterSymbol("info")) },
       ],
     },
     ...(readOnly
@@ -190,7 +187,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "toggle",
                 title: done ? gt`Mark as Not Done` : gt`Mark as Done`,
-                ...menuIcon(done ? "circle" : "checkmark.circle"),
+                ...menuIcon(done ? "circle" : matterSymbol("done")),
               },
               {
                 id: "move",
@@ -212,7 +209,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
               {
                 id: "delete",
                 title: gt({ context: "verb, delete a task" })`Delete`,
-                ...menuIcon("trash", "red"),
+                ...menuIcon(matterSymbol("delete"), true),
                 attributes: { destructive: true },
               },
             ],
@@ -250,7 +247,7 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         ]}
       >
         <MSymbol
-          name={done ? "largecircle.fill.circle" : readOnly ? "circle.dashed" : "circle"}
+          name={done ? "checkmark.circle.fill" : readOnly ? "circle.dashed" : "circle"}
           size={checkSize}
           weight="light"
           tintColor={done ? tint : MatterColors.tertiaryLabel}
@@ -284,31 +281,42 @@ export const TaskRow = memo(function TaskRow(props: TaskRowProps) {
         onPress={() => act(opensThread ? "thread" : "edit")}
         style={({ pressed }) => [styles.main, pressed ? { backgroundColor: PRESSED } : null]}
       >
-        <View style={styles.text} onLayout={onTextLayout}>
-          <MText color={done || readOnly ? "secondaryLabel" : "label"}>
-            {/* A no-break space keeps the mark on the title's first line at any text size. */}
+        <View style={styles.text} {...rowText}>
+          <MText variant="rowTitle" color={muted ? "secondaryLabel" : "label"}>
             {mark ? (
               <MText
-                weight="700"
-                style={{ color: done || readOnly ? MatterColors.secondaryLabel : tint }}
-              >{`${mark} `}</MText>
+                variant="rowTitle"
+                color={
+                  muted || task.priority === "low"
+                    ? "secondaryLabel"
+                    : task.priority === "high"
+                      ? "errorInk"
+                      : "needsInk"
+                }
+              >
+                {`${mark} `}
+              </MText>
             ) : null}
             {task.title}
           </MText>
           {detail.length > 0 ? (
-            <MText variant="subheadline" color="secondaryLabel">
-              {detail.map((part, index) => {
-                const color =
-                  done || readOnly || part.tone === null ? undefined : TONE_COLOR[part.tone];
-                return (
-                  <Fragment key={part.kind}>
-                    {index === 0 ? null : "\u00a0· "}
-                    <MText variant="subheadline" color={color ?? "secondaryLabel"}>
+            <MText variant="rowDetail">
+              {detail.map((part, index) => (
+                <Fragment key={part.kind}>
+                  {index === 0 ? null : "\u00a0· "}
+                  {part.kind === "agent" && part.tone !== null && part.tone !== "overdue" ? (
+                    <MStateLine state={muted ? "rest" : AGENT_TONE[part.tone]}>
+                      {part.text}
+                    </MStateLine>
+                  ) : part.tone === "overdue" && !muted ? (
+                    <MText variant="rowDetail" color="errorInk">
                       {part.text}
                     </MText>
-                  </Fragment>
-                );
-              })}
+                  ) : (
+                    part.text
+                  )}
+                </Fragment>
+              ))}
             </MText>
           ) : null}
         </View>

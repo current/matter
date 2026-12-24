@@ -1,17 +1,15 @@
 import { RegistryContext } from "@effect/atom-react";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type {
-  PullRequestActivity,
-  PullRequestCheck,
-  PullRequestComment,
-  PullRequestDetail,
-} from "@t3tools/contracts";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { pullRequestChecksLine } from "@t3tools/client-runtime/matter/pull-request-conversation";
+import type { PullRequestActivity, PullRequestDetail } from "@t3tools/contracts";
 import * as Clipboard from "expo-clipboard";
-import { msg, useGT, useMessages, plural, part } from "gt-react-native";
-import { use, useCallback, useLayoutEffect, useMemo, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useGT, useMessages, plural, part } from "gt-react-native";
+import { use, useCallback, useLayoutEffect, useMemo, type ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -24,7 +22,7 @@ import {
   PullRequestMarkdown,
   PullRequestMarkdownRepository,
 } from "../../../pull-requests/PullRequestMarkdown";
-import { collapsedTimelineCommentMarkdown } from "../../../pull-requests/PullRequestTimeline.logic";
+import { pullRequestListDiffStatsLabel } from "../../../pull-requests/pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "../../../pull-requests/pullRequestLink";
 import {
   normalizedReviewState,
@@ -39,45 +37,49 @@ import {
 import { usePullRequestEnvironmentFallback } from "../../../pull-requests/usePullRequestEnvironmentFallback";
 import { usePullRequestLiveChecks } from "../../../pull-requests/usePullRequestLiveChecks";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection } from "../ui/MList";
+import { MChevron, MRow, MSection, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
+import { MGlyph } from "../ui/MGlyph";
 import { MSymbol } from "../ui/MSymbol";
+import { PULL_REQUEST_LOOK } from "../ui/pullRequestLook";
 import { MText } from "../ui/MText";
 import {
   MatterColors,
+  MatterSpace,
   useAccessibilityTextSize,
   useMatterGlyphScale,
   usePageMargins,
   type MatterColorName,
 } from "../ui/tokens";
+import { PullRequestComments } from "./PullRequestComments";
+import { PullRequestCounts } from "./PullRequestCounts";
+import { PullRequestFace } from "./PullRequestFace";
 import {
-  CHECK_LOOK,
-  checksSummary,
+  CHECKS_LINE_LOOK,
+  checksLineLabel,
   openInBrowser,
-  PULL_REQUEST_STATE_LOOK,
   pullRequestStateLabel,
   pullRequestVisualState,
-  sortedChecks,
   useMinuteClock,
-  worstCheckStatus,
 } from "./pullRequestPresentation";
+import { PullRequestTagDot } from "./PullRequestTags";
 import { MachineNotes } from "../tasks/MachineNotes";
+import { SectionHeader } from "../ui/SectionHeader";
 import type { PullRequestPagesParamList } from "./routes";
-
-const FOLDED_CHECKS = 6;
-const SHOWN_COMMENTS = 12;
 
 type Identity = PullRequestDetail | NonNullable<PullRequestParams["initialSummary"]>;
 
 /**
- * One pull request: its title, state and branches, then Checks, Reviews, the description,
- * the conversation and the changed files as grouped sections. The bar opens it in Safari and
- * shares or copies its link.
+ * One pull request in the Mac's order: its title and branches, what it changes and how its checks
+ * stand, who reviews it, its labels and description, then the comments. The files and the checks
+ * are pages of their own. The bar's menu opens, shares or copies it.
  */
 export function PullRequestScreen() {
   const gt = useGT();
+  const m = useMessages();
   const scale = useMatterGlyphScale();
   const navigation = useMatterNavigation<PullRequestPagesParamList>();
   const route = useMatterRoute<PullRequestPagesParamList, "PullRequest">();
@@ -121,7 +123,11 @@ export function PullRequestScreen() {
   const copyBranch = useStableCallback(() => {
     if (identity) void Clipboard.setStringAsync(identity.headBranch);
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the title and Safari and share items are native bar items, set through the navigator's options
+  const copyNumber = useStableCallback(() => {
+    if (identity) void Clipboard.setStringAsync(String(identity.number));
+  });
+  const host = identity ? sourceControlClients.get(identity.provider).label : "";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the title and the More menu are native bar items, set through the navigator's options
   useLayoutEffect(() => {
     navigation.setOptions({
       title,
@@ -130,28 +136,41 @@ export function PullRequestScreen() {
           ? []
           : [
               {
-                type: "button",
-                label: gt`Open in Browser`,
-                icon: { type: "sfSymbol", name: "safari" },
-                onPress: () => openInBrowser(url),
-              },
-              {
                 type: "menu",
-                label: gt`Share`,
-                icon: { type: "sfSymbol", name: "square.and.arrow.up" },
+                label: gt({ context: "button, more actions" })`More`,
+                icon: { type: "sfSymbol", name: "ellipsis" },
                 menu: {
                   items: [
                     {
-                      type: "action",
-                      label: gt`Share…`,
-                      icon: { type: "sfSymbol", name: "square.and.arrow.up" },
-                      onPress: () => share(),
+                      type: "submenu",
+                      label: "",
+                      inline: true,
+                      items: [
+                        {
+                          type: "action",
+                          label: gt`Open on ${{ host }}`,
+                          icon: { type: "sfSymbol", name: "safari" },
+                          onPress: () => openInBrowser(url),
+                        },
+                        {
+                          type: "action",
+                          label: gt`Share…`,
+                          icon: { type: "sfSymbol", name: "square.and.arrow.up" },
+                          onPress: () => share(),
+                        },
+                      ],
                     },
                     {
                       type: "action",
                       label: gt`Copy Link`,
                       icon: { type: "sfSymbol", name: "link" },
                       onPress: () => copyLink(),
+                    },
+                    {
+                      type: "action",
+                      label: gt`Copy Pull Request Number`,
+                      icon: { type: "sfSymbol", name: "number" },
+                      onPress: () => copyNumber(),
                     },
                     {
                       type: "action",
@@ -164,7 +183,7 @@ export function PullRequestScreen() {
               },
             ],
     });
-  }, [navigation, gt, title, url, share, copyLink, copyBranch]);
+  }, [navigation, gt, title, url, host, share, copyLink, copyNumber, copyBranch]);
 
   const refreshControl = <RefreshControl refreshing={pull.refreshing} onRefresh={refresh} />;
 
@@ -175,7 +194,7 @@ export function PullRequestScreen() {
           <MEmptyState
             symbol="exclamationmark.triangle"
             title={gt`Couldn’t Load Pull Request`}
-            description={detail.error}
+            description={plainErrorText(detail.error, m)}
           >
             <MButton title={gt`Try Again`} size="small" variant="tinted" onPress={detail.refresh} />
           </MEmptyState>
@@ -197,9 +216,8 @@ export function PullRequestScreen() {
       );
     return (
       <MGroupedScreen refreshControl={refreshControl}>
-        <View accessible accessibilityLabel={gt`Loading Pull Request…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
+        <MSkeletonSection rows={2} face={null} lines={1} />
+        <MSkeletonSection face={{ size: 28, radius: 14 }} lines={1} />
       </MGroupedScreen>
     );
   }
@@ -225,7 +243,7 @@ export function PullRequestScreen() {
           machine={environments.length > 1 ? (machine ?? null) : null}
         />
         {detail.error && pr === null ? (
-          <MSection footer={detail.error}>
+          <MSection footer={plainErrorText(detail.error, m)}>
             <MRow
               title={gt`Try Again`}
               action
@@ -237,9 +255,10 @@ export function PullRequestScreen() {
         ) : null}
         {pr === null ? (
           detail.error ? null : connected ? (
-            <MSection>
-              <MRow title={gt`Loading Details…`} accessory="spinner" />
-            </MSection>
+            <>
+              <MSkeletonSection rows={2} face={null} lines={1} />
+              <MSkeletonSection rows={2} face={{ size: 28, radius: 14 }} lines={1} />
+            </>
           ) : (
             <MSection
               footer={
@@ -256,18 +275,22 @@ export function PullRequestScreen() {
           )
         ) : (
           <>
-            <ChecksSection pr={pr} />
-            <ReviewsSection pr={pr} activity={activity.data} />
+            <ChangesSection
+              pr={pr}
+              onFiles={() => navigation.navigate("PullRequestFiles", route.params)}
+              onChecks={() => navigation.navigate("PullRequestChecks", route.params)}
+            />
+            <ReviewersSection pr={pr} activity={activity.data} />
+            <LabelsSection labels={pr.labels} />
             <DescriptionSection pr={pr} />
-            <ConversationSection
+            <PullRequestComments
+              pr={pr}
               activity={activity.data}
               pending={activity.isPending && activity.data === null}
               error={activity.data === null ? activity.error : null}
               onRetry={activity.refresh}
-              url={pr.url}
               now={now}
             />
-            <FilesSection pr={pr} />
           </>
         )}
       </PullRequestMarkdownRepository>
@@ -286,7 +309,7 @@ function PullRequestHeader(props: {
   const scale = useMatterGlyphScale();
   const { pr } = props;
   const state = pullRequestVisualState(pr);
-  const look = PULL_REQUEST_STATE_LOOK[state];
+  const look = PULL_REQUEST_LOOK[state];
   const stateLabel = pullRequestStateLabel(state, m);
   const author = pr.author?.login ?? gt`Unknown author`;
   const updated = isJustNow(pr.updatedAt, props.now)
@@ -301,8 +324,8 @@ function PullRequestHeader(props: {
         accessibilityLabel={`${stateLabel}, ${pr.repository} #${pr.number}`}
         style={styles.stateLine}
       >
-        <MSymbol name={look.symbol} size={15 * scale} weight="semibold" color={look.color} />
-        <MText variant="subheadline" weight="600" color={look.color}>
+        <MGlyph name={look.glyph} size={16 * scale} color={look.ink} weight="medium" />
+        <MText variant="subheadline" weight="600">
           {stateLabel}
         </MText>
         <MText variant="subheadline" color="secondaryLabel" style={styles.shrink}>
@@ -319,7 +342,7 @@ function PullRequestHeader(props: {
         accessibilityLabel={gt`From ${{ head: pr.headBranch }} into ${{ base: pr.baseBranch }}`}
         style={styles.mono}
       >
-        {`${pr.headBranch} → ${pr.baseBranch}`}
+        {`${pr.baseBranch} ← ${pr.headBranch}`}
       </MText>
       <MText variant="subheadline" color="secondaryLabel">
         {[author, updated, props.machine].filter(Boolean).join("\u00a0· ")}
@@ -328,21 +351,20 @@ function PullRequestHeader(props: {
   );
 }
 
-function ChecksSection(props: { readonly pr: PullRequestDetail }) {
+function ChangesSection(props: {
+  readonly pr: PullRequestDetail;
+  readonly onFiles: () => void;
+  readonly onChecks: () => void;
+}) {
   const gt = useGT();
   const m = useMessages();
   const scale = useMatterGlyphScale();
-  const [expanded, setExpanded] = useState(false);
-  const checks = sortedChecks(props.pr.checks);
-  if (checks.length === 0) return null;
-  const worst = worstCheckStatus(checks);
-  const summaryLook = CHECK_LOOK[worst ?? "neutral"];
-  const shown =
-    expanded || checks.length <= FOLDED_CHECKS + 1 ? checks : checks.slice(0, FOLDED_CHECKS);
-  const approvals = props.pr.workflowApprovalsRequired ?? 0;
+  const { pr } = props;
+  const line = pullRequestChecksLine(pr.checks);
+  const look = line ? CHECKS_LINE_LOOK[line.kind] : null;
+  const approvals = pr.workflowApprovalsRequired ?? 0;
   return (
     <MSection
-      header={gt`Checks`}
       footer={
         approvals > 0
           ? gt`${plural(
@@ -355,114 +377,108 @@ function ChecksSection(props: { readonly pr: PullRequestDetail }) {
           : undefined
       }
     >
-      <MRow
-        key="summary"
-        title={checksSummary(checks, m)}
-        leading={<MSymbol name={summaryLook.symbol} size={20 * scale} color={summaryLook.color} />}
-      />
-      {shown.map((check, index) => (
-        <CheckRow key={`${check.name}:${check.url ?? index}`} check={check} />
-      ))}
-      {shown.length < checks.length ? (
-        <MRow
-          key="more"
-          title={gt`Show All ${{ count: checks.length }} Checks`}
-          action
-          accessory="none"
-          onPress={() => setExpanded(true)}
-        />
+      <PullRequestLinkRow
+        key="files"
+        title={gt`${plural(
+          { count: pr.changedFiles },
+          {
+            one: part`${{ count: pr.changedFiles }} File Changed`,
+            other: part`${{ count: pr.changedFiles }} Files Changed`,
+          },
+        )}`}
+        spoken={pullRequestListDiffStatsLabel(pr, m)}
+        onPress={props.onFiles}
+      >
+        <PullRequestCounts additions={pr.additions} deletions={pr.deletions} />
+      </PullRequestLinkRow>
+      {line && look ? (
+        <PullRequestLinkRow
+          key="checks"
+          title={gt`Checks`}
+          spoken={checksLineLabel(line, m)}
+          onPress={props.onChecks}
+        >
+          <View style={styles.reading}>
+            <MSymbol name={look.symbol} size={16 * scale} color={look.color} />
+            <MText color={look.ink} style={styles.shrink}>
+              {checksLineLabel(line, m)}
+            </MText>
+          </View>
+        </PullRequestLinkRow>
       ) : null}
     </MSection>
   );
 }
 
-function CheckRow(props: { readonly check: PullRequestCheck }) {
-  const gt = useGT();
-  const m = useMessages();
-  const scale = useMatterGlyphScale();
-  const { check } = props;
-  const look = CHECK_LOOK[check.status];
-  const status = checkStatusLabel(check.status, m);
-  const url = check.url;
+/** A row that opens a page, with a coloured reading where Settings puts a row's value. */
+function PullRequestLinkRow(props: {
+  readonly title: string;
+  readonly spoken: string;
+  readonly onPress: () => void;
+  readonly children: ReactNode;
+}) {
+  const stacked = useAccessibilityTextSize();
+  const rowText = useMatterRowText();
   return (
-    <MRow
-      title={check.name}
-      subtitle={[status, check.description].filter(Boolean).join("\u00a0· ")}
-      leading={<MSymbol name={look.symbol} size={20 * scale} color={look.color} />}
-      accessory={
-        url ? (
-          <MSymbol
-            name="arrow.up.forward"
-            size={13 * scale}
-            weight="semibold"
-            color="tertiaryLabel"
-          />
-        ) : (
-          "none"
-        )
-      }
-      onPress={url ? () => openInBrowser(url) : undefined}
-      accessibilityHint={url ? gt`Opens the check’s details in Safari.` : undefined}
-    />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${props.title}, ${props.spoken}`}
+      onPress={props.onPress}
+      style={({ pressed }) => [
+        styles.linkRow,
+        pressed ? { backgroundColor: MatterColors.pressed } : null,
+      ]}
+    >
+      <View {...rowText} style={stacked ? styles.linkStacked : styles.linkText}>
+        <MText style={stacked ? null : styles.grow}>{props.title}</MText>
+        {props.children}
+      </View>
+      <MChevron />
+    </Pressable>
   );
 }
 
-function checkStatusLabel(status: PullRequestCheck["status"], m: ReturnType<typeof useMessages>) {
-  return {
-    success: m(msg({ context: "CI check status" })`Passed`),
-    failure: m(msg({ context: "CI check status" })`Failed`),
-    cancelled: m(msg({ context: "CI check status" })`Cancelled`),
-    "action-required": m(msg({ context: "CI check status" })`Needs action`),
-    pending: m(msg({ context: "CI check status" })`Running`),
-    skipped: m(msg({ context: "CI check status" })`Skipped`),
-    neutral: m(msg({ context: "CI check status" })`Neutral`),
-  }[status];
-}
-
-const REVIEW_LOOK = {
+const VERDICT_LOOK = {
   APPROVED: { symbol: "checkmark.circle.fill", color: "green" },
-  CHANGES_REQUESTED: { symbol: "xmark.circle.fill", color: "red" },
+  CHANGES_REQUESTED: { symbol: "exclamationmark.circle.fill", color: "orange" },
   COMMENTED: { symbol: "text.bubble", color: "secondaryLabel" },
   AWAITING: { symbol: "clock", color: "secondaryLabel" },
 } as const satisfies Record<string, { symbol: string; color: MatterColorName }>;
 
-function ReviewsSection(props: {
+const HOST_DECISION = {
+  approved: "APPROVED",
+  "changes-requested": "CHANGES_REQUESTED",
+  "review-required": "AWAITING",
+} as const;
+
+/** Everyone asked and not yet heard from first, then the verdicts, under the decision they add up to. */
+function ReviewersSection(props: {
   readonly pr: PullRequestDetail;
   readonly activity: PullRequestActivity | null;
 }) {
   const gt = useGT();
   const scale = useMatterGlyphScale();
-  const summary = pullRequestReviewSummary(props.pr, props.activity);
-  const reviewed = new Set(
-    summary.reviews.map((review) => review.author?.login.toLowerCase()).filter(Boolean),
-  );
+  const { reviews } = pullRequestReviewSummary(props.pr, props.activity);
+  const heard = new Set(reviews.map((review) => review.author?.login.toLowerCase()));
   const rows = [
-    ...summary.reviews.map((review) => {
+    ...props.pr.reviewers
+      .filter((reviewer) => !heard.has(reviewer.login.toLowerCase()))
+      .map((actor) => ({
+        key: `requested:${actor.login}`,
+        actor,
+        kind: "AWAITING" as const,
+        outdated: false,
+      })),
+    ...reviews.map((review) => {
       const state = normalizedReviewState(review.reviewState);
-      const kind =
-        state === "APPROVED"
-          ? "APPROVED"
-          : state === "CHANGES_REQUESTED"
-            ? "CHANGES_REQUESTED"
-            : "COMMENTED";
       return {
         key: review.id,
-        name: review.author?.login ?? gt`Unknown reviewer`,
-        kind,
+        actor: review.author,
+        kind:
+          state === "APPROVED" || state === "CHANGES_REQUESTED" ? state : ("COMMENTED" as const),
         outdated: review.outdated,
-      } as const;
+      };
     }),
-    ...props.pr.reviewers
-      .filter((reviewer) => !reviewed.has(reviewer.login.toLowerCase()))
-      .map(
-        (reviewer) =>
-          ({
-            key: `requested:${reviewer.login}`,
-            name: reviewer.login,
-            kind: "AWAITING",
-            outdated: false,
-          }) as const,
-      ),
   ];
   if (rows.length === 0) return null;
   const label = {
@@ -471,20 +487,59 @@ function ReviewsSection(props: {
     COMMENTED: gt({ context: "review state" })`Commented`,
     AWAITING: gt`Awaiting Review`,
   };
+  // The host's own decision where it makes one, as it knows the branch's rules.
+  const decided = props.pr.reviewDecision ? HOST_DECISION[props.pr.reviewDecision] : null;
+  const derived = rows.some((row) => row.kind === "CHANGES_REQUESTED")
+    ? "CHANGES_REQUESTED"
+    : rows.some((row) => row.kind === "AWAITING")
+      ? "AWAITING"
+      : rows.some((row) => row.kind === "APPROVED" && !row.outdated)
+        ? "APPROVED"
+        : null;
+  const decision = decided ?? derived;
   return (
-    <MSection header={gt`Reviews`}>
-      {rows.map((row) => {
-        const look = REVIEW_LOOK[row.kind];
-        return (
-          <MRow
-            key={row.key}
-            title={row.name}
-            subtitle={row.outdated ? gt`Before the latest commits` : undefined}
-            value={label[row.kind]}
-            leading={<MSymbol name={look.symbol} size={20 * scale} color={look.color} />}
-          />
-        );
-      })}
+    <View>
+      <SectionHeader
+        title={gt`Reviewers`}
+        trailing={
+          // One reviewer's own row says it already.
+          decision && rows.length > 1 ? (
+            <MText variant="rowDetail">{label[decision]}</MText>
+          ) : undefined
+        }
+      />
+      <MSection>
+        {rows.map((row) => {
+          const look = VERDICT_LOOK[row.kind];
+          return (
+            <MRow
+              key={row.key}
+              title={row.actor?.login ?? gt`Unknown reviewer`}
+              subtitle={row.outdated ? gt`Before the latest commits` : undefined}
+              value={label[row.kind]}
+              leading={<PullRequestFace actor={row.actor} />}
+              accessory={<MSymbol name={look.symbol} size={16 * scale} color={look.color} />}
+            />
+          );
+        })}
+      </MSection>
+    </View>
+  );
+}
+
+function LabelsSection(props: { readonly labels: PullRequestDetail["labels"] }) {
+  const gt = useGT();
+  if (props.labels.length === 0) return null;
+  return (
+    <MSection header={gt`Labels`}>
+      <View style={styles.labels}>
+        {props.labels.map((label) => (
+          <MText key={label.name}>
+            <PullRequestTagDot color={label.color} />
+            {label.name}
+          </MText>
+        ))}
+      </View>
     </MSection>
   );
 }
@@ -505,174 +560,30 @@ function DescriptionSection(props: { readonly pr: PullRequestDetail }) {
   );
 }
 
-function conversationOf(activity: PullRequestActivity): readonly PullRequestComment[] {
-  return activity.comments
-    .filter(
-      (comment) =>
-        comment.kind === "issue-comment" ||
-        (comment.kind === "review" && comment.body.trim().length > 0),
-    )
-    .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt));
-}
-
-function ConversationSection(props: {
-  readonly activity: PullRequestActivity | null;
-  readonly pending: boolean;
-  readonly error: string | null;
-  readonly onRetry: () => void;
-  readonly url: string;
-  readonly now: number;
-}) {
-  const gt = useGT();
-  const [showAll, setShowAll] = useState(false);
-  if (props.pending)
-    return (
-      <MSection header={gt`Conversation`}>
-        <MRow title={gt`Loading Conversation…`} accessory="spinner" />
-      </MSection>
-    );
-  if (props.error)
-    return (
-      <MSection header={gt`Conversation`} footer={props.error}>
-        <MRow title={gt`Try Again`} action accessory="none" onPress={props.onRetry} />
-      </MSection>
-    );
-  if (!props.activity) return null;
-  const comments = conversationOf(props.activity);
-  if (comments.length === 0) return null;
-  const hidden = showAll ? 0 : Math.max(0, comments.length - SHOWN_COMMENTS);
-  const shown = comments.slice(hidden);
-  return (
-    <MSection
-      header={gt`Conversation`}
-      footer={
-        props.activity.commentsTruncated
-          ? gt`Only the latest comments are shown. Open the pull request in Safari for the rest.`
-          : undefined
-      }
-    >
-      {hidden > 0 ? (
-        <MRow
-          key="earlier"
-          title={gt`${plural(
-            { count: hidden },
-            {
-              one: part`Show ${{ count: hidden }} Earlier Comment`,
-              other: part`Show ${{ count: hidden }} Earlier Comments`,
-            },
-          )}`}
-          action
-          accessory="none"
-          onPress={() => setShowAll(true)}
-        />
-      ) : null}
-      {shown.map((comment) => (
-        <CommentRow key={comment.id} comment={comment} fallbackUrl={props.url} now={props.now} />
-      ))}
-    </MSection>
-  );
-}
-
-function CommentRow(props: {
-  readonly comment: PullRequestComment;
-  readonly fallbackUrl: string;
-  readonly now: number;
-}) {
-  const gt = useGT();
-  const m = useMessages();
-  const stacked = useAccessibilityTextSize();
-  const { comment } = props;
-  const author = comment.author?.login ?? gt`Unknown author`;
-  const state = comment.kind === "review" ? normalizedReviewState(comment.reviewState) : undefined;
-  const verdict =
-    state === "APPROVED"
-      ? gt({ context: "a reviewer approved the pull request" })`approved`
-      : state === "CHANGES_REQUESTED"
-        ? gt`requested changes`
-        : null;
-  const time = relativeTime(comment.createdAt, props.now, m);
-  const markdown = collapsedTimelineCommentMarkdown(comment.body);
-  const cut = markdown.length < comment.body.length;
-  const continueUrl = comment.url ?? props.fallbackUrl;
-  return (
-    <View style={styles.comment}>
-      <View
-        accessible
-        accessibilityLabel={[author, verdict, time].filter(Boolean).join(", ")}
-        style={stacked ? styles.commentHeadStacked : styles.commentHead}
-      >
-        <MText variant="headline" style={stacked ? null : styles.shrink}>
-          {verdict ? `${author} ${verdict}` : author}
-        </MText>
-        <MText variant="footnote" color="secondaryLabel" tabular>
-          {time}
-        </MText>
-      </View>
-      {comment.body.trim() ? <PullRequestMarkdown markdown={markdown} /> : null}
-      {cut ? (
-        <MButton
-          title={gt`Continue Reading`}
-          variant="plain"
-          size="small"
-          onPress={() => openInBrowser(continueUrl)}
-        />
-      ) : null}
-    </View>
-  );
-}
-
-function FilesSection(props: { readonly pr: PullRequestDetail }) {
-  const gt = useGT();
-  const scale = useMatterGlyphScale();
-  const { pr } = props;
-  const filesUrl = pr.provider === "github" ? `${pr.url}/files` : pr.url;
-  return (
-    <MSection>
-      <MRow
-        title={gt`Files Changed`}
-        value={String(pr.changedFiles)}
-        subtitle={gt`${plural(
-          { additions: pr.additions },
-          {
-            one: part`${{ additions: pr.additions }} addition`,
-            other: part`${{ additions: pr.additions }} additions`,
-          },
-        )}, ${plural(
-          { deletions: pr.deletions },
-          {
-            one: part`${{ deletions: pr.deletions }} deletion`,
-            other: part`${{ deletions: pr.deletions }} deletions`,
-          },
-        )}`}
-        leading={<MSymbol name="doc.on.doc" size={18 * scale} color="secondaryLabel" />}
-        accessory={
-          <MSymbol
-            name="arrow.up.forward"
-            size={13 * scale}
-            weight="semibold"
-            color="tertiaryLabel"
-          />
-        }
-        onPress={() => openInBrowser(filesUrl)}
-        accessibilityHint={gt`Opens the changed files in Safari.`}
-      />
-    </MSection>
-  );
-}
-
 const styles = StyleSheet.create({
-  loading: { paddingVertical: 96, alignItems: "center" },
   header: { gap: 6, paddingTop: 4, paddingBottom: 24 },
   stateLine: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
   shrink: { flexShrink: 1 },
   mono: { fontFamily: "Menlo" },
   block: { padding: 16 },
-  comment: { paddingHorizontal: 16, paddingVertical: 12, gap: 6 },
-  commentHead: {
+  labels: {
     flexDirection: "row",
-    alignItems: "baseline",
-    gap: 8,
-    justifyContent: "space-between",
+    flexWrap: "wrap",
+    columnGap: 18,
+    rowGap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  commentHeadStacked: { gap: 2 },
+  linkRow: {
+    minHeight: MatterSpace.rowMinHeight + 8,
+    paddingHorizontal: 16,
+    paddingVertical: MatterSpace.rowVertical,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  linkText: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
+  linkStacked: { flex: 1, minWidth: 0, gap: 2 },
+  grow: { flex: 1 },
+  reading: { flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 },
 });

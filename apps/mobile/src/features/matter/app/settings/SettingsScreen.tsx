@@ -161,6 +161,7 @@ function AccountRow(props: { readonly onPress: () => void }) {
   return (
     <MRow
       leading={<AccountFace />}
+      prominent
       title={
         isSignedIn
           ? (user?.fullName ?? email ?? MATTER_CONNECT)

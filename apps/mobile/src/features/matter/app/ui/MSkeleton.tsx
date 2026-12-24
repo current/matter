@@ -22,11 +22,20 @@ function Bar(props: { readonly variant: MatterTextVariant; readonly width: `${nu
   );
 }
 
+interface SkeletonFace {
+  readonly size: number;
+  readonly radius: number;
+  /** The icon keeps this size at every text size, as the chat lists' does. */
+  readonly fixed?: boolean;
+}
+
+const TILE: SkeletonFace = { size: MatterSpace.iconTile, radius: MatterSpace.iconTileRadius };
+
 /** One row still loading, for a list that isn't an `MSection`; `style` is that list's own row. */
 export function MSkeletonRow(props: {
   readonly index?: number;
-  /** A leading icon that keeps its size at every text size; null for none, else a row's tile. */
-  readonly face?: { readonly size: number; readonly radius: number } | null;
+  /** The leading icon at the default text size; null for none, unset for a row's tile. */
+  readonly face?: SkeletonFace | null;
   readonly lines?: 1 | 2;
   readonly title?: MatterTextVariant;
   readonly detail?: MatterTextVariant;
@@ -35,15 +44,16 @@ export function MSkeletonRow(props: {
   const scale = useMatterGlyphScale();
   const text = useMatterRowText();
   const index = props.index ?? 0;
-  const face =
-    props.face === undefined
-      ? { size: MatterSpace.iconTile * scale, radius: MatterSpace.iconTileRadius * scale }
-      : props.face;
+  const face = props.face === undefined ? TILE : props.face;
+  const side = face?.fixed ? 1 : scale;
   return (
     <View style={[styles.row, props.style]}>
       {face ? (
         <View
-          style={[styles.mark, { width: face.size, height: face.size, borderRadius: face.radius }]}
+          style={[
+            styles.mark,
+            { width: face.size * side, height: face.size * side, borderRadius: face.radius * side },
+          ]}
         />
       ) : null}
       <View style={styles.text} {...text}>
@@ -73,7 +83,7 @@ export function MSkeletonGroup(props: { readonly children: ReactNode }) {
 export function MSkeletonSection(props: {
   readonly header?: string;
   readonly rows?: number;
-  readonly face?: { readonly size: number; readonly radius: number } | null;
+  readonly face?: SkeletonFace | null;
   readonly lines?: 1 | 2;
 }) {
   const { header, rows = 3, ...row } = props;

@@ -813,7 +813,9 @@ export function DrawerRowsLoading(props: { readonly edge: number; readonly messe
           key={index}
           index={index}
           face={
-            props.messenger ? CONVERSATION_FACE : { size: tile, radius: projectFaceRadius(tile) }
+            props.messenger
+              ? { ...CONVERSATION_FACE, fixed: true }
+              : { size: tile, radius: projectFaceRadius(tile), fixed: true }
           }
           title={props.messenger ? "rowTitle" : "subheadline"}
           detail={props.messenger ? "rowDetail" : "footnote"}

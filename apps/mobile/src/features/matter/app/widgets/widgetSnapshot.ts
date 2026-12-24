@@ -3,7 +3,12 @@ import {
   buildTimelineSections,
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { ScopedThreadRef, ServerProviderUsageWindow } from "@t3tools/contracts";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  defaultInstanceIdForDriver,
+  type ScopedThreadRef,
+  type ServerProviderUsageWindow,
+} from "@t3tools/contracts";
 import {
   collectLimitAccounts,
   remainingPercent,
@@ -206,11 +211,14 @@ export function usageWindowName(
 }
 
 // Widget snapshots must not persist account emails: initials stand in for one.
-function accountName(account: LimitAccount, resolve: MessageResolver): string {
+function accountName(account: LimitAccount): string {
   if (account.displayName && !account.displayName.includes("@")) return account.displayName;
   const email = account.email ?? account.displayName;
   if (!email?.includes("@"))
-    return resolve(msg({ context: "an unnamed provider account" })`Account`);
+    return resolveProviderInstanceDisplayName({
+      driver: account.driver,
+      instanceId: defaultInstanceIdForDriver(account.driver),
+    });
   const [local = "", domain = ""] = email.split("@");
   return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase();
 }
@@ -238,7 +246,7 @@ export function buildWidgetUsageAccounts(
       return [
         {
           id: account.key,
-          name: accountName(account, resolve),
+          name: accountName(account),
           driver: account.driver,
           left: remainingPercent(tightest),
           window: usageWindowName(tightest, resolve),

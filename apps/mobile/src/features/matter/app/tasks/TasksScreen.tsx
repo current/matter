@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { AccessibilityInfo, ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   LinearTransition,
   ReduceMotion,
@@ -22,28 +22,21 @@ import {
   indexThreadsForTasks,
   linkedTaskThread,
   type MatterTaskEntry,
-  type MatterTaskSectionId,
 } from "../../tasks/matterTasksList";
 import { matterTasksActions, useMachineTasks } from "../api/matterTasks";
-import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
+import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { errorHaptic, tapHaptic } from "../ui/haptics";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection } from "../ui/MList";
-import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
-import {
-  MatterColors,
-  MatterSpace,
-  readableColumn,
-  useMatterGlyphScale,
-  useMatterTint,
-  usePageMargins,
-  useUnderBarReach,
-} from "../ui/tokens";
+import { MatterColors, MatterSpace, useMatterTint, useUnderBarReach } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
+import { MachinesAway } from "./MachinesAway";
+import { SectionHeader } from "../ui/SectionHeader";
 import { closeOpenTaskRow, TaskRow, type TaskRowAction } from "./TaskRow";
 import { useTasksToday } from "./useTasksToday";
 import { taskSectionTitle } from "./taskTitles";
@@ -67,7 +60,6 @@ export function TasksScreen() {
   const reach = useUnderBarReach();
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
-  const root = useMatterRootNavigation();
   const openChat = useOpenChat();
   const reduceMotion = useReducedMotion();
   const tasks = useMachineTasks();
@@ -244,24 +236,10 @@ export function TasksScreen() {
   const empty = (() => {
     if (tasks.connectedCount === 0 && tasks.entries.length === 0 && !tasks.settling) {
       return (
-        <MEmptyState
-          page
-          symbol="desktopcomputer"
-          title={gt`No Machines Connected`}
-          description={gt`Tasks live on your machines. Connect to one to see them.`}
-        >
-          <MButton
-            title={gt`Connect a Machine`}
-            size="small"
-            variant="tinted"
-            onPress={() =>
-              root.navigate("Main", {
-                screen: "SettingsTab",
-                params: { screen: "Machines", initial: false },
-              })
-            }
-          />
-        </MEmptyState>
+        <MachinesAway
+          none={gt`Connect one to see your tasks.`}
+          offline={gt`It may be asleep. Your tasks are safe there.`}
+        />
       );
     }
     if (tasks.unsupported) {
@@ -275,11 +253,7 @@ export function TasksScreen() {
       );
     }
     if ((!tasks.loaded || tasks.settling) && tasks.entries.length === 0) {
-      return (
-        <View accessible accessibilityLabel={gt`Loading Tasks…`} style={styles.loading}>
-          <ActivityIndicator color={MatterColors.secondaryLabel} />
-        </View>
-      );
+      return <MSkeletonSection rows={5} face={{ size: 24, radius: 12 }} />;
     }
     if (tasks.entries.length === 0 && tasks.errors.length > 0) {
       return (
@@ -324,13 +298,17 @@ export function TasksScreen() {
             return (
               <Animated.View key={section.id} layout={rowLayout}>
                 <SectionHeader
-                  id={section.id}
                   title={taskSectionTitle(section.id, m)}
                   count={section.entries.length}
-                  folded={section.id === "done" ? folded : null}
-                  onToggleFold={() => {
-                    setShowDone((current) => !current);
-                  }}
+                  needs={section.id === "awaiting"}
+                  trailing={
+                    section.id === "done" ? (
+                      <FoldButton
+                        folded={folded}
+                        onToggle={() => setShowDone((current) => !current)}
+                      />
+                    ) : null
+                  }
                 />
                 {folded ? (
                   <View style={{ height: MatterSpace.sectionGap }} />
@@ -366,64 +344,28 @@ export function TasksScreen() {
   );
 }
 
-/** A section's name and count; Done's also folds it, as Reminders' Show Completed does. */
-function SectionHeader(props: {
-  readonly id: MatterTaskSectionId;
-  readonly title: string;
-  readonly count: number;
-  readonly folded: boolean | null;
-  readonly onToggleFold: () => void;
-}) {
+/** Done's fold, as the Mac shows and hides completed tasks. */
+function FoldButton(props: { readonly folded: boolean; readonly onToggle: () => void }) {
   const gt = useGT();
   const tint = useMatterTint();
-  const margins = usePageMargins();
-  const scale = useMatterGlyphScale();
   return (
-    <View style={[styles.header, readableColumn(margins, 16)]}>
-      {props.id === "awaiting" ? (
-        <MSymbol name="exclamationmark.circle.fill" size={15 * scale} color="orange" />
-      ) : null}
-      <MText
-        variant="subheadline"
-        weight="600"
-        color="secondaryLabel"
-        accessibilityRole="header"
-        style={styles.headerTitle}
-      >
-        {props.title}
-        <MText variant="subheadline" color="secondaryLabel" tabular>
-          {`  ${props.count}`}
-        </MText>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.folded ? gt`Show Finished Tasks` : gt`Hide Finished Tasks`}
+      hitSlop={12}
+      onPress={props.onToggle}
+      style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
+    >
+      <MText variant="subheadline" weight="500" style={{ color: tint }}>
+        {props.folded
+          ? gt({ context: "unfold a list section" })`Show`
+          : gt({ context: "fold a list section" })`Hide`}
       </MText>
-      {props.folded === null ? null : (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={props.folded ? gt`Show Finished Tasks` : gt`Hide Finished Tasks`}
-          hitSlop={12}
-          onPress={props.onToggleFold}
-          style={({ pressed }) => ({ opacity: pressed ? 0.5 : 1 })}
-        >
-          <MText variant="subheadline" weight="500" style={{ color: tint }}>
-            {props.folded
-              ? gt({ context: "unfold a list section" })`Show`
-              : gt({ context: "fold a list section" })`Hide`}
-          </MText>
-        </Pressable>
-      )}
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: MatterColors.groupedBackground },
   content: { paddingTop: 8, paddingBottom: 24 },
-  loading: { paddingVertical: 96, alignItems: "center" },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 16,
-    paddingBottom: 7,
-  },
-  headerTitle: { flex: 1, minWidth: 0 },
 });

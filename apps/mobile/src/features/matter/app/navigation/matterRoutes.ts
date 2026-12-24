@@ -8,7 +8,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation, useRoute } from "@react-navigation/native";
 
 import type { MatterVoiceModeRouteParams } from "../../../matter-voice/MatterVoiceModeScreen";
-import type { PullRequestParams } from "../../../pull-requests/usePullRequestDiff";
+import type { PullRequestPagesParamList } from "../pullRequests/routes";
 import type { ArchivePagesParamList } from "../archive/routes";
 import type { AsideSheetsParamList, MatterAsideStackParamList } from "../aside/routes";
 import type { BotSheetsParamList, MatterBotsStackParamList } from "../bots/routes";
@@ -34,21 +34,17 @@ export type PairMachineParams = {
 /** The tab bar's Chats list. */
 export type ChatsStackParamList = {
   Chats: undefined;
-  PullRequests: undefined;
-  PullRequest: PullRequestParams;
   Usage: undefined;
   Bots: undefined;
   Aside: undefined;
-} & ArchivePagesParamList;
+} & PullRequestPagesParamList &
+  ArchivePagesParamList;
 export type TasksStackParamList = MatterTasksStackParamList;
 export type CanvasStackParamList = MatterCanvasStackParamList;
 export type SettingsStackParamList = MatterSettingsStackParamList;
 export type SearchStackParamList = { Search: undefined };
 
-export type PullRequestsStackParamList = {
-  PullRequests: undefined;
-  PullRequest: PullRequestParams;
-};
+export type PullRequestsStackParamList = PullRequestPagesParamList;
 export type UsageStackParamList = { Usage: undefined };
 
 /**
@@ -87,8 +83,10 @@ export type MatterRootParamList = {
   Chat: ChatParams;
   /** The chats' search capsule opens it. */
   Search: undefined;
-  PullRequests: undefined;
-  PullRequest: PullRequestParams;
+  PullRequests: PullRequestPagesParamList["PullRequests"];
+  PullRequest: PullRequestPagesParamList["PullRequest"];
+  PullRequestFiles: PullRequestPagesParamList["PullRequestFiles"];
+  PullRequestChecks: PullRequestPagesParamList["PullRequestChecks"];
   Usage: undefined;
   MatterVoiceMode: MatterVoiceModeRouteParams | undefined;
   PairMachine: PairMachineParams | undefined;

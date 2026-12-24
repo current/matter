@@ -30,9 +30,8 @@ import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
 import { HomeNavPage } from "../homenav/HomeNavPage";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { PullRequestScreen } from "../pullRequests/PullRequestScreen";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
-import { pullRequestPages } from "../pullRequests/routes";
+import { pullRequestDetailPages, pullRequestPages } from "../pullRequests/routes";
 import { SearchScreen } from "../search/SearchScreen";
 import { MatterSettingsTab } from "../settings/MatterSettingsTab";
 import { MatterTasksTab } from "../tasks/routes";
@@ -115,11 +114,7 @@ function PullRequestsTab() {
         component={PullRequestsScreen}
         options={rootPageOptions(gt`Pull Requests`, large)}
       />
-      <PullRequestsStack.Screen
-        name="PullRequest"
-        component={PullRequestScreen}
-        options={pageOptions("")}
-      />
+      {pullRequestDetailPages(PullRequestsStack, gt)}
     </PullRequestsStack.Navigator>
   );
 }

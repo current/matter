@@ -204,6 +204,8 @@ export type MRowIcon = (
 
 export interface MRowProps {
   readonly title: string;
+  /** Title 3 in place of Body, for the one row that leads a page, as the Apple Account leads Settings. */
+  readonly prominent?: boolean;
   readonly subtitle?: string | null;
   /** Trailing secondary text, like a setting's current value. */
   readonly value?: string | null;
@@ -318,7 +320,11 @@ export function MRow(props: MRowProps) {
       {props.leading ? <View style={dimmed}>{props.leading}</View> : null}
       <View style={styles.text} {...text}>
         {/* The default tint is ink like the labels, so weight tells an action row from a plain one. */}
-        <MText weight={props.action ? "500" : undefined} style={{ color: titleColor }}>
+        <MText
+          variant={props.prominent ? "title3" : "body"}
+          weight={props.action ? "500" : undefined}
+          style={{ color: titleColor }}
+        >
           {props.title}
         </MText>
         {props.subtitle ? (

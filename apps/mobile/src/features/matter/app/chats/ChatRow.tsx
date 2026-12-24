@@ -616,7 +616,7 @@ export function chatRowTextInset(margin: number): number {
   return margin + FACE + GAP;
 }
 
-const LOADING_FACE = { size: FACE, radius: projectFaceRadius(FACE) };
+const LOADING_FACE = { size: FACE, radius: projectFaceRadius(FACE), fixed: true };
 
 /** A page of chats still on its way, at the rows' own places and heights. */
 export function ChatRowsLoading(props: { readonly margins: PageMargins }) {

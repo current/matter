@@ -23,7 +23,7 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MSection, MSwitchRow, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterTint, useMatterTintFill } from "../ui/tokens";
 import { fetchAsideLaunchOptions, postAsideLaunch } from "./asideApi";
@@ -157,7 +157,7 @@ export function NewAsideChatSheet() {
   });
 
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   if (machine === null) {
     return (
       <MGroupedScreen>
@@ -206,7 +206,7 @@ export function NewAsideChatSheet() {
             : gt`Aside works in its own browser on ${{ host: hostName }} and reports back here.`
         }
       >
-        <View style={styles.textRow} onLayout={onTextLayout}>
+        <View style={styles.textRow} {...rowText}>
           <TextInput
             editable={!starting}
             accessibilityLabel={gt`Task for Aside`}

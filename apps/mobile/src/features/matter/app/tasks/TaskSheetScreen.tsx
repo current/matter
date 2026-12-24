@@ -42,11 +42,10 @@ import { useOpenChat } from "../navigation/useOpenChat";
 import type { MChoice } from "../settings/kit/MSettingsRows";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MRow, MRowTile, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MRow, MRowTile, MSection, useMatterRowText, type MRowIcon } from "../ui/MList";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MText } from "../ui/MText";
 import {
-  type MatterColorName,
   MatterColors,
   MatterSpace,
   useAccessibilityTextSize,
@@ -455,9 +454,9 @@ function TitleNoteSection(props: {
 }
 
 function TextRow(props: { readonly children: React.ReactNode }) {
-  const onLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   return (
-    <View style={styles.textRow} onLayout={onLayout}>
+    <View style={styles.textRow} {...rowText}>
       {props.children}
     </View>
   );
@@ -528,7 +527,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Status`}
-        icon={{ name: "checklist", tile: MatterColors.blue }}
+        icon={{ glyph: "tasks" }}
         // A new task can't start out finished.
         choices={MATTER_TASK_STATUS_OPTIONS.filter(
           (status) => !props.pickEnvironment || status !== "done",
@@ -542,7 +541,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Project`}
-        icon={{ name: "folder.fill", tile: MatterColors.indigo }}
+        icon={{ glyph: "project" }}
         choices={projectChoices}
         selected={selectedProject}
         onSelect={(value) => {
@@ -559,7 +558,7 @@ function DetailsSection(props: {
         <TaskMenuRow
           disabled={props.readOnly}
           title={gt({ context: "the computer a new task is saved on" })`Machine`}
-          icon={{ name: "desktopcomputer", tile: MatterColors.gray }}
+          icon={{ glyph: "machine" }}
           choices={props.environments.map((environment) => ({
             value: String(environment.environmentId),
             label: environment.label,
@@ -581,7 +580,7 @@ function DetailsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt`Priority`}
-        icon={{ name: "exclamationmark", tile: MatterColors.red }}
+        icon={{ name: "exclamationmark" }}
         choices={PRIORITIES.map((priority) => ({
           value: priority,
           label: matterTaskPriorityLabel(priority, m),
@@ -604,7 +603,7 @@ function DueDateRow(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const track = useMatterSwitchTrack();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const scale = useMatterGlyphScale();
   // At accessibility sizes the switch goes under the label, as UIKit's stacked cells put it.
   const stack = useAccessibilityTextSize();
@@ -632,9 +631,9 @@ function DueDateRow(props: {
     >
       <View style={styles.dueLine}>
         <View style={props.disabled ? styles.dimmed : null}>
-          <MRowTile icon={{ name: "calendar", tile: MatterColors.red }} />
+          <MRowTile icon={{ name: "calendar" }} />
         </View>
-        <View style={styles.dueText} onLayout={onTextLayout}>
+        <View style={styles.dueText} {...rowText}>
           <MText color={props.disabled ? "secondaryLabel" : "label"}>{gt`Due Date`}</MText>
           {stack ? toggle : null}
         </View>
@@ -673,10 +672,13 @@ function AgentFieldsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt({ context: "where an agent works: the project folder or a worktree" })`Workspace`}
-        icon={{ name: "arrow.triangle.branch", tile: MatterColors.orange }}
+        icon={{ glyph: "worktree" }}
         choices={[
           { value: "local", label: gt({ context: "work in the project's own folder" })`Local` },
-          { value: "worktree", label: gt`New Worktree` },
+          {
+            value: "worktree",
+            label: gt({ context: "an agent works in a new worktree" })`Worktree`,
+          },
         ]}
         selected={props.value.workspaceMode}
         onSelect={(workspaceMode) => props.onChange({ workspaceMode })}
@@ -684,7 +686,7 @@ function AgentFieldsSection(props: {
       <TaskMenuRow
         disabled={props.readOnly}
         title={gt({ context: "an agent's interaction mode" })`Mode`}
-        icon={{ name: "list.bullet.indent", tile: MatterColors.green }}
+        icon={{ glyph: "plan" }}
         choices={[
           { value: "default", label: gt({ context: "interaction mode" })`Default` },
           { value: "plan", label: gt({ context: "interaction mode" })`Plan` },
@@ -696,12 +698,11 @@ function AgentFieldsSection(props: {
   );
 }
 
-/** The linked chat's tile takes the colour its state has in the task list. */
-const AGENT_TILE: Partial<Record<MatterLinkedThread["state"], MatterColorName>> = {
-  needs: "orange",
-  plan: "orange",
-  failed: "red",
-  running: "green",
+const AGENT_TONE: Partial<Record<MatterLinkedThread["state"], MRowIcon["tone"]>> = {
+  needs: "needs",
+  plan: "needs",
+  failed: "failed",
+  running: "running",
 };
 
 /** Start, or the chat already working on the task, and the chat that filed it. */
@@ -741,7 +742,7 @@ function AgentSection(props: {
     filedBy && filedRef ? (
       <MRow
         key="filed"
-        icon={{ name: "text.bubble.fill", tile: MatterColors.gray }}
+        icon={{ glyph: "messages" }}
         title={gt({ context: "the chat whose agent added a task" })`Filed By`}
         value={filedBy.title}
         onPress={() => props.onOpenThread(filedRef)}
@@ -753,10 +754,7 @@ function AgentSection(props: {
     return (
       <MSection iconInset header={gt({ context: "the agent chat working on a task" })`Agent`}>
         <MRow
-          icon={{
-            name: "bubble.left.and.text.bubble.right.fill",
-            tile: MatterColors[AGENT_TILE[linked.state] ?? "blue"],
-          }}
+          icon={{ glyph: "chat", tone: AGENT_TONE[linked.state] }}
           title={linked.thread.title}
           subtitle={taskAgentLabel(linked, gt)}
           onPress={() => props.onOpenThread(ref)}
@@ -797,13 +795,9 @@ function AgentSection(props: {
     );
   };
   return (
-    <MSection
-      iconInset
-      header={gt({ context: "the agent chat working on a task" })`Agent`}
-      footer={blocked ?? undefined}
-    >
+    <MSection iconInset header={gt`Hand It to an Agent`} footer={blocked ?? undefined}>
       <MRow
-        icon={{ name: "play.fill", tile: blocked ? MatterColors.gray : MatterColors.green }}
+        icon={{ glyph: "play" }}
         title={gt`Start Agent`}
         // The model only matters once the agent can start; until then the footer says why not.
         subtitle={
@@ -838,7 +832,7 @@ const styles = StyleSheet.create({
   },
   dueLine: { flexDirection: "row", alignItems: "center", gap: DUE_GAP },
   dueText: { flex: 1, minWidth: 0, gap: 4, alignItems: "flex-start" },
-  // A disabled row's tile fades as MRow's does.
+  // A disabled row's glyph fades as MRow's does.
   dimmed: { opacity: 0.45 },
 });
 

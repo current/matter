@@ -1,11 +1,7 @@
 import { useFocusEffect } from "@react-navigation/native";
-import type {
-  PullRequestCheck,
-  PullRequestChecksState,
-  PullRequestListEntry,
-  PullRequestListResult,
-  PullRequestState,
-} from "@t3tools/contracts";
+import type { PullRequestChecksLine } from "@t3tools/client-runtime/matter/pull-request-conversation";
+import type { PullRequestRowStatus } from "@t3tools/client-runtime/matter/pull-request-row";
+import type { PullRequestCheck, PullRequestListEntry, PullRequestState } from "@t3tools/contracts";
 import * as WebBrowser from "expo-web-browser";
 import type { SFSymbol } from "expo-symbols";
 import { msg, type useMessages } from "gt-react-native";
@@ -13,8 +9,6 @@ import { useCallback, useState } from "react";
 import { AppState } from "react-native";
 
 import { tryOpenWebLink } from "../../../../lib/openExternalUrl";
-import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import type { EnvironmentPullRequestListEntry } from "../../../pull-requests/pullRequestList";
 import type { MatterColorName } from "../ui/tokens";
 
 type Messages = ReturnType<typeof useMessages>;
@@ -34,30 +28,8 @@ const STATE_COPY = {
   closed: msg({ context: "pull request state" })`Closed`,
 };
 
-/**
- * SF Symbols only (the shared glyph table's closed and draft marks are custom assets). Closed
- * takes its own shape, not only red, so open and closed differ without colour.
- */
-export const PULL_REQUEST_STATE_LOOK: Record<
-  PullRequestVisualState,
-  { readonly symbol: SFSymbol; readonly color: MatterColorName }
-> = {
-  open: { symbol: PullRequestGlyph.pullRequest, color: "green" },
-  draft: { symbol: PullRequestGlyph.pullRequest, color: "secondaryLabel" },
-  merged: { symbol: PullRequestGlyph.merged, color: "indigo" },
-  closed: { symbol: "xmark.circle", color: "red" },
-};
-
 export function pullRequestStateLabel(state: PullRequestVisualState, m: Messages) {
   return m(STATE_COPY[state]);
-}
-
-export function checksStateLabel(state: PullRequestChecksState, m: Messages) {
-  return {
-    passing: m(msg("Checks passing")),
-    failing: m(msg("Some checks weren’t successful")),
-    pending: m(msg("Checks running")),
-  }[state];
 }
 
 export const CHECK_LOOK: Record<
@@ -73,19 +45,52 @@ export const CHECK_LOOK: Record<
   neutral: { symbol: "minus.circle", color: "secondaryLabel" },
 };
 
-/**
- * The list's rollup in the detail's glyphs. Its "failing" also covers cancelled checks, so it
- * says what GitHub's rollup says ("Some checks weren't successful") as a warning, not a failure:
- * the detail's red X marks only checks that failed.
- */
-export const CHECKS_LOOK: Record<
-  PullRequestChecksState,
+export function checkStatusLabel(check: PullRequestCheck, m: Messages) {
+  // GitHub's own workflow runs wait for a maintainer's approval; other checks only say "action".
+  if (check.status === "action-required" && /\/actions\/runs\/\d+(?:\/|$)/u.test(check.url ?? ""))
+    return m(msg("Awaiting approval"));
+  return {
+    success: m(msg({ context: "CI check status" })`Passed`),
+    failure: m(msg({ context: "CI check status" })`Failed`),
+    cancelled: m(msg({ context: "CI check status" })`Cancelled`),
+    "action-required": m(msg("Awaiting action")),
+    pending: m(msg({ context: "CI check status" })`Running`),
+    skipped: m(msg({ context: "CI check status" })`Skipped`),
+    neutral: m(msg({ context: "CI check status" })`Neutral`),
+  }[check.status];
+}
+
+/** What a list row says an open pull request waits on, in the Mac's words and colours. */
+export const ROW_STATUS_LOOK: Record<
+  PullRequestRowStatus,
   { readonly symbol: SFSymbol; readonly color: MatterColorName }
 > = {
-  passing: CHECK_LOOK.success,
-  failing: { symbol: "exclamationmark.circle.fill", color: "orange" },
-  pending: CHECK_LOOK.pending,
+  "checks-failing": CHECK_LOOK.failure,
+  conflicts: { symbol: "exclamationmark.triangle.fill", color: "red" },
+  "changes-requested": { symbol: "person.fill.xmark", color: "orange" },
+  draft: { symbol: "circle.dashed", color: "secondaryLabel" },
+  "your-review": { symbol: "eye.fill", color: "orange" },
+  "checks-running": CHECK_LOOK.pending,
+  "review-required": { symbol: "person.badge.clock", color: "secondaryLabel" },
+  "ready-to-merge": CHECK_LOOK.success,
+  approved: { symbol: "person.fill.checkmark", color: "green" },
+  "checks-passing": CHECK_LOOK.success,
 };
+
+export function rowStatusLabel(status: PullRequestRowStatus, baseBranch: string, m: Messages) {
+  return {
+    "checks-failing": m(msg("Checks failing")),
+    conflicts: m(msg`Conflicts with ${{ branch: baseBranch }}`),
+    "changes-requested": m(msg("Changes requested")),
+    draft: m(STATE_COPY.draft),
+    "your-review": m(msg("Your review")),
+    "checks-running": m(msg("Checks running")),
+    "review-required": m(msg("Review required")),
+    "ready-to-merge": m(msg("Ready to merge")),
+    approved: m(msg({ context: "review status badge" })`Approved`),
+    "checks-passing": m(msg("Checks passing")),
+  }[status];
+}
 
 const CHECK_ORDER: Record<PullRequestCheck["status"], number> = {
   failure: 0,
@@ -105,70 +110,27 @@ export function sortedChecks(checks: readonly PullRequestCheck[]) {
   );
 }
 
-/** "3 passed, 1 failed, 2 running": every status that has a check, worst first. */
-export function checksSummary(checks: readonly PullRequestCheck[], m: Messages): string {
-  const count = (status: PullRequestCheck["status"]) =>
-    checks.filter((check) => check.status === status).length;
-  const failed = count("failure");
-  const action = count("action-required");
-  const cancelled = count("cancelled");
-  const running = count("pending");
-  const passed = count("success");
-  const skipped = count("skipped") + count("neutral");
-  return [
-    failed && m(msg({ context: "CI checks" })`${{ count: failed }} failed`),
-    action && m(msg({ context: "CI checks" })`${{ count: action }} need action`),
-    cancelled && m(msg({ context: "CI checks" })`${{ count: cancelled }} cancelled`),
-    running && m(msg({ context: "CI checks" })`${{ count: running }} running`),
-    passed && m(msg({ context: "CI checks" })`${{ count: passed }} passed`),
-    skipped && m(msg({ context: "CI checks" })`${{ count: skipped }} skipped`),
-  ]
-    .filter((part): part is string => typeof part === "string")
-    .join(", ");
-}
+export const CHECKS_LINE_LOOK: Record<
+  PullRequestChecksLine["kind"],
+  { readonly symbol: SFSymbol; readonly color: MatterColorName; readonly ink: MatterColorName }
+> = {
+  failing: { ...CHECK_LOOK.failure, ink: "errorInk" },
+  awaiting: { ...CHECK_LOOK["action-required"], ink: "needsInk" },
+  running: { ...CHECK_LOOK.pending, ink: "secondaryLabel" },
+  passing: { ...CHECK_LOOK.success, ink: "secondaryLabel" },
+  passed: { ...CHECK_LOOK.success, ink: "secondaryLabel" },
+};
 
-export function worstCheckStatus(
-  checks: readonly PullRequestCheck[],
-): PullRequestCheck["status"] | null {
-  return sortedChecks(checks)[0]?.status ?? null;
-}
-
-export type PullRequestListSectionId = "review" | "yours" | "open" | "merged" | "closed";
-
-export interface PullRequestListSection {
-  readonly id: PullRequestListSectionId;
-  readonly entries: readonly EnvironmentPullRequestListEntry[];
-}
-
-/**
- * Open pull requests split by what they ask of the viewer (their review, then their own), then
- * merged and closed ones, each in the list's order.
- */
-export function pullRequestListSections(
-  entries: readonly EnvironmentPullRequestListEntry[],
-  viewers: PullRequestListResult["viewers"],
-): readonly PullRequestListSection[] {
-  const buckets: Record<PullRequestListSectionId, EnvironmentPullRequestListEntry[]> = {
-    review: [],
-    yours: [],
-    open: [],
-    merged: [],
-    closed: [],
-  };
-  for (const entry of entries) {
-    if (entry.state !== "open") {
-      buckets[entry.state].push(entry);
-      continue;
-    }
-    const viewer = viewers[`${entry.environmentId} ${entry.host}`];
-    if (entry.viewerReviewRequested) buckets.review.push(entry);
-    else if (viewer && entry.author?.login.toLowerCase() === viewer.toLowerCase())
-      buckets.yours.push(entry);
-    else buckets.open.push(entry);
-  }
-  return (["review", "yours", "open", "merged", "closed"] as const)
-    .map((id) => ({ id, entries: buckets[id] }))
-    .filter((section) => section.entries.length > 0);
+/** The checks in one line, in the Mac's words. */
+export function checksLineLabel(line: PullRequestChecksLine, m: Messages): string {
+  if (line.kind === "passed") return m(msg({ context: "CI checks" })`All passed`);
+  const { count, total } = line;
+  return {
+    failing: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} failing`),
+    awaiting: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} awaiting action`),
+    running: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} running`),
+    passing: m(msg({ context: "CI checks" })`${{ count }} of ${{ total }} passing`),
+  }[line.kind];
 }
 
 /** The in-app Safari view, falling back to the browser where it can't open. */

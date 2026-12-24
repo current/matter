@@ -10,9 +10,10 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import type { SFSymbol } from "expo-symbols";
 import { part, plural, useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
-import { ActivityIndicator, PlatformColor, Pressable, StyleSheet, View } from "react-native";
+import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
 import { useComposerQuietInk } from "../composer/ComposerRow";
 import {
@@ -21,18 +22,18 @@ import {
   type MatterRootParamList,
 } from "../navigation/matterRoutes";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MChevron, MSection, useMatterRowTextEdge } from "../ui/MList";
+import { MChevron, MSection, useMatterRowText } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { MGroupedScreen } from "../ui/MScreen";
 import { MatterColors, useMatterGlyphScale, useMatterTint, useMatterTintFill } from "../ui/tokens";
-import { useOrchestrateNeedsInk } from "./OrchestrateMark";
 import { useMatterOrchestratorThread } from "./orchestratorStore";
 
 /**
- * What the user asked an Orchestrate lead, as the lead files it: what waits on the user first,
- * then what is still open, then what finished, folded. A delegated ask opens the chat holding it.
+ * What the user asked an Orchestrate lead, as the Mac lists it: one list with a glyph per state,
+ * what waits on the user first, and what finished folded under it. A delegated ask opens the chat holding it.
  */
 export function OrchestrateAsksSheet() {
   const gt = useGT();
@@ -63,9 +64,9 @@ export function OrchestrateAsksSheet() {
   );
   if (state === null) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator color={MatterColors.secondaryLabel} />
-      </View>
+      <MGroupedScreen>
+        <MSkeletonSection face={{ size: 22, radius: 11 }} />
+      </MGroupedScreen>
     );
   }
   const { open, closed } = groupMatterAsks(state.asks);
@@ -80,8 +81,6 @@ export function OrchestrateAsksSheet() {
       </MGroupedScreen>
     );
   }
-  const waiting = open.filter((ask) => ask.state === "waiting_on_user");
-  const rest = open.filter((ask) => ask.state !== "waiting_on_user");
   const openChild = (ask: MatterOrchestratorAsk) => {
     if (ask.childThreadId === null) return;
     const child = { environmentId: params.environmentId, threadId: ask.childThreadId };
@@ -93,30 +92,18 @@ export function OrchestrateAsksSheet() {
   );
   return (
     <MGroupedScreen>
-      {waiting.length > 0 ? (
-        <MSection captionInk={captionInk} header={gt`Waiting on You`}>
-          {waiting.map(row)}
-        </MSection>
-      ) : null}
-      {rest.length > 0 ? (
-        <MSection
-          captionInk={captionInk}
-          header={gt({ context: "section header: Orchestrate asks not finished yet" })`Open`}
-        >
-          {rest.map(row)}
-        </MSection>
-      ) : null}
-      {closed.length > 0 ? (
-        <MSection captionInk={captionInk}>
+      <MSection captionInk={captionInk}>
+        {open.map(row)}
+        {closed.length > 0 ? (
           <FinishedToggle
             key="toggle"
             count={closed.length}
             expanded={showFinished}
             onToggle={() => setShowFinished((value) => !value)}
           />
-          {showFinished ? closed.map(row) : null}
-        </MSection>
-      ) : null}
+        ) : null}
+        {showFinished ? closed.map(row) : null}
+      </MSection>
     </MGroupedScreen>
   );
 }
@@ -143,34 +130,52 @@ function useStateWord(): (state: MatterOrchestratorAskState) => string {
   };
 }
 
-/** The ask's first line; under it where it stands and the lead's note. */
+const ASK_LOOK: Readonly<
+  Record<
+    MatterOrchestratorAskState,
+    { readonly symbol: SFSymbol; readonly color: "secondaryLabel" | "orange" }
+  >
+> = {
+  open: { symbol: "circle.dashed", color: "secondaryLabel" },
+  planned: { symbol: "clock", color: "secondaryLabel" },
+  delegated: { symbol: "person.2", color: "secondaryLabel" },
+  waiting_on_user: { symbol: "questionmark.circle", color: "orange" },
+  done: { symbol: "checkmark.circle", color: "secondaryLabel" },
+  dropped: { symbol: "circle.slash", color: "secondaryLabel" },
+};
+
+/** The ask's state glyph and first line; under it where it stands and the lead's note. */
 function AskRow(props: { readonly ask: MatterOrchestratorAsk; readonly onOpenChild: () => void }) {
   const gt = useGT();
   const word = useStateWord();
-  const needsInk = useOrchestrateNeedsInk();
   const quietInk = useComposerQuietInk();
-  const onTextLayout = useMatterRowTextEdge();
+  const scale = useMatterGlyphScale();
+  const rowText = useMatterRowText();
   const { ask } = props;
   const waiting = ask.state === "waiting_on_user";
   const opens = ask.state === "delegated" && ask.childThreadId !== null;
   const title = matterAskFirstLine(ask.text);
   const state = word(ask.state);
   const label = [title, state, ask.note].filter(Boolean).join(". ");
+  const look = ASK_LOOK[ask.state];
   const body = (
-    <View style={styles.text} onLayout={onTextLayout}>
-      <MText numberOfLines={2}>{title}</MText>
-      <MText variant="subheadline">
-        <MText variant="subheadline" weight="600" style={waiting ? { color: needsInk } : null}>
+    <>
+      <View style={[styles.glyph, { width: 22 * scale, paddingTop: 2 * scale }]}>
+        <MSymbol name={look.symbol} size={18 * scale} color={look.color} />
+      </View>
+      <View style={styles.text} {...rowText}>
+        <MText numberOfLines={2}>{title}</MText>
+        <MText variant="subheadline" style={{ color: waiting ? MatterColors.needsInk : quietInk }}>
           {state}
+          {ask.note ? (
+            // The question the lead waits on is the user's to answer: label ink, not the quiet one.
+            <MText variant="subheadline" style={waiting ? null : { color: quietInk }}>
+              {`\u00a0· ${ask.note}`}
+            </MText>
+          ) : null}
         </MText>
-        {ask.note ? (
-          // The question the lead waits on is the user's to answer: label ink, not the quiet one.
-          <MText variant="subheadline" style={waiting ? null : { color: quietInk }}>
-            {`  ${ask.note}`}
-          </MText>
-        ) : null}
-      </MText>
-    </View>
+      </View>
+    </>
   );
   if (!opens) {
     return (
@@ -201,16 +206,17 @@ function FinishedToggle(props: {
 }) {
   const gt = useGT();
   const scale = useMatterGlyphScale();
-  const onTextLayout = useMatterRowTextEdge();
+  const rowText = useMatterRowText();
   const tint = useMatterTint();
   const count = props.count;
-  const label = gt`${plural(
+  const finished = gt`${plural(
     { count },
     {
       one: part`${{ count }} finished`,
       other: part`${{ count }} finished`,
     },
   )}`;
+  const label = props.expanded ? gt`Hide Finished` : finished;
   return (
     <Pressable
       accessibilityRole="button"
@@ -219,7 +225,7 @@ function FinishedToggle(props: {
       onPress={props.onToggle}
       style={({ pressed }) => [styles.row, pressed ? { backgroundColor: PRESSED } : null]}
     >
-      <View style={styles.text} onLayout={onTextLayout}>
+      <View style={styles.text} {...rowText}>
         <MText style={{ color: tint }}>{label}</MText>
       </View>
       <MSymbol
@@ -243,11 +249,6 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     minHeight: 44,
   },
+  glyph: { alignSelf: "flex-start", alignItems: "center" },
   text: { flex: 1, minWidth: 0, gap: 2 },
-  loading: {
-    flex: 1,
-    paddingTop: 96,
-    alignItems: "center",
-    backgroundColor: MatterColors.groupedBackground,
-  },
 });

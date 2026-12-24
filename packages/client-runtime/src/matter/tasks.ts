@@ -12,6 +12,7 @@ import type {
 
 import { isReasoningSelect } from "../modelTraits.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
+import { resolveProviderInstanceDisplayName } from "../state/providerInstanceDisplay.ts";
 import type { MatterRowStatusInput } from "./timelineFeed.ts";
 
 /** Matter Tasks rules shared by web's Tasks page and the mobile Tasks tab. */
@@ -356,7 +357,7 @@ export function taskModelSelection(choice: TaskAgentChoice): ModelSelection {
 }
 
 export function providerLabel(provider: ServerProvider): string {
-  return provider.displayName ?? provider.instanceId;
+  return resolveProviderInstanceDisplayName(provider);
 }
 
 export function modelLabel(model: ServerProviderModel): string {

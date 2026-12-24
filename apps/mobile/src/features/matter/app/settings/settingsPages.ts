@@ -196,7 +196,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
 
   {
     route: "Threads",
-    label: msg("Threads"),
+    label: msg("Chats"),
     icon: { glyph: "chat" },
     parent: "ChatBehavior",
     classicId: "SettingsThreads",

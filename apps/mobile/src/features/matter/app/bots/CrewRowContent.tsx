@@ -3,8 +3,7 @@ import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";
 
-import { chatRowTime } from "../drawer/chatPreview";
-import { useChatRowTimeText } from "../drawer/DrawerRows";
+import { chatRowTime, useChatRowTimeLabel } from "../chats/chatRowTime";
 import { useMatterRowTextEdge } from "../ui/MList";
 import { MGlyph } from "../ui/MGlyph";
 import { MStateMark, type MatterState } from "../ui/MStateMark";
@@ -69,7 +68,7 @@ export function CrewRowContent(props: {
   const stacked = useAccessibilityTextSize();
   const onTextLayout = useMatterRowTextEdge();
   const dark = useColorScheme() === "dark";
-  const time = useChatRowTimeText(props.at === null ? null : chatRowTime(props.at, props.nowMs));
+  const time = useChatRowTimeLabel()(chatRowTime(props.at, props.nowMs));
   const quiet = (text: string) => (
     <MText variant="footnote" color="secondaryInk" numberOfLines={1} style={styles.machine}>
       {text}

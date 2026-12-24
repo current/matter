@@ -1,4 +1,9 @@
-import { PROVIDER_DISPLAY_NAMES, type ServerProviderUsageWindow } from "@t3tools/contracts";
+import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
+import {
+  defaultInstanceIdForDriver,
+  type ProviderDriverKind,
+  type ServerProviderUsageWindow,
+} from "@t3tools/contracts";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,
@@ -51,8 +56,8 @@ export interface UsageSectionModel {
   readonly notices: readonly UsageNotice[];
 }
 
-const providerName = (driver: string) =>
-  PROVIDER_DISPLAY_NAMES[driver as keyof typeof PROVIDER_DISPLAY_NAMES] ?? driver;
+const providerName = (driver: ProviderDriverKind) =>
+  resolveProviderInstanceDisplayName({ driver, instanceId: defaultInstanceIdForDriver(driver) });
 
 /** "Claude Max 20x Subscription" reads "Claude Max 20x", as the Mac's usage popover shows it. */
 function planName(plan: string | undefined): string | null {
@@ -98,9 +103,9 @@ const SOURCE_EMPTY = msg({ context: "a usage hub reported no accounts" })`No acc
 
 function collectNotices(presentations: LimitPresentations, resolve: MessageResolver) {
   const multiMachine = presentations.size > 1;
-  const byDriver = new Map<string, Map<string, UsageNotice>>();
+  const byDriver = new Map<ProviderDriverKind, Map<string, UsageNotice>>();
   const other = new Map<string, UsageNotice>();
-  const add = (driver: string | null, notice: UsageNotice) => {
+  const add = (driver: ProviderDriverKind | null, notice: UsageNotice) => {
     const target = driver === null ? other : (byDriver.get(driver) ?? new Map());
     if (driver !== null) byDriver.set(driver, target);
     if (!target.has(notice.text)) target.set(notice.text, notice);
