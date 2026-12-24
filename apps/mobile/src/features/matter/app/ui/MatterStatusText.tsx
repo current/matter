@@ -252,7 +252,11 @@ export function MatterStatusText(props: {
           {(elapsed) => {
             const trails =
               trailing && widths ? (
-                <Trail elapsed={elapsed} widths={widths} sweep={sweepOf(playing)}>
+                <Trail
+                  elapsed={elapsed}
+                  widths={widths}
+                  change={playing.kind === "sweep" ? playing.change : null}
+                >
                   {trailing}
                 </Trail>
               ) : null;
@@ -290,20 +294,18 @@ export function MatterStatusText(props: {
   );
 }
 
-const sweepOf = (stage: Stage) => (stage.kind === "sweep" ? stage.change.sweepMs : null);
-
-/** What follows the words through a change: it glides with them, or cross-fades with a null sweep. */
+/** What follows the words through a change: it moves with them, or cross-fades where none sweep. */
 function Trail(props: {
   readonly elapsed: SharedValue<number>;
   readonly widths: Widths;
-  readonly sweep: number | null;
+  readonly change: StatusTextChange | null;
   readonly children: ReactNode;
 }) {
-  const { elapsed, sweep, widths } = props;
+  const { change, elapsed, widths } = props;
   const at = (width: number, child: ReactNode) => (
     <View style={[styles.trail, { left: width + TRAIL_GAP }]}>{child}</View>
   );
-  if (sweep === null) {
+  if (change === null) {
     return (
       <>
         <Fade elapsed={elapsed} to={0}>
@@ -316,11 +318,34 @@ function Trail(props: {
     );
   }
   const movePx = widths.now - widths.was;
-  return (
-    <Held elapsed={elapsed} movePx={movePx} glide={statusTextGlide(movePx, sweep)}>
-      {at(widths.now, props.children)}
+  const trail = at(widths.now, props.children);
+  // Closing up, it waits until the front has cleared the old words, as a held word does.
+  return movePx > 0 ? (
+    <Pushed elapsed={elapsed} movePx={movePx} change={change}>
+      {trail}
+    </Pushed>
+  ) : (
+    <Held elapsed={elapsed} movePx={movePx} glide={statusTextGlide(movePx, change.sweepMs)}>
+      {trail}
     </Held>
   );
+}
+
+/** Makes room as the new words come in: the sweep's own front carries it, always a little ahead. */
+function Pushed(props: {
+  readonly elapsed: SharedValue<number>;
+  readonly movePx: number;
+  readonly change: StatusTextChange;
+  readonly children: ReactNode;
+}) {
+  const { elapsed, movePx } = props;
+  const { from, phrases, sweepMs, to } = props.change;
+  const share = (to - from) / (phrases.now - from);
+  const style = useAnimatedStyle(() => {
+    const done = Math.min(1, share * SWEEP_EASE(Math.min(1, elapsed.get() / sweepMs)));
+    return { transform: [{ translateX: -movePx * (1 - done * done * (3 - 2 * done)) }] };
+  });
+  return <Animated.View style={[StyleSheet.absoluteFill, style]}>{props.children}</Animated.View>;
 }
 
 /**

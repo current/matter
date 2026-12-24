@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import {
+  resolveThreadWorkingStartedAt,
+  threadRuntimeIsActive,
+} from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -66,12 +69,15 @@ export function useChatLine(props: {
   );
   if (shell === null) return null;
   const runs = threadRuntimeIsActive(shell.runtime ?? null);
-  const startedAt =
-    sendingSince ??
-    shell.latestRun?.requestedAt ??
-    shell.runtime?.activityStartedAt ??
-    shell.latestRun?.startedAt ??
-    null;
+  const run = shell.latestRun ?? null;
+  // Until a run has started, only when it was asked for is known, which a queue makes long ago.
+  const workingSince = resolveThreadWorkingStartedAt({
+    latestRun: run?.startedAt ? run : null,
+    runtime: shell.runtime ?? null,
+  });
+  const startedAt = runs
+    ? (sentAt(run, workingSince) ?? workingSince ?? sendingSince)
+    : (sendingSince ?? workingSince);
   if (props.awaitingUser) return { kind: "input", text: null, startedAt };
   if (!runs && sendingSince !== null) return { kind: "work", text: null, startedAt };
   const waits =
@@ -89,6 +95,16 @@ export function useChatLine(props: {
     : { kind: "work", text: null, startedAt };
 }
 
+// The clock starts at the tap. A run the server starts right after it keeps that count; one that
+// waited in the queue counts from its own start, as on the Mac.
+const SAME_COUNT_MS = 5_000;
+
+function sentAt(run: EnvironmentThreadShell["latestRun"], workingSince: string | null) {
+  if (!run?.startedAt || !run.requestedAt || workingSince === null) return null;
+  const wait = Date.parse(workingSince) - Date.parse(run.requestedAt);
+  return wait >= 0 && wait < SAME_COUNT_MS ? run.requestedAt : null;
+}
+
 /** The line itself; it holds its last words while it leaves. */
 export function ChatLiveLine(props: {
   readonly thread: ScopedThreadRef;
@@ -103,9 +119,12 @@ export function ChatLiveLine(props: {
   // The turn's end waits for its reply to finish growing in, so the line leaves after it lands.
   const live = useHoldWhileRevealing(props.line !== null);
   const [shown, setShown] = useState(props.line);
-  if (props.line !== null && JSON.stringify(props.line) !== JSON.stringify(shown)) {
-    setShown(props.line);
-  }
+  // From one turn straight into the next, the clock runs on until the new one has its start.
+  const line =
+    props.line?.kind === "work" && props.line.startedAt === null && shown?.kind === "work"
+      ? { ...props.line, startedAt: shown.startedAt }
+      : props.line;
+  if (line !== null && JSON.stringify(line) !== JSON.stringify(shown)) setShown(line);
   if (shown === null) return null;
   return (
     <Presence visible={live} onGone={() => setShown(null)} look="line">
