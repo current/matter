@@ -61,7 +61,7 @@ import {
 import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
 import { MATTER_HOME_DRAFT_FLOW_KEY, moveTypedAfterSend } from "../composer/carriedDrafts";
 import { holdKeyboard } from "../composer/keyboardHold";
-import { makeOneRowBox, oneRowDown } from "../composer/oneRowBox";
+import { makeOneRowBox, oneRowDown, oneRowRoom } from "../composer/oneRowBox";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -595,12 +595,13 @@ function HomePage() {
   }));
   // The greeting stays centred in the room the keyboard leaves, and fades if it no longer fits.
   const greetingStyle = useAnimatedStyle(() => {
-    const rise = Math.max(
-      0,
+    const lift =
       homeComposerRise(-keyboard.height.get(), keyboard.progress.get(), restPadding, tabsLift) -
-        slack,
-    );
-    const fits = block.get() + GREETING_CLEARANCE * 2 <= region.get() - rise;
+      slack;
+    const rise = Math.max(0, lift - oneRowDown(box));
+    // By where the box comes to rest, or the greeting would dim while the box still closes.
+    const settled = Math.max(0, lift - oneRowRoom(box));
+    const fits = block.get() + GREETING_CLEARANCE * 2 <= region.get() - settled;
     return {
       opacity: (fits ? 1 : interpolate(rise, [0, 80], [1, 0], "clamp")) * (leaveShown?.get() ?? 1),
       transform: [{ translateX: greetingShift.get() }, { translateY: -rise / 2 }],
