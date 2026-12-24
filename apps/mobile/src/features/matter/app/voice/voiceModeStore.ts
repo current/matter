@@ -1,11 +1,10 @@
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { getMessages, mSource, msg, onLocaleChange } from "gt-react-native";
+import { voiceSendingText } from "@t3tools/client-runtime/matter/voice-runtime";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { appAtomRegistry } from "../../../../state/atom-registry";
-import { connectedEnvironmentIdsAtom } from "../../../../state/presentation";
 import { readThreadShell } from "../../../../state/entities";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
@@ -23,7 +22,7 @@ import {
 } from "./voiceModeController";
 import { resolveVoiceModeScopeForLastChat } from "./voiceModeScope";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
-import { saveVoiceTranscript, voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
+import { voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
 import { voiceTranscript } from "./voiceTranscriptStore";
 
 export {
@@ -93,11 +92,6 @@ const controller = createVoiceModeController({
   native,
   pickConnection: pickVoiceConnection,
   fetchSocketUrl: voiceRuntimeSocketUrl,
-  saveTranscript: saveVoiceTranscript,
-  saidText: (threadId, id) => {
-    const message = voiceTranscript.message(threadId, id);
-    return message?.cut ? message.text : null;
-  },
   currentOrbStyle: currentVoiceOrbStyle,
   playHaptic: playVoiceHaptic,
   linkToPath: linkToMatterPath,
@@ -112,29 +106,24 @@ const controller = createVoiceModeController({
   devSilent: DEV_SILENT,
 });
 
-// What is said in a chat shows in it as it is said. A bot is sent the words themselves instead.
+// What is said in a chat becomes that chat's own message. Until it does, the words show where it
+// will stand; a bot's chat shows them as a caption on the stage instead.
 controller.subscribe(() => {
   const { runtime, scope } = controller.getSnapshot();
-  const last = runtime.turns.at(-1);
+  const captioned = Boolean(scope?.expectedBotId);
   voiceTranscript.update({
-    threadId: scope?.expectedBotId ? null : (scope?.threadId ?? null),
-    turns: runtime.turns.map((turn) => ({ ...turn, id: controller.transcriptId(turn) })),
-    replying:
-      last?.role === "assistant" &&
-      (runtime.status === "thinking" || runtime.status === "speaking"),
-    speaking: runtime.status === "speaking",
-    interrupted: runtime.interrupted,
-    liveText: runtime.liveTranscript,
+    threadId: scope?.threadId ?? null,
+    liveText: captioned ? "" : runtime.liveTranscript,
+    sendingText: captioned ? "" : voiceSendingText(runtime),
+    unsent: runtime.turns.flatMap((turn) =>
+      turn.unsent ? [{ id: controller.transcriptId(turn.id), text: turn.text, at: turn.at }] : [],
+    ),
     failed: runtime.error !== null,
   });
 });
 
 if (native) {
   onLocaleChange(controller.refreshActivityLabel);
-  // The chat host can come back after the call has ended.
-  appAtomRegistry.subscribe(connectedEnvironmentIdsAtom, controller.retryTranscriptSaves, {
-    immediate: false,
-  });
 }
 
 // Back from Settings with the microphone allowed: the session tries again by itself.

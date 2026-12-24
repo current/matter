@@ -22,6 +22,10 @@ import type {
   VoiceAssistantSettings,
   VoiceWorkspaceContext,
 } from "../../../../matter/voice-assistant/types";
+import {
+  voiceLocalCommand,
+  type VoiceLocalCommand,
+} from "../../../../matter/voice-assistant/voiceLocalCommand";
 import { isVoiceAssent } from "../../../../matter/voice-assistant/voiceAssent";
 import { MATTER_VOICE_ENDPOINTS } from "../../../../packages/contracts/src/matterVoiceSession";
 import { matterApiFetch } from "../addons/matterApi";
@@ -43,6 +47,7 @@ import {
   withVoiceWorkTitle,
 } from "../../../../matter/voice-assistant/voiceSessionView";
 import type { MatterVoiceWork } from "@t3tools/contracts";
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import {
@@ -52,6 +57,7 @@ import {
   type VoiceRelayOutcome,
   type VoiceRelayProgress,
   type VoiceRelayRequest,
+  type VoiceRelaySaid,
   type VoiceThreadRelay,
 } from "./voiceThreadRelay";
 import { toastManager } from "../components/ui/toast";
@@ -685,6 +691,7 @@ function emit(patch: Partial<VoiceAssistantStoreState>): void {
     releaseLease?.();
     releaseLease = undefined;
   }
+  if (patch.lastReply) patch = { ...patch, lastReply: withoutSpeechTags(patch.lastReply) };
   // New words move on from the last problem.
   if (patch.liveTranscript) patch = { problem: null, ...patch };
   state = { ...state, ...patch };
@@ -734,6 +741,7 @@ function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): s
     id: nextTurnId(),
     timestamp: Date.now(),
     ...turn,
+    text: turn.role === "user" ? turn.text : withoutSpeechTags(turn.text),
   };
   const nextTurns = [...state.recentTurns, entry].slice(-MAX_RECENT_TURNS);
   emit({ recentTurns: nextTurns });
@@ -1532,7 +1540,7 @@ async function drainBriefingQueue(): Promise<void> {
   if (!canRunBriefingNow()) return;
 
   // Talk may have opened on a bot since these were queued, and Talk reads out no briefing.
-  if (inBotTalk()) briefingQueue = [];
+  if (inQuietTalk()) briefingQueue = [];
   const nextItem = briefingQueue.shift();
   if (!nextItem) {
     emit({ pendingBriefingCount: briefingQueue.length });
@@ -1737,6 +1745,7 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
         emit({
           handsFreeActive: false,
           speaking: false,
+          sendingWords: null,
           // It stopped without an error or a Mute: the session waits on Resume.
           paused: state.sessionOpen && state.phase !== "error" && !state.muted,
           phase: state.phase === "error" ? "error" : "idle",
@@ -1749,8 +1758,11 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       } else {
         // A status already on its way when Mute or Pause stopped the runtime would undo them.
         if (performance.now() - nativeStopSentAt < NATIVE_STOP_SETTLE_MS) return;
+        // Back to listening after a turn: its words were dealt with, or dropped as no turn.
+        const settled = event.status === "listening" && nativeRuntimePhase === "thinking";
         nativeRuntimePhase = event.status;
         emit({
+          ...(settled ? { sendingWords: null } : {}),
           handsFreeActive: true,
           connecting: event.status === "connecting",
           ...(event.status !== "connecting" && state.notice === "reconnecting"
@@ -1794,7 +1806,17 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
     case "transcript":
       if (event.text.trim() && state.notice === "idle-warning") emit({ notice: null });
       if (event.final) {
-        appendTurn({ role: "user", text: event.text });
+        // In a chat the words are the chat's own message, so Voice Mode only holds them until
+        // that shows, unless they were for Voice Mode itself.
+        const inChat = state.scopedThread !== null;
+        const command = inChat ? voiceLocalCommand(event.text) : null;
+        if (command) {
+          emit({ liveTranscript: "" });
+          runLocalCommand(command);
+          return;
+        }
+        appendTurn({ role: "user", text: event.text, ...(inChat ? { relayed: true } : {}) });
+        if (inChat) emit({ sendingWords: event.text });
         nativeReplyTurnId = null;
         // A finished turn is being answered: show Thinking now rather than a Listening blip
         // before the runtime says so, and go back if it never does (a turn the rules dropped).
@@ -1809,7 +1831,7 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           turnSettleTimer = setTimeout(() => {
             turnSettleTimer = null;
             if (nativeRuntimePhase === "listening" && state.phase === "thinking")
-              emit({ phase: "listening" });
+              emit({ phase: "listening", sendingWords: null });
           }, 1500);
         }
       } else {
@@ -1823,13 +1845,18 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       emit({ micBlocked: event.permission !== "granted" });
       return;
     case "reply": {
+      if (state.sendingWords) emit({ sendingWords: null });
       if (nativeReplyTurnId === null) {
-        appendTurn({ role: "assistant", text: event.text });
+        appendTurn({
+          role: "assistant",
+          text: event.text,
+          ...(state.scopedThread ? { relayed: true } : {}),
+        });
         nativeReplyTurnId = state.recentTurns.at(-1)?.id ?? null;
       } else {
         emit({
           recentTurns: state.recentTurns.map((turn) =>
-            turn.id === nativeReplyTurnId ? { ...turn, text: event.text } : turn,
+            turn.id === nativeReplyTurnId ? { ...turn, text: withoutSpeechTags(event.text) } : turn,
           ),
         });
       }
@@ -1868,6 +1895,18 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       endIdleSession();
       return;
     case "error":
+      if (event.unsent) {
+        // The runtime says why aloud; the words stay in the chat, marked Not sent.
+        const said = state.recentTurns.findLast((turn) => turn.role === "user");
+        emit({
+          sendingWords: null,
+          recentTurns: state.recentTurns.map((turn) =>
+            turn === said ? { ...turn, unsent: true } : turn,
+          ),
+        });
+        return;
+      }
+      if (state.sendingWords) emit({ sendingWords: null });
       if (event.fatal === false) turnFailed(event.message);
       else emit({ phase: "error", error: event.message, liveTranscript: "" });
       return;
@@ -2740,6 +2779,13 @@ export async function submitVoiceAssistantUtterance(
     options?.modeOverride ?? (state.handsFreeActive ? "voice-mode" : state.mode);
   const currentRelay = voiceThreadRelay(state.scopedThread);
   const relay = currentRelay && pinnedSpeech ? { ...currentRelay, ...pinnedSpeech } : currentRelay;
+  const command = relay ? voiceLocalCommand(utterance) : null;
+  if (command) {
+    activeTurnRunning = false;
+    emit({ liveTranscript: "", phase: idlePhaseForMode() });
+    runLocalCommand(command);
+    return null;
+  }
   const fastPath =
     effectiveMode === "dictation" && !state.handsFreeActive ? null : tryFastPathIntent(utterance);
 
@@ -2759,7 +2805,10 @@ export async function submitVoiceAssistantUtterance(
     }
 
     // A bot may have work of its own to stop, so its "stop" is the bot's to hear.
-    if (fastPath.kind === "cancel-speech" && !(relay && /^stop\b\W*$/i.test(utterance))) {
+    if (
+      fastPath.kind === "cancel-speech" &&
+      !(relay && !relay.chat && /^stop\b\W*$/i.test(utterance))
+    ) {
       activeTurnRunning = false;
       bargeInVoiceAssistant();
       emit({ lastReply: fastPath.displayReply, liveTranscript: "" });
@@ -2918,6 +2967,12 @@ export async function submitVoiceAssistantUtterance(
   }
 }
 
+/** "End" and "mute" said in a chat run Voice Mode, never the chat's agent. */
+function runLocalCommand(command: VoiceLocalCommand): void {
+  if (command === "end") setVoiceModeOpen(false);
+  else if (!state.muted) toggleVoiceAssistantMute();
+}
+
 /** How long a bot works in silence before Talk says it is still on it. */
 export const RELAY_UPDATE_MS = 8_000;
 const RELAY_UPDATE_RETRY_MS = 1_500;
@@ -3045,6 +3100,18 @@ async function submitRelayedUtterance(
         if (settings.ttsProvider !== "off")
           ensureTtsPlayer().prefetch?.({ text, ...buildRelaySpeakOptions(settings, relay.voice) });
       },
+      onQuickAnswer: (text) => {
+        if (controller.signal.aborted || session !== talkSession) return;
+        const stamp = interruption;
+        answers = answers
+          .then(async () => {
+            if (userSpeaking || Date.now() < quietUntil)
+              await waitForQuiet(stamp, controller.signal);
+            if (!controller.signal.aborted && stamp === interruption)
+              await speakRelayResult(relay, { kind: "reply", text }, controller);
+          })
+          .catch(() => undefined);
+      },
       onProgress: (progress) => {
         if (relayJobs.has(controller)) relayJobs.set(controller, progress);
         if (relayWatch === controller) setRelayProgress(progress);
@@ -3062,6 +3129,22 @@ async function submitRelayedUtterance(
   } finally {
     if (state.sendingWords === utterance) emit({ sendingWords: null });
     if (turnId === activeTurnCounter) activeTurnRunning = false;
+  }
+  if ("said" in sent) {
+    relayJobs.delete(controller);
+    if (talkSession !== session) return null;
+    if (sent.said.unsent) keepUnsentWords(utterance);
+    else appendTurn({ role: "user", text: utterance, relayed: true });
+    if (!isCurrent()) return null;
+    emit({ relayStatus: null });
+    activeTurnRunning = true;
+    try {
+      await sayRelaySaid(relay, sent.said, utterance, isCurrent);
+    } finally {
+      if (turnId === activeTurnCounter) activeTurnRunning = false;
+    }
+    void drainBriefingQueue();
+    return null;
   }
   if ("refused" in sent) {
     relayJobs.delete(controller);
@@ -3112,6 +3195,25 @@ async function submitRelayedUtterance(
     toolResults: [],
     clientActions: [],
   };
+}
+
+/** Says what came of words that wait on no reply; a new thread starts unless "stop" follows. */
+async function sayRelaySaid(
+  relay: VoiceThreadRelay,
+  said: VoiceRelaySaid,
+  utterance: string,
+  isCurrent: () => boolean,
+): Promise<void> {
+  if (!said.launch) return speakForRelay(relay, said.spoken);
+  emit({ pendingLaunch: true, statusLabel: said.spoken });
+  await speakForRelay(relay, said.spoken);
+  if (!isCurrent() || !(await notStopped(isCurrent))) return;
+  const started = await said
+    .launch()
+    .catch((error) => ({ spoken: matterErrorText(error), unsent: true as const }));
+  if (!started.unsent) return;
+  keepUnsentWords(utterance);
+  if (isCurrent()) await speakForRelay(relay, started.spoken);
 }
 
 /** Speaks the bot's answer once its run ends, section by section, or says where it will land. */
@@ -3212,9 +3314,10 @@ async function speakRelayResult(
   }
 }
 
-/** Whether the open session is a bot's Talk. */
-function inBotTalk(): boolean {
-  return state.sessionOpen && voiceThreadRelay(state.scopedThread) !== null;
+/** Whether the open session is a bot's Talk, which reads out no news of other chats. */
+function inQuietTalk(): boolean {
+  const relay = talkRelay();
+  return relay !== null && !relay.chat;
 }
 
 /**
@@ -3225,7 +3328,7 @@ export function submitQuickBriefing(
   req: VoiceBriefingRequest,
   target: VoiceBriefingTarget | null = null,
 ): void {
-  if (inBotTalk()) return;
+  if (inQuietTalk()) return;
   const entry: QueuedBriefing = {
     target,
     request: req,

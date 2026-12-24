@@ -1,8 +1,9 @@
-// Voice Mode turns said in a chat land in its timeline as ordinary user and assistant messages, as
-// ChatGPT's in-chat voice does. The chat's own machine keeps them per thread; this keeps the ones a
-// client shows: the live turns mirrored in and the saved ones it loaded. They never reach the
-// thread's agent. The web app and the phone share it, each feeding it its own session.
+// What Voice Mode adds to a chat's timeline. In a chat you talk to that chat's agent, so what is
+// said and answered there are the chat's own messages; this holds only what those can't show: your
+// words while they are heard and sent, words that reached nobody, and the turns older sessions
+// saved on the chat's machine. The web app and the phone share it, each feeding it its own session.
 
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import * as DateTime from "effect/DateTime";
 
 export const VOICE_TRANSCRIPT_PATH = "/api/mattr/voice-assistant/thread-transcript";
@@ -24,56 +25,31 @@ export interface VoiceTranscriptMessage {
 
 /** A message as a chat draws it. */
 export interface VoiceThreadMessage extends VoiceTranscriptMessage {
-  /** Its row's key, which a message keeps from the bubble it grew in. */
+  /** Its row's key, which unsent words keep from the bubble they grew in. */
   readonly rowId: string;
-  /** Still being said. */
-  readonly streaming: boolean;
 }
 
-export interface VoiceTranscriptTurn {
-  /** The id its message is saved under. */
+export interface VoiceUnsentWords {
   readonly id: string;
-  readonly role: "user" | "assistant";
   readonly text: string;
   readonly at: number;
-  readonly cut?: true | undefined;
-  readonly lost?: true | undefined;
 }
 
 /** What the session holds now. */
 export interface VoiceTranscriptSession {
-  /** The chat it runs in; turns said with none stay out of every timeline, even one opened later. */
+  /** The chat it runs in; null keeps everything out of every timeline. */
   readonly threadId: string | null;
-  readonly turns: ReadonlyArray<VoiceTranscriptTurn>;
-  /** The last turn is a reply still being thought or spoken. */
-  readonly replying: boolean;
-  /** That reply is audible. */
-  readonly speaking: boolean;
-  /** You spoke over the newest reply. */
-  readonly interrupted: boolean;
   /** Your words while you are still saying them. */
   readonly liveText: string;
+  /** Your finished words on their way into the chat, until its own message shows them. */
+  readonly sendingText: string;
+  /** Words the chat's machine kept out, or that never got to it. */
+  readonly unsent: ReadonlyArray<VoiceUnsentWords>;
   /** Voice Mode stopped on an error, so words still being heard were lost. */
   readonly failed: boolean;
 }
 
 const EMPTY: ReadonlyArray<VoiceThreadMessage> = [];
-
-// A reply's text arrives well before it is spoken, so the bubble shows it at a speaking pace
-// from when playback starts, as ChatGPT's does; a cut then ends where the voice stopped.
-const REVEAL_CHARS_PER_MS = 0.016;
-const REVEAL_LEAD_CHARS = 8;
-const REVEAL_TICK_MS = 100;
-/** How long a reply that stops playing keeps its shown length, for an interruption to land. */
-const REVEAL_SETTLE_MS = 300;
-
-/** The prefix of a reply played so far, ending on a whole word. */
-function pacedLength(text: string, startedAt: number, now: number): number {
-  const target = REVEAL_LEAD_CHARS + (now - startedAt) * REVEAL_CHARS_PER_MS;
-  if (target >= text.length) return text.length;
-  const space = text.lastIndexOf(" ", Math.floor(target));
-  return space > 0 ? space : 0;
-}
 
 /** A cut reply or lost words end where they stopped, with a note saying so. */
 export function voiceCutText(text: string, note: string): string {
@@ -82,87 +58,28 @@ export function voiceCutText(text: string, note: string): string {
   return `${shown}\n\n*${note}*`;
 }
 
-export interface VoiceTranscriptOptions {
-  /** Milliseconds on a clock that only runs forward. */
-  readonly now: () => number;
-  /** A live turn's message came or changed. */
-  readonly onMessage?: (threadId: string, message: VoiceTranscriptMessage) => void;
-  /**
-   * Your words keep one row from the first heard to the message they become, so the row neither
-   * leaves nor comes in again. Without it the live bubble is `VOICE_LIVE_ID`.
-   */
-  readonly keepsLiveRow?: boolean;
-}
-
 export type VoiceTranscriptStore = ReturnType<typeof createVoiceTranscriptStore>;
 
-export function createVoiceTranscriptStore(options: VoiceTranscriptOptions) {
-  const byThread = new Map<string, ReadonlyArray<VoiceTranscriptMessage>>();
+export function createVoiceTranscriptStore() {
+  const byThread = new Map<string, ReadonlyArray<VoiceThreadMessage>>();
   const viewByThread = new Map<string, ReadonlyArray<VoiceThreadMessage>>();
   const listeners = new Set<() => void>();
-  /** Which thread each turn was said in, fixed when it first appears. */
-  const turnThread = new Map<string, string>();
-  const rowIds = new Map<string, string>();
-  /** Replies the user cut off, and how much of each had been shown when they did. */
-  const cutAt = new Map<string, number>();
-  const spokenFrom = new Map<string, number>();
-  const shownChars = new Map<string, number>();
-  const settlingUntil = new Map<string, number>();
-  let session: VoiceTranscriptSession | null = null;
-  let streaming: VoiceTranscriptTurn | null = null;
-  let wasInterrupted = false;
-  let revealTimer: ReturnType<typeof setInterval> | null = null;
   let live: {
     readonly threadId: string;
     readonly rowId: string;
     readonly text: string;
     readonly at: string;
+    /** Still being heard, not yet on its way. */
+    readonly heard: boolean;
   } | null = null;
   let liveCount = 0;
 
-  function replyText(turn: VoiceTranscriptTurn, now: number): string {
-    const { id, text } = turn;
-    const cut = cutAt.get(id);
-    if (cut !== undefined) return text.slice(0, cut);
-    if (id === streaming?.id) {
-      const startedAt = spokenFrom.get(id);
-      // Not spoken yet: the bubble waits for the voice.
-      if (startedAt === undefined) return "";
-      const length = pacedLength(text, startedAt, now);
-      shownChars.set(id, length);
-      return text.slice(0, length);
-    }
-    const settle = settlingUntil.get(id);
-    if (settle !== undefined && now < settle) return text.slice(0, shownChars.get(id) ?? 0);
-    return text;
-  }
-
-  function syncRevealTimer(needed: boolean) {
-    if (needed && revealTimer === null) {
-      // oxlint-disable-next-line effecttsgo/global-timers -- a UI store, outside an Effect runtime.
-      revealTimer = setInterval(refresh, REVEAL_TICK_MS);
-    } else if (!needed && revealTimer !== null) {
-      clearInterval(revealTimer);
-      revealTimer = null;
-    }
-  }
-
-  function put(threadId: string, message: VoiceTranscriptMessage): boolean {
+  function put(threadId: string, message: VoiceThreadMessage): boolean {
     const previous = byThread.get(threadId) ?? [];
-    const index = previous.findIndex((item) => item.id === message.id);
-    const before = previous[index];
-    if (
-      before !== undefined &&
-      before.text === message.text &&
-      before.cut === message.cut &&
-      before.lost === message.lost
-    )
-      return false;
+    if (previous.some((item) => item.id === message.id)) return false;
     byThread.set(
       threadId,
-      before === undefined
-        ? [...previous, message].sort((left, right) => left.at.localeCompare(right.at))
-        : previous.map((item, position) => (position === index ? message : item)),
+      [...previous, message].sort((left, right) => left.at.localeCompare(right.at)),
     );
     viewByThread.delete(threadId);
     return true;
@@ -172,145 +89,85 @@ export function createVoiceTranscriptStore(options: VoiceTranscriptOptions) {
     for (const listener of listeners) listener();
   }
 
-  function putTurn(turn: VoiceTranscriptTurn, text: string): boolean {
-    if (!text.trim()) return false;
-    let threadId = turnThread.get(turn.id);
-    if (threadId === undefined) {
-      threadId = session?.threadId ?? "";
-      turnThread.set(turn.id, threadId);
-    }
-    if (threadId === "") return false;
-    const message: VoiceTranscriptMessage = {
-      id: turn.id,
-      role: turn.role,
-      text,
-      at: DateTime.formatIso(DateTime.makeUnsafe(turn.at)),
-      ...(cutAt.has(turn.id) ? { cut: true as const } : {}),
-      ...(turn.lost ? { lost: true as const } : {}),
-    };
-    if (!put(threadId, message)) return false;
-    options.onMessage?.(threadId, message);
-    return true;
-  }
-
-  function syncLive(current: VoiceTranscriptSession): boolean {
-    const text = current.liveText.trim();
-    const { threadId } = current;
-    const before = live;
-    const same = before !== null && before.threadId === threadId;
-    if (text && threadId !== null) {
-      if (same && before.text === text) return false;
-      live = {
-        threadId,
-        text,
-        at: same ? before.at : DateTime.formatIso(DateTime.nowUnsafe()),
-        rowId: same
-          ? before.rowId
-          : options.keepsLiveRow
-            ? `${VOICE_LIVE_ID}:${(liveCount += 1)}`
-            : VOICE_LIVE_ID,
-      };
-      viewByThread.delete(threadId);
-    } else {
-      if (before === null) return false;
-      live = null;
-    }
-    if (before === null) return true;
-    viewByThread.delete(before.threadId);
-    if (live !== null) return true;
-    if (options.keepsLiveRow) {
-      const said = current.turns.findLast((turn) => turn.role === "user");
-      if (said && !turnThread.has(said.id)) rowIds.set(said.id, before.rowId);
-    }
-    // Voice failing mid-sentence keeps what was heard, so the words don't vanish unexplained.
-    if (current.failed) {
-      const id = `voice:lost:${before.at}`;
-      if (options.keepsLiveRow) rowIds.set(id, before.rowId);
-      put(before.threadId, { id, role: "user", text: before.text, at: before.at, lost: true });
-    }
-    return true;
-  }
-
-  function refresh() {
-    if (session === null) return;
-    const current = session;
-    const now = options.now();
-    const last = current.turns.at(-1);
-    const next = last?.role === "assistant" && current.replying ? last : null;
-    let changed = next?.id !== streaming?.id;
-    const ended = changed ? streaming : null;
-    if (ended && spokenFrom.has(ended.id) && current.turns.some((turn) => turn.id === ended.id)) {
-      settlingUntil.set(ended.id, now + REVEAL_SETTLE_MS);
-      // oxlint-disable-next-line effecttsgo/global-timers -- a UI store, outside an Effect runtime.
-      setTimeout(refresh, REVEAL_SETTLE_MS + 10);
-    }
-    streaming = next;
-    // Voice Mode ended on it, so no turn is left to bring the rest.
-    if (ended && !current.turns.some((turn) => turn.id === ended.id) && !cutAt.has(ended.id))
-      changed = putTurn(ended, ended.text) || changed;
-    if (next !== null && !spokenFrom.has(next.id) && current.speaking) spokenFrom.set(next.id, now);
-    const cut = (id: string) => {
-      if (!cutAt.has(id)) cutAt.set(id, spokenFrom.has(id) ? (shownChars.get(id) ?? 0) : 0);
-    };
-    if (current.interrupted && !wasInterrupted) {
-      const reply = current.turns.findLast((turn) => turn.role === "assistant");
-      if (reply) cut(reply.id);
-    }
-    wasInterrupted = current.interrupted;
-    changed = syncLive(current) || changed;
-    let revealing = false;
-    for (const turn of current.turns) {
-      if (turn.cut) cut(turn.id);
-      const text = turn.role === "assistant" ? replyText(turn, now) : turn.text;
-      if (turn.role === "assistant" && text.length < turn.text.length && !cutAt.has(turn.id))
-        revealing = true;
-      changed = putTurn(turn, text) || changed;
-    }
-    syncRevealTimer(revealing && streaming !== null);
-    if (changed) {
-      viewByThread.clear();
-      notify();
-    }
-  }
-
   return {
     /** The session changed. */
     update(next: VoiceTranscriptSession) {
-      session = next;
-      refresh();
+      const { threadId } = next;
+      const before = live;
+      const heard = next.liveText.trim();
+      const text = heard || next.sendingText.trim();
+      let changed = false;
+      if (threadId !== null && text) {
+        const same = before?.threadId === threadId;
+        if (!same || before.text !== text || before.heard !== (heard !== "")) {
+          live = {
+            threadId,
+            text,
+            heard: heard !== "",
+            at: same ? before.at : DateTime.formatIso(DateTime.nowUnsafe()),
+            rowId: same ? before.rowId : `${VOICE_LIVE_ID}:${(liveCount += 1)}`,
+          };
+          changed = !same || before.text !== text;
+        }
+      } else if (before) {
+        live = null;
+        changed = true;
+        // Voice failing mid-sentence keeps what was heard, so the words don't vanish unexplained.
+        if (next.failed && before.heard)
+          put(before.threadId, {
+            id: `voice:lost:${before.at}`,
+            rowId: before.rowId,
+            role: "user",
+            text: before.text,
+            at: before.at,
+            lost: true,
+          });
+      }
+      if (threadId !== null)
+        for (const words of next.unsent) {
+          const grown = live === null && before?.text === words.text ? before.rowId : words.id;
+          changed =
+            put(threadId, {
+              id: words.id,
+              rowId: grown,
+              role: "user",
+              text: words.text,
+              at: DateTime.formatIso(DateTime.makeUnsafe(words.at)),
+              lost: true,
+            }) || changed;
+        }
+      if (!changed) return;
+      if (before) viewByThread.delete(before.threadId);
+      if (live) viewByThread.delete(live.threadId);
+      notify();
     },
-    /** Adds a chat's saved messages; the ones already here are newer. */
+    /** Adds a chat's saved messages. */
     add(threadId: string, messages: ReadonlyArray<VoiceTranscriptMessage>) {
-      const known = new Set(byThread.get(threadId)?.map((message) => message.id));
       let changed = false;
       for (const message of messages) {
-        if (!known.has(message.id)) changed = put(threadId, message) || changed;
+        const text = message.role === "assistant" ? withoutSpeechTags(message.text) : message.text;
+        if (text) changed = put(threadId, { ...message, text, rowId: message.id }) || changed;
       }
       if (changed) notify();
-    },
-    /** The message as it stands now, to save it whole after its last change. */
-    message(threadId: string, id: string): VoiceTranscriptMessage | undefined {
-      return byThread.get(threadId)?.find((message) => message.id === id);
     },
     /** A chat's voice messages in order; the same array until one of them changes. */
     messages(threadId: string): ReadonlyArray<VoiceThreadMessage> {
       const cached = viewByThread.get(threadId);
       if (cached) return cached;
-      const said = (byThread.get(threadId) ?? []).map((message): VoiceThreadMessage => ({
-        ...message,
-        rowId: rowIds.get(message.id) ?? message.id,
-        streaming: message.id === streaming?.id,
-      }));
-      if (live?.threadId === threadId)
-        said.push({
-          id: live.rowId,
-          rowId: live.rowId,
-          role: "user",
-          text: live.text,
-          at: live.at,
-          streaming: false,
-        });
-      const view = said.length === 0 ? EMPTY : said;
+      const said = byThread.get(threadId) ?? EMPTY;
+      const view =
+        live?.threadId === threadId
+          ? [
+              ...said,
+              {
+                id: live.rowId,
+                rowId: live.rowId,
+                role: "user" as const,
+                text: live.text,
+                at: live.at,
+              },
+            ]
+          : said;
       viewByThread.set(threadId, view);
       return view;
     },

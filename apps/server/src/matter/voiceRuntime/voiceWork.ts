@@ -9,6 +9,8 @@ export type WorkSnapshot = {
   requestId?: string;
   /** True when `summary` is the bot's actual reply rather than a short status update. */
   isAnswer?: boolean;
+  /** Quick answers the busy turn gave, by the message each one answers. */
+  quick?: ReadonlyArray<{ readonly messageId: string; readonly text: string }>;
 };
 export type VoiceWorkSpeech = {
   readonly text: string;
@@ -29,6 +31,9 @@ const lines: Record<Status, string> = {
   completed: "The task finished. See the result in chat.",
   failed: "The task failed. See chat for details.",
 };
+
+/** Said once while a chat's agent works on; after it, silence until the reply. */
+const STILL_WORKING = "Still working on it.";
 
 const ANSWER_SPEECH_MAX_CHARS = 650;
 const REST_IN_CHAT = "The rest is in the chat.";
@@ -74,8 +79,19 @@ export function formatVoiceAnswerForSpeech(
   return `${punctuated} ${REST_IN_CHAT}`;
 }
 
-type Job = { event: MatterVoiceWork; next: number; busy: boolean; pollAfter: number };
-type QueuedSpeech = { readonly event: MatterVoiceWork; readonly kind: "answer" | "status" };
+type Job = {
+  event: MatterVoiceWork;
+  next: number;
+  busy: boolean;
+  pollAfter: number;
+  /** The run answers what was said in its own chat: the messages whose quick answer is still to be spoken. */
+  asked?: Set<string>;
+};
+type QueuedSpeech = {
+  readonly event: MatterVoiceWork;
+  readonly kind: "answer" | "status";
+  readonly text: string;
+};
 
 export class VoiceWork {
   private launching = 0;
@@ -119,15 +135,16 @@ export class VoiceWork {
       active.length + this.launching < 4 && !active.some(({ event }) => event.threadId === threadId)
     );
   }
-  track(receipt: Receipt, now: number, queued = false) {
-    if (
-      this.outstanding().length >= 4 ||
-      [...this.jobs.values()].some(
-        ({ event }) =>
-          event.runId === receipt.runId && event.environmentId === receipt.environmentId,
-      )
-    )
+  /** `messageId`: the message said in the run's own chat, which makes the run its reply. */
+  track(receipt: Receipt, now: number, queued = false, messageId?: string) {
+    const known = [...this.jobs.values()].find(
+      ({ event }) => event.runId === receipt.runId && event.environmentId === receipt.environmentId,
+    );
+    if (known) {
+      if (messageId !== undefined) (known.asked ??= new Set()).add(messageId);
       return;
+    }
+    if (this.outstanding().length >= 4) return;
     let taskId = receipt.taskId;
     for (let suffix = 2; this.jobs.has(taskId); suffix++) taskId = `${receipt.taskId}-${suffix}`;
     const status = queued ? "queued" : "running";
@@ -148,13 +165,28 @@ export class VoiceWork {
         }
       }
     }
-    this.jobs.set(event.taskId, { event, next: now + 8000, busy: false, pollAfter: 0 });
+    this.jobs.set(event.taskId, {
+      event,
+      next: now + 8000,
+      busy: false,
+      pollAfter: 0,
+      ...(messageId === undefined ? {} : { asked: new Set([messageId]) }),
+    });
     this.emit(event);
   }
   private update(job: Job, snapshot: WorkSnapshot, now: number) {
     const { status, requestId } = snapshot;
     const previous = job.event;
     if (terminal(previous.status)) return;
+    for (const { messageId, text } of snapshot.quick ?? []) {
+      const spoken = job.asked?.delete(messageId) ? formatVoiceAnswerForSpeech(text) : "";
+      if (spoken)
+        this.speech.set(`${previous.taskId}:${messageId}`, {
+          event: previous,
+          kind: "answer",
+          text: spoken,
+        });
+    }
     if (previous.status === "cancelling" && !terminal(status)) return;
     const changed = previous.status !== status || previous.requestId !== requestId;
     job.pollAfter = !changed && status === "needsInput" ? now + 8000 : 0;
@@ -182,9 +214,12 @@ export class VoiceWork {
     };
     if (!requestId) Reflect.deleteProperty(event, "requestId");
     job.event = event;
-    if (now >= job.next) job.next = now + 30000;
+    const due = now >= job.next;
+    if (due) job.next = job.asked ? Infinity : now + 30000;
     this.emit(event);
-    this.speech.set(event.taskId, { event, kind });
+    const working = job.asked !== undefined && (status === "running" || status === "queued");
+    if (working && !due) return;
+    this.speech.set(event.taskId, { event, kind, text: working ? STILL_WORKING : summary });
   }
   async refresh(now: number, read: (event: MatterVoiceWork) => Promise<WorkSnapshot | null>) {
     await Promise.all(
@@ -222,11 +257,11 @@ export class VoiceWork {
   takeAnnouncement(): VoiceWorkAnnouncement | undefined {
     const rank = (entry: QueuedSpeech) =>
       entry.event.status === "needsInput" ? 0 : terminal(entry.event.status) ? 1 : 2;
-    const next = [...this.speech.values()].sort((a, b) => rank(a) - rank(b))[0];
-    if (next) this.speech.delete(next.event.taskId);
+    const [key, next] = [...this.speech].sort(([, a], [, b]) => rank(a) - rank(b))[0] ?? [];
+    if (key !== undefined) this.speech.delete(key);
     return next
       ? {
-          text: next.event.summary,
+          text: next.text,
           kind: next.kind,
           status: next.event.status,
           taskId: next.event.taskId,

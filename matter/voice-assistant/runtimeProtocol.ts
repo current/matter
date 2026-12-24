@@ -256,12 +256,15 @@ export type VoiceRuntimeServerMessage = (
       readonly model: string | null;
       readonly costUsd: number | null;
     }
-  /** `idle`: nobody spoke for ten minutes and the session ended itself; nothing went wrong. */
+  /**
+   * `idle`: nobody spoke for ten minutes and the session ended itself; nothing went wrong.
+   * `unsent`: the newest words reached nobody, so the chat keeps them marked Not sent.
+   */
   | {
       readonly type: "error";
       readonly message: string;
       readonly fatal: boolean;
-      readonly code?: "idle";
+      readonly code?: "idle" | "unsent";
     }
 ) & {
   readonly sessionId?: string;
@@ -335,7 +338,13 @@ export type VoiceBridgeEvent =
   /** Nobody spoke for ten minutes. */
   | { readonly type: "ended" }
   /** `fatal: false`: one turn went wrong and the session goes on. */
-  | { readonly type: "error"; readonly message: string; readonly fatal?: boolean };
+  | {
+      readonly type: "error";
+      readonly message: string;
+      readonly fatal?: boolean;
+      /** The newest words reached nobody. */
+      readonly unsent?: true;
+    };
 
 const textEncoder = new TextEncoder();
 

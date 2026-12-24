@@ -38,10 +38,10 @@ export function voiceChatEntry(
     nativeItemRef: null,
     parentItemId: null,
     ordinal: 0,
-    status: message.streaming ? "running" : "completed",
+    status: "completed",
     title: null,
     startedAt: at,
-    completedAt: message.streaming ? null : at,
+    completedAt: at,
     updatedAt: at,
     messageId: MessageId.make(message.rowId),
     text: message.cut
@@ -65,7 +65,7 @@ export function voiceChatEntry(
             inputIntent: "turn_start",
             attachments: [],
           }
-        : { ...base, type: "assistant_message", streaming: message.streaming },
+        : { ...base, type: "assistant_message", streaming: false },
   };
 }
 

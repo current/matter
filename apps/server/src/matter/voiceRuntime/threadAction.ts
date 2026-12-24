@@ -36,9 +36,23 @@ type Launch = (input: {
   messageId?: string;
   runId?: string;
 }>;
-const eligible = (t: OrchestrationV2ThreadShell, botId: string | null = null) =>
+/** The chat Voice Mode is open in, whose agent hears what is said there. */
+export interface VoiceChatScope {
+  readonly botId: string | null;
+  readonly queue: boolean;
+  readonly botName?: string;
+  /** The words go in as the person's own message from this client, so a busy turn answers them. */
+  readonly source?: "web" | "mobile";
+}
+/** Its own chat takes words as its composer would, archived or a delegated child included. */
+const open = (t: OrchestrationV2ThreadShell, scope: VoiceChatScope) =>
   !t.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
-  matterBotFamilyBotId(t) === botId &&
+  matterBotFamilyBotId(t) === scope.botId &&
+  !t.deletedAt &&
+  !t.archivedAt;
+const eligible = (t: OrchestrationV2ThreadShell) =>
+  !t.id.startsWith(MATTER_ROOM_THREAD_PREFIX) &&
+  matterBotFamilyBotId(t) === null &&
   !t.deletedAt &&
   !t.archivedAt &&
   !t.settledAt &&
@@ -51,7 +65,7 @@ export function makeThreadAction(
   projects: ProjectService["Service"],
   environment: Effect.Effect<string>,
   launch: Launch,
-  scoped?: { botId: string | null; queue: boolean; botName?: string },
+  scoped?: VoiceChatScope,
 ) {
   const execute = Effect.fn("VoiceAssistantService.executeThreadAction")(function* (
     request: Request,
@@ -155,7 +169,7 @@ export function makeThreadAction(
     const shell = yield* threads.getThreadShell(threadId);
     if (
       !shell ||
-      !eligible(shell, scoped?.botId) ||
+      !(scoped ? open(shell, scoped) : eligible(shell)) ||
       (!scoped && (shell.title || "Untitled") !== d.displayName) ||
       (d.projectId && shell.projectId !== d.projectId) ||
       (request.projectId && shell.projectId !== request.projectId) ||
@@ -172,7 +186,9 @@ export function makeThreadAction(
         candidates: [{ ...d, displayName: label, projectId: shell.projectId }],
       };
     }
-    if (!text || unsafeVoiceTask(text)) return failed("Please handle that in chat.");
+    // In its own chat the words are an ordinary message: the agent's permissions guard what it
+    // does, and the request check below keeps them from ever answering a card.
+    if (!text || (!scoped && unsafeVoiceTask(text))) return failed("Please handle that in chat.");
     const waiting = "A request needs your attention in chat.";
     const offline = "I couldn't check requests on a linked machine.";
     const check = Effect.gen(function* () {
@@ -202,7 +218,7 @@ export function makeThreadAction(
             attachments: [],
             mode: scoped?.queue ? "queue" : "auto",
             createdBy: "user",
-            creationSource: "server",
+            creationSource: scoped?.source ?? "server",
             refuseWhileRequestPending: { ...before, ...(hold ? { hold: true as const } : {}) },
           })
           .pipe(Effect.result);

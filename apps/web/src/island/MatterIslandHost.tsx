@@ -99,6 +99,7 @@ import { MatterVoiceOrbOverlayHost } from "./voiceOrb/MatterVoiceOrbOverlayHost"
 import { MatterVoiceOrbPanelBridge } from "../voiceOverlay/MatterVoiceOrbPanelBridge";
 import { useHasVoiceModeHost } from "./voiceModeHost";
 import { IslandBotBridge } from "./IslandBotBridge";
+import { useVoiceChatRelay } from "./voiceChatRelay";
 import { VoiceBriefingCoordinator } from "./VoiceBriefingCoordinator";
 import { captureTaskTitle, composeCaptureText } from "./islandCapture";
 import {
@@ -1315,6 +1316,12 @@ function MatterIslandActiveHost({
       title: untitled(mainShells.get(routeThreadKey)?.title ?? ""),
     };
   });
+
+  useVoiceChatRelay(
+    assistantState.sessionOpen ? assistantState.scopedThread : null,
+    ({ environmentId, threadId }) =>
+      void navigate({ to: "/$environmentId/$threadId", params: { environmentId, threadId } }),
+  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- finds the visible page card (outside this tree) for the floating Voice Mode bar
   useEffect(() => {

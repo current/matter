@@ -1,3 +1,4 @@
+import { sideAnswerMessageId } from "@t3tools/client-runtime/matter/side-answer";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import {
   onThreadRequestsResolved,
@@ -220,7 +221,9 @@ function spokenAnswer(
   const spoken = (entry: OrchestrationV2ProjectedTurnItem) =>
     entry.item.type === "assistant_message" &&
     entry.item.text.trim() !== "" &&
-    entry.item.delivery !== "async"
+    entry.item.delivery !== "async" &&
+    // A Quick answer replies to one message while the run goes on; it is not the run's reply.
+    sideAnswerMessageId(entry.item) === null
       ? entry.item
       : null;
   const arriving = items.flatMap((entry) =>

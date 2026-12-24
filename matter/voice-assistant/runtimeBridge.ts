@@ -723,7 +723,13 @@ export function createVoiceRuntimeBridge(options: VoiceRuntimeBridgeOptions): Vo
       case "error":
         log("voice runtime error", { message: message.message, fatal: message.fatal === true });
         if (message.code === "idle") emit({ type: "ended" });
-        else emit({ type: "error", message: message.message, fatal: message.fatal || !!global });
+        else
+          emit({
+            type: "error",
+            message: message.message,
+            fatal: message.fatal || !!global,
+            ...(message.code === "unsent" ? { unsent: true as const } : {}),
+          });
         if (message.fatal || global) stop();
         return;
     }

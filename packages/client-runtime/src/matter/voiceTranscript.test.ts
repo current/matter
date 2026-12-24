@@ -1,83 +1,57 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import { createVoiceTranscriptStore, type VoiceTranscriptSession } from "./voiceTranscript.ts";
 
-const REPLY = "The release build is ready, and two tests still fail on Windows.";
 const quiet: VoiceTranscriptSession = {
   threadId: "chat",
-  turns: [],
-  replying: false,
-  speaking: false,
-  interrupted: false,
   liveText: "",
+  sendingText: "",
+  unsent: [],
   failed: false,
 };
-const asked = { id: "u1", role: "user", text: "How is the build?", at: 1_000 } as const;
-const reply = { id: "a1", role: "assistant", text: REPLY, at: 2_000 } as const;
 
-describe("a chat's voice messages", () => {
-  let now = 0;
-  const makeStore = () => createVoiceTranscriptStore({ now: () => now, keepsLiveRow: true });
-  const pass = (ms: number) => {
-    for (let left = ms; left > 0; left -= 100) {
-      now += 100;
-      vi.advanceTimersByTime(100);
-    }
-  };
-  const texts = (store: ReturnType<typeof makeStore>, thread = "chat") =>
-    store.messages(thread).map((message) => message.text);
-
-  beforeEach(() => {
-    now = 0;
-    vi.useFakeTimers();
-  });
-  afterEach(() => vi.useRealTimers());
-
-  it("keeps one row from the first word heard to the message it becomes", () => {
-    const store = makeStore();
+describe("what Voice Mode adds to a chat", () => {
+  it("shows words in one row until the chat's own message has them", () => {
+    const store = createVoiceTranscriptStore();
     store.update({ ...quiet, liveText: "How is" });
     const [live] = store.messages("chat");
-    store.update({ ...quiet, turns: [asked] });
+    store.update({ ...quiet, sendingText: "How is the build?" });
     expect(store.messages("chat")).toMatchObject([
-      { id: "u1", rowId: live!.rowId, text: "How is the build?" },
+      { rowId: live!.rowId, text: "How is the build?" },
     ]);
+    store.update(quiet);
+    expect(store.messages("chat")).toEqual([]);
   });
 
-  it("shows a reply as it is spoken, and a cut one only as far as it was heard", () => {
-    const store = makeStore();
-    const turns = [asked, reply];
-    store.update({ ...quiet, turns, replying: true });
-    expect(texts(store)).toEqual(["How is the build?"]);
-    store.update({ ...quiet, turns, replying: true, speaking: true });
-    pass(1_000);
-    const heard = texts(store)[1]!;
-    expect(REPLY.startsWith(heard)).toBe(true);
-    expect(heard.length).toBeLessThan(REPLY.length / 2);
-    store.update({ ...quiet, turns: [asked, { ...reply, cut: true }], interrupted: true });
-    pass(1_000);
-    expect(store.message("chat", "a1")).toMatchObject({ text: heard, cut: true });
-  });
-
-  it("keeps the whole reply when Voice Mode ends on it, in the chat it was said in", () => {
-    const store = makeStore();
-    store.update({ ...quiet, turns: [asked, reply], replying: true, speaking: true });
-    pass(500);
-    store.update({ ...quiet, threadId: null });
-    expect(texts(store)).toEqual(["How is the build?", REPLY]);
-    store.update({ ...quiet, threadId: "other", turns: [asked, reply] });
-    expect(texts(store, "other")).toEqual([]);
-  });
-
-  it("keeps words lost to an error on this device, and adds saved turns once", () => {
-    const store = makeStore();
-    store.update({ ...quiet, turns: [asked] });
-    store.update({ ...quiet, turns: [asked], liveText: "And on Windows" });
-    store.update({ ...quiet, turns: [asked], failed: true });
-    expect(store.messages("chat").at(-1)).toMatchObject({ text: "And on Windows", lost: true });
-    store.add("chat", [
-      { id: "u1", role: "user", text: "stale", at: "1970-01-01T00:00:01.000Z" },
-      { id: "u0", role: "user", text: "Earlier", at: "1970-01-01T00:00:00.000Z" },
+  it("keeps words that reached nobody, in the row they grew in", () => {
+    const store = createVoiceTranscriptStore();
+    store.update({ ...quiet, sendingText: "Ship it" });
+    const [live] = store.messages("chat");
+    const unsent = [{ id: "u1", text: "Ship it", at: 1_000 }];
+    store.update({ ...quiet, unsent });
+    store.update({ ...quiet, unsent, liveText: "And on Windows" });
+    store.update({ ...quiet, unsent, failed: true });
+    expect(store.messages("chat")).toMatchObject([
+      { rowId: live!.rowId, text: "Ship it", lost: true },
+      { text: "And on Windows", lost: true },
     ]);
-    expect(texts(store)).toEqual(["Earlier", "How is the build?", "And on Windows"]);
+    // Words already on their way may have arrived, so an error doesn't call them unsent.
+    store.update({ ...quiet, unsent, sendingText: "Try again" });
+    store.update({ ...quiet, unsent, failed: true });
+    expect(store.messages("chat")).toHaveLength(2);
+  });
+
+  it("adds saved turns once, without the cues meant for the voice", () => {
+    const store = createVoiceTranscriptStore();
+    const saved = [
+      { id: "a1", role: "assistant", text: "[softly] It's done.", at: "2026-12-23T20:00:01.000Z" },
+      { id: "u1", role: "user", text: "Rename [draft] files", at: "2026-12-23T20:00:00.000Z" },
+    ] as const;
+    store.add("chat", saved);
+    store.add("chat", saved);
+    expect(store.messages("chat").map((message) => message.text)).toEqual([
+      "Rename [draft] files",
+      "It's done.",
+    ]);
   });
 });

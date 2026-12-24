@@ -19,6 +19,7 @@ import { MatterBotMacAppsService } from "../bots/macApps/MatterBotMacAppsService
 import { MatterBotService } from "../bots/MatterBotService.ts";
 import { MatterBotStore } from "../bots/MatterBotStore.ts";
 import { searchWeb } from "../bots/botWeb.ts";
+import { voiceNameMatches } from "./voiceChatWords.ts";
 
 class VoiceGoogleApiError extends Schema.TaggedError<VoiceGoogleApiError>()("VoiceGoogleApiError", {
   status: Schema.Number,
@@ -718,6 +719,22 @@ export const makeVoiceDirectTools = Effect.gen(function* () {
     );
   });
 
+  /** The active bot a spoken name is, in full; null when it is nobody's. */
+  const findBot = Effect.fn("VoiceDirectTools.findBot")(function* (name: string) {
+    if (!botService || !(yield* botService.enabled.pipe(Effect.orElseSucceed(() => false))))
+      return null;
+    const bots = yield* botService.list().pipe(Effect.orElseSucceed(() => []));
+    return (
+      bots.find(
+        (bot) =>
+          bot.enabled &&
+          bot.archivedAt === null &&
+          (voiceNameMatches(name, bot.name) === "exact" ||
+            voiceNameMatches(name, bot.handle) === "exact"),
+      ) ?? null
+    );
+  });
+
   const dispatchBot = Effect.fn("VoiceDirectTools.dispatchBot")(function* (input: {
     readonly task: string;
     readonly preferredBot?: string | null;
@@ -813,5 +830,6 @@ export const makeVoiceDirectTools = Effect.gen(function* () {
     checkCalendar,
     webSearch: voiceWebSearch,
     dispatchBot,
+    findBot,
   };
 });

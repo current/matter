@@ -262,6 +262,10 @@
       "types": "./src/matterLinks.ts",
       "import": "./src/matterLinks.ts"
     },
+    "./matterSpeechTags": {
+      "types": "./src/matterSpeechTags.ts",
+      "import": "./src/matterSpeechTags.ts"
+    },
     "./matterWhatsNew": {
       "types": "./src/matterWhatsNew.ts",
       "import": "./src/matterWhatsNew.ts"

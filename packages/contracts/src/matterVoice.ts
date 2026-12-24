@@ -84,3 +84,26 @@ export const MatterVoiceLibraryPage = Schema.Struct({
   available: Schema.Boolean,
 });
 export type MatterVoiceLibraryPage = typeof MatterVoiceLibraryPage.Type;
+
+/** Words said in a chat, for that chat's agent. */
+export const MATTER_VOICE_CHAT_PATH = "/api/mattr/voice-assistant/chat-message";
+export const MatterVoiceChatRequest = Schema.Struct({
+  threadId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
+  text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32_000)),
+  sessionId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  turnId: Schema.Int,
+  /** One per send, so a repeat sends nothing twice. */
+  actionId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
+  /** The words asked for a new thread, its line was said, and nobody said stop. */
+  launch: Schema.optionalKey(Schema.Boolean),
+});
+export type MatterVoiceChatRequest = typeof MatterVoiceChatRequest.Type;
+export type MatterVoiceChatResult =
+  /** In the chat, word for word; its reply is what gets spoken. */
+  | { readonly outcome: "sent"; readonly messageId: string }
+  /** Nothing more to wait for: `spoken` says what came of the words. */
+  | { readonly outcome: "said"; readonly spoken: string }
+  /** The words reached nobody, and `spoken` says why. */
+  | { readonly outcome: "unsent"; readonly spoken: string }
+  /** A new thread starts once `spoken` was said without a "stop": send again with `launch`. */
+  | { readonly outcome: "launch"; readonly spoken: string };

@@ -1,6 +1,9 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-random -- The real-time turn loop runs on socket callbacks at the adapter boundary.
 
 import { isVoiceAssent } from "../../../../../matter/voice-assistant/voiceAssent.ts";
+import { voiceLocalCommand } from "../../../../../matter/voice-assistant/voiceLocalCommand.ts";
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
+import { voiceLaunchWords, voiceNamedDestination } from "./voiceChatWords.ts";
 import { GlobalVoice, unsafeVoiceTask } from "./globalVoice.ts";
 import type {
   VoiceNativeAction,
@@ -15,6 +18,7 @@ import {
   matchVoiceAppName,
   routeVoiceCommand,
 } from "./voiceCommandRules.ts";
+import { voiceLaunchLine } from "./voiceChatMessage.ts";
 import { hasExplicitDelegationIntent, requestedVoiceDriver } from "./voiceDelegationGuard.ts";
 import type {
   VoiceBackgroundRunInput,
@@ -22,7 +26,7 @@ import type {
   VoiceBackgroundTarget,
   VoiceDirectToolResult,
 } from "./voiceDirectTools.ts";
-import { VoiceEchoGuard } from "./voiceEchoGuard.ts";
+import { isWordForReply, VoiceEchoGuard } from "./voiceEchoGuard.ts";
 import { connectVoiceFlux, type VoiceFluxClient, type VoiceFluxTurnEvent } from "./voiceFlux.ts";
 import {
   VOICE_HOLD_MS,
@@ -90,8 +94,20 @@ export interface VoiceBotPersona {
   readonly voice: string | null;
 }
 
+/** What became of words said in a chat; `sent` null when that couldn't be verified. */
+export interface VoiceDelivery {
+  readonly sent: boolean | null;
+  readonly spoken: string;
+}
+
 export interface VoiceRuntimeDeps {
-  readonly steer?: (turnId: number, text: string, queue: boolean) => Promise<string | null>;
+  /** Sends words into the chat Voice Mode is open in, as the person's own message. */
+  readonly steer?: (turnId: number, text: string, queue: boolean) => Promise<VoiceDelivery>;
+  /** Sends words to another thread or bot named out loud; null when the name is no other's. */
+  readonly sendElsewhere?: (
+    turnId: number,
+    to: import("./voiceChatWords.ts").VoiceNamedDestination,
+  ) => Promise<VoiceDelivery | null>;
   readonly work?: import("./voiceWork.ts").VoiceWork;
   readonly botPersona?: VoiceBotPersona | null;
   readonly environmentId?: string;
@@ -483,6 +499,8 @@ export class VoiceRuntimeSession {
   private readonly deps: VoiceRuntimeDeps;
   private readonly start: Extract<VoiceRuntimeClientMessage, { type: "start" }>;
   private readonly now: () => number;
+  /** The session talks to the agent of the chat it is open in, not to the voice model. */
+  private readonly inChat: boolean;
 
   constructor(
     deps: VoiceRuntimeDeps,
@@ -493,6 +511,9 @@ export class VoiceRuntimeSession {
     this.history = deps.history ?? [];
     this.start = start;
     this.apps = start.apps;
+    this.inChat = Boolean(
+      start.origin !== "global" && start.voice && start.activeThreadId && deps.steer,
+    );
     this.now = deps.now ?? nowMs;
     this.global =
       start.origin === "global"
@@ -748,6 +769,10 @@ export class VoiceRuntimeSession {
     return pending ? "pending" : null;
   }
 
+  private replyAudible(at: number) {
+    return this.startedEchoGuards.some((guard) => guard.audible(at));
+  }
+
   private resumeSpeech() {
     this.speechAt = this.now();
     this.dropSpeculation();
@@ -769,7 +794,13 @@ export class VoiceRuntimeSession {
     const partial = event.event === "Update" || event.event === "StartOfTurn";
     const preliminary =
       partial || event.event === "TurnResumed" || event.event === "EagerEndOfTurn";
-    const echo = this.classifyEcho(text, event.at, preliminary);
+    // A lone odd word over a reply is a scrap of its sound: it neither stops the reply nor
+    // becomes a message. More words, or one people interrupt with, still do.
+    const echo =
+      this.classifyEcho(text, event.at, preliminary) ??
+      (text && !isWordForReply(text) && this.active && this.replyAudible(event.at)
+        ? "pending"
+        : null);
     if (echo) {
       if (!partial) this.dropSpeculation();
       if (event.event === "EndOfTurn") {
@@ -837,6 +868,7 @@ export class VoiceRuntimeSession {
       });
       if (
         !this.global &&
+        !this.inChat &&
         this.start.mode === "handsfree" &&
         !voiceTranscriptLooksUnfinished(text)
       ) {
@@ -863,9 +895,11 @@ export class VoiceRuntimeSession {
     }
     const full = this.withPrefix(text);
     const preset = this.start.voice && MATTER_VOICE_ENDPOINTS[this.start.voice.endpointPreset];
+    // A chat's message can't be taken back, so its words wait here for more rather than be sent
+    // in halves or dropped at the action gate.
     const delay = voiceTranscriptLooksUnfinished(text)
       ? (preset?.quietMs ?? VOICE_HOLD_MS)
-      : (preset?.revisionMs ?? 0);
+      : Math.max(preset?.revisionMs ?? 0, this.inChat ? VOICE_ACTION_GATE_MS : 0);
     if (!forced && this.start.mode === "handsfree" && delay) {
       if (this.holding) clearTimeout(this.holding.timer);
       if (this.speculative?.text !== full) this.dropSpeculation();
@@ -928,7 +962,7 @@ export class VoiceRuntimeSession {
     // Speech the VAD heard but Flux had no words for was noise; the gate still drops any action.
     const { since, text } = this.holding;
     this.holding = null;
-    this.finishTurn(text, endOfTurnAt, since);
+    this.finishTurn(text, endOfTurnAt, this.inChat ? null : since);
   }
 
   private commitTurn(text: string, endOfTurnAt: number, gateFrom: number | null) {
@@ -943,6 +977,11 @@ export class VoiceRuntimeSession {
       void this.passGate(gateFrom).then((pass) => {
         if (pass) this.cancelEverything("spoken stop");
       });
+      return;
+    }
+    // The client that hears this ends the call or mutes; the agent is told nothing.
+    if (this.inChat && voiceLocalCommand(text)) {
+      this.cancelEverything("spoken command");
       return;
     }
     if (this.delegation) {
@@ -1041,15 +1080,14 @@ export class VoiceRuntimeSession {
     }
 
     if (this.global) return generation;
-    if (this.start.voice && this.start.activeThreadId && this.deps.steer) {
-      const steering =
-        /^(?:steer(?: this (?:chat|thread))?|send (?:this )?to this (?:chat|thread))[:, ]+(.+)$/i.exec(
-          text,
-        );
-      if (steering || this.start.voice.expectedBotId) {
-        generation.route = "scoped";
-        return generation;
-      }
+    // On a phone nothing can run a Mac command, and a bot hears everything.
+    const command =
+      this.inChat && this.apps.length > 0 && !this.start.voice?.expectedBotId
+        ? routeVoiceCommand(text, this.apps, null)
+        : null;
+    if (this.inChat && command?.kind !== "action") {
+      generation.route = "scoped";
+      return generation;
     }
     const suggestion = this.suggestion;
     if (suggestion && isVoiceAssent(text)) {
@@ -1198,8 +1236,15 @@ export class VoiceRuntimeSession {
     generation.metrics.firstPhraseAt ??= this.now();
     generation.spoken = generation.spoken ? `${generation.spoken} ${phrase}` : phrase;
     generation.speaker.say(phrase);
-    if (generation.confirmed)
-      this.deps.send({ type: "reply", turnId: generation.turnId, text: generation.spoken });
+    if (generation.confirmed) this.sendReply(generation);
+  }
+
+  private sendReply(generation: Generation) {
+    this.deps.send({
+      type: "reply",
+      turnId: generation.turnId,
+      text: withoutSpeechTags(generation.spoken),
+    });
   }
 
   private onAudio(generation: Generation, pcm: Uint8Array) {
@@ -1233,8 +1278,7 @@ export class VoiceRuntimeSession {
       at: this.now(),
       userText: generation.text,
     });
-    if (generation.spoken)
-      this.deps.send({ type: "reply", turnId: generation.turnId, text: generation.spoken });
+    if (generation.spoken) this.sendReply(generation);
     for (const pcm of generation.held.splice(0)) {
       this.deps.sendAudio(generation.turnId, pcm);
       if (generation.cancelled) return;
@@ -1246,6 +1290,7 @@ export class VoiceRuntimeSession {
     this.maybeFinish(generation);
   }
 
+  /** Words said in a chat: to its agent, unless they name a new thread or somebody else. */
   private async steer(generation: Generation) {
     const threadId = this.start.activeThreadId;
     const { work, steer } = this.deps;
@@ -1253,22 +1298,52 @@ export class VoiceRuntimeSession {
     this.routing = generation;
     if (!(await this.passGate(generation.gateFrom)) || generation.cancelled || this.closed) return;
     this.routing = null;
+    const bot = this.start.voice?.expectedBotId !== undefined;
     const text = generation.text
       .replace(
         /^(?:steer(?: this (?:chat|thread))?|send (?:this )?to this (?:chat|thread))[:, ]+/i,
         "",
       )
       .trim();
-    const release = work.reserve();
-    const reply = release
-      ? await steer(generation.turnId, text, work.dependsOn(threadId))
-          .catch(() => null)
-          .finally(release)
-      : "Four tasks are already active.";
+    const launch = bot ? null : voiceLaunchWords(text);
+    if (launch) {
+      if (launch.task) await this.proposeDelegation(generation, { ...launch });
+      else this.sayPhrase(generation, "Say what the new thread should do.");
+      generation.llmDone = true;
+      this.maybeFinish(generation);
+      return;
+    }
+    const delivery = await this.deliver(generation.turnId, text, bot, threadId);
+    if (delivery.sent === false) this.keepUnsent(delivery.spoken);
     if (generation.cancelled || this.closed) return;
-    this.sayPhrase(generation, reply ?? "I couldn't verify delivery. Check the chat.");
+    this.sayPhrase(generation, delivery.spoken);
     generation.llmDone = true;
     this.maybeFinish(generation);
+  }
+
+  private async deliver(
+    turnId: number,
+    text: string,
+    bot: boolean,
+    threadId: string,
+  ): Promise<VoiceDelivery> {
+    const { work, steer, sendElsewhere } = this.deps;
+    const release = work!.reserve();
+    if (!release) return { sent: false, spoken: "Four tasks are already active." };
+    try {
+      const named = bot || !sendElsewhere ? null : voiceNamedDestination(text);
+      const elsewhere = named ? await sendElsewhere!(turnId, named) : null;
+      return elsewhere ?? (await steer!(turnId, text, bot && work!.dependsOn(threadId)));
+    } catch {
+      return { sent: null, spoken: "I couldn't verify delivery. Check the chat." };
+    } finally {
+      release();
+    }
+  }
+
+  /** The words reached nobody: the client keeps them in the chat, marked Not sent. */
+  private keepUnsent(reason: string) {
+    this.deps.send({ type: "error", fatal: false, code: "unsent", message: reason });
   }
 
   private async routeGlobal(generation: Generation, global: GlobalVoice) {
@@ -1616,7 +1691,7 @@ export class VoiceRuntimeSession {
   private async proposeDelegation(generation: Generation, args: Record<string, unknown>) {
     const task = typeof args.task === "string" ? args.task.trim() : "";
     // The tool is only offered on explicit intent; this re-checks the confirmed words, not the eager ones.
-    if (!task || !hasExplicitDelegationIntent(generation.text)) {
+    if (!task || !(this.inChat || hasExplicitDelegationIntent(generation.text))) {
       this.sayPhrase(generation, 'Say "start a thread" if you want an agent on that.');
       return;
     }
@@ -1630,14 +1705,14 @@ export class VoiceRuntimeSession {
     )
       return;
     if (!target.ok) {
+      if (this.inChat)
+        this.keepUnsent(target.reason ?? "No agent account can take that right now.");
       this.sayPhrase(generation, target.reason ?? "No agent account can take that right now.");
       return;
     }
     this.cancelDelegation();
     const id = `delegate-${generation.turnId}`;
-    // "to Add dark mode" reads wrong; a leading capital only stays on a name or acronym ("API").
-    const clause = task.replace(/[.!?]+$/, "").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
-    const line = `Starting a ${target.label} thread to ${clause}. Say stop to cancel.`;
+    const line = voiceLaunchLine(target.label, task);
     this.delegation = {
       id,
       turnId: generation.turnId,
@@ -1649,6 +1724,7 @@ export class VoiceRuntimeSession {
     };
     if (voiceSpeech("")(line) !== line) {
       this.cancelDelegation();
+      if (this.inChat) this.keepUnsent("Please start that task in chat.");
       this.sayPhrase(generation, "Please start that task in chat.");
       return;
     }
@@ -1723,7 +1799,10 @@ export class VoiceRuntimeSession {
       deadlineAt: this.now(),
       outcome: result.ok ? "started" : "failed",
     });
-    if (!result.ok && !this.closed) this.say(result.spoken, this.now(), "");
+    if (!result.ok && !this.closed) {
+      if (this.inChat) this.keepUnsent(result.spoken);
+      this.say(result.spoken, this.now(), "");
+    }
   }
 
   private cancelDelegation() {

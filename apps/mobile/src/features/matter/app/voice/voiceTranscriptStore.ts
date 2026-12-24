@@ -18,17 +18,14 @@ import { readableConnection } from "../api/matterHttp";
 import { voiceChatEntry, type VoiceNotes } from "./voiceChatEntries";
 import { readVoiceTranscript } from "./voiceRuntimeApi";
 
-/** Every chat's voice turns this app has heard or read. */
-export const voiceTranscript = createVoiceTranscriptStore({
-  now: () => performance.now(),
-  keepsLiveRow: true,
-});
+/** What Voice Mode adds to each chat, heard on this device or read from its machine. */
+export const voiceTranscript = createVoiceTranscriptStore();
 
 type Entry = OrchestrationV2ProjectedTurnItem;
 const NO_ENTRIES: ReadonlyArray<Entry> = [];
 const NO_MESSAGES: ReadonlyArray<VoiceThreadMessage> = [];
 
-/** Entries by message, so a reply being spoken changes its own row and no other. */
+/** Entries by message, so words being heard change their own row and no other. */
 const kept = new Map<string, { readonly message: VoiceThreadMessage; readonly entry: Entry }>();
 const lists = new WeakMap<ReadonlyArray<VoiceThreadMessage>, ReadonlyArray<Entry>>();
 let keptNotes: VoiceNotes | null = null;
@@ -51,7 +48,6 @@ function entriesOf(
       before &&
       before.message.id === message.id &&
       before.message.text === message.text &&
-      before.message.streaming === message.streaming &&
       before.message.cut === message.cut &&
       before.message.lost === message.lost
     )
@@ -74,7 +70,7 @@ const readableAtom = Atom.family((environmentId: EnvironmentId | null) =>
   ),
 );
 
-/** What was said in a chat's Voice Mode, on this device or any other, as entries of its transcript. */
+/** What Voice Mode adds to a chat beside its own messages, as entries of its transcript. */
 export function useVoiceChatEntries(thread: ScopedThreadRef | null): ReadonlyArray<Entry> {
   const gt = useGT();
   const threadId = thread?.threadId ?? null;

@@ -1,3 +1,5 @@
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
+
 import { VOICE_PLAYBACK_SAMPLE_RATE } from "../../../../../matter/voice-assistant/runtimeProtocol.ts";
 
 // Flux can deliver the tail of a reply well after the speaker has drained.
@@ -301,6 +303,43 @@ function matchesPassage(heard: string[], said: string[]): boolean {
   return false;
 }
 
+/**
+ * Two or three words the speaker leaked and recognition got nearly right, as it does before echo
+ * cancellation has settled: all but one stand in the same order in the words playing right now,
+ * the odd one is no number and no word people interrupt with. `partial` lets the last word be
+ * only half heard.
+ */
+function nearlyPlaying(heard: string[], said: string[], partial: boolean): boolean {
+  if (heard.length < 2 || heard.length > 3) return false;
+  const last = heard.length - 1;
+  for (let start = 0; start + last < said.length; start++) {
+    let odd = 0;
+    const fits = heard.every((word, index) => {
+      const played = said[start + index]!;
+      if (word === played || isInflectionPair(word, played)) return true;
+      if (partial && index === last && played.startsWith(word)) return true;
+      odd++;
+      return !isNumeric(word) && !isNumeric(played) && !INTERRUPTION_WORDS.has(word);
+    });
+    if (fits && odd <= heard.length - 2) return true;
+  }
+  return false;
+}
+
+/** How far back from the word playing now an echo can still be on its way through recognition. */
+const ECHO_LAG_MS = 2_500;
+
+/** One word over a reply that is meant for it, rather than a scrap of the speaker's own sound. */
+export function isWordForReply(text: string): boolean {
+  const heard = rawWords(text);
+  return (
+    heard.length !== 1 ||
+    isNumeric(canonicalWords(text)[0] ?? "") ||
+    USER_REPLY.test(heard[0]!) ||
+    INTERRUPTION_WORDS.has(heard[0]!)
+  );
+}
+
 /** One reply, eligible only once the client reports playback. All times are server receipt times. */
 export class VoiceEchoGuard {
   private spoken = "";
@@ -317,7 +356,8 @@ export class VoiceEchoGuard {
   }
 
   audio(text: string, bytes: number, at?: number) {
-    this.spoken = text;
+    // The voice performs its cues; the speaker never says them.
+    this.spoken = withoutSpeechTags(text);
     const chunkMs = (bytes * 1_000) / (2 * VOICE_PLAYBACK_SAMPLE_RATE);
     this.audioMs += chunkMs;
     if (this.startedAt !== null) {
@@ -356,7 +396,22 @@ export class VoiceEchoGuard {
     return end !== null && at > end + ECHO_TAIL_MS;
   }
 
-  classify(text: string, at: number, partial: boolean) {
+  /** The reply can be heard now: it plays, or its tail is still being recognized. */
+  audible(at: number): boolean {
+    return this.startedAt !== null && at >= this.startedAt && !this.isExpired(at);
+  }
+
+  /** The words playing about now, by how far the audio has got. */
+  private playingWords(said: string[], at: number): string[] {
+    const from = Math.min(at, this.effectiveEndAt() ?? at) - this.startedAt!;
+    const word = (ms: number) => (ms / Math.max(this.audioMs, 1)) * said.length;
+    return said.slice(
+      Math.max(0, Math.floor(word(from - ECHO_LAG_MS)) - 1),
+      Math.ceil(word(from)) + 3,
+    );
+  }
+
+  classify(text: string, at: number, partial: boolean): "echo" | "pending" | null {
     if (this.startedAt === null || at < this.startedAt || !this.audioMs) return null;
     const end = this.effectiveEndAt();
     if (end === null || at > end + ECHO_TAIL_MS) return null;
@@ -366,7 +421,10 @@ export class VoiceEchoGuard {
     const rawSaid = rawWords(this.spoken);
     const heard = canonicalWords(text);
     const said = canonicalWords(this.spoken);
-    if (!matchesPassage(heard, said)) return null;
+    if (!matchesPassage(heard, said)) {
+      if (!nearlyPlaying(heard, this.playingWords(said, at), partial)) return null;
+      return partial ? "pending" : "echo";
+    }
     // A shared opening ("the build ...") may still become a real interruption.
     if (partial && rawHeard.length <= 2 && rawHeard.length < rawSaid.length) return "pending";
     if (rawHeard.length === 1 && rawSaid.length > 1) return null;

@@ -3,6 +3,7 @@
 // that matter/voice-assistant/voiceSessionView.ts turns into states and captions, so every
 // surface agrees on what Listening, Thinking, Speaking, Muted and Paused mean.
 
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import { msg } from "gt-i18n";
 
 export type VoiceRuntimeStatus = "idle" | "connecting" | "listening" | "thinking" | "speaking";
@@ -26,6 +27,8 @@ export interface VoiceRuntimeTurn {
   readonly at: number;
   /** The reply was cut off by your words. */
   readonly cut?: true;
+  /** Your words reached nobody. */
+  readonly unsent?: true;
 }
 
 export type VoiceRouteKind =
@@ -193,8 +196,11 @@ export type VoiceRuntimeEvent = (
       readonly type: "error";
       readonly message: string;
       readonly fatal?: boolean;
-      /** The host ended a session nobody spoke in; nothing failed. */
-      readonly code?: "idle";
+      /**
+       * `idle`: the host ended a session nobody spoke in; nothing failed. `unsent`: your newest
+       * words were kept out of the chat, and the voice says why.
+       */
+      readonly code?: "idle" | "unsent";
     }
   | { readonly type: "system"; readonly kind: "interrupted" | "resumable" | "ended" }
   | {
@@ -682,18 +688,19 @@ export function reduceVoiceRuntime(
       };
     }
     case "reply": {
+      const text = withoutSpeechTags(event.text);
       const serverTurn = event.turnId ?? null;
       const newServerTurn =
         serverTurn !== null &&
         state.replyServerTurn !== null &&
         serverTurn !== state.replyServerTurn;
       if (state.replyTurnId === null || newServerTurn) {
-        const next = withTurn(state, "assistant", event.text, nowMs);
+        const next = withTurn(state, "assistant", text, nowMs);
         return {
           ...next,
           replyTurnId: next.nextTurnId - 1,
           replyServerTurn: serverTurn,
-          lastReply: event.text,
+          lastReply: text,
           idleWarning: false,
           lastActivityAt: nowMs,
         };
@@ -701,10 +708,10 @@ export function reduceVoiceRuntime(
       const id = state.replyTurnId;
       return {
         ...state,
-        lastReply: event.text,
+        lastReply: text,
         idleWarning: false,
         lastActivityAt: nowMs,
-        turns: state.turns.map((turn) => (turn.id === id ? { ...turn, text: event.text } : turn)),
+        turns: state.turns.map((turn) => (turn.id === id ? { ...turn, text } : turn)),
       };
     }
     case "interrupted":
@@ -750,6 +757,15 @@ export function reduceVoiceRuntime(
       };
     case "error":
       if (event.code === "idle") return pauseVoiceRuntime(state, "idle");
+      if (event.code === "unsent") {
+        const said = state.turns.findLast((turn) => turn.role === "user");
+        return {
+          ...state,
+          turns: state.turns.map((turn) =>
+            turn === said ? { ...turn, unsent: true as const } : turn,
+          ),
+        };
+      }
       if (event.fatal === true) {
         return {
           ...state,
@@ -869,6 +885,13 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
     approval,
     mode: state.mode,
   } as const;
+}
+
+/** Your finished words until the host has dealt with them: it speaks once they are in the chat. */
+export function voiceSendingText(state: VoiceRuntimeState): string {
+  const last = state.turns.at(-1);
+  const waiting = state.answering || state.status === "thinking";
+  return waiting && state.error === null && last?.role === "user" && !last.unsent ? last.text : "";
 }
 
 /** Which of Voice Mode's keys a machine has. */

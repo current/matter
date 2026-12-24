@@ -1,5 +1,8 @@
 // Voice Mode turns said in a chat, kept per thread so the chat's timeline shows both sides as
-// messages. They are never sent to the thread's agent: the voice model is a separate assistant.
+// messages. Words said to the chat's own agent are real messages and are never kept here; these are
+// from clients and sessions that spoke to the voice model instead.
+
+import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 
 export const VOICE_TRANSCRIPTS_FILENAME = "matter-voice-transcripts.json";
 
@@ -45,7 +48,10 @@ export function decodeVoiceTranscriptMessage(value: unknown): VoiceTranscriptMes
   return {
     id: value.id,
     role: value.role,
-    text: value.text.slice(0, MAX_TEXT_LENGTH),
+    text: (value.role === "assistant" ? withoutSpeechTags(value.text) : value.text).slice(
+      0,
+      MAX_TEXT_LENGTH,
+    ),
     at: value.at,
     ...((value as { cut?: unknown }).cut === true && value.role === "assistant"
       ? { cut: true as const }

@@ -18,11 +18,10 @@ import {
   type VoiceEndpointPreset,
   type VoiceRuntimeEvent,
   type VoiceRuntimeState,
-  type VoiceRuntimeTurn,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import type { VoiceTranscriptMessage } from "@t3tools/client-runtime/matter/voice-transcript";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 
+import { voiceLocalCommand } from "../../../../../../../matter/voice-assistant/voiceLocalCommand";
 import {
   deriveVoiceSessionView,
   type VoiceSessionView,
@@ -108,13 +107,6 @@ export interface VoiceModeControllerDeps<TConn extends { readonly environmentId:
   readonly native: VoiceRuntimeNativeModule | null;
   readonly pickConnection: (preferredEnvironmentId: string | null) => TConn | null;
   readonly fetchSocketUrl: (prepared: TConn, signal?: AbortSignal) => Promise<string>;
-  readonly saveTranscript: (
-    prepared: TConn,
-    threadId: string,
-    message: VoiceTranscriptMessage,
-  ) => Promise<void>;
-  /** A cut reply as the chat shows it: only what had been said. */
-  readonly saidText?: (threadId: string, messageId: string) => string | null;
   readonly currentOrbStyle: () => string;
   readonly playHaptic: (haptic: VoiceHaptic) => void;
   readonly linkToPath: (href: string) => void;
@@ -135,7 +127,6 @@ export interface VoiceModeControllerDeps<TConn extends { readonly environmentId:
   readonly now?: () => number;
 }
 
-const TRANSCRIPT_SAVE_DELAY_MS = 800;
 const IDLE_CHECK_MS = 30_000;
 const ACTIVITY_CAPTION_EVERY_MS = 1000;
 /** A start waits 10 s for its machine: Control Center can launch the app from nothing. */
@@ -187,16 +178,6 @@ export function createVoiceModeController<TConn extends { readonly environmentId
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let initialConnectAbort: AbortController | null = null;
   let reconnectAbort: AbortController | null = null;
-  interface DirtyTurn {
-    readonly scope: VoiceModeScope;
-    readonly threadId: string;
-    message: VoiceTranscriptMessage;
-    timer: ReturnType<typeof setTimeout> | null;
-    sending: boolean;
-    retry: boolean;
-  }
-  const dirtyTurns = new Map<string, DirtyTurn>();
-
   let activitySent: VoiceActivityContent | null = null;
   let activityDismissedEpoch: number | null = null;
   let activityStartedAt = 0;
@@ -208,7 +189,6 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     snapshot = { runtime, scope, view };
     const haptic = voiceHapticFor(previous, snapshot);
     if (haptic) deps.playHaptic(haptic);
-    if (runtime.turns !== previous.runtime.turns) scheduleTranscriptSaves(previous.runtime.turns);
     // Preserve/rearm the idle watchdog across transient recoverable errors; stop only on close,
     // pause, or terminal idle teardown.
     if (!runtime.open || runtime.paused || runtime.status === "idle") clearIdleWatch();
@@ -475,85 +455,24 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     }
   }
 
-  /** The id a turn's message is saved and shown under. */
-  function transcriptId(turn: VoiceRuntimeTurn): string {
-    return `voice-ios-${sessionId}-${turn.id}`;
-  }
-
-  function transcriptMessage(turn: VoiceRuntimeTurn): VoiceTranscriptMessage {
-    return {
-      id: transcriptId(turn),
-      role: turn.role,
-      text: turn.text,
-      at: new Date(turn.at).toISOString(),
-      ...(turn.cut ? { cut: true as const } : {}),
-    };
-  }
-
-  async function saveTurn(entry: DirtyTurn) {
-    if (entry.timer !== null) clearTimeout(entry.timer);
-    entry.timer = null;
-    if (entry.sending) {
-      entry.retry = true;
-      return;
-    }
-    const prepared = voiceConnectionForScope(entry.scope, deps.pickConnection);
-    if (!prepared) return;
-    const message = entry.message;
-    const said = message.cut ? deps.saidText?.(entry.threadId, message.id) : null;
-    entry.sending = true;
-    try {
-      await deps.saveTranscript(
-        prepared,
-        entry.threadId,
-        said ? { ...message, text: said } : message,
-      );
-      if (message === entry.message) dirtyTurns.delete(message.id);
-    } catch {
-      // Keep this revision for the next ready event or End.
-    } finally {
-      entry.sending = false;
-      if (entry.retry && dirtyTurns.has(message.id)) {
-        entry.retry = false;
-        void saveTurn(entry);
-      }
-    }
-  }
-
-  function scheduleTranscriptSaves(previous: readonly VoiceRuntimeTurn[]) {
-    const scope = snapshot.scope;
-    // What is said to a bot is sent to it, so its chat holds the real messages already.
-    if (!scope?.threadId || scope.expectedBotId) return;
-    for (const turn of snapshot.runtime.turns.slice(-3)) {
-      if (previous.includes(turn) || !turn.text.trim()) continue;
-      const message = transcriptMessage(turn);
-      const entry: DirtyTurn = dirtyTurns.get(message.id) ?? {
-        scope,
-        threadId: scope.threadId,
-        message,
-        timer: null,
-        sending: false,
-        retry: false,
-      };
-      entry.message = message;
-      dirtyTurns.set(message.id, entry);
-      if (entry.timer !== null) clearTimeout(entry.timer);
-      entry.timer = setTimeout(() => void saveTurn(entry), TRANSCRIPT_SAVE_DELAY_MS);
-    }
-  }
-
-  function flushTranscriptSaves() {
-    for (const entry of dirtyTurns.values()) void saveTurn(entry);
-  }
-
-  function retryTranscriptSaves() {
-    for (const entry of dirtyTurns.values()) {
-      if (entry.timer === null) void saveTurn(entry);
-    }
+  /** The id a turn's words are shown under. */
+  function transcriptId(turnId: number): string {
+    return `voice-ios-${sessionId}-${turnId}`;
   }
 
   function onRuntimeEvent(event: VoiceRuntimeEvent) {
     if (!snapshot.runtime.open) return;
+    // In a chat these words run the call; the host tells the chat's agent nothing.
+    if (
+      event.type === "transcript" &&
+      event.final &&
+      (event.epoch ?? snapshot.runtime.epoch) === snapshot.runtime.epoch &&
+      snapshot.scope?.threadId
+    ) {
+      const command = voiceLocalCommand(event.text);
+      if (command === "end") return endVoiceMode();
+      if (command === "mute") return snapshot.runtime.muted ? undefined : toggleVoiceMute();
+    }
     const next = reduceVoiceRuntime(snapshot.runtime, event, now());
     if (next === snapshot.runtime) return;
     if (next.answering && !snapshot.runtime.answering) {
@@ -564,7 +483,6 @@ export function createVoiceModeController<TConn extends { readonly environmentId
       }, VOICE_ANSWER_SETTLE_MS);
     }
     commit(next);
-    if (event.type === "ready" || event.type === "reconnected") retryTranscriptSaves();
     if (event.type === "reconnecting" && next.reconnecting && next.reconnectDeadlineAt !== null) {
       scheduleReconnect(next.epoch, next.reconnectAttempt, next.reconnectDeadlineAt, event.reason);
     }
@@ -675,7 +593,6 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     generation += 1;
     clearTimers();
     native?.stop();
-    flushTranscriptSaves();
     commit(closeVoiceRuntime(), null);
   }
 
@@ -733,7 +650,6 @@ export function createVoiceModeController<TConn extends { readonly environmentId
     resumeVoiceMode,
     handleStartIntent,
     refreshActivityLabel,
-    retryTranscriptSaves,
     endVoiceMode,
     toggleVoiceMute,
     stopVoiceSpeech,

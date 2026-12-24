@@ -55,13 +55,29 @@ export type VoiceRelayRefusal =
   | { readonly kind: "unreachable" };
 
 /**
+ * What came of words that wait on no reply from this chat: they went to another chat, asked for a
+ * new thread, or (`unsent`) reached nobody. `spoken` says so. With `launch` the thread starts only
+ * once `spoken` was said without a "stop".
+ */
+export interface VoiceRelaySaid {
+  readonly spoken: string;
+  readonly unsent?: boolean;
+  readonly launch?: () => Promise<VoiceRelaySaid>;
+}
+
+/**
  * A chat whose Voice Mode talks to the chat's own agent instead of the voice assistant: a Matter
- * Bot's Talk. Each heard turn is sent into the chat as an ordinary message, and the agent's
+ * Bot's Talk, and every agent chat. Each heard turn is sent into the chat as an ordinary message, and the agent's
  * reply is what gets spoken, in the relay's voice.
  */
 export interface VoiceThreadRelay {
   /** The agent's name, for what Talk says while it waits ("Rex is working"). */
   readonly name: string;
+  /**
+   * An agent chat rather than a bot's Talk: "stop" only quiets Voice Mode here, and news of other
+   * chats may be read out.
+   */
+  readonly chat?: true;
   /** Why Talk can't start here (a paused bot), or null. A Talk already running can always end. */
   readonly blocked: string | null;
   /**
@@ -74,11 +90,14 @@ export interface VoiceThreadRelay {
     options: {
       readonly signal: AbortSignal;
       readonly onSection?: (text: string) => void;
+      /** An answer to these words given while the run they joined goes on (a Quick answer). */
+      readonly onQuickAnswer?: (text: string) => void;
       readonly onProgress: (progress: VoiceRelayProgress) => void;
     },
   ) => Promise<
     | { readonly outcome: Promise<VoiceRelayOutcome | null> }
     | { readonly refused: VoiceRelayRefusal }
+    | { readonly said: VoiceRelaySaid }
   >;
   /**
    * The newest request the agent's chat waits on you for right now, its subagents' included:

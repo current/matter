@@ -12,7 +12,6 @@ const said = (id: string, second: number) =>
       role: "user",
       text: id,
       at: DateTime.formatIso(DateTime.makeUnsafe(second * 1_000)),
-      streaming: false,
     },
     { cut: "Interrupted", lost: "Not sent" },
   );
