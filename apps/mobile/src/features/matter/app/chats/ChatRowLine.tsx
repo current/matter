@@ -4,7 +4,12 @@ import { StyleSheet, View, type ColorValue, type StyleProp, type TextStyle } fro
 import { useIsFocused } from "@react-navigation/native";
 import { createContext, use, type ReactNode } from "react";
 
-import { chatPreviewDetail, chatStateWord, subagentCountText } from "../drawer/chatPreviewText";
+import {
+  agentCountText,
+  chatPreviewDetail,
+  chatStateWord,
+  subagentCountText,
+} from "../drawer/chatPreviewText";
 import { useLiveStep } from "../drawer/useLiveStep";
 import { useOrchestrateLabel } from "../orchestrate/OrchestrateMark";
 import { MatterStatusText } from "../ui/MatterStatusText";
@@ -199,8 +204,9 @@ function RunningLine(
   const step = useLiveStep(entry.item, shows && live);
   const text = (live ? step : null) ?? props.word;
   const count = entry.workingSubagents;
-  // A quiet run's count stays out: "+3" after No activity reads as activity.
-  const more = count > 0 && entry.preview.kind !== "quiet" ? `+${count}` : null;
+  const m = useMessages();
+  // A quiet run's count stays out: "3 agents" after No activity reads as activity.
+  const more = count > 0 && entry.preview.kind !== "quiet" ? agentCountText(count, m) : null;
   if (props.stacked) {
     return (
       <MText variant={variant} numberOfLines={4} style={[style, { color }]}>

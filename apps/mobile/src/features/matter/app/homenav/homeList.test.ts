@@ -102,24 +102,25 @@ describe("foldHomeNeeds", () => {
 
   it("keeps the three newest waiting chats and the chat just used, and puts the rest behind a row", () => {
     const items = [...waiting(5), item({ threadId: "used", activityAt: at(59) })];
-    const top = ["needs-4", "needs-3", "needs-2", "home:needs-more"];
+    const top = ["needs-4", "needs-3", "needs-2", "needs-more"];
     expect(keys(items, false)).toEqual([...top, "used"]);
     expect(keys(items, true)).toEqual([...top, "needs-1", "needs-0", "used"]);
   });
 
-  it("has no row for three or fewer", () => {
-    expect(keys(waiting(3), false)).toEqual(["needs-2", "needs-1", "needs-0"]);
+  it("never hides a single chat", () => {
+    expect(keys(waiting(4), false)).toEqual(["needs-3", "needs-2", "needs-1", "needs-0"]);
   });
 
   it("counts a failed run only until it is opened", () => {
     const failed = item({ threadId: "failed", failed: true, unread: true, activityAt: at(30) });
-    expect(keys([...waiting(3), failed], false)).toEqual([
+    expect(keys([...waiting(4), failed], false)).toEqual([
       "failed",
+      "needs-3",
       "needs-2",
-      "needs-1",
-      "home:needs-more",
+      "needs-more",
     ]);
-    expect(keys([...waiting(3), { ...failed, unread: false }], false)).toEqual([
+    expect(keys([...waiting(4), { ...failed, unread: false }], false)).toEqual([
+      "needs-3",
       "needs-2",
       "needs-1",
       "needs-0",
@@ -141,7 +142,7 @@ describe("foldHomeNeeds", () => {
 
 describe("buildHomeList", () => {
   const nowMs = Date.parse("2026-12-16T15:00:00.000Z");
-  it("lists every chat flat, needs you first, then pinned, then running, then newest", () => {
+  it("lists every chat flat, needs you first, then pinned, then by newest activity, running or not", () => {
     const rows = buildHomeList({
       items: [
         item({ threadId: "old", activityAt: "2026-10-01T10:00:00.000Z" }),
@@ -161,8 +162,8 @@ describe("buildHomeList", () => {
     expect(rows.map((row) => row.key)).toEqual([
       "env:needs",
       "env:pinned",
-      "env:running",
       "env:new",
+      "env:running",
       "env:old",
     ]);
     expect(rows.every((row) => row.type !== "chat" || !row.compact)).toBe(true);

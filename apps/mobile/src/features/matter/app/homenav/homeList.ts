@@ -6,6 +6,8 @@ import { matterBotMainThreadId } from "@t3tools/contracts";
 
 import { buildChatsList, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
 
+type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
+
 /** A bot as the home page lists it: once, as itself. */
 export interface HomeBotRef {
   /** The row's key, never a thread's. */
@@ -70,9 +72,10 @@ export function homeBotItems(
 }
 
 /**
- * The home page's rows, as Messages lists conversations: one flat list with no headers, in the
- * Timeline's order (needs you, pinned, running, then newest first, then Snoozed and Archived), every
- * row on two lines. Archived ends in a "Show more" row while it holds more than it shows.
+ * The home page's rows, as Messages lists conversations: one flat list with no headers. Needs you
+ * and Pinned lead, Snoozed and Archived end it, and between them the newest activity comes first: a
+ * running chat isn't lifted over the one just used. Every row has two lines, and Archived ends in a
+ * "Show more" row while it holds more than it shows.
  */
 export function buildHomeList(input: {
   readonly items: ReadonlyArray<MatterThreadItem>;
@@ -80,33 +83,47 @@ export function buildHomeList(input: {
   readonly archived?: { readonly limit: number; readonly total: number };
   readonly sources?: ChatRowSources;
 }): ReadonlyArray<ChatsListEntry> {
-  return buildChatsList({ ...input, folds: "open" }).flatMap((entry): ChatsListEntry[] => {
-    if (entry.type === "section") return [];
-    return [entry.type === "chat" ? { ...entry, compact: false } : entry];
-  });
+  const lead: ChatsListEntry[] = [];
+  const recent: ChatEntry[] = [];
+  const away: ChatsListEntry[] = [];
+  let rows: Array<ChatsListEntry> = lead;
+  for (const entry of buildChatsList({ ...input, folds: "open" })) {
+    if (entry.type === "section") {
+      const { kind } = entry.section;
+      rows =
+        kind === "needs" || kind === "pinned"
+          ? lead
+          : kind === "snoozed" || kind === "settled"
+            ? away
+            : recent;
+    } else rows.push(entry.type === "chat" ? { ...entry, compact: false } : entry);
+  }
+  recent.sort(
+    (left, right) => Date.parse(right.item.activityAt) - Date.parse(left.item.activityAt),
+  );
+  return [...lead, ...recent, ...away];
 }
 
-/** How many waiting chats Home lists before the rest wait behind one row. */
+/** How many waiting chats Home keeps in front once the rest fold. */
 const HOME_NEEDS_SHOWN = 3;
-
-/** Where this device keeps whether that row is open. */
-export const HOME_NEEDS_FOLD = "home:needs-more";
+/** A row that hides one chat takes the room of that chat, so it hides two at least. */
+const HOME_NEEDS_HIDDEN = 2;
 
 export type HomeEntry =
   | ChatsListEntry
   | {
       readonly type: "needs-more";
       readonly key: string;
-      readonly count: number;
-      readonly open: boolean;
+      /** The chats behind it. */
+      readonly folded: ReadonlySet<string>;
     };
 
 const NO_PARENTS: ReadonlySet<string> = new Set();
 
 /**
  * Home's list with only its newest waiting chats in front, so a morning's worth of them never
- * pushes the chat just used off the first screen. The row for the rest stays under those three;
- * open, the rest follow it.
+ * pushes the chat just used off the first screen. Four all show. The row for the rest stays under
+ * the first three; open, the rest follow it.
  */
 export function foldHomeNeeds(
   entries: ReadonlyArray<ChatsListEntry>,
@@ -119,10 +136,13 @@ export function foldHomeNeeds(
       (entry.state.tone !== "needs" && !timelineRaisesHand(entry.item, NO_PARENTS)),
   );
   const count = (end === -1 ? entries.length : end) - HOME_NEEDS_SHOWN;
-  if (count <= 0) return entries;
+  if (count < HOME_NEEDS_HIDDEN) return entries;
+  const folded = new Set(
+    entries.slice(HOME_NEEDS_SHOWN, HOME_NEEDS_SHOWN + count).map((entry) => entry.key),
+  );
   return [
     ...entries.slice(0, HOME_NEEDS_SHOWN),
-    { type: "needs-more", key: HOME_NEEDS_FOLD, count, open },
+    { type: "needs-more", key: "needs-more", folded },
     ...entries.slice(open ? HOME_NEEDS_SHOWN : HOME_NEEDS_SHOWN + count),
   ];
 }

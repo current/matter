@@ -157,7 +157,13 @@ export function SidebarNavRow(props: {
   readonly alert?: string | undefined;
   /** Under the bots, whose Rooms row starts on the content edge. */
   readonly flush?: boolean;
-  readonly onPress: () => void;
+  /** Among the roomy sidebar's rows: the glyph under their faces, the words on their words' edge. */
+  readonly conversation?: "upright" | "landscape" | undefined;
+  /** A quiet count or a disclosure at the row's end. */
+  readonly trailing?: ReactNode;
+  readonly trailingLabel?: string | undefined;
+  /** Absent where the menu around the row takes the tap. */
+  readonly onPress?: () => void;
 }) {
   const scale = useMatterGlyphScale();
   const tint = useMatterTint();
@@ -165,10 +171,14 @@ export function SidebarNavRow(props: {
   const selectedFill = useSelectionFill();
   const badgeText = useNeedsYouText(props.badge ?? 0);
   const margin = chatPillMargin(props.edge);
+  const landscape = props.conversation === "landscape";
   return (
     <Pressable
+      disabled={props.onPress === undefined}
       accessibilityRole="button"
-      accessibilityLabel={[props.title, badgeText, props.alert].filter(Boolean).join(", ")}
+      accessibilityLabel={[props.title, props.trailingLabel, badgeText, props.alert]
+        .filter(Boolean)
+        .join(", ")}
       accessibilityState={props.selected ? { selected: true } : undefined}
       onPress={props.onPress}
       style={[
@@ -181,6 +191,8 @@ export function SidebarNavRow(props: {
           paddingRight: props.edge - margin - TRAILING_INK,
         },
         props.flush ? styles.navRowFlush : null,
+        props.conversation ? styles.navRowConversation : null,
+        landscape ? landscapeConversationRow : null,
       ]}
     >
       {({ pressed }) => (
@@ -196,7 +208,13 @@ export function SidebarNavRow(props: {
           <View
             style={[
               styles.lane,
-              { width: props.flush ? FLUSH_LANE * scale : tileSize(scale) },
+              {
+                width: props.conversation
+                  ? conversationFace(landscape)
+                  : props.flush
+                    ? FLUSH_LANE * scale
+                    : tileSize(scale),
+              },
               stacked && styles.laneTop,
             ]}
           >
@@ -205,6 +223,7 @@ export function SidebarNavRow(props: {
           <MText variant="subheadline" numberOfLines={stacked ? 2 : 1} style={styles.label}>
             {props.title}
           </MText>
+          {props.trailing}
           {props.badge ? <NeedsYouBadge count={props.badge} /> : null}
           {props.alert ? <MachineTroubleBadge /> : null}
         </>
@@ -435,11 +454,10 @@ export function ProjectMoreRow(props: {
 
 /** A project's icon beside a title or in a list: one drawing of it everywhere. */
 
-/** The flat Duo's landscape rows stand further apart, their words on the bot tile's margins. */
+/** The flat Duo's landscape rows, on the discs' margins over them. */
 export const landscapeConversationRow = {
   gap: 14.5,
   marginHorizontal: 10,
-  marginVertical: 6.83,
   paddingLeft: 11.5,
   paddingRight: 13,
 } as const;
@@ -456,6 +474,11 @@ export const conversationRow = {
   borderRadius: 19,
   borderCurve: "continuous",
 } as const;
+
+/** The roomy sidebar's face, whose column its one-line rows centre their glyphs on. */
+export function conversationFace(landscape: boolean): number {
+  return landscape ? 45 : 46;
+}
 
 /** The roomy sidebar's row, for a chat and a bot alike: Messages' face, a title and one line. */
 export function ConversationContent(props: {
@@ -680,7 +703,7 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
               unread={item.unread}
               marks={hasTitleMarks(item) ? <ChatTitleMarks item={item} /> : null}
               time={props.entry.time}
-              avatar={<ProjectFace project={props.project} size={landscape ? 45 : 46} />}
+              avatar={<ProjectFace project={props.project} size={conversationFace(landscape)} />}
               mark={mark}
               ground={ground}
             >
@@ -849,6 +872,12 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   navRowFlush: { gap: 10 },
+  navRowConversation: {
+    gap: conversationRow.gap,
+    marginHorizontal: conversationRow.marginHorizontal,
+    paddingLeft: conversationRow.paddingHorizontal,
+    paddingRight: conversationRow.paddingHorizontal,
+  },
   navPill: {
     ...StyleSheet.absoluteFill,
     borderRadius: MatterRadius.control,

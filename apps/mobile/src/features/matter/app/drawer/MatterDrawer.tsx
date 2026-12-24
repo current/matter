@@ -115,7 +115,7 @@ const LANDSCAPE_FOOT = 18;
 const BAR_TABS: ReadonlySet<string> = new Set(["TasksTab", "PullRequestsTab", "SettingsTab"]);
 /** The bots over the flat Duo's chats, and the most any sidebar shows. */
 const CREW_LIMIT = 4;
-/** Held sideways the sidebar is short: the primary bot's tile and one more leave the chats in view. */
+/** Held sideways the sidebar is short: two bots leave three chats in view under them. */
 const LANDSCAPE_CREW = 2;
 /** One bot's row: two lines beside its face. */
 const CREW_ROW = 72;
@@ -450,6 +450,26 @@ export function MatterDrawer() {
   const columnNavs = (rows ?? navs).filter(
     (nav) => pushes || grouping === "project" || nav.key !== "needs-you",
   );
+  const navRow = (nav: SidebarNav) => {
+    const row = (
+      <SidebarNavRow
+        key={nav.key}
+        icon={nav.icon}
+        title={nav.title}
+        selected={nav.selected}
+        badge={nav.badge}
+        alert={nav.alert}
+        edge={edge}
+        flush={crew}
+        conversation={crew && pushes ? (landscape ? "landscape" : "upright") : undefined}
+        onPress={() => {
+          selectionHaptic();
+          nav.onPress();
+        }}
+      />
+    );
+    return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
+  };
   const newChat = () => {
     tapHaptic();
     chrome.openSection("HomeTab");
@@ -658,13 +678,13 @@ export function MatterDrawer() {
             renderScrollComponent={NativeScrollView}
             scrollsToTop={!suppressScrollToTop}
             data={noChats ? [] : entries}
-            estimatedItemSize={landscape ? 86 : pushes ? 74 : 42}
+            estimatedItemSize={pushes ? 74 : 42}
             onScrollBeginDrag={closeOpenChatRow}
             extraData={`${bulk.selectionMode}:${JSON.stringify([...bulk.selectedThreadKeys])}:${selectedKey}:${edge}:${filter.active}:${crew}:${grouping}:${JSON.stringify(view)}:${landscape}`}
             recycleItems={false}
             keyExtractor={(entry) => entry.key}
             contentContainerStyle={{
-              paddingTop: landscape ? 24.3 : pushes ? 14 : LIST_LEAD,
+              paddingTop: landscape ? 10 : pushes ? 14 : LIST_LEAD,
               paddingBottom: listBottom,
             }}
             style={[styles.fill, { marginRight: crease }]}
@@ -678,41 +698,25 @@ export function MatterDrawer() {
                       edge={edge}
                       selectedKey={selectedKey}
                       landscape={landscape}
+                      pushes={pushes}
                       limit={crewLimit}
-                      allBots={!listsNavs}
+                      // Held sideways there is no row to spare, and the foot's menu lists Bots.
+                      allBots={!listsNavs && !landscape}
                       onAll={() => chrome.openSection("BotsTab")}
-                    />
+                    >
+                      {crewNavs.filter((nav) => nav.badge).map(navRow)}
+                    </SidebarCrew>
                   ) : null}
                   {(crew
-                    ? crewNavs.filter((nav) => nav.badge || listsNavs)
+                    ? crewNavs.filter((nav) => !nav.badge && listsNavs)
                     : rows === null
                       ? null
                       : columnNavs
-                  )?.map((nav) => {
-                    const row = (
-                      <SidebarNavRow
-                        key={nav.key}
-                        icon={nav.icon}
-                        title={nav.title}
-                        selected={nav.selected}
-                        badge={nav.badge}
-                        alert={nav.alert}
-                        edge={edge}
-                        flush={crew && !pushes}
-                        onPress={() => {
-                          selectionHaptic();
-                          nav.onPress();
-                        }}
-                      />
-                    );
-                    return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
-                  })}
+                  )?.map(navRow)}
                 </MMeasured>
                 {creaseGap > 0 ? <View style={{ height: creaseGap }} /> : null}
                 {crew && pushes ? (
-                  <View
-                    style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 10 }]}
-                  />
+                  <View style={[styles.crewDivider, { marginHorizontal: 24, marginVertical: 8 }]} />
                 ) : crew ? (
                   <>
                     <View style={[styles.crewDivider, { marginHorizontal: edge }]} />
