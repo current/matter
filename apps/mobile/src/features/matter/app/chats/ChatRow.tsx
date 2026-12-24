@@ -98,7 +98,10 @@ interface ChatRowProps {
   readonly onOpen: (entry: ChatEntry) => void;
   /** Absent where rows only open chats. Read in the row so the memo holds across list updates. */
   readonly shell?: EnvironmentThreadShell | undefined;
-  readonly actionsFor?: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
+  readonly actionsFor?: (
+    thread: EnvironmentThreadShell,
+    state: ChatRowState,
+  ) => ChatRowActionSet | undefined;
   readonly onAction?: (thread: EnvironmentThreadShell, id: string) => void;
   /** Line two in place of the chat's own, such as a message match. */
   readonly detail?: ReactNode;

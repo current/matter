@@ -33,6 +33,7 @@ import {
   resolveThreadListSnoozeMenuSelection,
   resolveThreadListSnoozePresets,
 } from "@t3tools/client-runtime/state/thread-list";
+import { isRefusedChat } from "./refusedChats";
 import { markMatterThreadRead } from "../../timeline/matterMarkRead";
 import { matterSymbol } from "../ui/matterGlyphs";
 import type { MatterColorName } from "../ui/tokens";
@@ -108,7 +109,11 @@ export function useChatRowActions() {
       m,
     );
 
-  const actionsFor = (thread: EnvironmentThreadShell, state: ChatRowState): ChatRowActionSet => {
+  const actionsFor = (
+    thread: EnvironmentThreadShell,
+    state: ChatRowState,
+  ): ChatRowActionSet | undefined => {
+    if (isRefusedChat(thread)) return undefined;
     const env = thread.environmentId;
     const allowed = permissions.get(env) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     const settles = environments.settlementEnvironmentIds.has(env);

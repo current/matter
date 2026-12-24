@@ -38,6 +38,7 @@ import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useEnvironmentShellReadiness } from "../../../../state/shell";
 import { environmentThreads } from "../../../../state/threads";
+import { markFailedThreadCreationSeen } from "../../../../state/pending-thread-creation";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import {
@@ -243,6 +244,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     <ThreadInspectorNavigationContext value={openLinkedThread}>
       <ChatRevealContext value={end.revealing}>
         <KeepThreadLoaded thread={thread} />
+        {focused ? <RefusalSeen thread={thread} /> : null}
         {zen &&
         focused &&
         canRead &&
@@ -366,6 +368,17 @@ function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
       : environmentThreads.stateAtom(detailRef.environmentId, detailRef.threadId),
   );
   useAtomMount(chatVisitTracker(props.thread));
+  return null;
+}
+
+/** A refused chat has no thread to visit: its page showing the reason is what reads it. */
+function RefusalSeen(props: { readonly thread: ScopedThreadRef }) {
+  const refused = useChatCreationDetail(props.thread).failedCreation !== null;
+  const threadKey = scopedThreadKey(props.thread.environmentId, props.thread.threadId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records that the page showed, as a visit does for a thread
+  useEffect(() => {
+    if (refused) markFailedThreadCreationSeen(threadKey);
+  }, [refused, threadKey]);
   return null;
 }
 

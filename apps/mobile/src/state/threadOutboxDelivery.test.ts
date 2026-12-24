@@ -161,10 +161,18 @@ vi.mock("./thread-outbox", async () => {
 import * as Option from "effect/Option";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
-import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
+import {
+  markFailedThreadCreationSeen,
+  pendingThreadCreationOutcomesAtom,
+} from "./pending-thread-creation";
 import { threadComposerErrorsAtom } from "./thread-composer-error";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import * as composerDrafts from "./use-composer-drafts";
+import { refusedChatShells } from "../features/matter/app/chats/refusedChats";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
 import {
@@ -436,7 +444,7 @@ describe("thread outbox recovery rollback", () => {
         appAtomRegistry.get(pendingThreadCreationOutcomesAtom)[
           `${message.environmentId}:${message.threadId}`
         ],
-      ).toEqual({ kind: "failed", message, reason: "rejected by server" });
+      ).toMatchObject({ kind: "failed", message, reason: "rejected by server" });
     }),
   );
 
@@ -537,6 +545,27 @@ describe("words written around a new chat's send", () => {
         threadId: message.threadId,
         messageId: message.messageId,
       });
+    }),
+  );
+
+  it.effect("lists a refused chat as failed until it is opened, and for as long as it waits", () =>
+    Effect.gen(function* () {
+      const listed = () =>
+        refusedChatShells({
+          outcomes: appAtomRegistry.get(pendingThreadCreationOutcomesAtom),
+          drafts: drafts(),
+        }).map((shell) => [resolveThreadListRowStatus(shell), hasUnseenCompletion(shell)]);
+      yield* refuse({
+        ...message,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+      });
+      expect(listed()).toEqual([["failed", true]]);
+      markFailedThreadCreationSeen(chatKey);
+      expect(listed()).toEqual([["ready", false]]);
+      putBackRefusedChat(message.messageId);
+      expect(listed()).toHaveLength(1);
+      composerDrafts.clearComposerDraftContent(HOME);
+      expect(listed()).toEqual([]);
     }),
   );
 

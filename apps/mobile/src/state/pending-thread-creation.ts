@@ -14,7 +14,13 @@ import type { QueuedThreadMessage } from "./thread-outbox-model";
 
 export type PendingThreadCreationOutcome =
   | { readonly kind: "delivered"; readonly message: QueuedThreadMessage }
-  | { readonly kind: "failed"; readonly message: QueuedThreadMessage; readonly reason: string };
+  | {
+      readonly kind: "failed";
+      readonly message: QueuedThreadMessage;
+      readonly reason: string;
+      /** Its page showed the reason. */
+      readonly seen?: true;
+    };
 
 export type PendingThreadCreation = {
   readonly message: QueuedThreadMessage;
@@ -100,6 +106,13 @@ export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreatio
     ...appAtomRegistry.get(pendingThreadCreationOutcomesAtom),
     [key]: outcome,
   });
+}
+
+export function markFailedThreadCreationSeen(threadKey: string): void {
+  const outcome = appAtomRegistry.get(pendingThreadCreationOutcomesAtom)[threadKey];
+  if (outcome?.kind === "failed" && outcome.seen !== true) {
+    recordPendingThreadCreationOutcome({ ...outcome, seen: true });
+  }
 }
 
 export function clearPendingThreadCreationOutcome(threadKey: string): void {

@@ -35,6 +35,7 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import { listedThreadShellsAtom } from "./refusedChats";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
@@ -189,7 +190,7 @@ export function useChatsTimeline(
     readonly bots?: ReadonlyArray<HomeBotRef>;
   } = {},
 ) {
-  const threads = useLaunchingThreads(useAtomValue(steadyNavigationThreadShellsAtom));
+  const threads = useLaunchingThreads(useAtomValue(listedThreadShellsAtom));
   const projects = useProjects();
   const { settlementEnvironmentIds } = useAtomValue(threadListEnvironmentsAtom);
   const now = useThreadListNow(threads);

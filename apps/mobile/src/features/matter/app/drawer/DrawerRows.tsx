@@ -544,7 +544,10 @@ interface DrawerChatRowProps {
   readonly selecting: boolean;
   /** Absent where the row only opens. Read in the row, so the memo holds across list updates. */
   readonly shell: EnvironmentThreadShell | undefined;
-  readonly actionsFor: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
+  readonly actionsFor: (
+    thread: EnvironmentThreadShell,
+    state: ChatRowState,
+  ) => ChatRowActionSet | undefined;
   readonly onAction: (thread: EnvironmentThreadShell, id: string) => void;
   /** Off where a sideways drag moves the sidebar, whose rows keep their actions in the menu. */
   readonly swipes: boolean;

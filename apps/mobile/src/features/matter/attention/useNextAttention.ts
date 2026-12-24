@@ -8,12 +8,12 @@ import { StackActions } from "@react-navigation/native";
 import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { matterNavigationRef } from "../app/navigation/matterLinking";
+import { listedThreadShellsAtom } from "../app/chats/refusedChats";
 import { matterBotInboxAtom } from "../app/api/matterBotInbox";
 import { waitingBotComputers } from "../app/api/matterBots";
 import { matterOrchestratorSummariesAtom } from "../app/orchestrate/orchestratorStore";
 import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../state/atom-registry";
-import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
 import type { GitActionProgress } from "../../../state/use-vcs-action-state";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
@@ -39,7 +39,7 @@ let lastKeys = NO_KEYS;
  */
 const matterAttentionKeysAtom = Atom.make((get) => {
   const keys = matterAttentionKeys(
-    get(steadyNavigationThreadShellsAtom),
+    get(listedThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
     get(matterBotInboxAtom),
@@ -59,7 +59,7 @@ let lastChats: ReadonlyArray<MatterNeedsYouChat> = [];
 /** Keeps its identity while the waiting chats are unchanged, like the queue's keys. */
 const matterNeedsYouChatsAtom = Atom.make((get) => {
   const chats = matterNeedsYouChats(
-    get(steadyNavigationThreadShellsAtom),
+    get(listedThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
     get(matterBotInboxAtom),
