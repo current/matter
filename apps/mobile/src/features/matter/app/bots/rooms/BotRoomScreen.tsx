@@ -2506,7 +2506,6 @@ function BotMessage({
       {props.quote}
       <ChatMessageMenu items={menu}>
         <RoomBubble
-          text={props.message.text}
           maxTextWidth={props.width - 2 * BOT_BUBBLE_INSET_X}
           matched={props.matched}
           lead={!props.grouped}

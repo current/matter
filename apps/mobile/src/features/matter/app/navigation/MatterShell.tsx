@@ -28,6 +28,7 @@ import { MatterCanvasTab } from "../canvas/routes";
 import { ChatsScreen } from "../chats/ChatsScreen";
 import { ChatsSearchCapsule, MatterDrawer } from "../drawer/MatterDrawer";
 import { HomeScreen } from "../home/HomeScreen";
+import { useSaveAccountFirstName } from "../homenav/accountName";
 import { HomeNavPage } from "../homenav/HomeNavPage";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { PullRequestsScreen } from "../pullRequests/PullRequestsScreen";
@@ -196,6 +197,7 @@ export function MatterShell() {
   useLoadMatterPhone(manifests);
   useCallAnnouncements();
   useMatterWidgetFeed();
+  useSaveAccountFirstName();
   useLoadMatterOrchestrator();
   useOpenIncomingShares();
   const mode = useMatterNavigationMode();

@@ -383,6 +383,7 @@ function makeFeedHarness() {
   let items: ReadonlyArray<MatterThreadItem> = [];
   let shells = new Map<string, ChatPreviewShell>();
   let latestReplies = new Map<string, LatestReply>();
+  let quietSince = new Map<string, string>();
   let selectedChatKey: string | null = null;
   let initialAppActive = true;
   const watchedKeys: Array<string | null> = [];
@@ -398,6 +399,7 @@ function makeFeedHarness() {
         shells,
         projects: new Map(),
         latestReplies,
+        quietSince,
         nowMs: NOW_MS,
       }),
       readSelectedChatKey: () => selectedChatKey,
@@ -431,6 +433,9 @@ function makeFeedHarness() {
     },
     setReplies(next: Map<string, LatestReply>) {
       latestReplies = next;
+    },
+    setQuiet(next: Map<string, string>) {
+      quietSince = next;
     },
     setSelected(key: string | null) {
       selectedChatKey = key;
@@ -541,6 +546,37 @@ describe("createRunActivityFeed lifecycle", () => {
 
       vi.advanceTimersByTime(RUN_ACTIVITY_FINISHED_MS);
       expect(h.ends).toBe(1);
+    } finally {
+      feed.dispose();
+    }
+  });
+
+  it("says No activity while a run is silent, and its step again once it speaks", () => {
+    const h = makeFeedHarness();
+    const normal = chat("normal", { attention: "running", runningSince: hoursAgo(0.2) });
+    const bot = chat(matterBotMainThreadId(BOT_ID), {
+      title: "Private Bot",
+      botId: BOT_ID,
+      attention: "running",
+      runningSince: hoursAgo(0.1),
+    });
+    const feed = h.start();
+    const statusAfter = (quiet: Map<string, string>) => {
+      h.setQuiet(quiet);
+      feed.request();
+      vi.advanceTimersByTime(1_000);
+      return h.presented.at(-1)?.status;
+    };
+    try {
+      h.setItems([normal]);
+      expect(statusAfter(new Map())).toBe("Working");
+      expect(statusAfter(new Map([[normal.key, hoursAgo(0.1)]]))).toBe("No activity");
+      expect(statusAfter(new Map())).toBe("Working");
+
+      h.setSelected(bot.key);
+      h.setItems([bot]);
+      expect(statusAfter(new Map([[bot.key, hoursAgo(0.1)]]))).toBe("No activity");
+      expect(JSON.stringify(h.presented.at(-1))).not.toContain("Private Bot");
     } finally {
       feed.dispose();
     }
