@@ -1,6 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 
+import { MatterSpace } from "../ui/tokens";
 import { useChatGround } from "./chatColors";
 
 /** The gap the dock keeps under the chat's last line, so the fade never touches it at rest. */
@@ -11,6 +12,12 @@ const SCROLL_FADE = 28;
 const SCROLL_SOLID = 10;
 /** Where the jump pill floats over a dock: past the fade, so it never sits across half-gone words. */
 export const JUMP_LIFT = SCROLL_SOLID + SCROLL_FADE + 4;
+/** The jump pill's place over a dock of its own. By its top: "100%" leaves out the dock's padding. */
+export const JUMP_OVER_DOCK = {
+  position: "absolute",
+  top: -(JUMP_LIFT + MatterSpace.hit),
+  alignSelf: "center",
+} as const;
 /** Taller than any keyboard the dock rides on. */
 const UNDER_KEYBOARD = 600;
 const FADE_STOPS = [

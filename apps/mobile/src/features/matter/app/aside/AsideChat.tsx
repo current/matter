@@ -27,7 +27,7 @@ import { nativeMenuItems, PageChatBarContext, pageChatBar, sf } from "../chat/ch
 import { ChatHeaderEdge } from "../chat/ChatHeaderEdge";
 import { ChatRevealContext, makeChatEndState } from "../chat/ChatMotionHeight";
 import { ChatTranscript, type ChatTranscriptSource } from "../chat/ChatTranscript";
-import { DockGround, JUMP_LIFT } from "../chat/DockGround";
+import { DockGround, JUMP_OVER_DOCK } from "../chat/DockGround";
 import { JumpToLatestButton } from "../chat/JumpToLatestButton";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import { openChatAction } from "../navigation/chatPlacement";
@@ -238,7 +238,7 @@ function AsideComposerDock(props: {
           <JumpToLatestButton
             pill={props.pill}
             onPress={props.onJumpToLatest}
-            style={styles.jump}
+            style={JUMP_OVER_DOCK}
           />
           <View>
             <View style={[column, styles.centred]}>{props.children}</View>
@@ -400,6 +400,8 @@ function useAsideChatHeader(
           pageChatBar(title, subtitle, false, ground, back)
         : {
             title,
+            // Opened over an agent's chat, the route still holds that chat's own title view.
+            headerTitle: undefined,
             unstable_headerSubtitle: subtitle.length > 0 ? subtitle : undefined,
             headerBackVisible: true,
             contentStyle: { backgroundColor: ground },
@@ -416,5 +418,4 @@ const styles = StyleSheet.create({
   dock: { position: "absolute", left: 0, right: 0, bottom: 0 },
   overlay: { width: "100%" },
   centred: { alignSelf: "center" },
-  jump: { position: "absolute", bottom: "100%", marginBottom: JUMP_LIFT, alignSelf: "center" },
 });
