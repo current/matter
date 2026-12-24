@@ -16,9 +16,15 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import {
+  Keyboard,
+  Linking,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
@@ -59,6 +65,8 @@ const SCAN_HEIGHT = 236;
 /** Shorter than any iPhone held upright but the Duo folded shut. */
 const SHORT_PAGE = 700;
 const RETICLE = 148;
+// With a hardware keyboard UIKit still reports the field's thin assistant bar.
+const KEYS_MIN_HEIGHT = 120;
 
 export interface MatterPairingFormProps {
   /** A pairing link's URL; only development builds pass one (see `pairingLinksAllowed`). */
@@ -252,17 +260,17 @@ function MatterPairingFormContent(
   };
 
   // The Duo folded shut has no room for the scanner, the fields and the keyboard, so the scanner
-  // shuts as the keys rise and Code stays above them.
+  // shuts as the keys rise and Code stays above them. It shuts in one commit that UIKit animates,
+  // never by a height that runs with the keys: a refused code is placed by where the fields stand,
+  // and a height still on its way had it measured under the scanner and left behind the keyboard.
   const { height: windowHeight } = useWindowDimensions();
-  const short = windowHeight < SHORT_PAGE && !props.spread;
-  const keyboard = useReanimatedKeyboardAnimation();
-  const scannerHeight = useSharedValue(0);
-  const scannerStyle = useAnimatedStyle(() => {
-    if (!short || keyboard.progress.get() === 0 || scannerHeight.get() === 0)
-      return { height: "auto" as const, opacity: 1 };
-    const open = 1 - keyboard.progress.get();
-    return { height: scannerHeight.get() * open, opacity: open };
-  });
+  const typing = useTypingHere();
+  const scannerShut = typing && windowHeight < SHORT_PAGE && !props.spread;
+  const toStart = reveal?.toStart;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native list scrolled the field over the keys with the scanner still open; without it the fields fit from the page's start
+  useEffect(() => {
+    if (scannerShut) toStart?.();
+  }, [scannerShut, toStart]);
   const connectSection = props.routeFor ? null : <MatterConnectSection onConnected={onPaired} />;
   const scanner = (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
@@ -366,11 +374,12 @@ function MatterPairingFormContent(
     return (
       <>
         {connectFirst ? connectSection : null}
-        <Animated.View style={[styles.scannerFold, scannerStyle]}>
-          <View onLayout={({ nativeEvent }) => scannerHeight.set(nativeEvent.layout.height)}>
-            {scanner}
-          </View>
-        </Animated.View>
+        <View
+          accessibilityElementsHidden={scannerShut}
+          style={[styles.scannerFold, scannerShut ? styles.scannerShut : null]}
+        >
+          {scanner}
+        </View>
         {fields}
       </>
     );
@@ -384,6 +393,27 @@ function MatterPairingFormContent(
       </View>
     </View>
   );
+}
+
+/** Whether the on-screen keyboard is up, the change laid out with the keys' own motion. */
+function useTypingHere(): boolean {
+  const [typing, setTyping] = useState(() => (Keyboard.metrics()?.height ?? 0) > KEYS_MIN_HEIGHT);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system keyboard
+  useEffect(() => {
+    const subscriptions = [
+      Keyboard.addListener("keyboardWillShow", (event) => {
+        if (event.endCoordinates.height <= KEYS_MIN_HEIGHT) return;
+        Keyboard.scheduleLayoutAnimation(event);
+        setTyping(true);
+      }),
+      Keyboard.addListener("keyboardWillHide", (event) => {
+        Keyboard.scheduleLayoutAnimation(event);
+        setTyping(false);
+      }),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.remove());
+  }, []);
+  return typing;
 }
 
 function FieldRow({
@@ -437,6 +467,7 @@ const styles = StyleSheet.create({
   spread: { flexDirection: "row", alignItems: "flex-start" },
   spreadPage: { flex: 1 },
   scannerFold: { overflow: "hidden" },
+  scannerShut: { height: 0, opacity: 0 },
   scan: {
     minHeight: SCAN_HEIGHT,
     borderRadius: MatterSpace.groupRadius,
