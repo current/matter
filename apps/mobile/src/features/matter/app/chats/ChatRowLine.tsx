@@ -21,6 +21,7 @@ import { PULL_REQUEST_LOOK } from "../ui/pullRequestLook";
 import { MatterColors, useMatterGlyphScale } from "../ui/tokens";
 import { useChatRowTimeLabel } from "./chatRowTime";
 import type { ChatsListEntry } from "./chatsTimeline";
+import { RowsOnScreenContext, useRowOnScreen, type RowsOnScreen } from "./rowsOnScreen";
 
 type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
 
@@ -28,11 +29,25 @@ type ChatEntry = Extract<ChatsListEntry, { type: "chat" }>;
  * Whether the list's rows can be seen, so a working row's step is worth reading. A context, so a
  * page covered by a chat redraws only the rows that work.
  */
-export const RowsShowContext = createContext(true);
+const RowsShowContext = createContext(true);
+
+interface RowsProps {
+  /** The rows of the list inside that are on screen. */
+  readonly onScreen: RowsOnScreen;
+  readonly children: ReactNode;
+}
+
+export function ListRows(props: RowsProps & { readonly shows: boolean }) {
+  return (
+    <RowsShowContext value={props.shows}>
+      <RowsOnScreenContext value={props.onScreen}>{props.children}</RowsOnScreenContext>
+    </RowsShowContext>
+  );
+}
 
 /** The rows of a page: they show while it is in front. */
-export function PageRows(props: { readonly children: ReactNode }) {
-  return <RowsShowContext value={useIsFocused()}>{props.children}</RowsShowContext>;
+export function PageRows(props: RowsProps) {
+  return <ListRows {...props} shows={useIsFocused()} />;
 }
 
 /** The mark a chat's row wears; null at rest. */
@@ -201,7 +216,10 @@ function RunningLine(
 ) {
   const { entry, variant, style, tell, live, color = MatterColors.secondaryLabel } = props;
   const shows = use(RowsShowContext);
-  const step = useLiveStep(entry.item, shows && live);
+  // Only the chat's whole thread has its step, as on the Mac: shells carry none. So a list reads it
+  // for the rows on screen, not for the ones it keeps drawn past the edges.
+  const onScreen = useRowOnScreen(entry.key);
+  const step = useLiveStep(entry.item, shows && onScreen && live);
   const text = (live ? step : null) ?? props.word;
   const count = entry.workingSubagents;
   const m = useMessages();

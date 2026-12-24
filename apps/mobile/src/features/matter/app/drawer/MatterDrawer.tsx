@@ -91,7 +91,8 @@ import {
 import { LatestReplyCapture } from "./latestReplies";
 import { useSidebarShows } from "./useSidebarShows";
 import { useStableCallback } from "../../../../lib/useStableCallback";
-import { RowsShowContext } from "../chats/ChatRowLine";
+import { ListRows } from "../chats/ChatRowLine";
+import { useRowsOnScreen } from "../chats/rowsOnScreen";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { CrewFooter, SidebarCrew } from "./SidebarCrew";
 import { SidebarDestinations } from "./SidebarDestinations";
@@ -336,6 +337,7 @@ export function MatterDrawer() {
     recents: gt`Recents`,
   };
   const rowsShow = useSidebarShows();
+  const onScreen = useRowsOnScreen();
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -673,8 +675,9 @@ export function MatterDrawer() {
             />
           </View>
         ) : null}
-        <RowsShowContext value={rowsShow}>
+        <ListRows shows={rowsShow} onScreen={onScreen}>
           <LegendList
+            onViewableItemsChanged={onScreen.update}
             renderScrollComponent={NativeScrollView}
             scrollsToTop={!suppressScrollToTop}
             data={noChats ? [] : entries}
@@ -859,7 +862,7 @@ export function MatterDrawer() {
               );
             }}
           />
-        </RowsShowContext>
+        </ListRows>
         {crew ? (
           <View
             pointerEvents="none"

@@ -21,6 +21,7 @@ import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { CHAT_ROW_LEAD, ChatRow, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { PageRows } from "../chats/ChatRowLine";
+import { useRowsOnScreen } from "../chats/rowsOnScreen";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatEntries, searchChats } from "../chats/chatsTimeline";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
@@ -184,6 +185,7 @@ export function SearchScreen() {
   const runAction = useStableCallback(rowActions.run);
   const projectFor = (item: SearchMessageHit["item"]) =>
     item.projectKey ? projectByKey.get(item.projectKey) : undefined;
+  const onScreen = useRowsOnScreen(chatKeyOf);
   const searchAgain = (recent: string) => {
     selectionHaptic();
     searchBar.current?.setText(recent);
@@ -191,8 +193,9 @@ export function SearchScreen() {
   };
 
   return (
-    <PageRows>
+    <PageRows onScreen={onScreen}>
       <LegendList
+        onViewableItemsChanged={onScreen.update}
         renderScrollComponent={NativeScrollView}
         data={entries}
         estimatedItemSize={80}
@@ -295,6 +298,8 @@ export function SearchScreen() {
     </PageRows>
   );
 }
+
+const chatKeyOf = (entry: SearchEntry) => (entry.type === "chat" ? entry.item.key : entry.key);
 
 /** Mail's scope bar under the search field: a native segmented control. */
 function ScopePicker(props: {

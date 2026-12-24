@@ -32,6 +32,7 @@ import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useBotRestingText } from "../bots/useBotRestingText";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { PageRows, type RowState } from "../chats/ChatRowLine";
+import { useRowsOnScreen } from "../chats/rowsOnScreen";
 import { botRowLine } from "../drawer/botRowLine";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
@@ -320,6 +321,7 @@ export function HomeNavPage() {
   const ground = MatterColors.background;
   const margin = useLayoutMargin();
   const noticeBottom = 32;
+  const onScreen = useRowsOnScreen<HomeEntry>();
 
   const chatRow = (entry: ChatEntry, below: HomeEntry | undefined) => {
     const shell = shellByKey.get(entry.key);
@@ -361,9 +363,10 @@ export function HomeNavPage() {
   };
 
   return (
-    <PageRows>
+    <PageRows onScreen={onScreen}>
       <View style={styles.fill}>
         <AnimatedLegendList
+          onViewableItemsChanged={onScreen.update}
           itemLayoutAnimation={fold.layout}
           renderScrollComponent={NativeScrollView}
           data={entries}

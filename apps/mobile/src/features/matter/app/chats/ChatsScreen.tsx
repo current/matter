@@ -40,6 +40,7 @@ import { useAsideList } from "../aside/asideStore";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "./ChatRow";
 import { PageRows } from "./ChatRowLine";
+import { RowsOnScreenContext, useRowsOnScreen } from "./rowsOnScreen";
 import {
   ChatsFilterLine,
   chatsFilterName,
@@ -186,11 +187,13 @@ export function ChatsScreen(props: {
   const margin = useLayoutMargin();
   // Over the drawer's foot, or above the Chats page's foot, which already ends above the nav.
   const noticeBottom = inDrawer ? insets.bottom + 8 : 32;
+  const onScreen = useRowsOnScreen();
 
   return (
     <View style={styles.fill}>
-      <PageRows>
+      <PageRows onScreen={onScreen}>
         <ChatsList
+          onViewableItemsChanged={onScreen.update}
           selected={props.onOpen ? (props.selected ?? null) : null}
           onOpen={open}
           header={props.header}
@@ -206,6 +209,7 @@ export function ChatsScreen(props: {
 }
 
 function ChatsList(props: {
+  readonly onViewableItemsChanged: ReturnType<typeof useRowsOnScreen>["update"];
   readonly selected: ChatParams | null;
   readonly onOpen: (chat: ChatParams) => void;
   readonly header?: ReactElement | undefined;
@@ -250,6 +254,7 @@ function ChatsList(props: {
   return (
     <>
       <LegendList
+        onViewableItemsChanged={props.onViewableItemsChanged}
         renderScrollComponent={NativeScrollView}
         data={entries}
         estimatedItemSize={80}
@@ -265,12 +270,14 @@ function ChatsList(props: {
           <>
             {props.header}
             {split ? (
-              <BarNowCards
-                entries={split.now}
-                projectByKey={projectByKey}
-                margins={margins}
-                onOpen={openEntry}
-              />
+              <RowsOnScreenContext value={null}>
+                <BarNowCards
+                  entries={split.now}
+                  projectByKey={projectByKey}
+                  margins={margins}
+                  onOpen={openEntry}
+                />
+              </RowsOnScreenContext>
             ) : null}
             {empty && connectionState !== "connecting" ? null : (
               <ChatsFilterLine filter={filter} margins={margins} />
