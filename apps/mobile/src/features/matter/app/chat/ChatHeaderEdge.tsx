@@ -195,14 +195,17 @@ export function ChatHeaderEdge(props: {
       />
     );
     if (props.bare) return blur;
+    // UIKit's dark blur greys a black page wherever something light passes under it, right across the
+    // screen. There the chat only dissolves into the page, as it does over the composer.
+    const dark = appearance === "dark";
     return (
       <>
-        {blur}
+        {dark ? null : blur}
         <View
           pointerEvents="none"
           style={[
             ...edgeStyle,
-            { experimental_backgroundImage: chatHeaderTitleVeil(ground.rgb, held) },
+            { experimental_backgroundImage: chatHeaderTitleVeil(ground.rgb, held, dark) },
           ]}
         />
       </>
