@@ -17,10 +17,11 @@ import { GlassControl } from "../ui/GlassMaterial";
 import { tapHaptic } from "../ui/haptics";
 import { MText } from "../ui/MText";
 import { MSymbol } from "../ui/MSymbol";
-import { MatterSpace } from "../ui/tokens";
+import { MatterColors, MatterSpace } from "../ui/tokens";
 import { MATTER_REDUCED_FADE_MS, MATTER_SPRING, matterSpring, useMatterMotion } from "./chatMotion";
 
-const COMPACT_DISC = 33;
+/** Its height in the row over the composer, whose hit target is still 44pt. */
+const ROW_DISC = 36;
 
 const JUMP_EASE = Easing.out(Easing.cubic);
 const JUMP_FADE = {
@@ -32,23 +33,32 @@ const JUMP_FADE = {
 export function JumpToLatestButton(props: {
   readonly pill: ChatScrollState["pill"];
   readonly onPress: () => void;
-  /** Compact Duo controls still have a 44pt hit target. */
-  readonly compact?: boolean;
+  /** Beside the live line or the work capsule: the arrow alone, with a dot for a new message. */
+  readonly quiet?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }) {
   const visible = props.pill !== null;
   // A leaving pill keeps the label it had.
   const [lastPill, setLastPill] = useState(props.pill);
   if (props.pill !== null && props.pill !== lastPill) setLastPill(props.pill);
-  const label = useJumpLabel(props.pill ?? lastPill);
-  const size = props.compact ? COMPACT_DISC : MatterSpace.hit;
+  const pill = props.pill ?? lastPill;
+  const label = useJumpLabel(pill);
+  const size = props.quiet === undefined ? MatterSpace.hit : ROW_DISC;
+  const worded = !props.quiet && (props.quiet === undefined || pill === "new" || pill === "input");
   const frame = { minWidth: size, height: size };
+  const Surface = props.quiet === undefined ? GlassControl : RowFill;
   const [mounted, setMounted] = useState(visible);
   if (visible && !mounted) setMounted(true);
+  // In the row it takes room only while it shows.
+  if (props.quiet !== undefined && !mounted && !visible) return null;
   return (
     <View pointerEvents={visible ? "auto" : "none"} style={[frame, props.style]}>
       {mounted ? (
-        <JumpPresence visible={visible} onGone={setMounted}>
+        <Presence
+          visible={visible}
+          onGone={() => setMounted(false)}
+          look={props.quiet === undefined ? "glass" : "disc"}
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
@@ -60,21 +70,46 @@ export function JumpToLatestButton(props: {
               props.onPress();
             }}
             style={({ pressed }) =>
-              !NATIVE_LIQUID_GLASS_SUPPORTED && pressed ? styles.pressed : null
+              pressed && (props.quiet !== undefined || !NATIVE_LIQUID_GLASS_SUPPORTED)
+                ? styles.pressed
+                : null
             }
           >
-            <GlassControl radius={size / 2} style={[styles.circle, frame]}>
-              <JumpLabel label={label} />
+            <Surface
+              radius={size / 2}
+              style={[styles.circle, frame, worded ? null : styles.disc]}
+              overlay={
+                !worded && pill === "new" ? (
+                  <View style={[styles.dot, { backgroundColor: MatterColors.ink }]} />
+                ) : undefined
+              }
+            >
+              {worded ? <JumpLabel label={label} /> : null}
               <MSymbol
-                name={props.compact ? "chevron.down" : "arrow.down"}
-                size={props.compact ? 13 : 17}
+                name="arrow.down"
+                size={props.quiet === undefined ? 17 : 15}
                 weight="semibold"
                 color="label"
               />
-            </GlassControl>
+            </Surface>
           </Pressable>
-        </JumpPresence>
+        </Presence>
       ) : null}
+    </View>
+  );
+}
+
+/** The work capsule's own fill: in the row over the composer nothing else floats. */
+function RowFill(props: {
+  readonly radius: number;
+  readonly style: StyleProp<ViewStyle>;
+  readonly overlay?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <View style={[props.style, { borderRadius: props.radius, backgroundColor: MatterColors.fill }]}>
+      {props.children}
+      {props.overlay}
     </View>
   );
 }
@@ -83,29 +118,38 @@ export function JumpToLatestButton(props: {
  * Mounts whole and grows into place: UIKit skips glass under a fading parent, so a pill that faded
  * in was bare words over the reply until its fade ended. Leaving, it fades with its glass.
  */
-function JumpPresence(props: {
+export function Presence(props: {
   readonly visible: boolean;
-  readonly onGone: (mounted: false) => void;
+  readonly onGone: () => void;
+  /** It carries glass, or it has none and fades in: `line` in place, `disc` growing. */
+  readonly look?: "glass" | "disc" | "line";
   readonly children: ReactNode;
 }) {
-  const { visible, onGone } = props;
+  const { visible, look = "glass" } = props;
   const { reduced } = useMatterMotion();
-  const opacity = useSharedValue(1);
-  const scale = useSharedValue(reduced ? 1 : 0.9);
+  const onGone = useRef(props.onGone);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the fade's end calls back from the UI thread, long after this render
+  useEffect(() => {
+    onGone.current = props.onGone;
+  });
+  const [gone] = useState(() => () => onGone.current());
+  const small = reduced || look === "line" ? 1 : 0.9;
+  const opacity = useSharedValue(look === "glass" ? 1 : 0);
+  const scale = useSharedValue(small);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the pill's native scale and fade when it shows or leaves
   useEffect(() => {
     opacity.set(
       withTiming(visible ? 1 : 0, JUMP_FADE, (finished) => {
         "worklet";
-        if (finished && !visible) scheduleOnRN(onGone, false);
+        if (finished && !visible) scheduleOnRN(gone);
       }),
     );
     scale.set(
       reduced
         ? 1
-        : withSpring(visible ? 1 : 0.9, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
+        : withSpring(visible ? 1 : small, { ...MATTER_SPRING, reduceMotion: ReduceMotion.Never }),
     );
-  }, [onGone, opacity, reduced, scale, visible]);
+  }, [gone, opacity, reduced, scale, small, visible]);
   const presence = useAnimatedStyle(() => ({
     opacity: opacity.get(),
     transform: [{ scale: scale.get() }],
@@ -193,5 +237,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  disc: { paddingHorizontal: 0 },
+  dot: { position: "absolute", top: 1, right: 1, width: 9, height: 9, borderRadius: 5 },
   pressed: { opacity: 0.7 },
 });

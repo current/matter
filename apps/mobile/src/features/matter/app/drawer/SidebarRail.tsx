@@ -15,6 +15,7 @@ import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { MATTER_PILL_SPRING, usePressScale } from "../ui/motion";
 import { tapHaptic } from "../ui/haptics";
 import { DuoRailGlyph } from "../navigation/DuoRailGlyph";
+import { RAIL_CAPSULE, railHandoffX } from "../navigation/railHandoff";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import {
@@ -50,8 +51,7 @@ export function withMachineTrouble(
 
 const PRESSED = MatterColors.secondaryFill;
 const TAB_PITCH = 52;
-const KEYBOARD_SINK = 2 * TAB_PITCH;
-const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
+const CAPSULE = RAIL_CAPSULE;
 
 export function DuoActionRail(props: {
   readonly side: "left" | "right";
@@ -63,14 +63,13 @@ export function DuoActionRail(props: {
   const title = gt`New chat`;
   const press = usePressScale({ disabled: NATIVE_LIQUID_GLASS_SUPPORTED });
   const keyboard = useReanimatedKeyboardAnimation();
-  // The tabs' top stands above the keys, where the keyboard's own rail goes.
-  const sink = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboard.progress.get() * KEYBOARD_SINK }],
+  const handoff = useAnimatedStyle(() => ({
+    transform: [{ translateX: railHandoffX(keyboard.progress.get(), "tabs", props.side) }],
   }));
   return (
     <Animated.View
       pointerEvents="box-none"
-      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }, sink]}
+      style={[styles.actions, { [props.side]: CAPSULE / 2, bottom: inset }, handoff]}
     >
       <RailTabs navs={props.navs} />
       <Pressable

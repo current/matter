@@ -670,7 +670,7 @@ export function VoiceTranscript(props: { readonly snapshot: VoiceModeSnapshot })
               {turn.text}
             </MText>
             {turn.cut ? (
-              <MText variant="footnote" color="tertiaryLabel">
+              <MText variant="footnote" color="secondaryInk">
                 {gt`Interrupted`}
               </MText>
             ) : null}

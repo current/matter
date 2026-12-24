@@ -46,7 +46,7 @@ import {
   COMPOSER_QUIET_INK,
   useComposerQuietInk,
 } from "./ComposerRow";
-import { COMPOSER_GROW_SPRING } from "./composerMotion";
+import { MATTER_QUICK_SPRING } from "../ui/motion";
 import { useBotChat } from "../chat/bot/BotChatContext";
 import { DUO_STAGE, useDuoStage } from "../chat/bot/duoStage";
 import { ComposerSuggestions } from "./ComposerSuggestions";
@@ -814,7 +814,7 @@ function useFieldHeight(target: number) {
   const drive = (next: number) => {
     if (next === driven.current) return;
     driven.current = next;
-    height.set(reduced ? next : withSpring(next, COMPOSER_GROW_SPRING));
+    height.set(reduced ? next : withSpring(next, MATTER_QUICK_SPRING));
   };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows target changes the content-size event didn't drive (text size, window height)
   useEffect(() => drive(target));

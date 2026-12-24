@@ -4,21 +4,23 @@ import type {
   NativeStackHeaderItemMenu,
 } from "@react-navigation/native-stack";
 import type { SFSymbol } from "expo-symbols";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Image, Pressable, StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 import type { KeyboardRailItem } from "../../../../native/header-shell-items";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { GLASS_PLATTER, GlassLayer } from "../ui/GlassMaterial";
 import { MSymbol } from "../ui/MSymbol";
 import { MatterColors, MatterSpace, menuTint } from "../ui/tokens";
+import { MATTER_QUICK_SPRING } from "../ui/motion";
+import { RAIL_CAPSULE, railEntranceX, railHandoffX } from "./railHandoff";
 
 // Matches ComposerCard's KEYBOARD_GAP so the pill's bottom aligns with the composer above the keys.
 const KEYBOARD_GAP = 8;
 const ITEM_PITCH = 50;
-const CAPSULE = MatterSpace.hit + 2 * GLASS_PLATTER.inset;
+const CAPSULE = RAIL_CAPSULE;
 const PRESSED = MatterColors.secondaryFill;
 
 export interface DuoKeyboardRailStore {
@@ -69,9 +71,23 @@ export function DuoKeyboardRail(props: {
 }) {
   const items = useSyncExternalStore(props.store.subscribe, props.store.getSnapshot);
   const keyboard = useReanimatedKeyboardAnimation();
-  const lift = useAnimatedStyle(() => ({
-    transform: [{ translateY: keyboard.height.get() }],
-  }));
+  const up = items !== null && items.length > 0;
+  const shown = useSharedValue(0);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the items mount mid-travel, when the keyboard already reports where it will end
+  useEffect(() => {
+    shown.set(up ? withSpring(1, MATTER_QUICK_SPRING) : 0);
+  }, [shown, up]);
+  const { side } = props;
+  const lift = useAnimatedStyle(() => {
+    const handoff = railHandoffX(keyboard.progress.get(), "keys", side);
+    const entrance = railEntranceX(shown.get(), side);
+    return {
+      transform: [
+        { translateX: Math.abs(handoff) > Math.abs(entrance) ? handoff : entrance },
+        { translateY: keyboard.height.get() },
+      ],
+    };
+  });
   if (items === null || items.length === 0) return null;
   const lone = items.length === 1;
   return (

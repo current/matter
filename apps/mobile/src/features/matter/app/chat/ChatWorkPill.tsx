@@ -43,16 +43,18 @@ import { useQuietThreadShell, useSideChats } from "../../../../state/entities";
 import { ThreadSideChatButtons } from "../../../threads/ThreadSideChatsRow";
 import { useVisibleSecondClock } from "../../../threads/use-visible-second-clock";
 import { ComposerFold } from "../composer/ComposerFold";
-import { COMPOSER_REDUCED_FADE_MS, COMPOSER_SPRING } from "../composer/composerMotion";
+import { MATTER_REDUCED_FADE_MS, MATTER_SPRING } from "../ui/motion";
 import { composerCircleLook } from "../composer/composerLogic";
 import { useComposerQuietInk } from "../composer/ComposerRow";
-import { ComposerSurface } from "../composer/ComposerSurface";
 import { tapHaptic } from "../ui/haptics";
+import { MStateMark } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
+import { matterSymbol, type MatterGlyphName } from "../ui/matterGlyphs";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { useBotChat } from "./bot/BotChatContext";
 import { useChatGround } from "./chatColors";
+import { Presence } from "./JumpToLatestButton";
 
 // A step under the header discs' 44pt, so it reads as part of the composer, not the bar; its
 // segments keep 44pt targets through their slop.
@@ -62,18 +64,18 @@ const STOP_DISC = 26;
 const PILL_EASE = Easing.out(Easing.cubic);
 // A segment arriving or leaving resizes the capsule on the composer's spring.
 const RESIZE = LinearTransition.springify()
-  .duration(COMPOSER_SPRING.duration)
-  .dampingRatio(COMPOSER_SPRING.dampingRatio)
+  .duration(MATTER_SPRING.duration)
+  .dampingRatio(MATTER_SPRING.dampingRatio)
   .reduceMotion(ReduceMotion.Never);
-const RESIZE_REDUCED = LinearTransition.duration(COMPOSER_REDUCED_FADE_MS)
+const RESIZE_REDUCED = LinearTransition.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
 const LIST_IN = FadeIn.duration(180).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
 const LIST_OUT = FadeOut.duration(140).easing(PILL_EASE).reduceMotion(ReduceMotion.Never);
-const LIST_REDUCED_IN = FadeIn.duration(COMPOSER_REDUCED_FADE_MS)
+const LIST_REDUCED_IN = FadeIn.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
-const LIST_REDUCED_OUT = FadeOut.duration(COMPOSER_REDUCED_FADE_MS)
+const LIST_REDUCED_OUT = FadeOut.duration(MATTER_REDUCED_FADE_MS)
   .easing(PILL_EASE)
   .reduceMotion(ReduceMotion.Never);
 
@@ -83,64 +85,69 @@ interface PillContent {
   readonly canStop: boolean;
 }
 
-/**
- * It folds in and out inside the dock's measured height, so the transcript moves with it, and
- * keeps its last counts drawn while it folds away. What counts as running is decided in
- * `@t3tools/client-runtime/matter/whisper`.
- */
-export function ChatWorkPill(props: {
+interface ChatWork {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly providers: ReadonlyArray<ServerProvider> | undefined;
+  /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
+  readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
+}
+
+/** What runs beside the chat's own turn, by the rules in `@t3tools/client-runtime/matter/whisper`. */
+export function useChatWork(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly subagents: ReadonlyArray<OrchestrationV2Subagent>;
   readonly backgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
-  readonly providers: ReadonlyArray<ServerProvider> | undefined;
-  /** Upstream's background-work Stop: interrupts the thread's pending background tasks. */
-  readonly stop: { readonly enabled: boolean; readonly pending: boolean; readonly run: () => void };
+}): PillContent | null {
+  const { summary, servers } = useMatterWork(props);
+  if (summary.segments.length === 0) return null;
+  return {
+    summary,
+    serverPorts: servers.map((server) => server.port),
+    canStop: props.backgroundTasks.length > 0,
+  };
+}
+
+/** The work capsule, which keeps its last counts drawn while it leaves. */
+export function ChatWorkPill(
+  props: ChatWork & {
+    readonly work: PillContent | null;
+    /** Beside the live line, which has the words, it keeps to its marks and counts. */
+    readonly compact: boolean;
+  },
+) {
+  const { work } = props;
+  const [shown, setShown] = useState(work);
+  if (work !== null && (shown === null || pillKey(work) !== pillKey(shown))) setShown(work);
+  if (shown === null) return null;
+  return (
+    <Presence visible={work !== null} onGone={() => setShown(null)} look="disc">
+      <PillCapsule {...props} content={work ?? shown} />
+    </Presence>
+  );
+}
+
+export function ChatSideChats(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
 }) {
   const margin = useLayoutMargin();
   const linked = useSideChats({ environmentId: props.environmentId, threadId: props.threadId });
   const sideChats = [...new Map(linked.map((chat) => [chat.id, chat])).values()];
-  const hasSideChats = sideChats.length > 0;
-  const { summary, servers } = useMatterWork(props);
-  const active = summary.segments.length > 0;
-  const current: PillContent | null = active
-    ? {
-        summary,
-        serverPorts: servers.map((server) => server.port),
-        canStop: props.backgroundTasks.length > 0,
-      }
-    : null;
-  // The last work stays drawn while the capsule folds away.
-  const [shown, setShown] = useState(current);
-  if (current !== null && (shown === null || pillKey(current) !== pillKey(shown))) {
-    setShown(current);
-  }
-  if (hasSideChats && current === null && shown !== null) setShown(null);
-  const content = current ?? shown;
-  const work = content === null ? null : <PillCapsule {...props} content={content} />;
-
   return (
-    <ComposerFold open={active || hasSideChats} anchor="bottom" fade={false}>
-      {hasSideChats ? (
-        <SideChatLane
-          key={JSON.stringify([props.environmentId, props.threadId])}
-          margin={margin}
-          chats={sideChats}
-        >
-          {work}
-        </SideChatLane>
-      ) : work === null ? null : (
-        <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
-          {work}
-        </View>
-      )}
+    <ComposerFold open={sideChats.length > 0} anchor="bottom" fade={false}>
+      <SideChatLane
+        key={JSON.stringify([props.environmentId, props.threadId])}
+        margin={margin}
+        chats={sideChats}
+      />
     </ComposerFold>
   );
 }
 
 function SideChatLane(props: {
   readonly margin: number;
-  readonly children: ReactNode;
   readonly chats: ReturnType<typeof useSideChats>;
 }) {
   const gt = useGT();
@@ -153,7 +160,7 @@ function SideChatLane(props: {
     for (const { title } of props.chats) titles.set(title, (titles.get(title) ?? 0) + 1);
   }
   const needs = props.chats.map(resolveThreadRequest);
-  const attention = needs.some((request) => request !== null) ? MatterColors.orange : null;
+  const waits = needs.some((request) => request !== null);
   const label = gt`Side chats`;
 
   const ground = useChatGround().rgb;
@@ -167,7 +174,7 @@ function SideChatLane(props: {
   const right = useAnimatedStyle(() => ({
     opacity: Math.min(1, Math.max(0, (content.get() - width.get() - offset.get()) / 16)),
   }));
-  if (!multiple && props.children === null) {
+  if (!multiple) {
     return (
       <View
         style={{ flexDirection: "row", paddingHorizontal: props.margin, paddingBottom: 4 }}
@@ -193,44 +200,35 @@ function SideChatLane(props: {
           onScroll={scroll}
           scrollEventThrottle={8}
         >
-          {props.children}
-          {multiple ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded }}
-              accessibilityLabel={label}
-              accessibilityValue={{ text: String(props.chats.length) }}
-              onPress={() => {
-                tapHaptic();
-                setExpanded(!expanded);
-              }}
-              style={styles.toggle}
-            >
-              <PillGlass>
-                <View style={styles.sideChat}>
-                  {attention ? (
-                    <View
-                      style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: attention }}
-                    />
-                  ) : null}
-                  <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
-                    {label}
-                  </MText>
-                  <MText variant="footnote" tabular color="secondaryLabel">
-                    {props.chats.length}
-                  </MText>
-                  <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
-                </View>
-              </PillGlass>
-            </Pressable>
-          ) : (
-            <ThreadSideChatButtons sideChats={props.chats} renderPill={renderSideChatPill} />
-          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel={label}
+            accessibilityValue={{ text: String(props.chats.length) }}
+            onPress={() => {
+              tapHaptic();
+              setExpanded(!expanded);
+            }}
+            style={styles.toggle}
+          >
+            <PillFill>
+              <View style={styles.sideChat}>
+                {waits ? <MStateMark state="needs" size={7} /> : null}
+                <MText variant="subheadline" weight="500" numberOfLines={1} style={styles.title}>
+                  {label}
+                </MText>
+                <MText variant="footnote" tabular color="secondaryLabel">
+                  {props.chats.length}
+                </MText>
+                <Glyph name={expanded ? "chevron.up" : "chevron.down"} size={11} />
+              </View>
+            </PillFill>
+          </Pressable>
         </Animated.ScrollView>
         <Animated.View pointerEvents="none" style={[styles.edge, { left: 0 }, fade, left]} />
         <Animated.View pointerEvents="none" style={[styles.edge, styles.rightEdge, fade, right]} />
       </View>
-      {expanded && multiple ? (
+      {expanded ? (
         <Animated.View
           entering={reduced ? LIST_REDUCED_IN : LIST_IN}
           exiting={reduced ? LIST_REDUCED_OUT : LIST_OUT}
@@ -263,13 +261,14 @@ function SideChatLane(props: {
   );
 }
 
-function PillGlass({ children }: { readonly children: ReactNode }) {
-  return <ComposerSurface radius={PILL_HEIGHT / 2}>{children}</ComposerSurface>;
+/** A system grey button on the page's ground: only the composer under it floats. */
+function PillFill({ children }: { readonly children: ReactNode }) {
+  return <View style={styles.fill}>{children}</View>;
 }
 
 function renderSideChatPill(title: string, indicator: ReactNode) {
   return (
-    <PillGlass>
+    <PillFill>
       <View style={styles.sideChat}>
         {indicator}
         <MText
@@ -282,7 +281,7 @@ function renderSideChatPill(title: string, indicator: ReactNode) {
           {title}
         </MText>
       </View>
-    </PillGlass>
+    </PillFill>
   );
 }
 
@@ -300,7 +299,10 @@ function pillKey(content: PillContent): string {
 }
 
 function PillCapsule(
-  props: Parameters<typeof ChatWorkPill>[0] & { readonly content: PillContent },
+  props: ChatWork & {
+    readonly content: PillContent;
+    readonly compact: boolean;
+  },
 ) {
   const gt = useGT();
   const dark = useColorScheme() === "dark";
@@ -311,8 +313,9 @@ function PillCapsule(
   // While the turn runs its status line keeps the time; a second clock here would differ from it.
   const turnRuns = threadRuntimeIsActive(useQuietThreadShell(props)?.runtime ?? null);
   const direct = useBotChat()?.direct === true;
-  const oldestAgent = direct || turnRuns ? null : oldestMatterWhisperStart(summary.agents);
-  const solo = summary.segments.length === 1;
+  const oldestAgent =
+    direct || turnRuns || props.compact ? null : oldestMatterWhisperStart(summary.agents);
+  const solo = summary.segments.length === 1 && !props.compact;
   const stopLook = composerCircleLook({
     kind: "stop",
     disabled: props.stop.pending,
@@ -348,7 +351,13 @@ function PillCapsule(
           onPress={() => open(kind)}
         >
           <AgentStack rows={summary.agents} providers={props.providers} />
-          <Count>{queued === count ? gt`${{ count }} queued` : agentLabel}</Count>
+          <Count>
+            {props.compact
+              ? String(count)
+              : queued === count
+                ? gt`${{ count }} queued`
+                : agentLabel}
+          </Count>
           {oldestAgent === null ? null : <Elapsed startedAtMs={oldestAgent} />}
         </Segment>
       );
@@ -369,7 +378,7 @@ function PillCapsule(
           accessibilityHint={gt`Opens this chat's background work`}
           onPress={() => open(kind)}
         >
-          <Glyph name="terminal" />
+          <Thing name="terminal" />
           <Count>{solo ? gt`${{ count }} running` : String(count)}</Count>
         </Segment>
       );
@@ -384,7 +393,7 @@ function PillCapsule(
           accessibilityHint={gt`Opens the browser preview`}
           onPress={() => open(kind)}
         >
-          <Glyph name="network" />
+          <Thing name="server" />
           <Count>
             {solo
               ? gt`${plural(
@@ -411,7 +420,7 @@ function PillCapsule(
         accessibilityHint={gt`Opens scheduled tasks`}
         onPress={() => open(kind)}
       >
-        <Glyph name="calendar.badge.clock" />
+        <Thing name="automations" />
         <Count>{String(count)}</Count>
       </Segment>
     );
@@ -419,7 +428,7 @@ function PillCapsule(
 
   return (
     <Animated.View layout={resize}>
-      <PillGlass>
+      <PillFill>
         <View style={styles.row}>
           {summary.segments.map(segment)}
           {canStop && props.stop.enabled ? (
@@ -444,7 +453,7 @@ function PillCapsule(
             </Animated.View>
           ) : null}
         </View>
-      </PillGlass>
+      </PillFill>
     </Animated.View>
   );
 }
@@ -488,6 +497,11 @@ function Glyph(props: {
       tintColor={props.color ?? quietInk}
     />
   );
+}
+
+/** What runs, in the symbol of the Mac's glyph for it. */
+function Thing(props: { readonly name: MatterGlyphName }) {
+  return <Glyph name={matterSymbol(props.name)} size={14} />;
 }
 
 function Count(props: { readonly children: ReactNode }) {
@@ -534,7 +548,7 @@ function AgentStack(props: {
             style={[styles.avatar, { zIndex: shown.length - index }, index > 0 && styles.overlap]}
           >
             {driver === null ? (
-              <Glyph name="person.2" />
+              <Thing name="subagent" />
             ) : (
               <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={14} />
             )}
@@ -546,7 +560,7 @@ function AgentStack(props: {
 }
 
 const styles = StyleSheet.create({
-  lane: { flexDirection: "row", paddingBottom: 8 },
+  fill: { borderRadius: PILL_HEIGHT / 2, backgroundColor: MatterColors.fill },
   edge: { position: "absolute", top: 0, bottom: 4, width: 24 },
   rightEdge: { right: 0, transform: [{ scaleX: -1 }] },
   pills: { alignItems: "center", gap: 8, paddingHorizontal: 6, paddingBottom: 4 },

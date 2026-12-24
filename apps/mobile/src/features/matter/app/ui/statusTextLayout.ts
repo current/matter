@@ -27,6 +27,8 @@ export interface StatusTextChange {
   readonly from: number;
   readonly to: number;
   readonly sweepMs: number;
+  /** How wide each phrase stands, cut to the line. */
+  readonly phrases: { readonly was: number; readonly now: number };
   /** When the sweep and every glide have ended. */
   readonly totalMs: number;
 }
@@ -114,6 +116,11 @@ export function layoutStatusTextChange(
     const glide = statusTextGlide(movePx, sweepMs);
     return { text: newWords[part.newStart]!, left, width: null, movePx, glide };
   });
+  const phrases = {
+    was: Math.min(oldRights.at(-1)!, lineWidth),
+    now: Math.min(newRights.at(-1)!, lineWidth),
+  };
+  const trail = statusTextGlide(phrases.now - phrases.was, sweepMs);
   return {
     held: glides,
     was,
@@ -121,8 +128,11 @@ export function layoutStatusTextChange(
     from: start - leadPx,
     to: end + tailPx,
     sweepMs,
+    phrases,
     totalMs: Math.max(
       sweepMs,
+      // What follows the phrase glides as a held word does.
+      trail ? trail.delayMs + trail.ms : 0,
       ...glides.map(({ glide }) => (glide ? glide.delayMs + glide.ms : 0)),
     ),
   };

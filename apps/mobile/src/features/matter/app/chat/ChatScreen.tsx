@@ -61,6 +61,7 @@ import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { CrampedChatContext } from "./crampedChat";
+import { CHAT_BAND } from "./ChatLiveLine";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -205,7 +206,8 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
       COMPOSER_COLLAPSED_CHROME + composerBottomInset,
       shellAwaitsQuestion(shell) ? restPadding : null,
       botChat?.direct
-        ? (stage ? DUO_STAGE.composer.height + DUO_STAGE.workRoom : COMPOSER_HIT) + restPadding
+        ? (stage ? DUO_STAGE.composer.height + DUO_STAGE.workRoom - CHAT_BAND.room : COMPOSER_HIT) +
+            restPadding
         : shell !== null && isProviderNativeSubagentThread(shell.source)
           ? SUBAGENT_BAR_HEIGHT + restPadding
           : null,
@@ -292,7 +294,10 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                 </BotChatArtifacts>
                 {!showsRailTitle ? (
                   capsuleBar && chrome?.sidebarFold ? (
-                    <ChatHeaderEdge height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44} />
+                    <ChatHeaderEdge
+                      height={stage ? DUO_STAGE.headerEdge : chrome.barTop + 44}
+                      bare={stage !== null}
+                    />
                   ) : (
                     <ChatHeaderEdge />
                   )

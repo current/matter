@@ -20,7 +20,7 @@ import {
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 
-import { scopedProjectKey } from "../../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";
 import {
   threadListRowsAreEqual,
   type ThreadListThreadRow,
@@ -118,7 +118,14 @@ export function buildMatterTimelineItems(input: {
     ];
   });
   const withNative = withNativeSubagentWork(items, workingNativeSubagentKeys(input.threads));
-  const lifted = withDescendantWork(withNative, workingDescendantSince(withNative));
+  const since = new Map(workingDescendantSince(withNative));
+  // The shell counts subagents whose own threads this device hasn't loaded.
+  for (const thread of input.threads) {
+    const key = scopedThreadKey(thread.environmentId, thread.id);
+    if (since.has(key) || !((thread.runningSubagentCount ?? 0) > 0)) continue;
+    since.set(key, thread.latestRun?.startedAt ?? thread.updatedAt);
+  }
+  const lifted = withDescendantWork(withNative, since);
   const marked =
     input.orchestrator === undefined ? lifted : withOrchestratorAsks(lifted, input.orchestrator);
   return new Map(marked.map((item) => [item.key, item]));
