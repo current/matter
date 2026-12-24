@@ -325,6 +325,8 @@ export function useChatScroll(options: {
   anchored: boolean;
   /** The page holds still as part of what stands over its end leaves, until its rows need the room. */
   holdsDock?: boolean;
+  /** What follows the last message is rows of bots at work, as in a room. */
+  typingRows?: boolean;
   /** The flat Duo's sidebar rewraps the rows while they show. */
   rewraps?: boolean;
   /**
@@ -367,6 +369,7 @@ export function useChatScroll(options: {
     momentum,
     anchored,
     holdsDock = false,
+    typingRows = false,
     rewraps = false,
     folds = NO_FOLDS,
     column = 0,
@@ -597,6 +600,7 @@ export function useChatScroll(options: {
         frames: frames + 1,
         behind: behind + startStall(frames + 1, clock - at),
       });
+    const lastMessage = typingRows ? box(answer ?? user) : undefined;
     const frame = {
       now: clock - liftClock.get().behind,
       mountedRoom: roomWait.get() > ROOM_FRAMES ? undefined : room.height,
@@ -618,6 +622,7 @@ export function useChatScroll(options: {
       typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
       dock: holdsDock ? composer.get() : undefined,
+      typingTop: lastMessage && lastMessage.top + lastMessage.height,
       anchorDelta:
         readingTarget !== null
           ? readingTarget - before.top
@@ -648,7 +653,7 @@ export function useChatScroll(options: {
         ),
       );
     }
-    end.fromEnd.set(frame.end - next.top - viewport);
+    end.fromEnd.set(next.reach - next.top - viewport);
     end.pinned.set(next.mode === "FOLLOW");
     end.lifting.set(next.mode === "LIFTING");
     // Only while the end itself decides the offset: a chat shorter than its page rests at its top.

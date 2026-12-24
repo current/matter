@@ -294,6 +294,25 @@ describe("reading and streaming", () => {
     const read = step(held, { ...typing, top: 5900 }, "input");
     expect(step(read, { ...reply, end: 6200 }).top).toBe(5900);
   });
+  it("keeps the sent message on a short page while a room's bots work under it", () => {
+    const page = { viewport: 220, working: true } as const;
+    const sent = step(start, { viewport: 220 }, "open");
+    const four = { ...page, kind: "work", typingTop: 6060, end: 6240 } as const;
+    const typing = step(sent, four);
+    expect(typing).toMatchObject({ top: 6000, pill: "working" });
+    // A reply still owed to an older message lands over the other rows, which stay below the page.
+    const reply = { ...page, kind: "answer", answerTop: 6060 } as const;
+    const lands = step(typing, { ...reply, typingTop: 6120, end: 6255 });
+    expect(lands).toMatchObject({ top: 6000, pill: "working" });
+    // One that ends below the page still comes up whole.
+    const next = { ...reply, answerTop: 6120, typingTop: 6260, end: 6350 };
+    expect(step(lands, next).top).toBe(6040);
+    expect(step(typing, four, "latest")).toMatchObject({ top: 6020, pill: null });
+    // Rows that fit under the message bring the page up as far as they need.
+    const fits = { ...four, end: 6200 };
+    expect(step(sent, fits)).toEqual({ ...step(sent, { ...fits, typingTop: undefined }) });
+    expect(step(sent, fits)).toMatchObject({ top: 5980, pill: null });
+  });
   it("holds the page still as a line or a notice leaves the dock, until rows need the room", () => {
     const docked = { ...step(start, { dock: 150, viewport: 450 }), explicitFollow: true };
     expect(docked.top).toBe(5610);

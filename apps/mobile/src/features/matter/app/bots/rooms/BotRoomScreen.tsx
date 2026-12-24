@@ -1200,6 +1200,7 @@ function RoomPage(props: {
     momentum,
     anchored: false,
     holdsDock: true,
+    typingRows: true,
     onPill: setPill,
     onFollow: glide.follow,
     onDrag: () => setPostJump(null),
