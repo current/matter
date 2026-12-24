@@ -31,6 +31,7 @@ import { BOT_AVATAR_SIZE, BOT_GUTTER } from "../../chat/bot/BotChatContext";
 import type { BotFrameLanding } from "../../chat/bot/BotMessageFrame";
 import { useChatGround } from "../../chat/chatColors";
 import { MText } from "../../ui/MText";
+import { withSteadyClock } from "../../ui/steadyClock";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 
 /** A typing row's parts as they were last drawn, from its own top. */
@@ -363,8 +364,11 @@ export function RoomGhosts(props: {
   );
 }
 
-/** How long after a row or a notice arrives the chat's follow counts as making way for it. */
-const FOLLOW_MS = 400;
+/**
+ * How long after a row or a notice arrives the chat's follow counts as making way for it: past what
+ * a busy phone takes to mount it.
+ */
+const FOLLOW_MS = 1000;
 
 /** A distance rows were moved by at once, which they give back and spring out of. */
 function useGivenBack() {
@@ -384,7 +388,8 @@ function useGivenBack() {
       clock.get() >= 1 ? { x: 0, v: 0 } : botSpringAt(spring.get(), clock.get() * BOT_SPRING_MS);
     spring.set({ x: now.x + by, v: now.v });
     clock.set(0);
-    clock.set(withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear }));
+    const glide = withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear });
+    clock.set(withSteadyClock(glide, undefined, 0, true));
   };
   return { style, give };
 }

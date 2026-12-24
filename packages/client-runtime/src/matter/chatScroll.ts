@@ -64,6 +64,8 @@ export type ChatScrollFrame = {
   typing?: boolean | undefined;
   /** How much of the end is room that folded steps left for the turn's next rows. */
   kept?: number | undefined;
+  /** What stands over the end, where a line or a notice that leaves it must not bring the page down. */
+  dock?: number | undefined;
 };
 
 export type ChatScrollEvent =
@@ -101,8 +103,9 @@ export type ChatScrollState = {
   cardVisible: boolean;
   /** Enough of that card is on the page to be what the reader is at. */
   cardShows: boolean;
-  /** The least the rows have reached since a card left; null once the end is followed again. */
+  /** The least the rows have reached since a card or part of the dock left; null once followed again. */
   answeredEnd: number | null;
+  dock: number | undefined;
   answerTop: number | undefined;
   lift: {
     start: number | null;
@@ -134,6 +137,7 @@ export function initialChatScroll(): ChatScrollState {
     cardVisible: false,
     cardShows: false,
     answeredEnd: null,
+    dock: undefined,
     answerTop: undefined,
     lift: null,
   };
@@ -235,11 +239,17 @@ export function chatScroll(
     working: frame.working ?? previous.working,
     cardVisible: !!frame.card,
     answerTop: frame.answerTop,
+    dock: frame.dock,
     answeredEnd:
       least === null || frame.card || (event !== "layout" && event !== "queue")
         ? null
         : Math.min(least + (previous.cardVisible ? 0 : delta), rowsEnd),
   };
+  if (frame.dock !== undefined && previous.dock !== undefined && viewport !== previous.viewport) {
+    if (frame.dock < previous.dock && previous.mode === "FOLLOW" && event === "layout")
+      state.answeredEnd ??= Math.min(previous.end + delta, rowsEnd);
+    else if (frame.dock === previous.dock || bottom >= state.top) state.answeredEnd = null;
+  }
   // An answered card folds and the composer comes back over it. Neither moves the page: only rows
   // that grow after it do, once they pass its end.
   const follow = () => {

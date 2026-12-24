@@ -323,6 +323,8 @@ export function useChatScroll(options: {
   momentum: SharedValue<boolean>;
   /** The native list holds a row or its end, so an offset read under a finger has moved with it. */
   anchored: boolean;
+  /** The page holds still as part of what stands over its end leaves, until its rows need the room. */
+  holdsDock?: boolean;
   /** The flat Duo's sidebar rewraps the rows while they show. */
   rewraps?: boolean;
   /**
@@ -364,6 +366,7 @@ export function useChatScroll(options: {
     scrollRef,
     momentum,
     anchored,
+    holdsDock = false,
     rewraps = false,
     folds = NO_FOLDS,
     column = 0,
@@ -449,6 +452,12 @@ export function useChatScroll(options: {
   const shown = useSharedValue(0);
   const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
+  // As tall as the dock the room was worked out for, so UIKit never finds the content short between
+  // the two and pulls the page down.
+  const dockStyle = useAnimatedStyle(
+    () => ({ height: (ready ? state.get().dock : undefined) ?? composer.get() }),
+    [ready],
+  );
   const { user, answer, kind, queued, steered } = rows;
   // Read by the UI thread as they commit. A busy JS thread can leave its reactions on an older
   // render's values for hundreds of milliseconds, in which the chat would follow past an answer.
@@ -608,6 +617,7 @@ export function useChatScroll(options: {
       card: box(card),
       typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
+      dock: holdsDock ? composer.get() : undefined,
       anchorDelta:
         readingTarget !== null
           ? readingTarget - before.top
@@ -767,6 +777,8 @@ export function useChatScroll(options: {
       !waiting &&
       event === "layout" &&
       next.mode !== "LIFTING" &&
+      // The last step of a rise is its own motion, unless rows that came meanwhile take it further.
+      (before.mode !== "LIFTING" || next.mode === "FOLLOW") &&
       positioned.get() &&
       !end.dragging.get() &&
       !momentum.get()
@@ -965,6 +977,7 @@ export function useChatScroll(options: {
     marker,
     spacer,
     roomStyle,
+    dockStyle,
     onScroll,
     restingOffset,
     onLayout: () => runOnUI(wake)(),
