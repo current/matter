@@ -37,6 +37,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { endAnchorMove, NO_END_ANCHOR_MOVE } from "./chatEndAnchor";
 import { afterCommitMount, type ChatEndState } from "./ChatMotionHeight";
+import { startStall } from "../ui/startStall";
 import { useMatterMotion } from "./chatMotion";
 import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
@@ -191,6 +192,9 @@ const AT_END = chatScrollTuning.bottom;
 
 /** How long a new width keeps the place read at the old one, for the fold that brings it to move the chat. */
 const RESIZE_HOLD_MS = 600;
+
+/** Updates closer together than this belong to one frame. */
+const SAME_FRAME_MS = 8;
 
 type Anchor = { key: string; top: number };
 /**
@@ -360,6 +364,8 @@ export function useChatScroll(options: {
   const spacer = useAnimatedRef<View>();
   const pending = useSharedValue<ChatScrollEvent>("layout");
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
+  /** How far a lift's clock runs behind, for the mount of its own commit that held its first frames. */
+  const liftClock = useSharedValue({ at: 0, frames: 0, behind: 0 });
   const nativeAnchor = useSharedValue<NativeAnchorPlace>("first");
   const holdsEnd = useSharedValue(false);
   const doubted = useSharedValue(false);
@@ -504,8 +510,18 @@ export function useChatScroll(options: {
       if (openingFrames.get() > 2 * REWRAP_FRAMES) openingLine.set(null);
       else wake();
     }
+    const clock = Date.now();
+    const { at, frames, behind } = liftClock.get();
+    if (before.mode !== "LIFTING" || !before.lift || before.lift.start === null)
+      liftClock.set({ at: clock, frames: 0, behind: 0 });
+    else if (clock - at >= SAME_FRAME_MS)
+      liftClock.set({
+        at: clock,
+        frames: frames + 1,
+        behind: behind + startStall(frames + 1, clock - at),
+      });
     const frame = {
-      now: Date.now(),
+      now: clock - liftClock.get().behind,
       mountedRoom: room.height,
       queuedIds: queued,
       top,
@@ -555,7 +571,8 @@ export function useChatScroll(options: {
     // it stops at, which it would ride past.
     const bottom = frame.end - viewport;
     let move = endAnchorMove(anchorMove.get(), {
-      held: holdsEnd.get(),
+      // The commit that brings a rising message replaces the anchor, so UIKit moves nothing for it.
+      held: holdsEnd.get() && next.mode !== "LIFTING",
       offset: end.scrollY.get(),
       grew: frame.end - before.end,
     });
