@@ -59,6 +59,7 @@ import { DUO_LANDSCAPE_DISCS } from "../navigation/shellLayout";
 import { useShellPalette, useSidebarSurface } from "../navigation/shellPalette";
 import { TABLETOP_EDGE_FADE } from "../navigation/TabletopDeck";
 import { useShellLayout, useTabletopCrease, useTabletopDeck } from "../navigation/useShellLayout";
+import { MMeasured } from "../ui/MMeasured";
 import { GlassControl } from "../ui/GlassMaterial";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../../../native/native-glass";
 import { usePressScale } from "../ui/motion";
@@ -669,7 +670,7 @@ export function MatterDrawer() {
             style={[styles.fill, { marginRight: crease }]}
             ListHeaderComponent={
               <>
-                <View onLayout={({ nativeEvent }) => setCrewHeight(nativeEvent.layout.height)}>
+                <MMeasured onSize={(size) => setCrewHeight(size.height)}>
                   {crew ? (
                     <SidebarCrew
                       items={items}
@@ -706,7 +707,7 @@ export function MatterDrawer() {
                     );
                     return nav.badge ? <View key={nav.key}>{wrapNeedsYou(nav, row)}</View> : row;
                   })}
-                </View>
+                </MMeasured>
                 {creaseGap > 0 ? <View style={{ height: creaseGap }} /> : null}
                 {crew && pushes ? (
                   <View

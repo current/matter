@@ -10,6 +10,7 @@ import { ProjectFace } from "../drawer/ProjectFace";
 import { projectTileTint } from "../drawer/projectTile";
 import { tapHaptic } from "../ui/haptics";
 import { MStateMark } from "../ui/MStateMark";
+import { MMeasured } from "../ui/MMeasured";
 import { MText } from "../ui/MText";
 import { MatterColors, type PageMargins } from "../ui/tokens";
 
@@ -45,7 +46,7 @@ export function BarNowCards(props: {
   if (props.entries.length === 0) return null;
   const needs = props.entries.filter((entry) => entry.state.tone === "needs").length;
   return (
-    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={styles.block}>
+    <MMeasured onSize={(size) => setWidth(size.width)} style={styles.block}>
       <MText
         variant="title3"
         weight="700"
@@ -74,7 +75,7 @@ export function BarNowCards(props: {
           ))}
         </View>
       ) : null}
-    </View>
+    </MMeasured>
   );
 }
 

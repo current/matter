@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
+import { MMeasured } from "../ui/MMeasured";
 import { GLASS_PLATTER, GlassControl, useGlassPlatter } from "../ui/GlassMaterial";
 import { selectionHaptic } from "../ui/haptics";
 import { MSymbol } from "../ui/MSymbol";
@@ -47,9 +48,9 @@ export function SidebarDestinations(props: {
   const size = width > 0 ? Math.min(MatterSpace.hit, Math.floor(inner / count)) : MatterSpace.hit;
   const hinted = hint ? props.items.find((nav) => nav.key === hint.key) : undefined;
   return (
-    <View
+    <MMeasured
       accessibilityRole="toolbar"
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onSize={(size) => setWidth(size.width)}
       style={[styles.row, { marginLeft: props.edge, marginRight: props.trailing }]}
     >
       <GlassControl
@@ -114,7 +115,7 @@ export function SidebarDestinations(props: {
           </View>
         </Animated.View>
       ) : null}
-    </View>
+    </MMeasured>
   );
 }
 

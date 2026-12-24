@@ -30,6 +30,7 @@ import { useChatGround } from "../chat/chatColors";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { preloadChat, useOpenChat } from "../navigation/useOpenChat";
+import { usePageWidth } from "../navigation/useShellLayout";
 import { AccessibleMenuView } from "../ui/AccessibleMenuView";
 import { tapHaptic } from "../ui/haptics";
 import { MButton } from "../ui/MButton";
@@ -171,7 +172,7 @@ export function BotModeCrew(props: {
   const insets = useSafeAreaInsets();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(usePageWidth());
   // Under a page's own header (the Glass Bar's Bots) the grid keeps the page's margins, as its
   // title and segmented control do; Bot Mode's full-bleed gallery keeps its own.
   const pageMargins = usePageMargins();
