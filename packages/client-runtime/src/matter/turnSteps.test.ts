@@ -7,7 +7,11 @@ import { matterStoppedLabel } from "./turnSteps.ts";
 const agent = { stoppedBy: { threadId: ThreadId.make("lead") } };
 
 it.each([
-  ["the owner reads their own stop", undefined, undefined, "You stopped after 5s"],
+  ["the owner reads their own stop", {}, undefined, "You stopped after 5s"],
+  ["the owner reads an agent's", agent, undefined, "Stopped after 5s"],
+  // The provider cut the turn, or a restart did.
+  ["the owner reads one nobody asked for", undefined, undefined, "Stopped after 5s"],
+  ["a guest reads one nobody asked for", undefined, "Gus", "Stopped after 5s"],
   ["the owner reads a guest's", { stoppedByGuest: "Ivy" }, undefined, "Ivy stopped after 5s"],
   ["a guest reads their own", { stoppedByGuest: "Ivy" }, "Ivy", "You stopped after 5s"],
   ["a guest reads another's", { stoppedByGuest: "Ivy" }, "Gus", "Ivy stopped after 5s"],

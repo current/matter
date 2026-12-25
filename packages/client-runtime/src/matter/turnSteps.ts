@@ -109,7 +109,9 @@ export type MatterTurnStop = Extract<Item, { type: "run_interrupt_request" }>;
 
 /**
  * "You stopped after 5s", said to the one who did. `guest` is set on a guest's page, where the
- * name they joined with is theirs and everything else a person did is the owner's.
+ * name they joined with is theirs and everything else a person did is the owner's. Without a
+ * request on record (the provider cut the turn, or a restart did) nobody is named, nor when an
+ * agent asked.
  */
 export function matterStoppedLabel(
   stop: Pick<MatterTurnStop, "stoppedBy" | "stoppedByGuest"> | undefined,
@@ -117,18 +119,18 @@ export function matterStoppedLabel(
   resolve: M,
   guest?: { readonly name: string | null },
 ): string {
-  const stopper = stop?.stoppedByGuest;
+  if (stop === undefined || stop.stoppedBy) {
+    return duration === null
+      ? resolve(msg("This response was stopped"))
+      : resolve(msg`Stopped after ${{ duration }}`);
+  }
+  const stopper = stop.stoppedByGuest;
   if (stopper !== undefined && stopper !== guest?.name) {
     return duration === null
       ? resolve(msg`${{ name: stopper }} stopped this response`)
       : resolve(msg`${{ name: stopper }} stopped after ${{ duration }}`);
   }
   if (guest !== undefined && stopper === undefined) {
-    if (stop?.stoppedBy) {
-      return duration === null
-        ? resolve(msg("This response was stopped"))
-        : resolve(msg`Stopped after ${{ duration }}`);
-    }
     return duration === null
       ? resolve(msg("The owner stopped this response"))
       : resolve(msg`The owner stopped after ${{ duration }}`);
