@@ -21,84 +21,28 @@ import {
 } from "./voiceAssistantStore";
 
 const EMPTY: ReadonlyArray<ChatMessage> = [];
-const SAVE_DELAY_MS = 800;
 
 const loaded = new Set<string>();
-const environmentOf = new Map<string, string>();
-const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
-const store = createVoiceTranscriptStore({
-  now: () => performance.now(),
-  // Words that reached nobody stay on this device.
-  onMessage: (threadId, message) => {
-    if (!message.lost) scheduleSave(threadId, message);
-  },
-});
+const store = createVoiceTranscriptStore();
 
-async function request(
-  threadId: string,
-  path: string,
-  init?: { readonly method?: "GET" | "POST"; readonly body?: string },
-): Promise<Response> {
-  const environmentId = environmentOf.get(threadId);
-  const prepared =
-    environmentId === undefined ? null : readPreparedConnection(environmentId as EnvironmentId);
+async function request(environmentId: string, path: string): Promise<Response> {
+  const prepared = readPreparedConnection(environmentId as EnvironmentId);
   const config = prepared
     ? buildVoiceApiConfig(prepared, window.location.origin)
     : await getVoiceApiConfig();
   const fetchImpl = getVoiceFetchOverride();
-  return matterApiFetch(asMatterApiConfig(config), path, {
-    ...(init?.method ? { method: init.method } : {}),
-    ...(init?.body ? { headers: { "content-type": "application/json" }, body: init.body } : {}),
-    ...(fetchImpl ? { fetchImpl } : {}),
-  });
+  return matterApiFetch(asMatterApiConfig(config), path, fetchImpl ? { fetchImpl } : {});
 }
 
-function scheduleSave(threadId: string, message: VoiceTranscriptMessage) {
-  const key = `${threadId}\u0000${message.id}`;
-  const pending = saveTimers.get(key);
-  if (pending) clearTimeout(pending);
-  saveTimers.set(
-    key,
-    setTimeout(() => {
-      saveTimers.delete(key);
-      const latest = store.message(threadId, message.id) ?? message;
-      if (latest.lost) return;
-      void request(threadId, VOICE_TRANSCRIPT_PATH, {
-        method: "POST",
-        body: JSON.stringify({ threadId, message: latest }),
-      }).catch(() => undefined);
-    }, SAVE_DELAY_MS),
-  );
-}
-
-function mirrorLiveTurns() {
+function mirrorSession() {
   const state = getVoiceAssistantState();
-  const scope = state.scopedThread;
-  const last = state.recentTurns.at(-1);
-  if (scope) environmentOf.set(scope.threadId, scope.environmentId);
   store.update({
-    threadId: scope?.threadId ?? null,
-    // A bot's Talk turns are real messages in its chat already.
-    turns: state.recentTurns.flatMap((turn) =>
-      turn.role === "briefing" || turn.relayed
-        ? []
-        : [
-            {
-              id: `voice:${turn.id}`,
-              role: turn.role,
-              text: turn.text,
-              at: turn.timestamp,
-              ...(turn.unsent ? { lost: true as const } : {}),
-            },
-          ],
+    threadId: state.scopedThread?.threadId ?? null,
+    liveText: state.liveTranscript,
+    sendingText: state.sendingWords ?? "",
+    unsent: state.recentTurns.flatMap((turn) =>
+      turn.unsent ? [{ id: `voice:${turn.id}`, text: turn.text, at: turn.timestamp }] : [],
     ),
-    replying:
-      last?.role === "assistant" &&
-      !last.relayed &&
-      (state.phase === "thinking" || state.phase === "speaking"),
-    speaking: state.speaking || state.phase === "speaking",
-    interrupted: state.interrupted,
-    liveText: state.liveTranscript || state.sendingWords || "",
     failed: state.phase === "error",
   });
 }
@@ -106,17 +50,16 @@ function mirrorLiveTurns() {
 let mirroring: (() => void) | null = null;
 
 function subscribe(listener: () => void) {
-  mirroring ??= subscribeVoiceAssistantState(mirrorLiveTurns);
+  mirroring ??= subscribeVoiceAssistantState(mirrorSession);
   return store.subscribe(listener);
 }
 
 async function load(environmentId: string, threadId: string) {
   if (loaded.has(threadId)) return;
   loaded.add(threadId);
-  environmentOf.set(threadId, environmentId);
   try {
     const response = await request(
-      threadId,
+      environmentId,
       `${VOICE_TRANSCRIPT_PATH}?threadId=${encodeURIComponent(threadId)}`,
     );
     if (!response.ok) return;
@@ -153,7 +96,7 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
         ? voiceCutText(message.text, notes.lost)
         : message.text,
     runId: null,
-    streaming: message.streaming,
+    streaming: false,
     createdAt: message.at,
     updatedAt: message.at,
   }));
@@ -161,7 +104,7 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
   return view;
 }
 
-/** The chat's voice turns as timeline messages, loading the saved ones on first use. */
+/** What Voice Mode adds to the chat, as timeline messages; older sessions' turns load on first use. */
 export function useVoiceThreadMessages(
   environmentId: string,
   threadId: string | null,

@@ -1,10 +1,10 @@
 import {
   VOICE_IDLE_END_MS,
   selectVisibleVoiceWorkItems,
+  voiceSendingText,
   type VoiceRuntimeEvent,
   type VoiceRuntimeWorkItem,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import type { VoiceTranscriptMessage } from "@t3tools/client-runtime/matter/voice-transcript";
 import { EnvironmentId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -89,19 +89,11 @@ function makeHarness() {
   const pickConnection = vi.fn((preferred: string | null): { environmentId: string } | null => ({
     environmentId: preferred ?? "env-mac",
   }));
-  const saveTranscript = vi.fn(
-    async (
-      _host: { environmentId: string },
-      _thread: string,
-      _message: VoiceTranscriptMessage,
-    ) => {},
-  );
   const activityLabel = vi.fn(({ phase }: { phase: string }): string | Promise<string> => phase);
   const controller = createVoiceModeController({
     native,
     pickConnection,
     fetchSocketUrl: (prepared, signal) => fetchSocketUrlImpl(prepared, signal),
-    saveTranscript,
     currentOrbStyle: () => "sphere",
     playHaptic: () => undefined,
     linkToPath: (href) => {
@@ -120,7 +112,6 @@ function makeHarness() {
     controller,
     activityLabel,
     pickConnection,
-    saveTranscript,
     startCalls,
     reconnectCalls,
     cancelWorkCalls,
@@ -532,80 +523,31 @@ describe("voiceModeController regression suite", () => {
     h.controller.endVoiceMode();
   });
 
-  it("retains a final turn while offline and flushes a failed retry on End", async () => {
+  it("marks words the chat's machine kept out, and runs the call's own spoken commands", async () => {
     const h = makeHarness();
+    const said = (text: string) => h.emit({ type: "transcript", text, final: true });
     h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
     await flushMicrotasks();
-    h.pickConnection.mockReturnValueOnce(null);
-    h.emit({ type: "transcript", text: "Remember this", final: true });
-    await vi.advanceTimersByTimeAsync(800);
-    expect(h.saveTranscript).not.toHaveBeenCalled();
-    h.saveTranscript.mockRejectedValueOnce(new Error("offline"));
-    h.emit({
-      type: "ready",
-      version: 2,
-      mode: "live",
-      processingActive: true,
-      captureReady: true,
-      recognitionReady: true,
-      playbackReady: true,
-      muted: false,
-    });
-    await flushMicrotasks();
-    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
-    h.controller.endVoiceMode();
-    expect(h.saveTranscript).toHaveBeenCalledTimes(2);
-    expect(h.saveTranscript.mock.calls[1]).toEqual(h.saveTranscript.mock.calls[0]);
-    expect(h.saveTranscript).toHaveBeenCalledWith(
-      { environmentId: ENV },
-      "chat",
-      expect.objectContaining({ text: "Remember this" }),
-    );
-  });
-
-  it("retries a final turn on host recovery even after the call ended offline", async () => {
-    const h = makeHarness();
-    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
-    await flushMicrotasks();
-    h.pickConnection.mockReturnValueOnce(null);
-    h.emit({ type: "transcript", text: "Last words", final: true });
-    h.controller.endVoiceMode();
-    expect(h.saveTranscript).not.toHaveBeenCalled();
-    h.controller.retryTranscriptSaves();
-    await flushMicrotasks();
-    h.controller.retryTranscriptSaves();
-    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
-    expect(h.saveTranscript).toHaveBeenCalledWith(
-      { environmentId: ENV },
-      "chat",
-      expect.objectContaining({ text: "Last words" }),
-    );
-  });
-
-  it("saves the latest reply after an overlapping write even when another chat opens", async () => {
-    const h = makeHarness();
-    const first = deferred<void>();
-    h.saveTranscript.mockReturnValueOnce(first.promise);
-    h.controller.startVoiceMode({ environmentId: ENV, threadId: "chat", title: null });
-    h.emit({ type: "reply", text: "Part" });
-    await vi.advanceTimersByTimeAsync(800);
-    h.emit({ type: "reply", text: "Part two" });
-    h.emit({ type: "interrupted" });
-    h.controller.startVoiceMode({
-      environmentId: EnvironmentId.make("other"),
-      threadId: "chat",
-      title: null,
-    });
-    expect(h.saveTranscript).toHaveBeenCalledTimes(1);
-    first.resolve();
-    await flushMicrotasks();
-    expect(h.saveTranscript).toHaveBeenCalledTimes(2);
-    expect(h.saveTranscript).toHaveBeenLastCalledWith({ environmentId: ENV }, "chat", {
-      ...h.saveTranscript.mock.calls[0]![2],
-      text: "Part two",
-      cut: true,
-    });
-    h.controller.endVoiceMode();
+    h.emit({ type: "status", status: "listening", mode: "handsfree" });
+    said("Look at the tests.");
+    expect(voiceSendingText(h.controller.getSnapshot().runtime)).toBe("Look at the tests.");
+    h.emit({ type: "reply", text: "[softly] On it.", turnId: 1 });
+    expect(h.controller.getSnapshot().runtime.lastReply).toBe("On it.");
+    expect(voiceSendingText(h.controller.getSnapshot().runtime)).toBe("");
+    said("Ship it.");
+    h.emit({ type: "turn", turnId: 2, state: "thinking" });
+    said("And the docs.");
+    h.emit({ type: "error", message: "A request waits.", fatal: false, code: "unsent:2" });
+    const { runtime } = h.controller.getSnapshot();
+    expect(runtime.error).toBeNull();
+    expect(runtime.turns.filter((turn) => turn.unsent).map((turn) => turn.text)).toEqual([
+      "Ship it.",
+    ]);
+    said("Mute.");
+    expect(h.controller.getSnapshot().runtime.muted).toBe(true);
+    h.controller.toggleVoiceMute();
+    said("End voice mode.");
+    expect(h.controller.getSnapshot().runtime.open).toBe(false);
   });
 
   it("refreshes an unchanged activity on locale change and ignores late label resolutions", async () => {

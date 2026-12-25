@@ -1,5 +1,6 @@
 // Voice Mode turns said in a chat, kept per thread so the chat's timeline shows both sides as
-// messages. They are never sent to the thread's agent: the voice model is a separate assistant.
+// messages. Words said to the chat's own agent are real messages and are never kept here; these are
+// from clients and sessions that spoke to the voice model instead.
 
 export const VOICE_TRANSCRIPTS_FILENAME = "matter-voice-transcripts.json";
 
@@ -52,6 +53,13 @@ export function decodeVoiceTranscriptMessage(value: unknown): VoiceTranscriptMes
       : {}),
   };
 }
+
+/**
+ * An iPhone app from before chats took spoken words themselves still saves both sides of a session
+ * here. They are real messages in the chat now, so keeping these would show everything twice.
+ */
+export const isRepeatedVoiceTranscript = (message: VoiceTranscriptMessage) =>
+  message.id.startsWith("voice-ios-");
 
 export const encodeVoiceTranscriptFile = (file: VoiceTranscriptFile) => JSON.stringify(file);
 

@@ -350,16 +350,40 @@ describe("VoiceAssistantService", () => {
         yield* sql`INSERT INTO orchestration_v2_projection_runtime_requests(runtime_request_id,thread_id,node_id,kind,status,created_at,payload_json)
         VALUES ('ask','chat','root','user_input','pending','1','{}')`;
         assert.deepEqual(yield* work(event, false), { status: "needsInput", requestId: "ask" });
-        assert.deepEqual(yield* work({ ...event, runId: "two" }, false), { status: "running" });
+        assert.deepEqual(yield* work({ ...event, runId: "two" }, false), {
+          status: "running",
+          quick: [],
+        });
         for (const runId of ["one", "one", "two"]) yield* work({ ...event, runId }, true);
         assert.deepEqual(stops, ["voice-stop:one", "voice-stop:one", "voice-stop:two"]);
         yield* sql`UPDATE orchestration_v2_projection_runs SET status='completed' WHERE run_id='one'`;
         yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
-        VALUES ('a','chat','one','assistant',0,'2','2','{"text":"done"}'), ('b','chat','two','assistant',0,'3','3','{"text":"unrelated"}')`;
+        VALUES ('a','chat','one','assistant',0,'2','2','{"text":"done"}'), ('b','chat','two','assistant',0,'3','3','{"text":"unrelated"}'),
+          ('run:native-item:side-answer%3Amine%3A2','chat','one','assistant',0,'4','4',${JSON.stringify(
+            {
+              text: '**Side answer** to "how far" while the run continues\n\nHalfway.',
+            },
+          )})`;
         assert.deepEqual(yield* work(event, false), {
           status: "completed",
           summary: "done",
           isAnswer: true,
+          quick: [{ messageId: "mine:2", text: "Halfway." }],
+        });
+        // Queued words sent into a running turn: their own run is cancelled, and that turn answers.
+        yield* sql`INSERT INTO orchestration_v2_projection_runs(run_id,thread_id,ordinal,provider,status,requested_at,payload_json)
+        VALUES ('moved','chat',3,'codex','cancelled','3','{"userMessageId":"said"}'), ('removed','chat',4,'codex','cancelled','4','{"userMessageId":"gone"}')`;
+        yield* sql`INSERT INTO orchestration_v2_projection_messages(message_id,thread_id,run_id,role,streaming,created_at,updated_at,payload_json)
+        VALUES ('said','chat','two','user',0,'3','3','{"text":"hi"}'), ('gone','chat','removed','user',0,'4','4','{"text":"no"}')`;
+        assert.deepEqual(yield* work({ ...event, runId: "moved" }, false), {
+          status: "running",
+          quick: [],
+          runId: "two",
+        });
+        yield* work({ ...event, runId: "moved" }, true);
+        assert.equal(stops.at(-1), "voice-stop:two");
+        assert.deepEqual(yield* work({ ...event, runId: "removed" }, false), {
+          status: "cancelled",
         });
       }).pipe(Effect.provide(layer));
     },

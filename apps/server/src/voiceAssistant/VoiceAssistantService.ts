@@ -1,4 +1,10 @@
-import { makeThreadAction } from "../matter/voiceRuntime/threadAction.ts";
+import { makeThreadAction, type VoiceChatScope } from "../matter/voiceRuntime/threadAction.ts";
+import {
+  pickVoiceName,
+  voiceNameMatches,
+  type VoiceNamedDestination,
+} from "../matter/voiceRuntime/voiceChatWords.ts";
+import type { VoiceDelivery } from "../matter/voiceRuntime/VoiceRuntimeSession.ts";
 import type { VoiceBotPersona } from "../matter/voiceRuntime/VoiceRuntimeSession.ts";
 import * as MatterBotStore from "../matter/bots/MatterBotStore.ts";
 import {
@@ -284,14 +290,41 @@ export class VoiceAssistantService extends Context.Service<
   }
 >()("t3/voiceAssistant/VoiceAssistantService") {}
 
+/** How the id of a message that is a Quick answer reads (`sideAnswerMessageId` in client-runtime). */
+const SIDE_ANSWER_ID = ":native-item:side-answer%3A";
+const decodeQuickAnswers = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Array(Schema.Struct({ id: Schema.String, text: Schema.NullOr(Schema.String) })),
+  ),
+);
+/** A run's Quick answers without the heading the server gives them, by the message answered. */
+const voiceQuickAnswers = (json: string | null) =>
+  Option.getOrElse(decodeQuickAnswers(json ?? "[]"), () => []).map(({ id, text }) => ({
+    messageId: decodeURIComponent(id.slice(id.indexOf(SIDE_ANSWER_ID) + SIDE_ANSWER_ID.length)),
+    text: (text ?? "").replace(/^\*\*Side answer\*\* to "[^\n]*\n+/, ""),
+  }));
+
 export interface VoiceRuntimeWorkspaceHooks {
   readonly environmentId?: Effect.Effect<string>;
   readonly botPersona?: (botId: string) => Effect.Effect<VoiceBotPersona | null>;
-  readonly scopedAction?: (
-    botId: string | null,
-    queue: boolean,
-    botName?: string,
-  ) => ReturnType<typeof makeThreadAction>;
+  readonly scopedAction?: (scope: VoiceChatScope) => ReturnType<typeof makeThreadAction>;
+  /** Words for another thread or bot named out loud; null when the name is no other's. */
+  readonly sendToNamed?: (
+    input: VoiceNamedDestination & {
+      readonly activeThreadId: string | null;
+      readonly sessionId: string;
+      readonly turnId: number;
+      readonly actionId: string;
+    },
+    linked: Parameters<ReturnType<typeof makeThreadAction>>[1],
+  ) => Effect.Effect<
+    | (VoiceDelivery & {
+        readonly threadId?: string;
+        readonly runId?: string;
+        readonly queued?: boolean;
+      })
+    | null
+  >;
   readonly work?: (
     event: MatterVoiceWork,
     cancel: boolean,
@@ -3177,10 +3210,12 @@ const make = Effect.gen(function* () {
         const threadId = ThreadId.make(event.threadId);
         const [run] = yield* sql<{
           project_id: string;
+          run_id: string;
           status: string;
           request_id: string | null;
           answer: string | null;
-        }>`SELECT t.project_id, r.status,
+          quick: string | null;
+        }>`SELECT t.project_id, r.run_id, r.status,
           (SELECT q.runtime_request_id FROM orchestration_v2_projection_runtime_requests q
             WHERE q.thread_id=r.thread_id AND q.status='pending'
               AND q.node_id=json_extract(r.payload_json,'$.rootNodeId')
@@ -3188,15 +3223,27 @@ const make = Effect.gen(function* () {
           CASE WHEN r.status='completed' THEN
             (SELECT json_extract(m.payload_json,'$.text') FROM orchestration_v2_projection_messages m
               WHERE m.run_id=r.run_id AND m.thread_id=r.thread_id AND m.role='assistant' AND m.streaming=0
-              ORDER BY m.created_at DESC,m.message_id DESC LIMIT 1) END answer
+                AND instr(m.message_id, ${SIDE_ANSWER_ID})=0
+              ORDER BY m.created_at DESC,m.message_id DESC LIMIT 1) END answer,
+          (SELECT json_group_array(json_object('id', m.message_id, 'text', json_extract(m.payload_json,'$.text')))
+            FROM orchestration_v2_projection_messages m
+            WHERE m.run_id=r.run_id AND m.thread_id=r.thread_id AND m.role='assistant' AND m.streaming=0
+              AND instr(m.message_id, ${SIDE_ANSWER_ID})>0) quick
           FROM orchestration_v2_projection_runs r JOIN orchestration_v2_projection_threads t USING(thread_id)
-          WHERE r.thread_id=${threadId} AND r.run_id=${event.runId} AND t.deleted_at IS NULL`.pipe(
+          WHERE r.thread_id=${threadId} AND t.deleted_at IS NULL AND r.run_id=COALESCE(
+            (SELECT m.run_id FROM orchestration_v2_projection_runs q
+              JOIN orchestration_v2_projection_messages m
+                ON m.message_id=json_extract(q.payload_json,'$.userMessageId') AND m.thread_id=q.thread_id
+              WHERE q.run_id=${event.runId} AND q.status='cancelled'), ${event.runId})`.pipe(
           readOnly,
         );
         if (!run) return null;
         const status = run.status;
+        const quick = voiceQuickAnswers(run.quick);
+        // Queued words sent into a running turn cancel their own run; the turn they joined answers.
+        const moved = run.run_id === event.runId ? {} : { runId: run.run_id };
         if (status === "completed") {
-          return { status, summary: run.answer ?? "", isAnswer: true } as const;
+          return { status, summary: run.answer ?? "", isAnswer: true, quick, ...moved } as const;
         }
         if (status === "failed" || status === "rolled_back") return { status: "failed" } as const;
         if (status === "cancelled" || status === "interrupted")
@@ -3205,8 +3252,8 @@ const make = Effect.gen(function* () {
           const result = yield* threadManagement.interruptThread({
             projectId: ProjectId.make(run.project_id),
             threadId,
-            runId: RunId.make(event.runId),
-            commandId: CommandId.make("voice-stop:" + event.runId),
+            runId: RunId.make(run.run_id),
+            commandId: CommandId.make("voice-stop:" + run.run_id),
           });
           if (result.type === "already_terminal") {
             return {
@@ -3220,8 +3267,9 @@ const make = Effect.gen(function* () {
           }
           return { status: "cancelling" } as const;
         }
-        if (run.request_id) return { status: "needsInput", requestId: run.request_id } as const;
-        return { status: status === "queued" ? "queued" : "running" } as const;
+        if (run.request_id)
+          return { status: "needsInput", requestId: run.request_id, ...moved } as const;
+        return { status: status === "queued" ? "queued" : "running", quick, ...moved } as const;
       },
       Effect.orElseSucceed(() => null),
     ),
@@ -3421,27 +3469,93 @@ const make = Effect.gen(function* () {
   );
   const transcripts = { read: readTranscript, upsert: upsertTranscript };
 
+  const threadAction = makeThreadAction(
+    threadManagement,
+    projectService,
+    serverEnvironment.getEnvironmentId,
+    runtime.launchThread,
+  );
+  const sendToNamed = Effect.fn("VoiceAssistantService.sendToNamed")(
+    function* (
+      input: Parameters<NonNullable<VoiceRuntimeWorkspaceHooks["sendToNamed"]>>[0],
+      linked: Parameters<typeof threadAction>[1],
+    ) {
+      const { name, kind, text, activeThreadId, ...ids } = input;
+      const active = activeThreadId
+        ? yield* threadManagement.getThreadShell(ThreadId.make(activeThreadId))
+        : null;
+      // Its own title, said out loud, still means the agent being talked to.
+      if (kind === "thread" && active && voiceNameMatches(name, active.title)) return null;
+      const bot = yield* directTools.findBot(name);
+      if (bot) {
+        const sent = yield* directTools.dispatchBot({
+          task: text,
+          preferredBot: bot.id,
+          linkedRequests: linked,
+          threadManagement,
+        });
+        if (!sent.ok) return { sent: false, spoken: sent.spoken };
+        return {
+          sent: true,
+          spoken: sent.spoken,
+          threadId: sent.threadId,
+          queued: sent.queued,
+          ...(sent.runId ? { runId: sent.runId } : {}),
+        };
+      }
+      if (kind === "bot") return null;
+      const request = {
+        ...ids,
+        type: "global-action",
+        target: { kind: "general" },
+        deadlineMs: (yield* Clock.currentTimeMillis) + 5000,
+      } as const;
+      const listed = yield* threadAction(
+        { ...request, operation: "list_threads", phase: "resolve" },
+        linked,
+      );
+      const destination = pickVoiceName(
+        name,
+        (listed.candidates ?? []).filter((candidate) => candidate.threadId !== activeThreadId),
+        (candidate) => candidate.displayName,
+      );
+      if (!destination) return null;
+      const result = yield* threadAction(
+        { ...request, operation: "send_to_thread", phase: "execute", destination, text },
+        linked,
+      );
+      if (result.outcome === "failed") return { sent: false, spoken: result.summary };
+      if (result.outcome !== "ok" || !result.receipt?.runId)
+        return { sent: null, spoken: "I couldn't verify delivery. Check that chat." };
+      return {
+        sent: true,
+        spoken: `I sent that to ${destination.displayName}.`,
+        threadId: result.receipt.threadId,
+        runId: result.receipt.runId,
+        queued: result.receipt.delivery === "queued",
+      };
+    },
+    // Nothing was sent: the words go to the chat they were said in.
+    Effect.orElseSucceed(() => null),
+  );
+
   return VoiceAssistantService.of({
     handleTurn,
     streamTurn,
     generateBriefing,
     runtime: {
       ...runtime,
-      scopedAction: (botId, queue, botName) =>
+      scopedAction: (scope) =>
         makeThreadAction(
           threadManagement,
           projectService,
           serverEnvironment.getEnvironmentId,
           runtime.launchThread,
-          { botId, queue, ...(botName ? { botName } : {}) },
+          scope,
         ),
+      sendToNamed,
     },
-    threadAction: makeThreadAction(
-      threadManagement,
-      projectService,
-      serverEnvironment.getEnvironmentId,
-      runtime.launchThread,
-    ),
+    threadAction,
     transcripts,
   });
 });

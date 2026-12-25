@@ -21,6 +21,8 @@ import {
   toggleVoiceAssistantHandsFree,
   toggleVoiceAssistantMute,
 } from "./voiceAssistantStore";
+import * as talkReply from "../components/bots/matter/matterBotTalkReply";
+import { voiceChatRelay } from "./voiceChatRelay";
 import * as nativeRuntime from "./voiceNativeRuntime";
 import { playMatterAudioCue } from "../speech/matterAudioCues";
 import type { VoicePlayback } from "./voiceModeAudio";
@@ -32,6 +34,7 @@ import {
   type VoiceRelayRequest,
   type VoiceThreadRelay,
 } from "./voiceThreadRelay";
+import { EnvironmentId, ThreadId, type MatterVoiceChatResult } from "@t3tools/contracts";
 import { DEFAULT_VOICE_ASSISTANT_SETTINGS } from "../../../../matter/voice-assistant/types";
 
 vi.mock("../speech/matterAudioCues", () => ({ playMatterAudioCue: vi.fn() }));
@@ -1595,5 +1598,120 @@ describe("voice thread relay (a bot's Talk)", () => {
     expect(buildRelaySpeakOptions({ ...settings, ttsProvider: "off" }, "BotVoice")).toMatchObject({
       provider: "off",
     });
+  });
+});
+
+describe("voice in an agent chat", () => {
+  const LEAD = "Can you tell the Matter lead thread that I'm not a fan of the new duo?";
+  const scope = { environmentId: "env-1", threadId: "lead", title: "Matter lead" };
+  const ref = {
+    environmentId: EnvironmentId.make(scope.environmentId),
+    threadId: ThreadId.make(scope.threadId),
+  };
+  let off = () => {};
+
+  /** An agent chat whose machine answers each send as `answer` says; else the words join one run. */
+  function openChat(answer?: (text: string, launch: boolean) => MatterVoiceChatResult | undefined) {
+    const spoken: VoiceSpeakRequest[] = [];
+    const sent: string[] = [];
+    const runEnds: Array<(outcome: VoiceRelayOutcome) => void> = [];
+    vi.spyOn(talkReply, "readBotTalkRunId").mockReturnValue("run-1" as never);
+    vi.spyOn(talkReply, "waitForBotTalkReply").mockImplementation(
+      () => new Promise((resolve) => runEnds.push(resolve)),
+    );
+    connect({ spoken, workspace: context({ activeThreadId: "lead" }) });
+    off = registerVoiceThreadRelay(
+      "env-1",
+      "lead",
+      voiceChatRelay(
+        ref,
+        async ({ text, launch }) => {
+          sent.push(launch ? `launch: ${text}` : text);
+          return (
+            answer?.(text, launch === true) ?? {
+              outcome: "sent",
+              messageId: `message-${sent.length}`,
+            }
+          );
+        },
+        () => {},
+      ),
+    );
+    openThreadVoiceMode(scope, { autoStartHandsFree: false });
+    const say = async (text: string) => {
+      const turn = submitVoiceAssistantUtterance(text, { modeOverride: "voice-mode" });
+      await settle();
+      return turn;
+    };
+    return { sent, spoken: () => spoken.map((request) => request.text), runEnds, say };
+  }
+
+  beforeEach(() => {
+    updateIslandSettings(DEFAULT_ISLAND_SETTINGS);
+    resetVoiceAssistantStoreForTests();
+  });
+  afterEach(() => {
+    off();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    resetVoiceAssistantStoreForTests();
+  });
+
+  it("sends every turn as it was said, and speaks the run's one reply once", async () => {
+    const chat = openChat();
+    const turns = [LEAD, "Yes.", "Post it there.", "It's the thread I opened you from."];
+    for (const text of turns) await chat.say(text);
+    expect(chat.sent).toEqual(turns);
+    expect(chat.spoken()).toEqual([]);
+    for (const end of chat.runEnds) end({ kind: "reply", text: "I'll put the old layout back." });
+    await settle();
+    expect(chat.spoken()).toEqual(["I'll put the old layout back."]);
+    // The chat's own messages show them, so Voice Mode adds none.
+    const { recentTurns, sendingWords } = getVoiceAssistantState();
+    expect(recentTurns.every((turn) => turn.relayed && !turn.unsent)).toBe(true);
+    expect(sendingWords ?? null).toBeNull();
+  });
+
+  it("keeps words that reached nobody and says why, and runs its own commands", async () => {
+    const chat = openChat(() => ({ outcome: "unsent", spoken: "A request needs your attention." }));
+    await chat.say("Ship it");
+    expect(chat.spoken()).toEqual(["A request needs your attention."]);
+    expect(getVoiceAssistantState().recentTurns[0]).toMatchObject({
+      text: "Ship it",
+      unsent: true,
+    });
+    await chat.say("Stop.");
+    await chat.say("Mute.");
+    expect(getVoiceAssistantState().muted).toBe(true);
+    await chat.say("End voice mode");
+    expect(getVoiceAssistantState().sessionOpen).toBe(false);
+    expect(chat.sent).toEqual(["Ship it"]);
+  });
+
+  it("starts a thread with his own words only once nobody said stop", async () => {
+    vi.useFakeTimers();
+    const line = "Starting a Claude thread to fix the build. Say stop to cancel.";
+    const chat = openChat((text, launch) => {
+      if (launch) return { outcome: "said", spoken: "Started." };
+      return text === words ? { outcome: "launch", spoken: line } : undefined;
+    });
+    const words = "Start a new thread to fix the build";
+    void chat.say(words);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(getVoiceAssistantState().pendingLaunch).toBe(true);
+    await chat.say("Stop.");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(chat.sent).toEqual([words]);
+    void chat.say(words);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(chat.sent).toEqual([words, words, `launch: ${words}`]);
+    expect(chat.spoken()).toEqual([line, line]);
+    void chat.say(words);
+    await vi.advanceTimersByTimeAsync(500);
+    void chat.say("The header is still wrong.");
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(chat.sent.filter((text) => text.startsWith("launch"))).toHaveLength(1);
+    const unsent = getVoiceAssistantState().recentTurns.filter((turn) => turn.unsent);
+    expect(unsent.map((turn) => turn.text)).toEqual([words]);
   });
 });

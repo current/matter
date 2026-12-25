@@ -126,20 +126,6 @@ export function voiceRuntimeSocketUrl(prepared: PreparedConnection, signal?: Abo
   );
 }
 
-/** Keeps a voice turn with its chat on the server, so every device's timeline shows it. */
-export function saveVoiceTranscript(
-  prepared: PreparedConnection,
-  threadId: string,
-  message: VoiceTranscriptMessage,
-) {
-  return request(prepared, {
-    method: "POST",
-    path: VOICE_TRANSCRIPT_PATH,
-    body: JSON.stringify({ threadId, message }),
-    read: async () => undefined,
-  });
-}
-
 /** The voice turns said in a chat, on this device or any other. */
 export function readVoiceTranscript(prepared: PreparedConnection, threadId: string) {
   return request(prepared, {

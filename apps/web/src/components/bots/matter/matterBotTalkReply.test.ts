@@ -34,7 +34,10 @@ import {
 type Shell = Parameters<typeof botTalkReply>[1];
 
 function item(position: number, fields: Record<string, unknown>): OrchestrationV2ProjectedTurnItem {
-  return { position, item: fields } as unknown as OrchestrationV2ProjectedTurnItem;
+  return {
+    position,
+    item: { id: `item-${position}`, ...fields },
+  } as unknown as OrchestrationV2ProjectedTurnItem;
 }
 const said = (position: number, text: string) => item(position, { type: "user_message", text });
 const answer = (position: number, text: string, extra: Record<string, unknown> = {}) =>

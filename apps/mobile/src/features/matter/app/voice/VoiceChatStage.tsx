@@ -163,7 +163,9 @@ function StageBody(props: VoiceChatStageProps) {
   const jumpLabel = useJumpLabel(props.pill);
   useVoiceAnnouncements(snapshot);
   const scale = Math.max(fontScale, 1);
-  const work = useShownVoiceWork(runtime.workItems);
+  const shown = useShownVoiceWork(runtime.workItems);
+  // This chat's own run shows in the chat; the tray lists what was started elsewhere.
+  const work = shown.filter((item) => item.threadId !== snapshot.scope?.threadId);
   // A bot is sent what you say, so its chat doesn't show the words as they come; the stage does.
   const captioned = Boolean(snapshot.scope?.expectedBotId);
   const captionHeight = useLinesHeight(2, "callout");

@@ -253,13 +253,13 @@ export function VoiceBriefingCoordinator() {
       // In a bot's Talk only the bot's own chat speaks up; other chats wait for the Inbox.
       const { sessionOpen, scopedThread } = getVoiceAssistantState();
       const talk = sessionOpen ? scopedThread : null;
-      if (
-        talk &&
-        voiceThreadRelay(talk) &&
-        (talk.environmentId !== environmentId || talk.threadId !== state.thread.id)
-      ) {
-        return;
-      }
+      const ownChat =
+        talk !== null && talk.environmentId === environmentId && talk.threadId === state.thread.id;
+      const relay = voiceThreadRelay(talk);
+      if (relay && !relay.chat && !ownChat) return;
+      // In an agent chat the reply itself is spoken, so its end is no news; a request there has
+      // its own line where the browser relays.
+      if (ownChat && (relay ? relay.chat : kind === "completion")) return;
 
       const briefingKind = resolveBriefingKind(kind, state.status);
       if (!briefingKind) return;

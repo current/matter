@@ -5,9 +5,11 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   MatterGlobalVoiceActionRequest,
+  MATTER_VOICE_CHAT_PATH,
   MATTER_VOICE_ENDPOINTS,
   MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
+  MatterVoiceChatRequest,
   type EnvironmentAuthInvalidError,
   type EnvironmentInternalError,
   type EnvironmentScopeRequiredError,
@@ -41,8 +43,12 @@ import {
 import * as VoiceAssistantService from "./VoiceAssistantService.ts";
 import { makeVoiceAssistantFluxRoute } from "./voiceAssistantFluxWs.ts";
 import { makeVoiceRuntimeRoute } from "../matter/voiceRuntime/voiceRuntimeWs.ts";
+import { sendVoiceChatMessage } from "../matter/voiceRuntime/voiceChatMessage.ts";
 import { isStateFileError, type StateFileError } from "../matter/stateFile.ts";
-import { decodeVoiceTranscriptMessage } from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
+import {
+  decodeVoiceTranscriptMessage,
+  isRepeatedVoiceTranscript,
+} from "../matter/voiceRuntime/voiceThreadTranscripts.ts";
 import { encodeVoiceTurnStream, makeVoiceTurnStream } from "./voiceTurnStream.ts";
 import * as VoiceTtsService from "./VoiceTtsService.ts";
 import { readVoiceLibraryQuery } from "./voicePicker.ts";
@@ -299,6 +305,32 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
           return yield* failEnvironmentScopeRequired(AuthOrchestrationOperateScope);
         return HttpServerResponse.jsonUnsafe(
           yield* assistant.threadAction(action, remote.requestsWaiting),
+          { headers: NO_STORE_HEADERS },
+        );
+      }).pipe(catchAuthErrors),
+    );
+    const chatRoute = HttpRouter.add(
+      "POST",
+      MATTER_VOICE_CHAT_PATH,
+      Effect.gen(function* () {
+        yield* authenticateOperate();
+        const request = yield* HttpServerRequest.HttpServerRequest;
+        const input = yield* readBody(request.json).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(MatterVoiceChatRequest)),
+          Effect.option,
+        );
+        if (input._tag === "None")
+          return HttpServerResponse.jsonUnsafe(
+            { error: "invalid_request" },
+            { status: 400, headers: NO_STORE_HEADERS },
+          );
+        return HttpServerResponse.jsonUnsafe(
+          yield* sendVoiceChatMessage(
+            assistant.runtime,
+            assistant.runtime.environmentId ?? Effect.succeed(""),
+            input.value,
+            remote.requestsWaiting,
+          ),
           { headers: NO_STORE_HEADERS },
         );
       }).pipe(catchAuthErrors),
@@ -681,13 +713,15 @@ export const layerVoiceAssistantRoutes = Layer.unwrap(
             { status: 400, headers: NO_STORE_HEADERS },
           );
         }
-        yield* assistant.transcripts.upsert(threadId, message);
+        if (!isRepeatedVoiceTranscript(message))
+          yield* assistant.transcripts.upsert(threadId, message);
         return HttpServerResponse.jsonUnsafe({ ok: true }, { headers: NO_STORE_HEADERS });
       }).pipe(catchAuthErrors),
     );
 
     return Layer.mergeAll(
       actionRoute,
+      chatRoute,
       transcriptGetRoute,
       transcriptPutRoute,
       turnRoute,

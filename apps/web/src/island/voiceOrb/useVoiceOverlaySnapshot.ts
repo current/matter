@@ -75,7 +75,8 @@ export function useVoiceRelayLabel(view: VoiceSessionView, label: string): strin
     if (state.voiceRoute === "clip") return [label, gt`Voice clips`].join(" · ");
     if (state.voiceRoute === "takeTurns") return [label, gt`Take turns`].join(" · ");
   }
-  if (!relay || view.state !== "thinking") return label;
+  // An agent chat shows its own working row.
+  if (!relay || relay.chat || view.state !== "thinking") return label;
   if (state.relayStatus === "working") {
     return gt({ context: "Voice Mode status; the value is a bot's name" })`${{
       name: relay.name,

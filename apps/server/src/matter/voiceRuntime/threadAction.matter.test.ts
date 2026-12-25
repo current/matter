@@ -16,6 +16,7 @@ import type {
 } from "../../orchestration-v2/ThreadManagementService.ts";
 import type { ProjectService } from "../../project/ProjectService.ts";
 import { makeThreadAction } from "./threadAction.ts";
+import { sendVoiceChatMessage } from "./voiceChatMessage.ts";
 
 it.effect("commits each action once, reports actual delivery, and rechecks held sends", () =>
   Effect.gen(function* () {
@@ -157,6 +158,55 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
     assert.equal(received.receipt?.runId, "run");
     assert.equal(sends.at(-1)?.mode, "queue");
     assert.lengthOf(sends, 5);
+
+    // Said in an agent chat: his own message, whatever it asks for, never a rewrite.
+    const elsewhere: string[] = [];
+    const chat = (text: string, launch = false) =>
+      sendVoiceChatMessage(
+        {
+          scopedAction: (scope) =>
+            makeThreadAction(
+              threads,
+              projects,
+              Effect.succeed("mac"),
+              () => Effect.die("unexpected launch"),
+              scope,
+            ),
+          sendToNamed: (to) =>
+            Effect.sync(() => {
+              if (to.name !== "Design") return null;
+              elsewhere.push(to.text);
+              return { sent: true, spoken: "I sent that to Design." };
+            }),
+          delegationTarget: () => Effect.succeed({ ok: true, label: "Claude" }),
+          launchThread: ({ task }) => Effect.succeed({ ok: true, spoken: `Started: ${task}` }),
+        },
+        Effect.succeed("mac"),
+        { threadId: shell.id, sessionId: "s", turnId: 1, actionId: text + launch, text, launch },
+        () => Effect.succeed(clear),
+      );
+    const words = "Can you tell the Matter lead thread to delete the old duo layout and deploy it?";
+    assert.equal((yield* chat(words)).outcome, "sent");
+    assert.include(sends.at(-1), { text: words, mode: "auto", creationSource: "web" });
+    assert.equal((yield* chat("Tell the Design thread that it's cramped.")).outcome, "said");
+    assert.deepEqual(elsewhere, ["it's cramped."]);
+    const ask = "Start a new thread to fix the build";
+    assert.deepEqual(yield* chat(ask), {
+      outcome: "launch",
+      spoken: "Starting a Claude thread to fix the build. Say stop to cancel.",
+    });
+    assert.deepEqual(yield* chat(ask, true), {
+      outcome: "said",
+      spoken: "Started: fix the build",
+    });
+    assert.deepEqual(yield* chat("Start a new thread."), {
+      outcome: "said",
+      spoken: "Say it in one go: start a thread to, then the task.",
+    });
+    assert.lengthOf(sends, 6);
+    waiting = true;
+    assert.equal((yield* chat("Yes, go ahead.")).outcome, "unsent");
+    assert.lengthOf(sends, 6);
   }),
 );
 

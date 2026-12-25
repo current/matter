@@ -650,6 +650,22 @@ describe("voice runtime session", () => {
     // Already paused or closed sessions never fire again.
     expect(voiceRuntimeIdle({ ...listening, paused: true }, later)).toBe(false);
     expect(voiceRuntimeIdle(VOICE_RUNTIME_CLOSED, later)).toBe(false);
+    // The run of the chat being talked in still owes its reply; any other job does not.
+    const work = {
+      taskId: "t",
+      turnId: 1,
+      environmentId: "mac",
+      threadId: "chat",
+      runId: "r",
+      status: "running",
+      summary: "",
+      revision: 1,
+    } as const;
+    const busy = { ...listening, workItems: [work] };
+    expect(voiceRuntimeIdle(busy, later, "chat")).toBe(false);
+    expect(voiceRuntimeIdle(busy, later, "other")).toBe(true);
+    const done = { type: "work", work: { ...work, status: "completed", revision: 2 } } as const;
+    expect(voiceRuntimeIdle(reduceVoiceRuntime(busy, done, later), later, "chat")).toBe(false);
 
     // Idle warning sets flag and clears on next speech.
     const warned = run([{ type: "idle-warning" }], listening);

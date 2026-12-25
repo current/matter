@@ -13,6 +13,7 @@ import type { VoiceWorkspaceContext } from "../../../../../matter/voice-assistan
 import {
   isVoiceComputerRequest,
   VoiceRuntimeSession,
+  type VoiceDelivery,
   type VoiceRuntimeDeps,
 } from "./VoiceRuntimeSession.ts";
 import { heardVoiceUrl, routeVoiceCommand } from "./voiceCommandRules.ts";
@@ -123,6 +124,28 @@ describe("VoiceEchoGuard", () => {
       reply.classify("Orchid is working on the release tests for Website instead", 4_800, false),
     );
     assert.isNull(reply.classify("I am checking Website", 6_100, false));
+  });
+
+  it("takes a near-miss of the word playing as its leak, and any other word as a person's", () => {
+    const heard = (spoken: string, text: string) => {
+      const reply = new VoiceEchoGuard(8);
+      reply.audio(spoken, 96_000, 0);
+      reply.start(0);
+      return reply.classify(text, 1_500, false) !== null || reply.leaked(text, 1_500, false);
+    };
+    assert.isTrue(heard("The status shows two runs.", "The status shoes"));
+    assert.isTrue(heard("The status shows two runs.", "Shoes."));
+    for (const [spoken, text] of [
+      ["Should I push to main?", "Push to staging"],
+      ["I'll run the tests now.", "Skip the tests"],
+      ["I'll remove the old one.", "Keep the old"],
+      ["I'll install the package.", "Uninstall the package"],
+      ["Which database do you want?", "Postgres"],
+      ...["Pause", "Hold", "Skip", "Undo", "Continue", "Why"].map(
+        (word) => ["The status shows two runs.", word] as const,
+      ),
+    ] as const)
+      assert.isFalse(heard(spoken, text), text);
   });
 
   it("preserves distinct short words and respects cancel fallback plus later client flush", () => {
@@ -581,6 +604,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     readonly global?: MatterGlobalVoiceStart;
     readonly voice?: MatterVoiceStart;
     readonly steer?: VoiceRuntimeDeps["steer"];
+    readonly sendElsewhere?: VoiceRuntimeDeps["sendElsewhere"];
     readonly work?: VoiceWork;
     readonly botPersona?: VoiceRuntimeDeps["botPersona"];
     readonly mode?: "handsfree" | "ptt";
@@ -611,6 +635,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
     const work = options.work ?? (options.steer ? new VoiceWork() : undefined);
     const deps: VoiceRuntimeDeps = {
       ...(options.steer ? { steer: options.steer } : {}),
+      ...(options.sendElsewhere ? { sendElsewhere: options.sendElsewhere } : {}),
       ...(work ? { work } : {}),
       ...(options.botPersona ? { botPersona: options.botPersona } : {}),
       deepgramKey: "test-dg",
@@ -792,7 +817,7 @@ describe("VoiceRuntimeSession synthetic regression", () => {
         },
         steer: async (_, text) => {
           calls.push(text);
-          return "Sent.";
+          return { sent: true, spoken: "On it." };
         },
       });
       try {
@@ -811,6 +836,274 @@ describe("VoiceRuntimeSession synthetic regression", () => {
       }
     },
   );
+
+  describe("in an agent chat", () => {
+    const LEAD = "Can you tell the Matter lead thread that I'm not a fan of the new duo?";
+
+    function chatHarness(deliver?: (text: string) => VoiceDelivery) {
+      const work = new VoiceWork();
+      const messages: string[] = [];
+      const h = createHarness({
+        activeThreadId: "lead",
+        voice: MATTER_VOICE_START_FIXTURE,
+        apps: [],
+        work,
+        steer: async (turnId, text) => {
+          messages.push(text);
+          const delivery = deliver?.(text);
+          if (delivery) return delivery;
+          const id = `message-${messages.length}`;
+          work.track(
+            { taskId: id, turnId, environmentId: "mac", threadId: "lead", runId: "run-1" },
+            h.now(),
+            false,
+            id,
+          );
+          return { sent: true, spoken: "On it." };
+        },
+        // Its own title and "me" name nobody else, as the server answers.
+        sendElsewhere: async (_, to) =>
+          to.name === "Design" ? { sent: true, spoken: "I sent that to Design." } : null,
+      });
+      const drain = () => {
+        const turnId = h.sent.findLast((m) => m.type === "turn")!.turnId;
+        const samples = h.audioTurns.filter((turn) => turn === turnId).length * 48_000;
+        const playback = { type: "playback", turnId, generationId: turnId, at: h.now() } as const;
+        h.session.onClientMessage({ ...playback, event: "started", playedMs: 0 });
+        h.advance(4_000);
+        h.session.onClientMessage({
+          ...playback,
+          event: "drained",
+          playedMs: 4_000,
+          playedSamples: samples,
+        });
+        h.advance(3_000);
+      };
+      const say = async (text: string) => {
+        h.flux("EndOfTurn", text);
+        h.advance(500);
+        await vi.advanceTimersByTimeAsync(3_000);
+        await h.flushMicrotasks();
+      };
+      const spoken = () => [
+        ...new Map(
+          h.sent.flatMap((m) => (m.type === "reply" ? [[m.turnId, m.text] as const] : [])),
+        ).values(),
+      ];
+      return { ...h, work, messages, drain, say, spoken };
+    }
+
+    it("sends his words as they were said, and speaks the agent's one reply once", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness();
+      try {
+        await h.say(LEAD);
+        assert.deepStrictEqual(h.messages, [LEAD]);
+        h.drain();
+        // What he had to add before now joins the same run, still in his words.
+        for (const text of ["Yes.", "Post it there.", "It's the thread I opened you from."]) {
+          await h.say(text);
+          h.drain();
+        }
+        assert.deepStrictEqual(h.messages, [
+          LEAD,
+          "Yes.",
+          "Post it there.",
+          "It's the thread I opened you from.",
+        ]);
+        assert.lengthOf(h.work.outstanding(), 1);
+        for (let second = 0; second < 40; second++) {
+          await h.work.refresh(h.now(), async () => ({ status: "running" }));
+          h.session.tick();
+          await h.flushMicrotasks();
+          if (h.sent.findLast((m) => m.type === "turn")?.state === "thinking") h.drain();
+          h.advance(1_000);
+        }
+        for (let read = 0; read < 3; read++) {
+          await h.work.refresh(h.now(), async () => ({
+            status: "completed",
+            summary: "I'll put the old layout back. [softly] Sorry about that.",
+          }));
+          h.session.tick();
+          await h.flushMicrotasks();
+          if (read === 0) h.drain();
+        }
+        assert.deepStrictEqual(h.spoken(), [
+          "On it.",
+          "On it.",
+          "On it.",
+          "On it.",
+          "Still working on it.",
+          "I'll put the old layout back. Sorry about that.",
+        ]);
+        assert.isEmpty(h.llmCalls);
+        assert.isEmpty(h.launched);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("keeps refused words, joins a sentence paused in the middle, and runs its own commands", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness((text) =>
+        text === "Ship it"
+          ? { sent: false, spoken: "A request needs your attention in chat." }
+          : { sent: true, spoken: "On it." },
+      );
+      try {
+        await h.say("Ship it");
+        assert.isTrue(h.sent.some((m) => m.type === "error" && !m.fatal && m.code === "unsent:1"));
+        assert.deepStrictEqual(h.spoken(), ["A request needs your attention in chat."]);
+        h.drain();
+        h.flux("EndOfTurn", "The sidebar jumps.");
+        h.advance(200);
+        h.flux("Update", "When I");
+        h.flux("EndOfTurn", "When I fold it.");
+        h.advance(500);
+        await vi.advanceTimersByTimeAsync(3_000);
+        assert.strictEqual(h.messages.at(-1), "The sidebar jumps. When I fold it.");
+        h.drain();
+        for (const command of ["Mute.", "End voice mode"]) await h.say(command);
+        assert.lengthOf(h.messages, 2);
+        await h.say("Tell the Design thread that the icons are too small.");
+        assert.lengthOf(h.messages, 2);
+        h.drain();
+        await h.say("Start a Claude thread to fix the login page, but leave the tests alone.");
+        assert.lengthOf(h.messages, 2);
+        h.drain();
+        await vi.advanceTimersByTimeAsync(9_000);
+        assert.deepStrictEqual(
+          h.launched.map((launch) => launch.task),
+          ["fix the login page, but leave the tests alone"],
+        );
+        assert.isEmpty(h.llmCalls);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("loses no words: a cough, a mute or newer words leave them sent or marked", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness();
+      const unsent = () =>
+        h.sent.flatMap((m) => (m.type === "error" && m.code !== "idle" ? [m.code] : []));
+      const turnOf = (text: string) =>
+        h.sent.flatMap((m) => (m.type === "turn" && m.userText === text ? [m.turnId] : [])).at(-1);
+      try {
+        for (const [index, noise] of ["", "Mhm."].entries()) {
+          const words = `Fix header ${index}.`;
+          h.flux("EndOfTurn", words);
+          h.advance(200);
+          h.session.onClientMessage({ type: "speech-start", at: h.now() });
+          h.flux("StartOfTurn", "");
+          h.advance(100);
+          h.flux("EndOfTurn", noise);
+          h.advance(2_000);
+          await vi.advanceTimersByTimeAsync(3_000);
+          assert.strictEqual(h.messages[index]?.startsWith(words), true, noise);
+          h.drain();
+        }
+        h.flux("EndOfTurn", "Ship the fix.");
+        h.session.setMuted(true);
+        await h.flushMicrotasks();
+        assert.strictEqual(h.messages.at(-1), "Ship the fix.");
+        h.session.setMuted(false);
+        h.drain();
+        h.flux("StartOfTurn", "");
+        const launch = "Start a thread to fix the login.";
+        await h.say(launch);
+        await h.say("The header is still wrong.");
+        assert.strictEqual(h.messages.at(-1), "The header is still wrong.");
+        assert.deepStrictEqual(unsent(), [`unsent:${turnOf(launch)!}`]);
+        h.drain();
+        await h.say(launch);
+        h.flux("Update", "No, do it");
+        h.flux("EndOfTurn", "No, do it in this chat.");
+        await h.flushMicrotasks();
+        assert.lengthOf(unsent(), 2);
+        assert.isEmpty(h.launched);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("sends no stop word to the agent, and asks for a new thread and its task in one go", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness();
+      try {
+        for (const stop of [
+          "Stop.",
+          "Wait.",
+          "Hold on!",
+          "Stop talking.",
+          "Stop speaking",
+          "Quiet, please.",
+          "Never mind.",
+        ])
+          await h.say(stop);
+        assert.isEmpty(h.messages);
+        await h.say("Wait for the build, then ship it.");
+        assert.deepStrictEqual(h.messages, ["Wait for the build, then ship it."]);
+        h.drain();
+        for (const ask of ["Start a new thread.", "Start a thread to"]) {
+          await h.say(ask);
+          assert.strictEqual(
+            h.spoken().at(-1),
+            "Say it in one go: start a thread to, then the task.",
+          );
+          h.drain();
+        }
+        assert.lengthOf(h.messages, 1);
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+
+    it("plays on over the phone's own sound, and stops for a person", async () => {
+      vi.useFakeTimers();
+      const h = chatHarness(() => ({
+        sent: true,
+        spoken: "[softly] The status shows two runs, and both are green now.",
+      }));
+      const over = async (event: "Update" | "EndOfTurn", text: string) => {
+        h.session.onClientMessage({
+          type: "barge-in",
+          generationId: 1,
+          at: h.now(),
+          playedMs: 300,
+        });
+        h.flux(event, text);
+        await vi.advanceTimersByTimeAsync(100);
+      };
+      try {
+        await h.say("How is it going?");
+        h.session.onClientMessage({
+          type: "playback",
+          event: "started",
+          turnId: 1,
+          generationId: 1,
+          at: h.now(),
+          playedMs: 0,
+        });
+        h.advance(500);
+        for (const leak of ["Stat", "the sta", "the status shoes"]) await over("Update", leak);
+        await over("EndOfTurn", "The status shoes.");
+        await over("EndOfTurn", "Shoes.");
+        await vi.advanceTimersByTimeAsync(3_000);
+        assert.isFalse(h.sent.some((m) => m.type === "flush"));
+        assert.lengthOf(h.messages, 1);
+        await over("Update", "wait, which runs");
+        assert.isTrue(h.sent.some((m) => m.type === "flush" && m.turnId === 1));
+      } finally {
+        h.session.close();
+        vi.useRealTimers();
+      }
+    });
+  });
 
   it("carries bot persona into voice prompts and plays back multi-sentence completed bot answers", async () => {
     const work = new VoiceWork();

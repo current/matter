@@ -12,7 +12,7 @@ export function chatScrollRow(row: MessagesTimelineRow): ChatScrollRow {
           kind: "user",
           messageId: row.message.id,
           guest: row.message.context?.guest,
-          speaking: row.message.id === VOICE_LIVE_ID,
+          speaking: row.message.id.startsWith(VOICE_LIVE_ID),
         };
       if (row.message.role !== "assistant") return { id, kind: "work" };
       const item = row.projectedItem?.item;

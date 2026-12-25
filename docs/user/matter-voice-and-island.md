@@ -23,6 +23,9 @@ To talk from any app, set up **Global Voice Mode (Mac)** in **Settings → Gener
 
 ## Good to know
 
+- In a chat you talk to that chat's agent. What you say is sent as your own message, word for word, and the agent's reply is read out. If it is already working, your words join that work.
+- Say "stop" to quiet it, "mute" to mute yourself and "end voice mode" to finish. Those stay with Voice Mode. To reach another chat or bot, name it: "Tell the Design thread that the icons are too small."
+- If your words couldn't be sent, they stay in the chat marked **Not sent**, and Voice Mode says why.
 - Voice Mode starts a new thread only when you ask for one. It says so first, and "stop" or **Cancel** calls it off.
 - Nothing you say approves a request. When an agent or a bot needs an answer, use the card in its chat.
 - Dictation is separate. It types what you say into the composer and can run on your Mac without any key. See [voice input](./voice-input.md).

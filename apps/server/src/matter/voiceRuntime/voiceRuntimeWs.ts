@@ -421,11 +421,11 @@ export function makeVoiceRuntimeRoute(
                   ) {
                     const result = await runPromise(
                       assistant.runtime
-                        .scopedAction(
-                          voice?.expectedBotId ?? null,
-                          activeWork.dependsOn(start.activeThreadId),
-                          botPersona?.name,
-                        )(
+                        .scopedAction({
+                          botId: voice?.expectedBotId ?? null,
+                          queue: activeWork.dependsOn(start.activeThreadId),
+                          ...(botPersona?.name ? { botName: botPersona.name } : {}),
+                        })(
                           {
                             type: "global-action",
                             operation: "send_to_thread",
@@ -517,14 +517,16 @@ export function makeVoiceRuntimeRoute(
                 },
                 steer: async (turnId, text, queue) => {
                   const action = assistant.runtime.scopedAction;
-                  if (!lease || !linked || !action || !start.activeThreadId) return null;
+                  if (!lease || !linked || !action || !start.activeThreadId)
+                    return { sent: false, spoken: "This chat can't take spoken messages here." };
                   const taskId = await runPromise(random.uuidV4());
                   const result = await runPromise(
-                    action(
-                      voice?.expectedBotId ?? null,
+                    action({
+                      botId: voice?.expectedBotId ?? null,
                       queue,
-                      botPersona?.name,
-                    )(
+                      ...(botPersona?.name ? { botName: botPersona.name } : {}),
+                      source: voice?.routeClass.startsWith("mac") ? "web" : "mobile",
+                    })(
                       {
                         type: "global-action",
                         operation: "send_to_thread",
@@ -545,8 +547,9 @@ export function makeVoiceRuntimeRoute(
                     ).pipe(Effect.timeout("6 seconds")),
                   );
                   const receipt = result.receipt;
+                  if (result.outcome === "failed") return { sent: false, spoken: result.summary };
                   if (result.outcome !== "ok" || !receipt?.runId)
-                    return result.outcome === "failed" ? result.summary : null;
+                    return { sent: null, spoken: "I couldn't verify delivery. Check the chat." };
                   lease.work.track(
                     {
                       taskId,
@@ -557,16 +560,45 @@ export function makeVoiceRuntimeRoute(
                     },
                     performance.timeOrigin + performance.now(),
                     receipt.delivery === "queued",
+                    receipt.messageId ?? "",
                   );
-                  if (botPersona) {
-                    return receipt.delivery === "queued" ? "Queued." : "On it.";
-                  }
-                  return receipt.delivery === "queued"
-                    ? "Queued in chat."
-                    : receipt.delivery === "steered"
-                      ? "I passed that along."
-                      : "I sent that to the chat.";
+                  return {
+                    sent: true,
+                    spoken: receipt.delivery === "queued" ? "Queued." : "On it.",
+                  };
                 },
+                ...(assistant.runtime.sendToNamed && linked
+                  ? {
+                      sendElsewhere: async (turnId, to) => {
+                        const taskId = await runPromise(random.uuidV4());
+                        const result = await runPromise(
+                          assistant.runtime.sendToNamed!(
+                            {
+                              ...to,
+                              activeThreadId: start.activeThreadId ?? null,
+                              sessionId: localSessionId,
+                              turnId,
+                              actionId: taskId,
+                            },
+                            linked,
+                          ).pipe(Effect.timeout("6 seconds")),
+                        );
+                        if (result?.sent && result.threadId && result.runId)
+                          activeWork.track(
+                            {
+                              taskId,
+                              turnId,
+                              environmentId: environmentId || "local",
+                              threadId: result.threadId,
+                              runId: result.runId,
+                            },
+                            performance.timeOrigin + performance.now(),
+                            result.queued === true,
+                          );
+                        return result;
+                      },
+                    }
+                  : {}),
                 work: activeWork,
                 ...(environmentId ? { environmentId } : {}),
                 ...(lease
@@ -732,9 +764,16 @@ export function makeVoiceRuntimeRoute(
 
           const watchdog = Effect.gen(function* () {
             let heartbeat = performance.now();
+            let checked = heartbeat;
             while (true) {
               yield* Effect.sleep("1 second");
               const now = performance.now();
+              // The idle clock stands still while the chat's own run still owes its reply.
+              if (sessionWork?.owesReply()) {
+                lastActivity += now - checked;
+                if (lease) lease.lastActivity = lastActivity;
+              }
+              checked = now;
               if (now - lastActivity >= 600000) {
                 ended = true;
                 send({
