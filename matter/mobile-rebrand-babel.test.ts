@@ -26,6 +26,7 @@ function compile(source: string, withRebrand: boolean, file = "src/rebrandCheck.
       babelrc: false,
       configFile: false,
       parserOpts: { plugins: ["jsx", "typescript"] },
+      generatorOpts: { jsescOption: { minimal: true } },
       plugins: withRebrand
         ? [rebrand, precomputeMessages, lowerTaggedTemplates]
         : [precomputeMessages, lowerTaggedTemplates],
