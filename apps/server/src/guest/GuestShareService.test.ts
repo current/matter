@@ -1051,7 +1051,9 @@ it.effect("auto-redeems view-only links silently without a name and refuses muta
 it.effect("requires a name for full-access links and attributes each collaborator's messages", () =>
   Effect.gen(function* () {
     const { orchestrator, guestShares, credential } = yield* shareThreadFor(threadId, "full");
-    assert.equal((yield* Effect.flip(guestShares.redeem({ credential }))).reason, "name_required");
+    const unnamed = yield* Effect.flip(guestShares.redeem({ credential }));
+    assert.equal(unnamed.reason, "name_required");
+    assert.deepEqual(unnamed.link, { access: "full", hidesEarlier: false });
     const sam = yield* guestShares.redeem({ credential, name: "Sam" });
     const alex = yield* guestShares.redeem({ credential, name: "Alex" });
     yield* guestShares.submit(sam.token, { shareId: sam.shareId, text: "Run the tests" }, []);

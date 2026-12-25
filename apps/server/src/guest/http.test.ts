@@ -157,7 +157,7 @@ async function readFirstThreadSseEventJson(response: Response): Promise<string> 
       const lines = buffer.split("\n");
       buffer = lines.pop() ?? "";
       for (const line of lines) {
-        if (!line.startsWith("data: ")) continue;
+        if (!line.startsWith("data: ") || line === "data: 1") continue;
         const json = line.slice("data: ".length);
         const parsed = decodeGuestSseDiscriminator(json);
         if (parsed.type === "thread") return json;

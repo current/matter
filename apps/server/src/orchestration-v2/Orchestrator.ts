@@ -558,6 +558,8 @@ export type OrchestratorV2Error = typeof OrchestratorV2Error.Type;
 
 type RunInterruptCommand = Extract<OrchestrationV2Command, { readonly type: "run.interrupt" }> & {
   readonly allowAlreadySettled?: true;
+  /** As with `guestActor`, no wire schema carries it. */
+  readonly stoppedByGuest?: string | undefined;
 };
 /**
  * A full-access guest acting through share `shareId`. Only GuestShareService sets it, after the
@@ -592,6 +594,16 @@ export type DispatchCommand =
   | GuestActed<"thread.stop", GuestActor>
   | GuestActed<"runtime-request.respond", GuestActor>
   | GuestActed<"message.dispatch", GuestMessageActor>;
+
+/** The name of the guest whose Stop this is, for the item that records it. */
+const stoppingGuest = (command: object): { readonly stoppedByGuest?: string } => {
+  const { guestActor, stoppedByGuest } = command as {
+    readonly guestActor?: GuestActor;
+    readonly stoppedByGuest?: string;
+  };
+  const name = stoppedByGuest ?? guestActor?.guestName;
+  return name === undefined ? {} : { stoppedByGuest: name };
+};
 
 // A command's creationSource is client-selectable. Only the host launch scopes this permission.
 export const MatterBotTopicLaunch = Context.Reference<ThreadId | undefined>(
@@ -16842,6 +16854,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         type: "run_interrupt_request",
         message: command.reason ?? RUN_STOPPED_BY_USER_REASON,
         ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
+        ...stoppingGuest(command),
       },
     });
   });
@@ -17524,6 +17537,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       type: "run_interrupt_request",
       message: command.reason ?? RUN_STOPPED_BY_USER_REASON,
       ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
+      ...stoppingGuest(command),
     };
 
     const otherProviderInterrupts: Array<PendingOrchestrationEffectV2> = [];
@@ -18151,6 +18165,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             holdQueue: true,
             ...(command.reason === undefined ? {} : { reason: command.reason }),
             ...(command.stoppedBy === undefined ? {} : { stoppedBy: command.stoppedBy }),
+            ...stoppingGuest(command),
           },
           interruptEvents,
           interruptEffects,
@@ -20333,6 +20348,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 threadId: command.threadId,
                 runId: allowed.runId,
                 ...(command.reason === undefined ? {} : { reason: command.reason }),
+                ...stoppingGuest(command),
               },
               events,
               effects,

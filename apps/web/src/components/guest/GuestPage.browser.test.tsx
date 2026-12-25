@@ -539,7 +539,11 @@ describe("GuestPage", () => {
         const parsed = JSON.parse(String(init?.body ?? "{}")) as { name?: string };
         if (!parsed.name) {
           return new Response(
-            JSON.stringify({ reason: "name_required", message: "Enter your name to join." }),
+            JSON.stringify({
+              reason: "name_required",
+              message: "Enter your name to join.",
+              link: { access: "full", hidesEarlier: true },
+            }),
             { status: 409, headers: { "content-type": "application/json" } },
           );
         }
@@ -561,7 +565,7 @@ describe("GuestPage", () => {
       );
     await using screen = await render(<GuestPage />);
 
-    await expect.element(screen.getByRole("heading", { name: "Join thread" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Join a shared chat" })).toBeVisible();
     await userEvent.fill(screen.getByLabelText("Your name"), "Chris");
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
     await expect.element(screen.getByText("Collab ready")).toBeVisible();

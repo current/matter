@@ -26,7 +26,7 @@ import {
   nextEarlierHistoryContinuationBudget,
 } from "@t3tools/client-runtime/state/thread-history-merge";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { ArrowUpIcon, PaperclipIcon, SquareIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, PaperclipIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useReducer,
@@ -61,6 +61,10 @@ import { GuestHtmlRender } from "./GuestHtmlRender";
 import { GuestPendingRequests } from "./GuestPendingRequests";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import { Alert, AlertDescription } from "../ui/alert";
+import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
+import { T3Wordmark } from "../T3Wordmark";
+import { StopGenerationButton } from "../chat/ComposerPrimaryActions";
 import { MatterContentUnavailableGlyph } from "../matter/nativeMac/MatterContentUnavailableGlyph";
 import {
   applyGuestStreamEvent,
@@ -235,7 +239,9 @@ const STATUS_LABEL: Record<ThreadGuestMessageStatus, string | Msg> = {
 /** Same column as the owner's timeline, so both views wrap text at the same width. */
 const LANE = "chat-content-lane px-4";
 
-type GuestAccess = "checking" | "away" | "session" | "name" | "none";
+type GuestAccess = "checking" | "away" | "session" | "none" | { readonly name: GuestLinkOpens };
+/** What a link opens, as the server tells it before the guest joins. */
+type GuestLinkOpens = Pick<GuestShareView, "access"> & { readonly hidesEarlier: boolean };
 
 /** Uses this browser's session or the invite, or says why the page can't go in yet. */
 async function resolveGuestAccess(shareId: string, credential: string): Promise<GuestAccess> {
@@ -247,9 +253,11 @@ async function resolveGuestAccess(shareId: string, credential: string): Promise<
       body: JSON.stringify({ credential }),
     });
     if (response.ok) return "session";
-    const reason = (await readGuestError(response))?.reason;
-    if (reason === "name_required") return "name";
-    return isGuestLinkEnded(reason) ? "none" : "away";
+    const error = await readGuestError(response);
+    if (error?.reason === "name_required") {
+      return { name: error.link ?? { access: "full", hidesEarlier: false } };
+    }
+    return isGuestLinkEnded(error?.reason) ? "none" : "away";
   } catch {
     return "away";
   }
@@ -307,8 +315,9 @@ export function GuestPage() {
         <Notice title={gt`Connecting...`} />
       ) : access === "away" ? (
         <AwayNotice />
-      ) : access === "name" && credential !== null ? (
+      ) : typeof access === "object" && credential !== null ? (
         <NameForm
+          opens={access.name}
           credential={credential}
           onJoined={() => {
             capturedEntry = { credential: null, shareId };
@@ -521,10 +530,25 @@ function Notice({
   );
 }
 
+/** What a guest gets from the link, in one sentence. */
+function useGuestLinkSentence(access: ThreadGuestShareAccess): string {
+  const gt = useGT();
+  switch (access) {
+    case "view":
+      return gt`The owner is sharing this chat with an AI agent. You can read along.`;
+    case "propose":
+      return gt`The owner is sharing this chat with an AI agent. You can read along and suggest messages, which the owner approves first.`;
+    case "full":
+      return gt`The owner is sharing this chat with an AI agent. You can read along and write to the agent.`;
+  }
+}
+
 function NameForm({
+  opens,
   credential,
   onJoined,
 }: {
+  readonly opens: GuestLinkOpens;
   readonly credential: string;
   readonly onJoined: () => void;
 }) {
@@ -546,40 +570,51 @@ function NameForm({
       setError(failure.message);
     }
   };
+  const sentence = useGuestLinkSentence(opens.access);
   return (
-    <main className="m-auto w-full max-w-xs">
-      <form
-        className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-6 shadow-xs"
-        onSubmit={submit}
-      >
-        <h1 className="text-base font-medium">
-          <T>Join thread</T>
-        </h1>
-        <label className="flex flex-col gap-1.5 text-sm" htmlFor="guest-name">
-          {gt`Your name`}
+    <StandalonePage>
+      <StandalonePageHeader
+        title={gt`Join a shared chat`}
+        description={
+          <>
+            {sentence}
+            {opens.hidesEarlier ? (
+              <span className="mt-2 block" data-matter-guest-hides-earlier="">
+                <T>The chat is already under way. Earlier messages are hidden.</T>
+              </span>
+            ) : null}
+          </>
+        }
+      />
+      <form className="mt-6 space-y-4" onSubmit={submit}>
+        <div className="space-y-2">
+          <label className="text-sm font-medium" htmlFor="guest-name">
+            <T>Your name</T>
+          </label>
           <Input
             id="guest-name"
             autoFocus
             autoComplete="name"
-            placeholder={gt`Your name`}
             maxLength={GUEST_NAME_MAX_LENGTH}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </label>
-        {error !== null ? (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
+          <p className="text-xs text-muted-foreground">
+            <T>Your name appears beside messages you send.</T>
           </p>
+        </div>
+        {error !== null ? (
+          <Alert variant="error">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
-        <Button type="submit" disabled={submitting || name.trim() === ""}>
-          <T context="verb, join a shared thread">Join</T>
-        </Button>
-        <p className="text-xs text-muted-foreground">
-          <T>Your name appears beside messages you send.</T>
-        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="sm" disabled={submitting || name.trim() === ""}>
+            <T context="verb, join a shared thread">Join</T>
+          </Button>
+        </div>
       </form>
-    </main>
+    </StandalonePage>
   );
 }
 
@@ -593,15 +628,14 @@ const hasLiveRun = (projection: OrchestrationV2ThreadProjection) =>
       run.status === "waiting",
   );
 
-/** What a guest on a link that hides earlier turns reads under a message whose turn hasn't begun. */
+/** What a guest reads under a message whose turn hasn't begun. */
 function waitingLabel(input: {
   readonly state: "waiting" | "held" | undefined;
   readonly isNextOwn: boolean;
-  readonly visibleTurn: boolean;
 }): string | Msg | undefined {
   if (input.state === undefined) return undefined;
   if (input.state === "held") return msg("Waiting for the owner to resume the agent.");
-  return input.isNextOwn && !input.visibleTurn
+  return input.isNextOwn
     ? msg("The agent is finishing something else. Your message is next.")
     : msg({ context: "message status" })`Waiting`;
 }
@@ -621,6 +655,8 @@ function GuestThread({
   readonly link: GuestLink;
 }) {
   const gt = useGT();
+  const about = useGuestLinkSentence(access);
+  const [guest] = useState({ name: guestName });
   // Files load through the guest route.
   const [attachmentUrls] = useState(() => createGuestAttachmentUrls(shareId));
   // Expanded rows read detail and command output through the guest routes.
@@ -639,9 +675,15 @@ function GuestThread({
       value={gt({ context: "author of the thread owner's messages, on the guest page" })`Owner`}
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
-          {hidesEarlier ? <T>Shared chat</T> : title}
-        </h1>
+        <T3Wordmark className="size-5 shrink-0" role="img" aria-label="Matter" />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-sm font-medium" dir={textDirection(title)}>
+            {hidesEarlier ? <T>Shared chat</T> : title}
+          </h1>
+          <p className="text-xs text-pretty text-muted-foreground" data-matter-guest-about="">
+            {about}
+          </p>
+        </div>
         {link.lost ? (
           <span role="status" className="shrink-0 text-xs text-warning-foreground">
             <T>Reconnecting…</T>
@@ -653,7 +695,7 @@ function GuestThread({
       <main className="flex min-h-0 flex-1 flex-col">
         {hidesEarlier ? (
           <p
-            className={cn(LANE, "shrink-0 pt-4 text-center text-xs text-muted-foreground")}
+            className={cn(LANE, "shrink-0 pt-4 pb-3 text-center text-xs text-muted-foreground")}
             data-matter-guest-hides-earlier=""
           >
             <T>You’re joining a chat already under way. Earlier messages are hidden.</T>
@@ -672,10 +714,11 @@ function GuestThread({
               onFileOpen={openFile}
               renderHtmlRender={renderHtmlRender}
               hideEmptyPlaceholder={hidesEarlier === true}
+              guest={guest}
               renderFooter={(items) => {
                 const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
-                const queued = hidesEarlier ? queuedGuestMessages(projection) : undefined;
-                const next = unplaced.find((message) => queued?.has(message.id));
+                const queued = queuedGuestMessages(projection);
+                const next = unplaced.find((message) => queued.has(message.id));
                 return unplaced.length === 0 ? null : (
                   <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                     {unplaced.map((message) => (
@@ -685,9 +728,8 @@ function GuestThread({
                           message={message}
                           viewerName={guestName}
                           waiting={waitingLabel({
-                            state: queued?.get(message.id),
+                            state: queued.get(message.id),
                             isNextOwn: message === next && isOwnMessage(message, guestName),
-                            visibleTurn: hasLiveRun(projection),
                           })}
                         />
                       </li>
@@ -845,6 +887,9 @@ function GuestModelLabel({ model }: { readonly model: GuestThreadModel }) {
     </ComposerControl>
   );
 }
+
+/** Beside the buttons, or on a line of its own over them where a phone has no room for it. */
+const HINT = "min-w-0 flex-1 text-xs max-sm:-order-1 max-sm:basis-full";
 
 interface StagedFile {
   readonly key: string;
@@ -1040,9 +1085,9 @@ function GuestComposer({
         }}
         onKeyDown={onKeyDown}
         onPaste={onPaste}
-        className="max-h-60 min-h-12 w-full resize-none bg-transparent text-sm outline-none field-sizing-content placeholder:text-placeholder"
+        className="max-h-60 min-h-12 w-full resize-none bg-transparent text-base outline-none sm:text-sm field-sizing-content placeholder:text-placeholder"
       />
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 max-sm:flex-wrap" data-matter-guest-actions="">
         <input
           ref={fileInputRef}
           type="file"
@@ -1063,15 +1108,15 @@ function GuestComposer({
         </ComposerControl>
         <GuestModelLabel model={model} />
         {link.lost ? (
-          <p className="min-w-0 flex-1 text-xs text-warning-foreground">
+          <p className={cn(HINT, "text-warning-foreground")}>
             <T>The owner’s computer can’t be reached. What you typed stays here.</T>
           </p>
         ) : error ? (
-          <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
+          <p role="alert" className={cn(HINT, "text-destructive")}>
             {error.message}
           </p>
         ) : (
-          <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+          <p className={cn(HINT, "text-muted-foreground")}>
             {access === "full" ? (
               <T>Messages go straight to the agent</T>
             ) : (
@@ -1079,23 +1124,26 @@ function GuestComposer({
             )}
           </p>
         )}
-        {access === "full" && running ? (
-          <ComposerControl
-            aria-label={gt({ context: "verb, stops the agent's turn" })`Stop`}
-            disabled={stopping || link.lost}
-            onClick={() => void stop()}
+        <span className="ms-auto flex shrink-0 items-center gap-3">
+          {access === "full" && running ? (
+            <StopGenerationButton
+              stopPhase={stopping ? "pending" : null}
+              canOperateThread={!link.lost}
+              insidePendingAction={false}
+              stopShortcutLabel={null}
+              preserveComposerFocusOnPointerDown
+              onStop={() => void stop()}
+            />
+          ) : null}
+          <button
+            type="submit"
+            aria-label={gt({ context: "verb, sends the message" })`Send`}
+            disabled={sending || link.lost || (text.trim() === "" && files.length === 0)}
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
           >
-            <ComposerControlIcon icon={SquareIcon} />
-          </ComposerControl>
-        ) : null}
-        <button
-          type="submit"
-          aria-label={gt({ context: "verb, sends the message" })`Send`}
-          disabled={sending || link.lost || (text.trim() === "" && files.length === 0)}
-          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
-        >
-          <ArrowUpIcon aria-hidden className="size-4" />
-        </button>
+            <ArrowUpIcon aria-hidden className="size-4" />
+          </button>
+        </span>
       </div>
     </form>
   );

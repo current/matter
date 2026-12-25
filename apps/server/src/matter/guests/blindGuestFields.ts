@@ -90,7 +90,7 @@ const ITEM_FIELDS: {
   ],
   file_search: ["pattern", "results"],
   web_search: ["patterns", "results"],
-  run_interrupt_request: ["message", "unresponsiveAt"],
+  run_interrupt_request: ["message", "stoppedByGuest", "unresponsiveAt"],
   run_interrupt_result: ["message"],
   error: ["failure", "retry"],
   subagent: [

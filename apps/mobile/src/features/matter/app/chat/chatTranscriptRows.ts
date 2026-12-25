@@ -93,6 +93,7 @@ export interface ChatWorkGroup {
   readonly open: boolean;
   /** How a settled turn's line opens; null when it holds only notices. Unset inside a turn. */
   readonly label?: MatterTurnSteps["label"];
+  readonly stop?: MatterTurnSteps["stop"];
   readonly tally: MatterStepsTally;
   /** Earlier deferred work inside a running turn, kept folded apart from its live steps. */
   readonly earlier?: boolean;
@@ -519,6 +520,7 @@ export function buildChatTranscriptRows(
       live: false,
       open: options.folds.get(key) === true,
       label: steps.label,
+      stop: steps.stop,
       tally: tallyMatterSteps(steps.items),
       ...(deferred.length > 0
         ? { deferredWorkItemIds: deferred.map((entry) => String(entry.sourceItemId)) }

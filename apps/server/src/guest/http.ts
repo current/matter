@@ -65,7 +65,11 @@ const GUEST_BEAT = { every: Duration.seconds(5), frame: "event: beat\ndata: 1\n\
 
 const errorResponse = (error: GuestShareAccessError) =>
   HttpServerResponse.json(
-    { reason: error.reason, message: error.message },
+    {
+      reason: error.reason,
+      message: error.message,
+      ...(error.link === undefined ? {} : { link: error.link }),
+    },
     {
       status:
         error.reason === "invalid" || error.reason === "inactive" || error.reason === "unavailable"

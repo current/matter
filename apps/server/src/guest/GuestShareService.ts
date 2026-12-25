@@ -29,6 +29,7 @@ import {
   type ThreadGuestShare,
   TrimmedNonEmptyString,
   TurnItemId,
+  ThreadGuestShareAccess,
 } from "@t3tools/contracts";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
@@ -154,6 +155,10 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
       "answer_too_long",
       "name_required",
     ]),
+    /** What the link opens, told with `name_required` so the page can say it before asking. */
+    link: Schema.optional(
+      Schema.Struct({ access: ThreadGuestShareAccess, hidesEarlier: Schema.Boolean }),
+    ),
     cause: Schema.optional(Schema.Defect()),
   },
 ) {
@@ -538,7 +543,10 @@ const make = Effect.gen(function* () {
     const { thread, share } = yield* authorize(request.credential, "invite");
     const access = guestShareAccess(share);
     if (access !== "view" && request.name === undefined) {
-      return yield* new GuestShareAccessError({ reason: "name_required" });
+      return yield* new GuestShareAccessError({
+        reason: "name_required",
+        link: { access, hidesEarlier: share.hidesBefore !== undefined },
+      });
     }
     if (request.name !== undefined) {
       yield* dispatchGuestCommand({
@@ -749,7 +757,7 @@ const make = Effect.gen(function* () {
       type: "thread.stop",
       commandId: yield* commandId("stop"),
       threadId: thread.id,
-      reason: "Stopped by guest",
+      reason: visitorName === null ? "Stopped by guest" : `Stopped by ${visitorName}`,
       guestActor: {
         shareId: share.id,
         ...(visitorName === null ? {} : { guestName: visitorName }),

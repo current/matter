@@ -619,6 +619,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
   });
   const [closing, setClosing] = useState(false);
   if (share === null) return null;
+  const participants = guestShareParticipants(share);
   return (
     <div
       className="flex shrink-0 items-center gap-1 text-muted-foreground text-xs"
@@ -626,6 +627,13 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
     >
       <UserIcon aria-hidden className="size-3.5" data-matter-guest-glyph="" />
       <GuestShareStatus share={share} />
+      {participants.length > 0 ? (
+        // Where the row is too narrow for the names, which the status still says to a screen reader.
+        <span aria-hidden className="hidden" data-matter-guest-count="">
+          <UserIcon className="size-3.5" />
+          {participants.length}
+        </span>
+      ) : null}
       <Button
         size="xs"
         variant="ghost-muted"

@@ -31,6 +31,8 @@ import ChatMarkdown from "../ChatMarkdown";
 import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { TimelineRowCtx } from "./timelineRowContext";
+import { OwnerMessageAuthorContext } from "./TimelineRowParts";
+import { RUN_STOPPED_BY_USER_REASON } from "@t3tools/contracts";
 import { WorkLogButton, WorkLogRow } from "./WorkLog";
 import {
   resolveHandoffEndpoints,
@@ -112,10 +114,15 @@ export function V2LifecycleRow(props: {
   ) => void;
 }) {
   const { item } = props;
+  // Set only on a guest's page, where "user" would be anyone.
+  const ownerName = use(OwnerMessageAuthorContext);
   const gt = useGT();
   const m = useMessages();
   if (item.type === "run_interrupt_result") {
-    const reason = runStopReasonLabel(item.message, m);
+    const reason =
+      ownerName !== undefined && item.message === RUN_STOPPED_BY_USER_REASON
+        ? gt`Stopped by the owner`
+        : runStopReasonLabel(item.message, m);
     return (
       <WorkLogRow
         wrapLabel

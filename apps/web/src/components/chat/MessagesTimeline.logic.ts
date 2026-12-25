@@ -10,6 +10,7 @@ import {
   worktreeSetupSettledTurn,
 } from "@t3tools/client-runtime/worktree-setup";
 import { isMatterReminder } from "@t3tools/client-runtime/work-log/thread-feed";
+import { matterStoppedLabel, type MatterTurnStop } from "@t3tools/client-runtime/matter/turn-steps";
 import { placeSideAnswers, takeSideAnswers } from "@t3tools/client-runtime/matter/side-answer";
 import { steerReceipt, type SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
@@ -1457,8 +1458,10 @@ function deriveTurnFolds(input: {
   runlessWorkActive: boolean;
   liveSubagentEntryIds: ReadonlySet<string>;
   retainedAssistantReplyEntryIds: ReadonlySet<string>;
+  guest?: { readonly name: string | null } | undefined;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
+  const stopByRunId = new Map<RunId, MatterTurnStop>();
   const interruptedRunIds = new Set<RunId>();
   // Interrupt events stay out of turn groups, but a stopped turn ran until its stop landed.
   const stoppedAtByRunId = new Map<RunId, string>();
@@ -1471,6 +1474,9 @@ function deriveTurnFolds(input: {
     ) {
       const { runId } = entry.projectedItem.item;
       interruptedRunIds.add(runId);
+      if (entry.projectedItem.item.type === "run_interrupt_request") {
+        stopByRunId.set(runId, entry.projectedItem.item);
+      }
       if (entry.projectedItem.item.type === "run_interrupt_result") {
         stoppedAtByRunId.set(
           runId,
@@ -1607,9 +1613,7 @@ function deriveTurnFolds(input: {
     const { resolve } = input;
     const duration = elapsedMs !== null ? formatDuration(elapsedMs, resolve) : null;
     const label = isStoppedTurn
-      ? duration
-        ? resolve(msg`You stopped after ${{ duration }}`)
-        : resolve(msg("You stopped this response"))
+      ? matterStoppedLabel(stopByRunId.get(runId), duration, resolve, input.guest)
       : duration
         ? resolve(msg`Worked for ${{ duration }}`)
         : resolve(msg("Worked"));
@@ -2007,6 +2011,8 @@ export function deriveMessagesTimelineRows(
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
     revealedMessageId?: MessageId | null;
+    /** The reader is a guest, by the name they joined with. */
+    guest?: { readonly name: string | null } | undefined;
   },
   resolve: MessageResolver = mSource,
 ): MessagesTimelineRow[] {
@@ -2101,6 +2107,7 @@ export function deriveMessagesTimelineRows(
             ...retainedAssistantReplyIds,
             ...deriveFoldRetainedAssistantEntryIds(input.timelineEntries, separateWakeRunIds),
           ]),
+          guest: input.guest,
           resolve,
         });
   const standaloneTrailingWorkEntryIds =

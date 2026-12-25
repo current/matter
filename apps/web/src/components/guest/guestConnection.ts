@@ -1,4 +1,4 @@
-import { GUEST_ROUTE_PREFIX, GUEST_SHARE_PARAM } from "@t3tools/contracts";
+import { GUEST_ROUTE_PREFIX, GUEST_SHARE_PARAM, ThreadGuestShareAccess } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
@@ -6,7 +6,9 @@ const decodeErrorBody = Schema.decodeUnknownOption(
   Schema.Struct({
     message: Schema.String,
     reason: Schema.optional(Schema.String),
-    hidesEarlier: Schema.optional(Schema.Boolean),
+    link: Schema.optional(
+      Schema.Struct({ access: ThreadGuestShareAccess, hidesEarlier: Schema.Boolean }),
+    ),
   }),
 );
 
