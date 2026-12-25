@@ -1,0 +1,161 @@
+diff --git a/ios/EnrichedMarkdownText.mm b/ios/EnrichedMarkdownText.mm
+index 942e6e7..c83d23e 100644
+--- a/ios/EnrichedMarkdownText.mm
++++ b/ios/EnrichedMarkdownText.mm
+@@ -694,7 +694,7 @@ - (void)applyRenderedText:(ENRMRenderResult *)result
+ 
+   ENRMSetLayoutManagerConfig(_textView.layoutManager, _config);
+ 
+-  objc_setAssociatedObject(_textView.textContainer, kTextViewKey, _textView, OBJC_ASSOCIATION_ASSIGN);
++  ENRMSetContainerTextView(_textView.textContainer, _textView);
+ 
+   // Ensure the text container has unlimited height before setting content.
+   // updateLayoutMetrics may have shrunk the frame (and thus the text container)
+diff --git a/ios/attachments/ENRMImageAttachment.m b/ios/attachments/ENRMImageAttachment.m
+index 69b2315..d93a993 100644
+--- a/ios/attachments/ENRMImageAttachment.m
++++ b/ios/attachments/ENRMImageAttachment.m
+@@ -197,7 +197,7 @@ - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)textContainer
+   // A text view lays out attachments it never draws (outside the drawn part of a long text):
+   // the container leads a load back to it (refreshDisplay). Not a measurement-only container.
+   // A failure that arrived before this layout is reported now, while the view may be off screen.
+-  if (textContainer != nil && objc_getAssociatedObject(textContainer, kTextViewKey) != nil) {
++  if (ENRMContainerTextView(textContainer) != nil) {
+     self.textContainer = textContainer;
+     [self reportPendingLayoutChange];
+   }
+@@ -515,9 +515,7 @@ - (ENRMPlatformTextView *)fetchAssociatedTextView
+ {
+   if (self.textView)
+     return self.textView;
+-  if (!self.textContainer)
+-    return nil;
+-  self.textView = objc_getAssociatedObject(self.textContainer, kTextViewKey);
++  self.textView = ENRMContainerTextView(self.textContainer);
+   return self.textView;
+ }
+ 
+diff --git a/ios/attachments/ENRMLinkIconAttachment.m b/ios/attachments/ENRMLinkIconAttachment.m
+index d9a16df..0a32342 100644
+--- a/ios/attachments/ENRMLinkIconAttachment.m
++++ b/ios/attachments/ENRMLinkIconAttachment.m
+@@ -129,7 +129,7 @@ - (void)iconDidSettle:(UIImage *)icon
+     self.onIconLoaded();
+ 
+   NSTextContainer *container = _textContainer;
+-  ENRMPlatformTextView *textView = container ? objc_getAssociatedObject(container, kTextViewKey) : nil;
++  ENRMPlatformTextView *textView = ENRMContainerTextView(container);
+   if (!textView)
+     return;
+   NSRange range = [self rangeInText:textView.textStorage];
+diff --git a/ios/attachments/ENRMLinkPillAttachment.m b/ios/attachments/ENRMLinkPillAttachment.m
+index 6f7ffcf..af62085 100644
+--- a/ios/attachments/ENRMLinkPillAttachment.m
++++ b/ios/attachments/ENRMLinkPillAttachment.m
+@@ -288,7 +288,7 @@ - (void)iconDidSettle:(UIImage *)icon
+     self.onIconLoaded();
+ 
+   NSTextContainer *container = _textContainer;
+-  ENRMPlatformTextView *textView = container ? objc_getAssociatedObject(container, kTextViewKey) : nil;
++  ENRMPlatformTextView *textView = ENRMContainerTextView(container);
+   if (!textView)
+     return;
+   NSRange range = [self rangeInText:textView.textStorage];
+diff --git a/ios/utils/RuntimeKeys.h b/ios/utils/RuntimeKeys.h
+index 05fd4e3..e2cc940 100644
+--- a/ios/utils/RuntimeKeys.h
++++ b/ios/utils/RuntimeKeys.h
+@@ -1,4 +1,5 @@
+ #pragma once
++#import "ENRMUIKit.h"
+ #import <Foundation/Foundation.h>
+ #import <objc/runtime.h>
+ 
+@@ -9,9 +10,11 @@ NS_ASSUME_NONNULL_BEGIN
+  * These keys are used to store references on UIKit objects via objc_setAssociatedObject.
+  */
+ 
+-// Key for storing UITextView on NSTextContainer
+-// Used by attachments to retrieve the text view when needed
+-extern void *kTextViewKey;
++// The text view that draws a container's text, for what the text holds (attachments) and for the
++// layout manager. The storage can outlive the view, and an image can finish loading in between, so
++// the container only knows the view weakly: nil once it is gone.
++FOUNDATION_EXPORT void ENRMSetContainerTextView(NSTextContainer *container, ENRMPlatformTextView *textView);
++FOUNDATION_EXPORT ENRMPlatformTextView *_Nullable ENRMContainerTextView(NSTextContainer *_Nullable container);
+ 
+ // Key for storing StyleConfig on NSLayoutManager
+ // Used by TextViewLayoutManager to access configuration
+diff --git a/ios/utils/RuntimeKeys.m b/ios/utils/RuntimeKeys.m
+index 7256d10..171cbb9 100644
+--- a/ios/utils/RuntimeKeys.m
++++ b/ios/utils/RuntimeKeys.m
+@@ -1,6 +1,30 @@
+ #import "RuntimeKeys.h"
+ 
+-void *kTextViewKey = &kTextViewKey;
++@interface ENRMWeakTextView : NSObject
++@property (nonatomic, weak) ENRMPlatformTextView *textView;
++@end
++
++@implementation ENRMWeakTextView
++@end
++
++static char kTextViewKey;
++
++void ENRMSetContainerTextView(NSTextContainer *container, ENRMPlatformTextView *textView)
++{
++  if (ENRMContainerTextView(container) == textView)
++    return;
++  ENRMWeakTextView *holder = [[ENRMWeakTextView alloc] init];
++  holder.textView = textView;
++  objc_setAssociatedObject(container, &kTextViewKey, holder, OBJC_ASSOCIATION_RETAIN);
++}
++
++ENRMPlatformTextView *ENRMContainerTextView(NSTextContainer *container)
++{
++  if (container == nil)
++    return nil;
++  return ((ENRMWeakTextView *)objc_getAssociatedObject(container, &kTextViewKey)).textView;
++}
++
+ void *kStyleConfigKey = &kStyleConfigKey;
+ void *kCodeBackgroundKey = &kCodeBackgroundKey;
+ void *kBlockquoteBorderKey = &kBlockquoteBorderKey;
+diff --git a/ios/utils/TextViewLayoutManager.mm b/ios/utils/TextViewLayoutManager.mm
+index 464cab9..b008411 100644
+--- a/ios/utils/TextViewLayoutManager.mm
++++ b/ios/utils/TextViewLayoutManager.mm
+@@ -53,8 +53,7 @@ - (void)showCGGlyphs:(const CGGlyph *)glyphs
+ - (void)invalidateDisplayForGlyphRange:(NSRange)glyphRange
+ {
+   [super invalidateDisplayForGlyphRange:glyphRange];
+-  id textView =
+-      self.textContainers.count > 0 ? objc_getAssociatedObject(self.textContainers.firstObject, kTextViewKey) : nil;
++  id textView = ENRMContainerTextView(self.textContainers.firstObject);
+   if ([textView conformsToProtocol:@protocol(ENRMTextViewportView)]) {
+     [(id<ENRMTextViewportView>)textView setNeedsDisplayFromGlyphIndex:glyphRange.location];
+   }
+@@ -65,8 +64,7 @@ - (void)invalidateDisplayForGlyphRange:(NSRange)glyphRange
+ - (void)invalidateDisplayForCharacterRange:(NSRange)charRange
+ {
+   [super invalidateDisplayForCharacterRange:charRange];
+-  id textView =
+-      self.textContainers.count > 0 ? objc_getAssociatedObject(self.textContainers.firstObject, kTextViewKey) : nil;
++  id textView = ENRMContainerTextView(self.textContainers.firstObject);
+   if ([textView conformsToProtocol:@protocol(ENRMTextViewportView)]) {
+     [(id<ENRMTextViewportView>)textView setNeedsDisplayFromCharacterIndex:charRange.location];
+   }
+diff --git a/ios/views/EnrichedMarkdownInternalText.m b/ios/views/EnrichedMarkdownInternalText.m
+index 04100cb..8b49010 100644
+--- a/ios/views/EnrichedMarkdownInternalText.m
++++ b/ios/views/EnrichedMarkdownInternalText.m
+@@ -92,7 +92,7 @@ - (void)applyAttributedText:(NSMutableAttributedString *)text context:(RenderCon
+ {
+   ENRMSetLayoutManagerConfig(_textView.layoutManager, _config);
+ 
+-  objc_setAssociatedObject(_textView.textContainer, kTextViewKey, _textView, OBJC_ASSOCIATION_ASSIGN);
++  ENRMSetContainerTextView(_textView.textContainer, _textView);
+ 
+   _accessibilityElements = nil;
+   _accessibilityNeedsRebuild = YES;
