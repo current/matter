@@ -111,7 +111,9 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 100cqi;
+  /* 100cqi rounds down while the page is zoomed, and a hair less than the label's width cuts the
+     words off with an ellipsis. */
+  width: calc(100cqi + 0.1px);
   overflow: hidden;
   background: linear-gradient(currentColor, currentColor);
   -webkit-background-clip: text;
