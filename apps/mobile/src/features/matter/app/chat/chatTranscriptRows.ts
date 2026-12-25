@@ -234,6 +234,8 @@ export interface ChatRowOptions {
   readonly working: boolean;
   /** The newest turn has ended with no room to fold its steps, so they stay as they ran. */
   readonly holdsSteps?: boolean;
+  /** By message id: the row of the spoken words a message takes over, whose key it keeps. */
+  readonly spokenRows?: ReadonlyMap<string, string>;
   /**
    * Hide Work Details: a folded group drops its header when the reply after it owns it (a tap on
    * the reply unfolds it) or when it is the live one (the status line unfolds it), and the live
@@ -933,7 +935,7 @@ function messageRow(entry: ChatTurnEntry, options: ChatRowOptions): ChatRow | nu
     return item.text.trim().length > 0 || item.attachments.length > 0
       ? {
           kind: "user",
-          key: `msg:${item.messageId}`,
+          key: `msg:${options.spokenRows?.get(item.messageId) ?? item.messageId}`,
           entry,
           item,
           steer: options.bot?.direct ? null : userSteer(item),

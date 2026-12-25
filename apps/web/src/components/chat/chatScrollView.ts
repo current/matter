@@ -207,7 +207,8 @@ export function createChatScrollView(pane = "main") {
     rowTop: number;
   } | null = null;
   let seenUsers = new Set<string>();
-  let speaking = false;
+  /** The bubble of the words being spoken, until the chat's own message stands in its place. */
+  let speaking: string | null = null;
   let sending: {
     readonly id: string;
     readonly event: "send" | "retry" | "open";
@@ -811,7 +812,7 @@ export function createChatScrollView(pane = "main") {
     placing = null;
     entering = null;
     seenUsers = new Set();
-    speaking = false;
+    speaking = null;
     queued.clear();
     own.clear();
     pendingGuests.clear();
@@ -948,6 +949,7 @@ export function createChatScrollView(pane = "main") {
       const baseline = !previous || previous.key !== next.key || previous.syncing || next.syncing;
       const lastKnown = users.findLastIndex((row) => seenUsers.has(row.messageId ?? row.id));
       const fresh = baseline ? [] : ids.slice(lastKnown + 1);
+      if (speaking !== null && !ids.includes(speaking) && fresh.length > 0) own.add(fresh[0]!);
       const anchored = sending?.id ?? state.messageId;
       if (
         fresh.length > 0 &&
@@ -983,14 +985,14 @@ export function createChatScrollView(pane = "main") {
           }
         }
       }
-      const said = users.find((row) => row.speaking);
-      if (said && !speaking && !baseline && state.mode !== "FREE") {
+      const said = users.findLast((row) => row.speaking);
+      const saying = said ? (said.messageId ?? said.id) : null;
+      if (saying !== null && saying !== speaking && !baseline && state.mode !== "FREE") {
         // Yours like what you type, but said to a chat you may be reading further up.
-        const id = said.messageId ?? said.id;
-        own.add(id);
-        sending = { id, event: "send", since: null };
+        own.add(saying);
+        sending = { id: saying, event: "send", since: null };
       }
-      speaking = said !== undefined;
+      speaking = saying;
       const started = fresh.find((id) => queued.has(id));
       if (started !== undefined) entering = { id: started, event: "dequeue" };
       else if (fresh.length > 0 && !fresh.some((id) => own.has(id))) {

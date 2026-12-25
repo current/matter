@@ -2003,6 +2003,8 @@ export default function ChatView(props: ChatViewProps) {
   const voiceTimelineMessages = useVoiceThreadMessages(
     environmentId,
     isServerThread ? activeThreadId : null,
+    serverConversationRows,
+    serverProjection,
   );
   const anchoredTimelineMessages = feedbackSubmissions.flatMap((submission) =>
     submission.status === "interrupted"

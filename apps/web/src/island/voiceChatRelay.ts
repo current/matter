@@ -3,6 +3,7 @@ import {
   EnvironmentId,
   isMatterBotFamilyThread,
   MATTER_VOICE_CHAT_PATH,
+  matterVoiceActionId,
   ThreadId,
   type MatterVoiceChatRequest,
   type MatterVoiceChatResult,
@@ -50,7 +51,6 @@ export function voiceChatRelay(
   openChat: () => void,
 ): VoiceThreadRelay {
   const sessionId = randomUUID();
-  let turnId = 0;
   let newest = "";
   /** Words that joined the run of newer ones get no reply of their own: the newest speak for it. */
   const superseded = (messageId: string) =>
@@ -69,14 +69,14 @@ export function voiceChatRelay(
     waitingIds: () => readBotTalkWaitingIds(ref),
     watchWaiting: (onChange) => watchBotTalkWaiting(ref, onChange),
     openChat,
-    send: async (text, { signal, onProgress, onQuickAnswer, onSection }) => {
+    send: async (text, { signal, turnId = 0, onProgress, onQuickAnswer, onSection }) => {
       const baseline = readBotTalkBaseline(ref);
       const request: MatterVoiceChatRequest = {
         threadId: ref.threadId,
         text,
         sessionId,
-        turnId: (turnId += 1),
-        actionId: randomUUID(),
+        turnId,
+        actionId: matterVoiceActionId(randomUUID(), turnId),
       };
       const sent = await send(request, signal);
       if (sent.outcome !== "sent") {

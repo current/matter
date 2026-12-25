@@ -429,7 +429,16 @@ export function ChatTranscript({
   // A bot is sent what you say to it, so its chat already holds the real messages.
   const botChat = useBotChat();
   const voiceEntries = useVoiceChatEntries(source === null && botChat === null ? thread : null);
-  const entries = withVoiceEntries(threadEntries, voiceEntries, history.hasMoreHistory);
+  const queue = useAtomValue(
+    detailRef ? environmentThreadDetails.queueWorkflowAtom(detailRef) : NO_QUEUE,
+  );
+  const queuedIds = queue?.queuedRuns.map((run) => run.messageId) ?? [];
+  const { entries, spokenRows } = withVoiceEntries(
+    threadEntries,
+    voiceEntries,
+    history.hasMoreHistory,
+    queuedIds,
+  );
   const shell = useQuietThreadShell(thread);
   const working = source?.working ?? threadRuntimeIsActive(shell?.runtime ?? null);
   const outbox = useThreadOutboxMessages()[threadKey] ?? NO_OUTBOX;
@@ -469,12 +478,9 @@ export function ChatTranscript({
   const hideWorkSetting = useHideWorkSetting().value || zen;
   // Every bot conversation hides its work; a reply's menu shows its tool calls.
   const hideWork = botChat !== null || hideWorkSetting;
-  const queue = useAtomValue(
-    detailRef ? environmentThreadDetails.queueWorkflowAtom(detailRef) : NO_QUEUE,
-  );
-  const queued = new Set<string>(queue?.queuedRuns.map((run) => run.messageId));
+  const queued = new Set<string>(queuedIds);
   for (const message of pending) if (message.queued) queued.add(message.messageId);
-  const queuedKeys = Array.from(queued, (id) => "msg:" + id);
+  const queuedKeys = Array.from(queued, (id) => "msg:" + (spokenRows.get(id) ?? id));
   // A turn's end never moves the line being read: where the page can't take the height its steps
   // give up, or no reply ends the turn (why it failed does), they stay until the next message, until
   // they are off the top, or until the chat reopens.
@@ -518,6 +524,7 @@ export function ChatTranscript({
       folds,
       working,
       holdsSteps,
+      spokenRows,
       hideWork,
       // A subagent's chat opens on its work: its brief is all it has to say until it reports.
       openTail: shell !== null && isDelegatedAppThread(shell.source) ? SUBAGENT_STEPS : 0,

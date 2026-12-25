@@ -1,11 +1,14 @@
 import { requireOptionalNativeModule } from "expo";
 import * as Haptics from "expo-haptics";
 import { getMessages, mSource, msg, onLocaleChange } from "gt-react-native";
-import { voiceSendingText } from "@t3tools/client-runtime/matter/voice-runtime";
+import { voiceSendingTurn } from "@t3tools/client-runtime/matter/voice-runtime";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { appAtomRegistry } from "../../../../state/atom-registry";
 import { readThreadShell } from "../../../../state/entities";
+import { environmentThreadDetails } from "../../../../state/threads";
 import { pickVoiceConnection } from "../../../matter-voice/mobileVoiceContext";
 import { parseStoredLastChat } from "../navigation/lastChatStore";
 import { linkToMatterPath } from "../navigation/matterLinking";
@@ -23,6 +26,7 @@ import {
 import { resolveVoiceModeScopeForLastChat } from "./voiceModeScope";
 import { currentVoiceOrbStyle } from "./voiceOrbStyleStore";
 import { voiceRuntimeSocketUrl } from "./voiceRuntimeApi";
+import { userMessageIds } from "./voiceChatEntries";
 import { voiceTranscript } from "./voiceTranscriptStore";
 
 export {
@@ -111,10 +115,26 @@ const controller = createVoiceModeController({
 controller.subscribe(() => {
   const { runtime, scope } = controller.getSnapshot();
   const captioned = Boolean(scope?.expectedBotId);
+  const sending = captioned ? null : voiceSendingTurn(runtime);
   voiceTranscript.update({
     threadId: scope?.threadId ?? null,
+    userMessageIds: () =>
+      scope?.threadId && scope.environmentId
+        ? userMessageIds(
+            appAtomRegistry.get(
+              environmentThreadDetails.timelineVisibleTurnItemsAtom({
+                environmentId: EnvironmentId.make(scope.environmentId),
+                threadId: ThreadId.make(scope.threadId),
+              }),
+            ),
+          )
+        : [],
     liveText: captioned ? "" : runtime.liveTranscript,
-    sendingText: captioned ? "" : voiceSendingText(runtime),
+    sending: sending && {
+      id: controller.transcriptId(sending.id),
+      text: sending.text,
+      turn: sending.serverTurn,
+    },
     unsent: runtime.turns.flatMap((turn) =>
       turn.unsent ? [{ id: controller.transcriptId(turn.id), text: turn.text, at: turn.at }] : [],
     ),

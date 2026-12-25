@@ -1,4 +1,5 @@
 import {
+  landedVoiceRows,
   voiceCutText,
   type VoiceThreadMessage,
 } from "@t3tools/client-runtime/matter/voice-transcript";
@@ -45,7 +46,7 @@ export function voiceChatEntry(
     updatedAt: at,
     messageId: MessageId.make(message.rowId),
     text: message.cut
-      ? voiceCutText(message.text, notes.cut)
+      ? voiceCutText(message.text, `*${notes.cut}*`)
       : message.lost
         ? voiceCutText(message.text, notes.lost)
         : message.text,
@@ -71,26 +72,49 @@ export function voiceChatEntry(
 
 const startMs = ({ item }: Entry) => DateTime.toEpochMillis(item.startedAt ?? item.updatedAt);
 
+/** Voice Mode's messages in a chat, and the same ones as entries. */
+export interface VoiceChatWords {
+  readonly messages: ReadonlyArray<VoiceThreadMessage>;
+  readonly entries: ReadonlyArray<Entry>;
+}
+
+export const userMessageIds = (entries: ReadonlyArray<Entry>): ReadonlyArray<string> =>
+  entries.flatMap(({ item }) => (item.type === "user_message" ? [item.messageId] : []));
+
+const NO_ROWS: ReadonlyMap<string, string> = new Map();
+
 /**
  * The chat's entries with its voice messages between them, each after the last entry that started
  * before it. While earlier history is still on the server, the ones older than what is loaded wait
- * for it, or they would stand under the wrong messages.
+ * for it, or they would stand under the wrong messages. Words on their way stand last, where the
+ * chat's own message for them will; once it is here it has their row (`spokenRows`, by message id).
  */
 export function withVoiceEntries(
   entries: ReadonlyArray<Entry>,
-  voice: ReadonlyArray<Entry>,
+  voice: VoiceChatWords,
   hasEarlier: boolean,
-): ReadonlyArray<Entry> {
-  if (voice.length === 0) return entries;
+  /** The messages on the Queued line, which have no entry yet: that line shows those words. */
+  queuedIds: ReadonlyArray<string> = [],
+): { readonly entries: ReadonlyArray<Entry>; readonly spokenRows: ReadonlyMap<string, string> } {
+  if (voice.messages.length === 0) return { entries, spokenRows: NO_ROWS };
+  const landed = landedVoiceRows(voice.messages, [...userMessageIds(entries), ...queuedIds]);
+  const said: Entry[] = [];
+  const speaking: Entry[] = [];
+  voice.messages.forEach((message, index) => {
+    if (!landed.has(message.rowId)) (message.spoken ? speaking : said).push(voice.entries[index]!);
+  });
   const merged: Entry[] = [];
   let rest = entries.length;
-  for (let index = voice.length - 1; index >= 0; index -= 1) {
-    const said = voice[index]!;
-    const at = startMs(said);
+  for (let index = said.length - 1; index >= 0; index -= 1) {
+    const message = said[index]!;
+    const at = startMs(message);
     while (rest > 0 && startMs(entries[rest - 1]!) > at) merged.push(entries[(rest -= 1)]!);
     if (rest === 0 && hasEarlier) break;
-    merged.push(said);
+    merged.push(message);
   }
   while (rest > 0) merged.push(entries[(rest -= 1)]!);
-  return merged.reverse();
+  return {
+    entries: [...merged.reverse(), ...speaking],
+    spokenRows: new Map(Array.from(landed, ([rowId, messageId]) => [messageId, rowId])),
+  };
 }

@@ -20,6 +20,7 @@ import {
   VOICE_RUNTIME_CLOSED,
   voiceRuntimeIdle,
   voiceRuntimeSessionInput,
+  voiceSendingTurn,
   type VoiceRuntimeEvent,
   type VoiceRuntimeState,
   type VoiceRuntimeWorkItem,
@@ -36,6 +37,27 @@ describe("voice runtime session", () => {
     expect(reduceVoiceRuntime(VOICE_RUNTIME_CLOSED, { type: "reply", text: "hi" }, 1)).toBe(
       VOICE_RUNTIME_CLOSED,
     );
+  });
+
+  it("keeps a second sentence on its way while the first one's turn ends", () => {
+    const events: VoiceRuntimeEvent[] = [
+      { type: "status", status: "listening", mode: "handsfree" },
+      { type: "transcript", text: "Check the header", final: true },
+      { type: "turn", turnId: 7, state: "thinking" },
+      { type: "status", status: "thinking", mode: null },
+      { type: "reply", text: "On it.", turnId: 7 },
+      { type: "transcript", text: "And the footer", final: true },
+      { type: "turn", turnId: 7, state: "cancelled" },
+      { type: "status", status: "listening", mode: null },
+      { type: "turn", turnId: 8, state: "thinking" },
+    ];
+    let state = openVoiceRuntime(VOICE_RUNTIME_CLOSED, 1);
+    const sending = events.map((event, index) => {
+      state = reduceVoiceRuntime(state, event, 2 + index);
+      return voiceSendingTurn(state)?.text ?? null;
+    });
+    expect(sending.slice(5)).toEqual(Array(4).fill("And the footer"));
+    expect(voiceSendingTurn(state)?.serverTurn).toBe(8);
   });
 
   it("rejects stale epoch events across status, route, transcript, work and system events", () => {
