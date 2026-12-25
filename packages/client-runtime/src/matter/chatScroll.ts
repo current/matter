@@ -3,6 +3,8 @@ export const chatScrollTuning = {
   share: 1 / 4,
   replyRoom: 120,
   duration: 200,
+  /** How many pages a sent message glides from; from further off the glide would only be a blur. */
+  glidePages: 3,
   proseOverflow: 80,
   pill: 40,
   /** Once up, the pill stays until this close to the end, so it never flickers at its threshold. */
@@ -381,11 +383,14 @@ export function chatScroll(
     state.mode = "LIFTING";
     state.lift = {
       start: null,
-      // From far off it starts a page away. From the end it starts where it stands, however tall
-      // the message: a photo over the keyboard is taller than the page.
-      from: follows
-        ? frame.top
-        : Math.max(target - viewport, Math.min(target + viewport, frame.top)),
+      // It starts where the reader stands: replies that ran on under the page leave the end more than
+      // a page off with the keyboard up, and a cut there flashes rows they weren't at. From far off
+      // it starts a page away. From the end it starts where it stands, however tall the message: a
+      // photo over the keyboard is taller than the page.
+      from:
+        follows || Math.abs(target - frame.top) <= tuning.glidePages * viewport
+          ? frame.top
+          : Math.max(target - viewport, Math.min(target + viewport, frame.top)),
       target,
       forward: target >= frame.top,
       follows,

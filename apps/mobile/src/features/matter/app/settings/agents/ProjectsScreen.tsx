@@ -1,9 +1,9 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { ProjectGroup } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 
+import { useMachineNames } from "../../machines/useMachineNames";
 import { useSettingsEnvironmentFilter } from "../../../../settings/settings-environment-filter";
 import { useServerConfigs } from "../../../../../state/entities";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
@@ -20,9 +20,10 @@ export function ProjectsScreen() {
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { projectGroups, availableTargets } = useSettingsEnvironmentFilter();
   const serverConfigs = useServerConfigs();
-  const machineLabels = shortMachineNames(availableTargets);
+  const machineLabels = useMachineNames();
+  const shown = new Set(availableTargets.map((target) => target.environmentId));
   const groups = projectGroups.filter((group) =>
-    group.members.some((member) => machineLabels.has(member.project.environmentId)),
+    group.members.some((member) => shown.has(member.project.environmentId)),
   );
   if (groups.length === 0) {
     return (
@@ -44,7 +45,8 @@ export function ProjectsScreen() {
     const machines = [
       ...new Set(
         group.members.flatMap((member) => {
-          const label = machineLabels.get(member.project.environmentId);
+          const { environmentId } = member.project;
+          const label = shown.has(environmentId) ? machineLabels.get(environmentId) : undefined;
           return label === undefined ? [] : [label];
         }),
       ),

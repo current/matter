@@ -30,12 +30,12 @@ const held = step(start, {}, "open");
 const later = { now: 5000, kind: "answer", answerTop: 6100 } as const;
 const work = step(held, { kind: "work", working: true, end: 6700 });
 describe("lifting the sent message", () => {
-  it.each([0, 299, 301, 5000])(
+  it.each([0, 299, 1200, 5000])(
     "reserves the landing space before animating from %i px away",
     (distance) => {
       const lift = step(start, { top: 5400 - distance, now: 0 }, "send");
       expect(lift).toMatchObject({ mode: "LIFTING", room: 401, pill: null });
-      expect(5861 - lift.top).toBeLessThanOrEqual(600);
+      expect(lift.top).toBe(distance < 1800 ? 5400 - distance : 5261);
       const halfway = step(lift, { now: 100 });
       expect(halfway.top).toBeGreaterThan((lift.top + 5861) / 2);
       expect(step(halfway, { now: 200 })).toMatchObject({ top: 5861, mode: "HOLD", room: 401 });

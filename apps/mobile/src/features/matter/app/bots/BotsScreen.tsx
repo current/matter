@@ -7,7 +7,6 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useAtomValue } from "@effect/atom-react";
 import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
 import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   botNamesakes,
   botPinKey,
@@ -24,6 +23,7 @@ import {
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useNowMinuteMs } from "../../../../lib/clock";
@@ -100,7 +100,8 @@ export function BotsScreen() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = shortMachineNames(machines);
+  const labels = useMachineNames();
+  const listed = new Set(machines.map((machine) => machine.environmentId));
   const online = new Set(
     machines
       .filter(
@@ -112,7 +113,7 @@ export function BotsScreen() {
   // Their sections keep their last answer while a machine comes back, so the page holds still.
   const settled = (id: EnvironmentId) =>
     online.has(id) || (available.get(id) === "reconnecting" && !roster.failedIds.includes(id));
-  const bots = roster.bots.filter((entry) => labels.has(entry.environmentId));
+  const bots = roster.bots.filter((entry) => listed.has(entry.environmentId));
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   // Rooms live on the machines that host bots; a room needs two bots on one machine.

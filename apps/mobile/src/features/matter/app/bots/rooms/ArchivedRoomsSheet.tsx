@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   roomArchiveKind,
   roomRoot,
@@ -6,6 +5,7 @@ import {
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { useMachineNames } from "../../machines/useMachineNames";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
 import { useGT, useLocale } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
@@ -70,7 +70,7 @@ export function ArchivedRoomsSheet() {
 
   const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   const several = roster.machines.length > 1;
-  const labels = shortMachineNames(roster.machines);
+  const labels = useMachineNames();
   const restore = (entry: MachineRoom) => {
     if (restoring !== null || !writable.has(entry.environmentId)) return;
     setRestoring(entry.room.id);
