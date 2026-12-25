@@ -346,6 +346,9 @@ export function storageCleanupPullRequestMerged(
   );
 }
 
+/** `measureWorktree` says this only once it has found one, never for a walk that failed. */
+export const NESTED_REPOSITORY = "contains a nested Git repository";
+
 export class StorageCleanup extends Context.Service<
   StorageCleanup,
   {
@@ -615,7 +618,7 @@ const make = Effect.gen(function* () {
                 "storage_cleanup.keep_cause": "nested_repository",
                 "storage_cleanup.nested_repository": path.relative(root, result.target),
               });
-              return { bytes: null, reason: "contains a nested Git repository" };
+              return { bytes: null, reason: NESTED_REPOSITORY };
             }
           }
           let children = result.children;
