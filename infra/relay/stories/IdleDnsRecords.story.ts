@@ -197,6 +197,12 @@ describe("Spec: DNS records of computers that stay away", () => {
         Story.response("says why, and made nothing", (res, { ctx }) => {
           expect(res.body).toMatchObject({ provisioningStage: "check-dns-capacity" });
           expect(ctx.cloudflare.calls.map((call) => call.op)).not.toContain("tunnel.create");
+          return Effect.promise(() =>
+            ctx.db
+              .select()
+              .from(relayManagedEndpointAllocations)
+              .where(eq(relayManagedEndpointAllocations.userId, newcomer.userId)),
+          ).pipe(Effect.map((rows) => expect(rows).toEqual([])));
         }),
         Story.Host.recoverTunnel(late),
         Story.status(200),

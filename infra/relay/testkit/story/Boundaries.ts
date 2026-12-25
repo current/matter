@@ -51,6 +51,7 @@ import * as HostRequests from "../../src/environments/HostRequests.ts";
 import * as ManagedEndpointProvider from "../../src/environments/ManagedEndpointProvider.ts";
 import * as ManagedEndpointReleaseQueue from "../../src/environments/ManagedEndpointReleaseQueue.ts";
 import * as HookForwarder from "../../src/hooks/HookForwarder.ts";
+import * as RequestLimits from "../../src/http/RequestLimits.ts";
 import * as HookInbox from "../../src/hooks/HookInbox.ts";
 import * as HookInboxStore from "../../src/hooks/HookInboxStore.ts";
 import * as Upstream from "../../src/hooks/upstream.ts";
@@ -961,6 +962,8 @@ export const makeRelayTestContext = Effect.fn("RelayStory.makeContext")(function
     allowHostRequestCreate: (_key: string) => true,
     allowAgentActivityPublish: (_key: string) => true,
     allowMobileTelemetry: (_key: string) => true,
+    allowAccount: (_userId: string) => true,
+    allowComputer: (_environmentId: string) => true,
   };
 
   const layerAccountEmails = AccountEmails.layer({
@@ -1062,6 +1065,10 @@ export const makeRelayTestContext = Effect.fn("RelayStory.makeContext")(function
     Layer.succeed(HookForwarder.HookRateLimiter, {
       allowHook: (key) => Effect.sync(() => rateLimits.allowHook(key)),
       allowEndpoint: (key) => Effect.sync(() => rateLimits.allowEndpoint(key)),
+    }),
+    Layer.succeed(RequestLimits.RequestLimiter, {
+      allowAccount: (key) => Effect.sync(() => rateLimits.allowAccount(key)),
+      allowComputer: (key) => Effect.sync(() => rateLimits.allowComputer(key)),
     }),
   );
 

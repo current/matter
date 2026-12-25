@@ -47,6 +47,45 @@ describe("Spec: Auth, Linking, DPoP, and Headless Host Enrollment", () => {
     },
   );
 
+  it.effect("limits requests per account and per computer, once the caller is proven", () => {
+    const busy = Story.User.ref("user_busy");
+    const other = Story.User.ref("user_other");
+    const box = Story.Host.ref("env-busy");
+    const asked: Array<string> = [];
+    return story(
+      Story.User.exists(busy),
+      Story.User.link(busy, box),
+      Story.External.setRateLimit("allowAccount", (userId) => {
+        asked.push(userId);
+        return userId !== busy.userId;
+      }),
+      Story.External.setRateLimit("allowComputer", () => false),
+
+      Story.User.listEnvironments(busy, { auth: "invalid" }),
+      Story.status(401),
+      Story.expect("a stranger spends nobody's requests", () => expect(asked).toEqual([])),
+
+      Story.User.listEnvironments(busy),
+      Story.status(429),
+      Story.header("retry-after", "60"),
+      Story.response("says which limit", (res) =>
+        expect(res.body).toMatchObject({
+          _tag: "RelayRateLimitedError",
+          code: "rate_limited",
+          retryAfterSeconds: 60,
+        }),
+      ),
+      Story.User.exchangeDpop(busy),
+      Story.status(429),
+      Story.Host.publishActivity(box, "thread-busy"),
+      Story.status(429),
+      Story.header("retry-after", "60"),
+
+      Story.User.listEnvironments(other),
+      Story.ok({ environments: [] }),
+    );
+  });
+
   it.effect(
     "links managed and publish-only hosts, transfers ownership on re-link, and guards proofs",
     () => {

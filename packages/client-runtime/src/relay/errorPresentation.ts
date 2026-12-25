@@ -112,6 +112,10 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
       return [msg("This machine request was already handled.")];
     case "RelayHostRequestRateLimitedError":
       return [msg("Too many machines are waiting for this address.")];
+    case "RelayRateLimitedError":
+      return [
+        msg("T3 Connect got too many requests from this account. Wait a minute, then try again."),
+      ];
     case "RelayInternalError":
       return [msg`Relay encountered an internal error (${{ reason: error.reason }}).`];
   }

@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
+import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Headers from "effect/http/Headers";
 import * as HttpMiddleware from "effect/http/HttpMiddleware";
@@ -27,8 +28,10 @@ import * as RelayDb from "./db.ts";
 import { isManagedEndpointHostname } from "./deploymentConfig.ts";
 import * as HostRequests from "./environments/HostRequests.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
+import * as RequestLimits from "./http/RequestLimits.ts";
 import * as RelayRuntime from "./runtime.ts";
 import * as CloudflareDirect from "./standalone/cloudflareDirect.ts";
+import * as DnsRecordAlert from "./standalone/dnsRecordAlert.ts";
 import * as InProcessQueues from "./standalone/inProcessQueues.ts";
 import * as LocalHookInbox from "./standalone/localHookInbox.ts";
 import * as StandaloneEmails from "./standalone/standaloneEmails.ts";
@@ -90,6 +93,10 @@ const layerRateLimiters = Layer.unwrap(
       Layer.succeed(AgentActivityPublisher.AgentActivityPublishRateLimiter, {
         allow: allow("activity", AgentActivityPublisher.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT),
       }),
+      Layer.succeed(RequestLimits.RequestLimiter, {
+        allowAccount: allow("account", RequestLimits.ACCOUNT_REQUEST_LIMIT),
+        allowComputer: allow("computer", RequestLimits.COMPUTER_REQUEST_LIMIT),
+      }),
     );
   }),
 ).pipe(Layer.provide(RateLimiter.layer), Layer.provide(RateLimiter.layerStoreMemory));
@@ -143,6 +150,11 @@ export const makeHttpEffect = Effect.fn("Standalone.makeHttpEffect")(function* (
     ),
   );
   yield* queues.start.pipe(Effect.provide(runtime));
+  yield* DnsRecordAlert.check(directory).pipe(
+    Effect.repeat(Schedule.spaced("1 hour")),
+    Effect.forkScoped,
+    Effect.provide(runtime),
+  );
   const app = RelayRuntime.layerRelayHttpApp.pipe(Layer.provide(Layer.succeedContext(runtime)));
   const handle = yield* RelayRuntime.makeRelayHttpEffect(app);
   return handle.pipe(withPublicOrigin(publicOrigin), Effect.provide(runtime));

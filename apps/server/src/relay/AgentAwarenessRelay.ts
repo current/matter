@@ -11,6 +11,7 @@ import {
 import {
   RelayApi,
   RelayAgentActivityPublishRateLimitedError,
+  RelayRateLimitedError,
   RelayAuthInvalidError,
   type RelayAgentActivityPublishProofPayload,
   type RelayAgentActivityState,
@@ -220,7 +221,9 @@ const RELAY_AGENT_ACTIVITY_DETAIL_MAX_LENGTH = 160;
 const REDACTED_RELAY_AGENT_FAILURE_DETAIL = "The agent run failed.";
 const RELAY_AGENT_ACTIVITY_RETRY_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000] as const;
 const isRelayAuthInvalidError = Schema.is(RelayAuthInvalidError);
-const isRelayPublishRateLimitedError = Schema.is(RelayAgentActivityPublishRateLimitedError);
+const isRelayPublishRateLimitedError = Schema.is(
+  Schema.Union([RelayAgentActivityPublishRateLimitedError, RelayRateLimitedError]),
+);
 const PendingRemovalsJson = Schema.fromJsonString(Schema.Array(ThreadId));
 const decodePendingRemovals = Schema.decodeUnknownOption(PendingRemovalsJson);
 const encodePendingRemovals = Schema.encodeEffect(PendingRemovalsJson);

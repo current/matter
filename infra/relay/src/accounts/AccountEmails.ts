@@ -128,6 +128,12 @@ export class AccountEmails extends Context.Service<
     readonly sendDeletionNotice: (input: {
       readonly to: string;
     }) => Effect.Effect<void, AccountEmailFailed>;
+    /** Plain mail to whoever runs the relay, never to the people who use it. */
+    readonly sendNotice: (input: {
+      readonly to: string;
+      readonly subject: string;
+      readonly text: string;
+    }) => Effect.Effect<void, AccountEmailFailed>;
   }
 >()("t3code-relay/accounts/AccountEmails") {}
 
@@ -139,6 +145,23 @@ export const layer = (options: {
     sendDeletionNotice: Effect.fn("relay.account_emails.send_deletion_notice")(function* ({ to }) {
       yield* options
         .send(deletionNotice({ from: options.from, to }))
+        .pipe(Effect.mapError((cause) => new AccountEmailFailed({ cause })));
+    }),
+    sendNotice: Effect.fn("relay.account_emails.send_notice")(function* (input: {
+      readonly to: string;
+      readonly subject: string;
+      readonly text: string;
+    }) {
+      yield* options
+        .send({
+          from: { email: options.from, name: "Matter" },
+          ...input,
+          replyTo: ACCOUNT_EMAIL_REPLY_TO,
+          html: input.text
+            .split("\n\n")
+            .map((line) => `<p>${line}</p>`)
+            .join(""),
+        })
         .pipe(Effect.mapError((cause) => new AccountEmailFailed({ cause })));
     }),
   });

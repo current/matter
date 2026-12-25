@@ -1408,6 +1408,16 @@ const make = Effect.gen(function* () {
       }
 
       if (!(yield* dnsRecords.hasRoom(allocation))) {
+        // A first link that got nothing must not hold one of the account's places.
+        if (allocation.tunnelId === null) {
+          yield* allocations
+            .removeClaimed(allocation)
+            .pipe(
+              Effect.catch((error) =>
+                Effect.logWarning("Could not drop a refused reservation", { error: error.message }),
+              ),
+            );
+        }
         return yield* new ManagedEndpointProvisioningFailed({
           userId: input.userId,
           environmentId: input.environmentId,
