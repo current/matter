@@ -283,6 +283,36 @@ describe("reading and streaming", () => {
     const past = step(kept, { end: 6950, viewport: 470 });
     expect(past).toMatchObject({ mode: "FOLLOW", top: 6480, answeredEnd: null });
   });
+  it("shows words said over a waiting card whole, unless the reader scrolled away", () => {
+    const card = { top: 6100, height: 300 };
+    const said = (id: string, end: number) => ({
+      card,
+      end,
+      said: true,
+      message: { id, top: end - 70, height: 60 },
+    });
+    // The orb took the room under the card, so its end is off the page before anything is said.
+    const waits = step(work, { card, end: 6500, viewport: 320 });
+    expect(waits.top + 320).toBeLessThan(6500);
+    let state = waits;
+    for (const [id, end] of [
+      ["one", 6580],
+      ["two", 6660],
+      ["three", 6740],
+    ] as const) {
+      const words = { ...said(id, end), viewport: 320 };
+      state = step(step(state, { ...words, now: 0 }, "remote"), { ...words, now: 0 });
+      expect(state.mode).toBe("LIFTING");
+      state = step(state, { ...words, now: 5000 });
+      expect(state.top).toBe(end - 320);
+      // Its Not sent line joins under it.
+      state = step(state, { ...said(id, end + 20), viewport: 320, now: 5000 });
+      expect(state.top).toBe(end + 20 - 320);
+    }
+    const away = step(state, { ...said("three", 6760), viewport: 320, top: 6100 }, "input");
+    const next = { ...said("four", 6840), viewport: 320 };
+    expect(step(away, next, "remote")).toMatchObject({ mode: "FREE", top: 6100 });
+  });
   it("brings the next card into view once the reader answered the one on the page", () => {
     const first = { card: { top: 6600, height: 250 }, end: 6900, kind: "work" } as const;
     const next = { card: { top: 7300, height: 250 }, end: 7600, kind: "work", now: 9000 } as const;

@@ -13,9 +13,7 @@ const message = (id: string, second: number): VoiceThreadMessage => ({
 });
 const words = (...messages: ReadonlyArray<VoiceThreadMessage>) => ({
   messages,
-  entries: messages.map((item) =>
-    voiceChatEntry("chat", item, { cut: "Interrupted", lost: "Not sent" }),
-  ),
+  entries: messages.map((item) => voiceChatEntry("chat", item, { cut: "Interrupted" })),
 });
 const ids = ({ entries }: ReturnType<typeof withVoiceEntries>) =>
   entries.map(({ item }) => item.id);

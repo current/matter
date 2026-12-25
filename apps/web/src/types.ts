@@ -91,6 +91,8 @@ export interface ChatMessage {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly inputIntent?: OrchestrationV2UserMessageInputIntent | undefined;
+  /** Spoken words that reached nobody, kept on this device. */
+  readonly unsent?: true;
   readonly sideAnswer?: import("@t3tools/client-runtime/matter/side-answer").MatterSideAnswer;
 }
 

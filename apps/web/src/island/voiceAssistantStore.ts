@@ -614,8 +614,8 @@ async function sayOwedTalkLine(): Promise<void> {
 }
 
 /** Words that reached nobody: they stay in the chat, marked Not sent, on this device only. */
-function keepUnsentWords(text: string, id?: string): void {
-  appendTurn({ role: "user", text, unsent: true }, id);
+function keepUnsentWords(text: string, id?: string, cut?: true): void {
+  appendTurn({ role: "user", text, unsent: true, cut }, id);
   emit({ liveTranscript: "" });
 }
 
@@ -2332,7 +2332,7 @@ async function startVadCapture(): Promise<void> {
 /** Listening is over until Retry; the session stays open and says what went wrong. */
 function captureFailed(message: string, cause: unknown): void {
   finishUserSpeech();
-  if (state.liveTranscript) keepUnsentWords(state.liveTranscript);
+  if (state.liveTranscript) keepUnsentWords(state.liveTranscript, undefined, true);
   vadCapture = null;
   emit({
     handsFreeActive: false,
@@ -2585,7 +2585,7 @@ async function startCapture(muted: boolean): Promise<void> {
       if (vadCapture !== capture || !state.handsFreeActive) return;
       finishUserSpeech();
       if (state.phase === "listening" && state.liveTranscript) {
-        keepUnsentWords(state.liveTranscript);
+        keepUnsentWords(state.liveTranscript, undefined, true);
       }
       if (!state.connecting && reopens++ === 0) {
         emit({ connecting: true });

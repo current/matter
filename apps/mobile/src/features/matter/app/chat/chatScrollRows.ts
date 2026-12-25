@@ -12,6 +12,8 @@ export interface ScrollRows {
   local: boolean;
   /** The newest message steered the turn already running. */
   steered?: boolean;
+  /** The newest message is words said to Voice Mode here, which the chat has no message for yet. */
+  said?: boolean;
   queued: readonly string[];
   answer: string | null;
   kind: ChatScrollFrame["kind"];
@@ -25,6 +27,7 @@ export function transcriptScrollRows(
   rows: readonly ChatRow[],
   queued: readonly string[],
   liveWork: boolean,
+  saidKey: string | null = null,
 ): ScrollRows {
   let user: ChatRow | undefined = rows.findLast(
     (row) => row.kind === "pending" || row.kind === "user",
@@ -44,6 +47,7 @@ export function transcriptScrollRows(
     user: user?.key ?? null,
     local: user?.kind === "pending",
     steered: user?.kind === "user" && isSteerUserItem(user.item),
+    said: saidKey !== null && user?.key === saidKey,
     queued,
     answer: reply ? tail!.key : null,
     rows: rows.map((row) => ({

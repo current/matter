@@ -714,6 +714,8 @@ function ChatUserRow(props: {
       {reactions.chips ? <After>{reactions.chips}</After> : null}
       {receipt !== null ? (
         <SteerReceiptCaption receipt={receipt} />
+      ) : props.origin?.status === "failed" ? (
+        <SentCaption text={gt`Not sent`} close />
       ) : (
         <ChatPendingCaption
           sinceMs={props.startedAtMs}
@@ -850,14 +852,22 @@ function ChatPendingCaption(props: { readonly text: string | null; readonly sinc
     const timer = setTimeout(() => setDue(true), CAPTION_DELAY_MS - (Date.now() - sinceMs));
     return () => clearTimeout(timer);
   }, [waiting, sinceMs]);
-  const After = useChatTranscript().stage ? StageFollow : Fragment;
   const text = due ? props.text : null;
-  if (text === null) return null;
+  return text === null ? null : <SentCaption key={text} text={<PendingWords text={text} />} />;
+}
+
+/** A quiet line at a sent bubble's trailing edge, as Messages sets its receipts. */
+function SentCaption(props: { readonly text: ReactNode; readonly close?: boolean }) {
+  const After = useChatTranscript().stage ? StageFollow : Fragment;
   return (
-    <Animated.View key={text} entering={CAPTION_IN} exiting={CAPTION_OUT} style={styles.captionRow}>
+    <Animated.View
+      entering={CAPTION_IN}
+      exiting={CAPTION_OUT}
+      style={[styles.captionRow, props.close ? styles.receiptRow : null]}
+    >
       <After>
         <MText variant="footnote" color="secondaryLabel" style={styles.caption}>
-          <PendingWords text={text} />
+          {props.text}
         </MText>
       </After>
     </Animated.View>

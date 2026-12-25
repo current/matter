@@ -67,7 +67,9 @@ function mirrorSession() {
       ? { ...state.sendingWords, id: `voice:${state.sendingWords.id}` }
       : null,
     unsent: state.recentTurns.flatMap((turn) =>
-      turn.unsent ? [{ id: `voice:${turn.id}`, text: turn.text, at: turn.timestamp }] : [],
+      turn.unsent
+        ? [{ id: `voice:${turn.id}`, text: turn.text, at: turn.timestamp, cut: turn.cut }]
+        : [],
     ),
     failed: state.phase === "error",
   });
@@ -98,14 +100,13 @@ async function load(environmentId: string, threadId: string) {
 
 interface Notes {
   readonly cut: string;
-  readonly lost: string;
 }
 
 let shownNotes: Notes | null = null;
 let views = new WeakMap<ReadonlyArray<VoiceThreadMessage>, ReadonlyArray<ChatMessage>>();
 
 function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessage> {
-  if (notes.cut !== shownNotes?.cut || notes.lost !== shownNotes.lost) {
+  if (notes.cut !== shownNotes?.cut) {
     shownNotes = notes;
     views = new WeakMap();
   }
@@ -116,11 +117,8 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
   const view = messages.map((message): ChatMessage => ({
     id: MessageId.make(message.rowId),
     role: message.role,
-    text: message.cut
-      ? voiceCutText(message.text, `*${notes.cut}*`)
-      : message.lost
-        ? voiceCutText(message.text, `*${notes.lost}*`)
-        : message.text,
+    text: message.cut ? voiceCutText(message.text, `*${notes.cut}*`) : message.text,
+    ...(message.lost ? { unsent: true as const } : {}),
     runId: null,
     streaming: false,
     createdAt: message.at,
@@ -143,14 +141,13 @@ export function useVoiceThreadMessages(
 ): ReadonlyArray<ChatMessage> {
   const gt = useGT();
   const cut = gt({ context: "marks a spoken reply the user cut off" })`Interrupted`;
-  const lost = gt({ context: "marks spoken words Voice Mode stopped before sending" })`Not sent`;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fetches the chat's saved voice turns from the voice server once
   useEffect(() => {
     if (threadId !== null) void load(environmentId, threadId);
   }, [environmentId, threadId]);
   const messages = useSyncExternalStore(
     subscribe,
-    () => (threadId === null ? EMPTY : toChatMessages(threadId, { cut, lost })),
+    () => (threadId === null ? EMPTY : toChatMessages(threadId, { cut })),
     () => EMPTY,
   );
   if (threadId === null || messages.length === 0) return EMPTY;
