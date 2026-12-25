@@ -325,22 +325,38 @@ it.effect("closes an open guest stream when T3 Connect stops serving the link's 
   Effect.gen(function* () {
     const hostname = yield* Ref.make<string | null>("env.t3.test");
     yield* Effect.gen(function* () {
-      const { guestShares, credential } = yield* shareThread;
+      const { orchestrator, guestShares, credential } = yield* shareThread;
       const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
       const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
         Effect.forkChild,
       );
       yield* Ref.set(hostname, null);
       yield* TestClock.adjust("30 seconds");
-      // No `ended`: the browser reconnects, and the host check refuses it while Connect is gone.
+      // No `ended`: the browser reconnects, and the host check holds it off while Connect is gone.
       const received = Array.from(yield* Fiber.join(collecting));
       assert.deepEqual(
         received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
         ["view", "snapshot"],
       );
-      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
+      // A connector without a hostname may be starting or handing over, so nothing has ended.
+      assert.equal((yield* Effect.flip(guestShares.stream(session))).reason, "away");
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "away");
+      yield* Ref.set(hostname, "other.t3.test");
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
       yield* Ref.set(hostname, "env.t3.test");
       assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
+      // Nor does a read that failed end it, but closing the link does, whatever the connector says.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE orchestration_v2_projection_threads RENAME TO threads_away`;
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "away");
+      yield* sql`ALTER TABLE threads_away RENAME TO orchestration_v2_projection_threads`;
+      yield* Ref.set(hostname, null);
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close-guest-share"),
+        threadId,
+      });
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
     }).pipe(Effect.provide(makeLayerTest(Ref.get(hostname))));
   }),
 );

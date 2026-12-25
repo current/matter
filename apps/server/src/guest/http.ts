@@ -72,15 +72,19 @@ const errorResponse = (error: GuestShareAccessError) =>
     },
     {
       status:
-        error.reason === "invalid" || error.reason === "inactive" || error.reason === "unavailable"
-          ? 403
-          : error.reason === "empty" ||
-              error.reason === "too_many_files" ||
-              error.reason === "too_large" ||
-              error.reason === "answer_too_long" ||
-              error.reason === "unsupported_file"
-            ? 400
-            : 409,
+        error.reason === "away"
+          ? 503
+          : error.reason === "invalid" ||
+              error.reason === "inactive" ||
+              error.reason === "unavailable"
+            ? 403
+            : error.reason === "empty" ||
+                error.reason === "too_many_files" ||
+                error.reason === "too_large" ||
+                error.reason === "answer_too_long" ||
+                error.reason === "unsupported_file"
+              ? 400
+              : 409,
       headers: NO_STORE,
     },
   );

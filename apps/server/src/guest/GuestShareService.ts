@@ -91,6 +91,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import { makeBlindGuestView } from "../matter/guests/blindGuestView.ts";
+import { ProjectionStoreThreadNotFoundError } from "../orchestration-v2/ProjectionStore.ts";
 import { type GuestPaths, makeGuestPaths } from "../matter/guests/guestPaths.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
@@ -115,6 +116,7 @@ const ACCESS_RECHECK_INTERVAL = Duration.seconds(30);
 const GUEST_ACCESS_MESSAGES = {
   ...GUEST_FAILURE,
   invalid: "This guest link is not valid.",
+  away: "The owner's server can't check this link right now.",
   stale_page: "This page is for an older guest link. Reload it to continue.",
   unavailable: "This item is not available.",
   rejected: "The owner's server rejected this request.",
@@ -138,6 +140,8 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
     reason: Schema.Literals([
       "invalid",
       "inactive",
+      // Nobody can say yet whether the link still works, so the page asks again.
+      "away",
       "used",
       "busy",
       "stale_page",
@@ -167,6 +171,7 @@ export class GuestShareAccessError extends Schema.TaggedError<GuestShareAccessEr
   }
 }
 
+const isThreadNotFound = Schema.is(ProjectionStoreThreadNotFoundError);
 const isQueueUnsupported = Schema.is(CommandPolicyCapabilityUnsupportedError);
 
 const guestFailureReason = (cause: unknown): GuestShareAccessError["reason"] =>
@@ -205,6 +210,7 @@ const decodeSessionClaims = Schema.decodeUnknownOption(Schema.fromJsonString(Ses
 const GUEST_APPROVAL_DECISIONS = ["accept", "decline"] as const;
 
 const inactive = new GuestShareAccessError({ reason: "inactive" });
+const away = new GuestShareAccessError({ reason: "away" });
 const unavailable = new GuestShareAccessError({ reason: "unavailable" });
 
 export class GuestShareService extends Context.Service<
@@ -404,7 +410,7 @@ const make = Effect.gen(function* () {
     const shareId = GuestShareId.make(parts.payload);
     const threadId = yield* orchestrator
       .findGuestShareThreadId(shareId)
-      .pipe(Effect.mapError(() => inactive));
+      .pipe(Effect.mapError(() => away));
     return threadId === null
       ? Option.none<SessionClaims>()
       : Option.some<SessionClaims>({ kind: "session", threadId, shareId });
@@ -443,10 +449,10 @@ const make = Effect.gen(function* () {
     );
   });
   // A beta: while it is off, no link opens and every guest request is refused.
-  const sharingEnabled = serverSettings.getSettings.pipe(
+  const sharingSetting = serverSettings.getSettings.pipe(
     Effect.map((settings) => settings.guestSharingEnabled),
-    Effect.orElseSucceed(() => false),
   );
+  const sharingEnabled = sharingSetting.pipe(Effect.orElseSucceed(() => false));
 
   const guestDispatchError = (error: object) =>
     new GuestShareAccessError({
@@ -473,23 +479,30 @@ const make = Effect.gen(function* () {
     }
     const { thread } = yield* orchestrator
       .getThreadRecords(claims.value.threadId, [])
-      .pipe(Effect.mapError(() => inactive));
+      .pipe(
+        Effect.mapError((error) =>
+          "cause" in error && isThreadNotFound(error.cause) ? inactive : away,
+        ),
+      );
     const share = thread.guestShare;
     const now = yield* DateTime.now;
     const visitorName =
       kind === "session" ? (claims.value.guestName ?? share?.guestName ?? null) : null;
     if (
-      !(yield* sharingEnabled) ||
+      !(yield* sharingSetting.pipe(Effect.mapError(() => away))) ||
       !share ||
       share.id !== claims.value.shareId ||
       thread.archivedAt !== null ||
       thread.deletedAt !== null ||
       isGuestShareExpired(share, DateTime.toEpochMillis(now)) ||
-      (kind === "session" && guestShareAccess(share) !== "view" && visitorName === null) ||
-      (yield* connectHostname) !== share.host
+      (kind === "session" && guestShareAccess(share) !== "view" && visitorName === null)
     ) {
       return yield* inactive;
     }
+    // A connector that is starting, handing over or slow to answer has no hostname for a moment.
+    const host = yield* connectHostname;
+    if (host === null) return yield* away;
+    if (host !== share.host) return yield* inactive;
     // Set on a link that hides earlier messages. Every read below then goes through it.
     const blind =
       share.hidesBefore === undefined
@@ -915,8 +928,8 @@ const make = Effect.gen(function* () {
         userTurnLimit: THREAD_HISTORY_PAGE_POLICY.maxUserTurns,
         pruneOffWindowMessages,
       })
-      .pipe(Effect.mapError(() => inactive));
-    let paths = yield* pathsFor(snapshot.projection.thread).pipe(Effect.mapError(() => inactive));
+      .pipe(Effect.mapError(() => away));
+    let paths = yield* pathsFor(snapshot.projection.thread).pipe(Effect.mapError(() => away));
     // The share can end between authorize and this read; the live tail starts after it.
     if (
       snapshot.projection.thread.guestShare?.id !== share.id ||
@@ -936,7 +949,7 @@ const make = Effect.gen(function* () {
     const shown =
       blind === null
         ? snapshot.projection
-        : yield* blind.projection(snapshot.projection).pipe(Effect.mapError(() => inactive));
+        : yield* blind.projection(snapshot.projection).pipe(Effect.mapError(() => away));
     const guestShown = paths.record(shown);
     observe?.("guestWindow", shown.visibleTurnItems);
 
@@ -1011,7 +1024,7 @@ const make = Effect.gen(function* () {
         ? undefined
         : yield* blind
             .windowCursor(bounded.projection.visibleTurnItems[0])
-            .pipe(Effect.mapError(() => inactive));
+            .pipe(Effect.mapError(() => away));
     const openingSnapshot: OrchestrationV2ThreadStreamItem = {
       kind: "snapshot",
       snapshotSequence: snapshot.snapshotSequence,
