@@ -91,10 +91,17 @@ export function resolveRelayTracingConfig(): {
   return null;
 }
 
+/** The build carries Connect, even on a page that can't sign in to it. */
+export function hasConnectDeployment(config = resolveCloudPublicConfig()): boolean {
+  return Boolean(config.clerkPublishableKey && config.clerkJwtTemplate && config.relayUrl);
+}
+
+// The address the relay gives a linked computer. It is under the production domain, but Clerk
+// refuses it there: a stranger's computer serves that page.
+const COMPUTER_ADDRESS = /^matter-[0-9a-f]{16}\./u;
+
 export function hasCloudPublicConfig(config = resolveCloudPublicConfig()): boolean {
-  if (!config.clerkPublishableKey || !config.clerkJwtTemplate || !config.relayUrl) {
-    return false;
-  }
+  if (!config.clerkPublishableKey || !hasConnectDeployment(config)) return false;
 
   // Electron has its own auth runtime; development keys also support private browser origins.
   if (
@@ -115,6 +122,7 @@ export function hasCloudPublicConfig(config = resolveCloudPublicConfig()): boole
     return (
       protocol === "https:" &&
       port === "" &&
+      !COMPUTER_ADDRESS.test(hostname) &&
       (hostname === domain || hostname.endsWith(`.${domain}`))
     );
   } catch {

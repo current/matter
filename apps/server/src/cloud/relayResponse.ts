@@ -79,6 +79,8 @@ function recoveryHint(error: RelayProtectedError): string {
       return "Check this machine's date and time, update T3 Code, then restart it.";
     case "RelayEnvironmentLinkProofExpiredError":
       return "Check this machine's date and time, update T3 Code, then restart it.";
+    case "RelayRateLimitedError":
+      return "T3 Code tries again by itself.";
     default:
       return "Retry when the relay is available. If this continues, include the trace ID when reporting it.";
   }

@@ -50,3 +50,24 @@ export const clerkAppearance = {
   signIn: { elements: authFlowElements },
   signUp: { elements: authFlowElements },
 } satisfies NonNullable<ClerkProviderProps["appearance"]>;
+
+/**
+ * Says what to do while a desktop sign-in goes on in the browser. Clerk only spins there and locks
+ * the buttons, and an old or broken browser tab ends on Clerk's own page with a raw error.
+ */
+export const withBrowserWait = (text: string) =>
+  ({
+    ...clerkAppearance,
+    elements: {
+      ...clerkAppearance.elements,
+      socialButtonsRoot: {
+        "&:has(.cl-loading)::after": {
+          content: JSON.stringify(text),
+          color: "var(--contrast-foreground)",
+          fontSize: "0.875rem",
+          lineHeight: "1.25rem",
+          textAlign: "start",
+        },
+      },
+    },
+  }) satisfies NonNullable<ClerkProviderProps["appearance"]>;

@@ -627,6 +627,21 @@ export class RelayAgentActivityPublishRateLimitedError extends Schema.TaggedErro
   }
 }
 
+/** The account, or the linked computer, sent more requests in a minute than the relay takes. */
+export class RelayRateLimitedError extends Schema.TaggedError<RelayRateLimitedError>()(
+  "RelayRateLimitedError",
+  {
+    code: Schema.Literal("rate_limited"),
+    retryAfterSeconds: PositiveInt,
+    traceId: TrimmedNonEmptyString,
+  },
+  { httpApiStatus: 429 },
+) {
+  override get message(): string {
+    return "Too many requests. Wait a minute, then try again";
+  }
+}
+
 export class RelayMobileDeviceNotRegisteredError extends Schema.TaggedError<RelayMobileDeviceNotRegisteredError>()(
   "RelayMobileDeviceNotRegisteredError",
   {
@@ -671,6 +686,7 @@ export const RelayProtectedError = Schema.Union([
   RelayHostRequestNotFoundError,
   RelayHostRequestConflictError,
   RelayHostRequestRateLimitedError,
+  RelayRateLimitedError,
   RelayInternalError,
 ]);
 export type RelayProtectedError = typeof RelayProtectedError.Type;
@@ -741,7 +757,7 @@ export class RelayClientAuth extends HttpApiMiddleware.Service<
   RelayClientAuth,
   { provides: RelayClientPrincipal }
 >()("RelayClientAuth", {
-  error: RelayAuthInvalidError,
+  error: [RelayAuthInvalidError, RelayRateLimitedError],
   security: { clientBearer: RelayClientBearerAuthorization },
 }) {}
 
@@ -756,7 +772,7 @@ export class RelayEnvironmentAuth extends HttpApiMiddleware.Service<
   RelayEnvironmentAuth,
   { provides: RelayEnvironmentPrincipal }
 >()("RelayEnvironmentAuth", {
-  error: [RelayAuthInvalidError, RelayInternalError],
+  error: [RelayAuthInvalidError, RelayRateLimitedError, RelayInternalError],
   security: { environmentBearer: RelayEnvironmentBearerAuthorization },
 }) {}
 
@@ -771,7 +787,7 @@ export class RelayDpopClientAuth extends HttpApiMiddleware.Service<
   RelayDpopClientAuth,
   { provides: RelayClientPrincipal }
 >()("RelayDpopClientAuth", {
-  error: RelayAuthInvalidError,
+  error: [RelayAuthInvalidError, RelayRateLimitedError],
   security: { relayDpop: RelayDpopAuthorization },
 }) {}
 
@@ -1289,7 +1305,7 @@ export const RelayExchangeDpopAccessTokenEndpoint = HttpApiEndpoint.post(
     headers: RelayDpopProofRequestHeaders,
     payload: RelayDpopAccessTokenRequest,
     success: RelayDpopAccessTokenResponse,
-    error: RelayAuthAndInternalErrors,
+    error: [...RelayAuthAndInternalErrors, RelayRateLimitedError],
   },
 )
   .annotate(OpenApi.Summary, "Exchange a Clerk token for a DPoP access token")

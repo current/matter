@@ -7200,6 +7200,7 @@
   "2bd26446508bc312": "Cette demande de machine n’existe plus.",
   "c68e969fff89a16e": "Cette demande de machine a déjà été traitée.",
   "6fc38d4f0413a5d5": "Trop de machines attendent pour cette adresse.",
+  "6d7f2eb87d68f030": "T3 Connect a reçu trop de requêtes de ce compte. Attendez une minute, puis réessayez.",
   "ee5ae0984a30bebf": "Le chargement des demandes de machines a expiré.",
   "d9496b9763a7f3b3": "L’ajout de la machine a expiré.",
   "54466884913fc9fd": "Le refus de la machine a expiré.",

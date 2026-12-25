@@ -31,8 +31,11 @@ import * as AccountEmails from "../accounts/AccountEmails.ts";
 import * as IdentityProvider from "../auth/IdentityProvider.ts";
 import * as RelayConfiguration from "../Config.ts";
 import * as Provider from "../environments/ManagedEndpointProvider.ts";
+import * as MatterDnsRecords from "../environments/MatterDnsRecords.ts";
+import * as RequestLimits from "../http/RequestLimits.ts";
 import { makeHttpEffect, maxTunnelsPerUser, withPublicOrigin } from "../standalone.ts";
 import * as CloudflareDirect from "./cloudflareDirect.ts";
+import * as DnsRecordAlert from "./dnsRecordAlert.ts";
 import * as LocalHookInbox from "./localHookInbox.ts";
 import * as StandaloneEmails from "./standaloneEmails.ts";
 import * as StandaloneKeys from "./standaloneKeys.ts";
@@ -137,6 +140,15 @@ describe("Standalone Matter Connect", () => {
       const response = yield* Effect.promise(() => handler(new Request(`${issuer}/health`)));
       expect(response.status).toBe(200);
       expect(yield* Effect.promise(() => response.json())).toEqual({ ok: true, service: "relay" });
+
+      const list = Effect.promise(async () => {
+        const headers = { authorization: "Bearer test" };
+        return (await handler(new Request(`${issuer}/v1/environments`, { headers }))).status;
+      });
+      const { limit } = RequestLimits.ACCOUNT_REQUEST_LIMIT;
+      const statuses = yield* Effect.all(Array.from({ length: limit }, () => list));
+      expect(new Set(statuses)).toEqual(new Set([200]));
+      expect(yield* list).toBe(429);
     }).pipe(
       Effect.provideService(FetchHttpClient.Fetch, async () =>
         Response.json({ success: true, result: [] }),
@@ -239,6 +251,55 @@ describe("Standalone Matter Connect", () => {
         ["DELETE", `${base}/t`, null],
       ]);
     }),
+  );
+
+  it.effect("mails once each time the DNS records pass 70% of the zone's limit", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const directory = yield* fs.makeTempDirectoryScoped();
+      const sent: Array<string> = [];
+      let used = 0;
+      let mailDown = false;
+      const check = (count: number) => {
+        used = count;
+        return DnsRecordAlert.check(directory).pipe(
+          Effect.provide(
+            Layer.mergeAll(
+              Layer.succeed(MatterDnsRecords.MatterDnsRecords, {
+                usage: Effect.sync(() => ({ used, limit: 200 })),
+                sweep: Effect.succeed({ idle: 0, low: 0 }),
+                hasRoom: () => Effect.succeed(true),
+              }),
+              AccountEmails.layer({
+                from: "noreply@mail.example.com",
+                send: ({ to, subject }) =>
+                  mailDown
+                    ? new AccountEmails.AccountEmailFailed({ cause: "mail is down" })
+                    : Effect.sync(() => sent.push(`${to}: ${subject}`)),
+              }),
+            ),
+          ),
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromUnknown({ RELAY_ALERT_EMAIL: "owner@example.com" }),
+          ),
+        );
+      };
+      yield* check(140);
+      expect(sent).toEqual([]);
+      mailDown = true;
+      yield* check(141);
+      mailDown = false;
+      yield* check(141);
+      yield* check(150);
+      // Back under the line, but not far enough to count as a new crossing.
+      yield* check(135);
+      yield* check(145);
+      expect(sent).toEqual(["owner@example.com: Matter Connect: 141 of 200 DNS records used"]);
+      yield* check(120);
+      yield* check(142);
+      expect(sent).toHaveLength(2);
+    }).pipe(Effect.provide(NodeServices.layer)),
   );
 
   it.effect("mails the deletion notice through Cloudflare's REST API", () =>

@@ -27,6 +27,7 @@ import {
   RelayAgentActivityPublishProofExpiredError,
   RelayAgentActivityPublishProofInvalidError,
   RelayAgentActivityPublishRateLimitedError,
+  RelayRateLimitedError,
   RelayClientAuth,
   RelayClientPrincipal,
   RelayAccessTokenType,
@@ -89,6 +90,7 @@ import * as EnvironmentPublishSignatures from "../environments/EnvironmentPublis
 import * as MobileRegistrations from "../agentActivity/MobileRegistrations.ts";
 import * as T3ChatAccounts from "../t3chat/T3ChatAccounts.ts";
 import { withSpanAttributes } from "../observability.ts";
+import * as RequestLimits from "./RequestLimits.ts";
 import { isRelayHookPath, redactRelayHookUrl } from "../hooks/HookForwarder.ts";
 import * as RelayDb from "../db.ts";
 
@@ -319,6 +321,7 @@ export const layerClientAuth = Layer.effect(
   Effect.gen(function* () {
     const config = yield* RelayConfiguration.RelayConfiguration;
     const identityProvider = yield* IdentityProvider.IdentityProvider;
+    const limiter = yield* RequestLimits.RequestLimiter;
     return {
       clientBearer: Effect.fn("relay.auth.client.bearer")(function* (httpEffect, { credential }) {
         const token = readHttpAuthorizationCredential(credential);
@@ -341,6 +344,7 @@ export const layerClientAuth = Layer.effect(
           "relay.auth.mode": verified.mode,
           "relay.auth.subject": verified.sub,
         });
+        yield* refuseOverLimit(limiter.allowAccount(verified.sub));
 
         return yield* httpEffect.pipe(
           withSpanAttributes({ "user.id": verified.sub }),
@@ -358,6 +362,7 @@ export const layerEnvironmentAuth = Layer.effect(
   RelayEnvironmentAuth,
   Effect.gen(function* () {
     const credentials = yield* EnvironmentCredentials.EnvironmentCredentials;
+    const limiter = yield* RequestLimits.RequestLimiter;
     return {
       environmentBearer: Effect.fn("relay.auth.environment.bearer")(function* (
         httpEffect,
@@ -376,6 +381,7 @@ export const layerEnvironmentAuth = Layer.effect(
         yield* Effect.annotateCurrentSpan({
           "relay.auth.mode": "environment_credential",
         });
+        yield* refuseOverLimit(limiter.allowComputer(principal.value.environmentId));
         return yield* httpEffect.pipe(
           withSpanAttributes({
             "relay.environment_id": principal.value.environmentId,
@@ -391,6 +397,7 @@ export const layerDpopClientAuth = Layer.effect(
   RelayDpopClientAuth,
   Effect.gen(function* () {
     const relayTokens = yield* RelayTokens.RelayTokens;
+    const limiter = yield* RequestLimits.RequestLimiter;
     return {
       relayDpop: Effect.fn("relay.auth.dpop_client")(function* (httpEffect, { credential }) {
         yield* appendRelayDpopChallengeHeader;
@@ -407,6 +414,7 @@ export const layerDpopClientAuth = Layer.effect(
           "relay.auth.mode": "dpop",
           "relay.auth.subject": verified.sub,
         });
+        yield* refuseOverLimit(limiter.allowAccount(verified.sub));
         return yield* httpEffect.pipe(
           withSpanAttributes({ "user.id": verified.sub }),
           Effect.provideService(RelayClientPrincipal, {
@@ -1285,6 +1293,7 @@ export const layerTokenApi = HttpApiBuilder.group(
     const random = yield* SecureRandom.SecureRandom;
     const dpopProofs = yield* DpopProofs.DpopProofReplay;
     const relayTokens = yield* RelayTokens.RelayTokens;
+    const limiter = yield* RequestLimits.RequestLimiter;
     return handlers.handle(
       "exchangeDpopAccessToken",
       Effect.fn("relay.api.token.exchangeDpopAccessToken")(function* (args) {
@@ -1310,6 +1319,7 @@ export const layerTokenApi = HttpApiBuilder.group(
         if (!verified.sub || !hasExpectedClerkAudience(verified.aud, config.clerkJwtAudience)) {
           return yield* relayAuthInvalidError("invalid_bearer");
         }
+        yield* refuseOverLimit(limiter.allowAccount(verified.sub));
         const proofKeyThumbprint = yield* requireDpopProof().pipe(
           Effect.provideService(DpopProofs.DpopProofReplay, dpopProofs),
         );
@@ -2083,6 +2093,17 @@ const requireDpopProof = Effect.fn("relay.api.require_dpop_proof")(function* (op
     now,
     ...(options?.expectedAccessToken ? { expectedAccessToken: options.expectedAccessToken } : {}),
   });
+});
+
+/** Ask only once the caller is proven, or a stranger could use up someone's requests. */
+const refuseOverLimit = Effect.fnUntraced(function* (allowed: Effect.Effect<boolean>) {
+  if (yield* allowed) return;
+  const retryAfterSeconds = RequestLimits.ACCOUNT_REQUEST_LIMIT.periodSeconds;
+  yield* HttpEffect.appendPreResponseHandler((_request, response) =>
+    Effect.succeed(HttpServerResponse.setHeader(response, "retry-after", `${retryAfterSeconds}`)),
+  );
+  const traceId = yield* currentTraceId;
+  return yield* new RelayRateLimitedError({ code: "rate_limited", retryAfterSeconds, traceId });
 });
 
 const relayAuthInvalidError = Effect.fnUntraced(function* (reason: RelayAuthInvalidReason) {

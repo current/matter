@@ -28,6 +28,8 @@ export class MatterDnsRecords extends Context.Service<
   MatterDnsRecords,
   {
     readonly sweep: Effect.Effect<{ readonly idle: number; readonly low: number }>;
+    /** Null when the zone's quota can't be read. */
+    readonly usage: Effect.Effect<{ readonly used: number; readonly limit: number } | null>;
     /** False when this allocation needs a new record and none can be had. */
     readonly hasRoom: (input: ManagedEndpointAllocation) => Effect.Effect<boolean>;
   }
@@ -155,6 +157,7 @@ const make = Effect.gen(function* () {
     Effect.map(Effect.forEach(away, free), (freed) => freed.filter(Boolean).length);
 
   return MatterDnsRecords.of({
+    usage,
     sweep: Effect.gen(function* () {
       const now = yield* DateTime.now;
       const idleCutoff = DateTime.formatIso(DateTime.subtract(now, { days: IDLE_DAYS }));

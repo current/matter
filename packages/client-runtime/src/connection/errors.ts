@@ -133,6 +133,7 @@ function relayProtectedError(error: RelayProtectedError): ConnectionAttemptError
         hop: "relay",
       });
     case "RelayAgentActivityPublishRateLimitedError":
+    case "RelayRateLimitedError":
       return new ConnectionTransientError({
         reason: "relay-unavailable",
         detail,

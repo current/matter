@@ -12,6 +12,9 @@ const layerDisabled = Layer.succeed(AccountEmails.AccountEmails, {
   sendDeletionNotice: Effect.fn("StandaloneEmails.sendDeletionNotice")(() =>
     Effect.logInfo("Account deleted. Email delivery is disabled."),
   ),
+  sendNotice: Effect.fn("StandaloneEmails.sendNotice")(({ subject }) =>
+    Effect.logWarning("Notice not mailed. Email delivery is disabled.", { subject }),
+  ),
 });
 
 /** Sends account emails through Cloudflare's REST API once `CLOUDFLARE_MAIL_TOKEN` is set. */

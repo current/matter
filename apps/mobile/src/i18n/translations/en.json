@@ -6696,6 +6696,7 @@
   "2bd26446508bc312": "This machine request no longer exists.",
   "c68e969fff89a16e": "This machine request was already handled.",
   "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
+  "6d7f2eb87d68f030": "T3 Connect got too many requests from this account. Wait a minute, then try again.",
   "ee5ae0984a30bebf": "Loading machine requests timed out.",
   "d9496b9763a7f3b3": "Adding the machine timed out.",
   "54466884913fc9fd": "Rejecting the machine timed out.",

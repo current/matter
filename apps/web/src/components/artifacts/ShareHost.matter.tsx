@@ -94,10 +94,10 @@ export function ShareSignIn(props: SignInProps) {
         <p>{hostedSignInNote(origin, m)}</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {environmentId && hasCloudPublicConfig() ? (
+        {environmentId ? (
           <SignInButton {...props} environmentId={environmentId} />
         ) : (
-          <p>{gt`Sign in from the Matter app on that machine.`}</p>
+          <SignInElsewhere />
         )}
         <Button
           size="compact"
@@ -115,13 +115,22 @@ export function ShareSignIn(props: SignInProps) {
   );
 }
 
-export function SignInButton({
-  environmentId,
-  onSignedIn,
-}: Pick<SignInProps, "onSignedIn"> & { environmentId: EnvironmentId }) {
+type SignInButtonProps = Pick<SignInProps, "onSignedIn"> & { environmentId: EnvironmentId };
+
+export function SignInButton(props: SignInButtonProps) {
+  // Without it this page has no Clerk, and its hooks throw.
+  return hasCloudPublicConfig() ? <HereSignInButton {...props} /> : <SignInElsewhere />;
+}
+
+function SignInElsewhere() {
+  const gt = useGT();
+  return <p>{gt`Sign in from the Matter app on that machine.`}</p>;
+}
+
+function HereSignInButton({ environmentId, onSignedIn }: SignInButtonProps) {
   const gt = useGT();
   const { signIn, pending, failed, canLink } = useShareSignIn(environmentId, onSignedIn);
-  if (!canLink) return <p>{gt`Sign in from the Matter app on that machine.`}</p>;
+  if (!canLink) return <SignInElsewhere />;
   return (
     <>
       <Button size="compact" disabled={pending} onClick={signIn}>

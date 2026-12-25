@@ -7765,6 +7765,7 @@
   "2bd26446508bc312": "To żądanie komputera już nie istnieje.",
   "c68e969fff89a16e": "To żądanie komputera zostało już obsłużone.",
   "6fc38d4f0413a5d5": "Na ten adres czeka zbyt wiele komputerów.",
+  "6d7f2eb87d68f030": "T3 Connect otrzymało zbyt wiele żądań z tego konta. Odczekaj minutę i spróbuj ponownie.",
   "ee5ae0984a30bebf": "Przekroczono czas wczytywania żądań komputerów.",
   "d9496b9763a7f3b3": "Przekroczono czas dodawania komputera.",
   "54466884913fc9fd": "Przekroczono czas odrzucania komputera.",

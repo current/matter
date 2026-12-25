@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import {
   hasCloudPublicConfig,
+  hasConnectDeployment,
   relayTelemetryEnabled,
   resolveCloudPublicConfig,
   resolveRelayTracingConfig,
@@ -67,14 +68,17 @@ describe("hasCloudPublicConfig", () => {
       },
     );
 
-    it.each(["http://localhost:3773", "https://machine.example.ts.net"])(
-      "disables production auth on private browser origins: %s",
-      (origin) => {
-        vi.stubGlobal("window", { location: new URL(origin) });
+    it.each([
+      "http://localhost:3773",
+      "http://127.0.0.1:3773",
+      "https://machine.example.ts.net",
+      "https://matter-0123456789abcdef.example.com",
+    ])("disables production auth on private browser origins: %s", (origin) => {
+      vi.stubGlobal("window", { location: new URL(origin) });
 
-        expect(hasCloudPublicConfig()).toBe(false);
-      },
-    );
+      expect(hasCloudPublicConfig()).toBe(false);
+      expect(hasConnectDeployment()).toBe(true);
+    });
 
     it("keeps production keys available in the Electron auth shell", () => {
       vi.stubGlobal("window", { location: new URL("file:///app/index.html"), desktopBridge: {} });
