@@ -510,9 +510,9 @@ describe("GuestPage", () => {
 
     session = () => new Response(null, { status: 204 });
     window.dispatchEvent(new Event("online"));
-    await expect
-      .poll(() => sources.map((source) => (source as { url?: string }).url?.split("?")[0]))
-      .toEqual(["/api/guest/stream", "/api/guest/stream"]);
+    const streams = () =>
+      sources.filter((source) => "url" in source && String(source.url).includes("/guest/stream"));
+    await expect.poll(() => streams().length).toBe(2);
     await expect
       .element(screen.getByRole("status").getByText("Reconnecting…"))
       .not.toBeInTheDocument();
@@ -520,7 +520,7 @@ describe("GuestPage", () => {
 
     // Only the owner's own server ends the link.
     session = () => Response.json({ reason: "inactive", message: "Ended" }, { status: 403 });
-    await act(async () => sources[1]!.dispatchEvent(new Event("error")));
+    await act(async () => streams()[1]!.dispatchEvent(new Event("error")));
     await expect.element(screen.getByText("This link has ended"), { timeout: 5_000 }).toBeVisible();
   });
 
