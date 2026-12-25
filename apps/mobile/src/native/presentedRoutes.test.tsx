@@ -26,6 +26,7 @@ function host(state: NavigationState) {
   const app = {
     root: state,
     refuses: false,
+    asking: false,
     discard: null as (() => void) | null,
     pops: [] as string[],
   };
@@ -47,6 +48,7 @@ function host(state: NavigationState) {
         app.pops.push(`${stackKey}:${count}`);
         if (!app.refuses) app.root = popped(app.root, stackKey, count);
       },
+      isAsking: () => app.asking,
       askToDiscard: (discard: () => void) => {
         app.discard = discard;
       },
@@ -80,7 +82,9 @@ it("waits on a sheet that asks about its draft, and the latest link wins", () =>
   const first = vi.fn();
   const second = vi.fn();
   openOverPages(app.link, first);
+  app.asking = true;
   openOverPages(app.link, second);
+  expect(app.pops).toEqual(["root:1"]);
   openWaitingLink();
   expect(second).not.toHaveBeenCalled();
   app.root = stack("root", ["Main"]);

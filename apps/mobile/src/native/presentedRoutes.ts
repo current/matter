@@ -71,6 +71,8 @@ export function presentedPops(state: NavigationState | undefined): PresentedPop[
 interface LinkHost {
   readonly state: () => NavigationState | undefined;
   readonly pop: (pop: PresentedPop) => void;
+  /** Whether a question is already up, a sheet's own included. */
+  readonly isAsking: () => boolean;
   /** Asks whether to drop what was typed in the open sheet. */
   readonly askToDiscard: (discard: () => void) => void;
 }
@@ -83,6 +85,9 @@ let waiting: { readonly host: LinkHost; readonly open: () => void } | null = nul
  */
 export function openOverPages(host: LinkHost, open: () => void): void {
   waiting = { host, open };
+  // One question is enough: its answer closes the sheet, or keeps this link waiting as it would.
+  const presented = drafts.size > 0 || modals.size > 0 || presentedPops(host.state()).length > 0;
+  if (presented && host.isAsking()) return;
   const close = () => {
     for (const closeModal of modals) closeModal();
     for (const pop of presentedPops(host.state())) host.pop(pop);

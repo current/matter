@@ -28,6 +28,9 @@ vi.mock("@react-navigation/native", () => ({
 vi.mock("@react-navigation/native-stack", () => ({ NativeStackView: () => null }));
 vi.mock("./V5StackHeader.ios", () => ({ V5StackHeader: () => null }));
 vi.mock("./NativeColumnContent.ios", () => ({ NativeColumnContent: () => null }));
+vi.mock("../features/matter/app/navigation/SheetRoot", () => ({
+  SheetRoot: ({ children }: { children?: ReactNode }) => children,
+}));
 vi.mock("./NativeScrollViewMarker", () => ({
   NativeScrollEdgeEffectsContext: createContext(undefined),
 }));

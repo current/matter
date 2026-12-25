@@ -1,19 +1,18 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import type { MatterBotRoomMessage } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 
-import { useNativeLayoutMetrics } from "../../../../../native/native-layout-metrics";
 import { useClosesForLinks } from "../../../../../native/presentedRoutes";
 import { NativeScrollView } from "../../../../../native/NativeScrollViewMarker";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection } from "../../ui/MList";
 import { GlassLayer } from "../../ui/GlassMaterial";
 import { MButton } from "../../ui/MButton";
-import { MMeasured } from "../../ui/MMeasured";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
+import { SheetSides } from "../../ui/SheetSides";
 import { MatterColors, useLayoutMargin, useMatterTint } from "../../ui/tokens";
 import { useRoomTime } from "./RoomRow";
 import type { roomPostPins, roomSearch } from "./roomText";
@@ -148,15 +147,7 @@ export function RoomSheet(props: {
 }) {
   const gt = useGT();
   const margin = useLayoutMargin();
-  const layout = useNativeLayoutMetrics();
-  const [width, setWidth] = useState<number>();
   useClosesForLinks(props.visible, props.onClose);
-  // A page sheet can be narrower than the window and extend under the Duo's bar.
-  const gutter = width && layout ? Math.max(0, (layout.width - width) / 2) : 0;
-  const paddingLeft =
-    layout?.verticalBarEdge === "left" ? Math.max(0, layout.safeArea.left - gutter) : 0;
-  const paddingRight =
-    layout?.verticalBarEdge === "right" ? Math.max(0, layout.safeArea.right - gutter) : 0;
   return (
     <Modal
       visible={props.visible}
@@ -165,33 +156,31 @@ export function RoomSheet(props: {
       onRequestClose={props.onClose}
       onDismiss={props.onDismiss}
     >
-      <MMeasured
-        style={[styles.sheet, { paddingLeft, paddingRight }]}
-        onSize={(size) => setWidth(size.width)}
-        onAccessibilityEscape={props.onClose}
-      >
-        <View
-          style={[styles.row, { paddingLeft: margin, paddingRight: margin - 10, minHeight: 56 }]}
-        >
-          <MText accessibilityRole="header" variant="headline" style={styles.status}>
-            {props.title}
-          </MText>
-          <MButton
-            title={props.form ? gt`Close` : gt`Done`}
-            size="small"
-            variant="plain"
-            onPress={props.onClose}
-          />
-        </View>
-        <NativeScrollView
-          automaticallyAdjustKeyboardInsets={props.form}
-          keyboardDismissMode={props.form ? "interactive" : "none"}
-          keyboardShouldPersistTaps={props.form ? "handled" : "never"}
-          contentContainerStyle={styles.content}
-        >
-          {props.children}
-        </NativeScrollView>
-      </MMeasured>
+      <View style={styles.sheet} onAccessibilityEscape={props.onClose}>
+        <SheetSides>
+          <View
+            style={[styles.row, { paddingLeft: margin, paddingRight: margin - 10, minHeight: 56 }]}
+          >
+            <MText accessibilityRole="header" variant="headline" style={styles.status}>
+              {props.title}
+            </MText>
+            <MButton
+              title={props.form ? gt`Close` : gt`Done`}
+              size="small"
+              variant="plain"
+              onPress={props.onClose}
+            />
+          </View>
+          <NativeScrollView
+            automaticallyAdjustKeyboardInsets={props.form}
+            keyboardDismissMode={props.form ? "interactive" : "none"}
+            keyboardShouldPersistTaps={props.form ? "handled" : "never"}
+            contentContainerStyle={styles.content}
+          >
+            {props.children}
+          </NativeScrollView>
+        </SheetSides>
+      </View>
     </Modal>
   );
 }
