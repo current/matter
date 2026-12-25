@@ -71,7 +71,7 @@ const PROBLEMS: Record<MatterWorktreeRemoveErrorCode, string> = {
   holds_more: msg(
     "Can't be deleted: it holds a repository, files in a submodule or commits on no branch.",
   ),
-  hidden_edits: msg("Can't be deleted: Git was told to ignore edits in it."),
+  hidden_edits: msg("Can't be deleted: it has edits Git was told to ignore."),
   autostash: msg("Can't be deleted: a paused merge or rebase in it holds stashed edits."),
   unfinished: msg(
     "Not deleted: a merge or rebase in it is unfinished, so its files can't be kept.",

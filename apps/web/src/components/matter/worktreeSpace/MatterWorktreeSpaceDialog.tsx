@@ -304,7 +304,7 @@ function OutcomeNote({ outcome }: { readonly outcome: Outcome }) {
       {kept.length > 0 ? (
         <AlertDescription>
           <div>
-            <p>{gt`Their uncommitted files are on these branches:`}</p>
+            {deleted > 0 ? <p>{gt`Their uncommitted files are on these branches:`}</p> : null}
             <ul className="select-text">
               {kept.map(({ branch, projectTitle }) => (
                 <li key={`${projectTitle} ${branch}`} className="wrap-anywhere">
