@@ -24,6 +24,8 @@ const STATUS_BY_REASON = {
   in_use: 409,
   changed: 409,
   holds_more: 409,
+  hidden_edits: 409,
+  autostash: 409,
   unfinished: 409,
   not_kept: 409,
   failed: 500,

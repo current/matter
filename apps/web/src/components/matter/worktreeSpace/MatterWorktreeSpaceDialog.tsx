@@ -161,7 +161,9 @@ export function MatterWorktreeSpaceDialog({
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
-            {outcome !== null && outcome.deleted > 0 ? <OutcomeNote outcome={outcome} /> : null}
+            {outcome !== null && (outcome.deleted > 0 || outcome.kept.length > 0) ? (
+              <OutcomeNote outcome={outcome} />
+            ) : null}
             {worktrees.length === 0 ? (
               <p className="text-sm text-muted-foreground">{gt`No unused worktrees.`}</p>
             ) : null}
@@ -289,13 +291,15 @@ function OutcomeNote({ outcome }: { readonly outcome: Outcome }) {
   return (
     <Alert role="status" variant="success">
       <AlertTitle>
-        {gt`${plural(
-          { count: deleted },
-          {
-            one: part`Deleted ${{ count: deleted }} worktree (${{ size: freed }})`,
-            other: part`Deleted ${{ count: deleted }} worktrees (${{ size: freed }})`,
-          },
-        )}`}
+        {deleted === 0
+          ? gt`Uncommitted files kept`
+          : gt`${plural(
+              { count: deleted },
+              {
+                one: part`Deleted ${{ count: deleted }} worktree (${{ size: freed }})`,
+                other: part`Deleted ${{ count: deleted }} worktrees (${{ size: freed }})`,
+              },
+            )}`}
       </AlertTitle>
       {kept.length > 0 ? (
         <AlertDescription>
@@ -367,6 +371,7 @@ function WorktreeRow({
   const m = useMessages();
   const where = worktree.branch ?? gt`No branch`;
   const { lost, names, stays } = worktreeHolds(worktree, m);
+  const deletable = worktreeCanBeDeleted(worktree);
   const rest = [names, stays].filter((text) => text !== null);
   return (
     <label
@@ -376,7 +381,7 @@ function WorktreeRow({
       <Checkbox
         className="mt-0.5"
         checked={checked}
-        disabled={disabled || !worktreeCanBeDeleted(worktree)}
+        disabled={disabled || !deletable}
         onCheckedChange={(next) => onCheckedChange(next === true)}
       />
       <span className="min-w-0 flex-1 text-xs">
@@ -401,7 +406,7 @@ function WorktreeRow({
             ))}
           </span>
         ) : null}
-        {problem !== null ? (
+        {problem !== null && deletable ? (
           <span role="alert" className="block leading-snug text-destructive-foreground">
             {worktreeRemoveProblem(problem, m)}
           </span>

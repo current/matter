@@ -13,6 +13,7 @@ import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import { isWslSharePath } from "@t3tools/shared/path";
+import { unquoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -179,20 +180,43 @@ const make = Effect.gen(function* () {
     branch: string | null,
     readProjectHead: ReturnType<typeof headOf>,
   ) {
-    const status = yield* git.execute({
+    const uncommittedPaths: Array<string> = [];
+    let uncommittedFiles = 0;
+    let stagedApart = false;
+    // Counted line by line, so however long the list is, no file in it goes uncounted.
+    yield* git.execute({
       operation: "WorktreeSpace.status",
       cwd: worktreePath,
       args: [
         "--no-optional-locks",
+        "-c",
+        "core.quotePath=false",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "core.untrackedCache=false",
         "status",
         "--porcelain=v1",
-        "-z",
         "--no-renames",
         "--ignore-submodules=none",
-        "--untracked-files=normal",
+        // Each file of a new folder counts, or files added to it later would go unnoticed.
+        "--untracked-files=all",
       ],
-      maxOutputBytes: 1024 * 1024,
+      timeoutMs: 2 * 60_000,
+      maxOutputBytes: 64 * 1024,
       appendTruncationMarker: true,
+      keepLineCallbacksAfterTruncation: true,
+      progress: {
+        onStdoutLine: (line) =>
+          Effect.sync(() => {
+            if (line === "") return;
+            uncommittedFiles += 1;
+            stagedApart ||= /^[^ ?][^ ?] /.test(line);
+            const name = line.slice(3);
+            if (uncommittedFiles <= 2)
+              uncommittedPaths.push(name.startsWith('"') ? unquoteGitPatchPath(name) : name);
+          }),
+      },
       raisesOomScore: true,
     });
     const projectHead = yield* readProjectHead;
@@ -211,12 +235,11 @@ const make = Effect.gen(function* () {
       ],
       raisesOomScore: true,
     });
-    const entries = status.stdout.split("\0").filter(Boolean);
     return {
-      uncommittedFiles: entries.length,
-      uncommittedPaths: entries.slice(0, 2).map((entry) => entry.slice(3)),
+      uncommittedFiles,
+      uncommittedPaths,
       unpushedCommits: Number.parseInt(unpushed.stdout.trim(), 10),
-      stagedApart: status.stdoutTruncated || entries.some((entry) => /^[^ ?][^ ?] /.test(entry)),
+      stagedApart,
     };
   });
 
@@ -324,7 +347,8 @@ const make = Effect.gen(function* () {
           const bytes = keepsSize
             ? known.bytes
             : (yield* cleanup.measureWorktree(worktreePath)).bytes;
-          return { ...work, bytes };
+          const blockedBy = yield* keep.blocker(worktreePath);
+          return { ...work, bytes, ...(blockedBy === null ? {} : { blockedBy }) };
         }).pipe(
           Effect.raceFirst(untilUsed(threadIds)),
           Effect.catch((error) =>
@@ -445,6 +469,14 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /** The list then says what a worktree holds now, so the person can choose again. */
+  const updateListed = (worktreePath: string, now: Partial<StoredWorktree>) =>
+    updateStored((worktrees) =>
+      worktrees.map((worktree) =>
+        worktree.path === worktreePath ? { ...worktree, blockedBy: undefined, ...now } : worktree,
+      ),
+    );
+
   const remove = Effect.fn("WorktreeSpace.remove")(
     function* (request: MatterWorktreeRemoveRequest, options: { readonly keepFiles: boolean }) {
       const stored = (yield* file.read).worktrees.find(
@@ -468,31 +500,20 @@ const make = Effect.gen(function* () {
             return yield* refuse("not_found");
           if (yield* inUse(worktreePath)) return yield* refuse("in_use");
           const inspected = yield* cleanup.measureWorktree(worktreePath, true);
-          const submodules = yield* git.execute({
-            operation: "WorktreeSpace.submodules",
-            cwd: worktreePath,
-            args: ["rev-parse", "--git-path", "modules"],
-          });
-          if (
-            inspected.reason !== null ||
-            (yield* fs.exists(path.resolve(worktreePath, submodules.stdout.trim())))
-          )
-            return yield* refuse("holds_more");
+          const blockedBy =
+            inspected.reason !== null ? "holds_more" : yield* keep.blocker(worktreePath);
+          if (blockedBy !== null) {
+            yield* updateListed(worktreePath, { blockedBy });
+            return yield* refuse(blockedBy);
+          }
           // Last, since the walk above takes time and this is what the person agreed to lose.
           const work = yield* localWork(worktreePath, linked.branch, headOf(repositoryPath));
           if (
             work.uncommittedFiles > request.uncommittedFiles ||
             work.unpushedCommits > request.unpushedCommits
           ) {
-            // The list then shows what it holds now, so the person can choose again.
             const { stagedApart: _stagedApart, ...holds } = work;
-            yield* updateStored((worktrees) =>
-              worktrees.map((worktree) =>
-                worktree.path === worktreePath
-                  ? { ...worktree, branch: linked.branch, ...holds }
-                  : worktree,
-              ),
-            );
+            yield* updateListed(worktreePath, { ...holds, branch: linked.branch });
             return yield* refuse("changed");
           }
           // A branch keeps its commits without the folder. Commits on no branch would go with it.

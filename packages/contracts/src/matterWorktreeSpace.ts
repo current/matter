@@ -10,6 +10,27 @@ import { ProjectId, ThreadId } from "./baseSchemas.ts";
 /** A worktree counts as unused once every chat in it has been quiet for this long. */
 export const MATTER_WORKTREE_UNUSED_DAYS = 7;
 
+export const MatterWorktreeRemoveErrorCode = Schema.Literals([
+  /** Not one of the unused worktrees this machine listed, or already gone. */
+  "not_found",
+  /** A chat, terminal or agent uses it again. */
+  "in_use",
+  /** It holds more work than the person was shown. */
+  "changed",
+  /** It has commits on no branch, a repository inside it or files in a submodule's folder. */
+  "holds_more",
+  /** Git was told not to look at a file (assume-unchanged, skip-worktree), and it was edited. */
+  "hidden_edits",
+  /** A paused merge or rebase put uncommitted edits aside, and only this worktree has them. */
+  "autostash",
+  /** Its files were to be kept, and a merge, rebase or the like in it is unfinished. */
+  "unfinished",
+  /** Its files were to be kept and could not all be saved. */
+  "not_kept",
+  "failed",
+]);
+export type MatterWorktreeRemoveErrorCode = typeof MatterWorktreeRemoveErrorCode.Type;
+
 export const MatterUnusedWorktree = Schema.Struct({
   path: Schema.String,
   projectTitle: Schema.String,
@@ -31,6 +52,8 @@ export const MatterUnusedWorktree = Schema.Struct({
    * branch these are the commits no branch has, and a worktree with any can't be deleted.
    */
   unpushedCommits: Schema.Number,
+  /** Work in it that Git doesn't list, which keeps it from being deleted. */
+  blockedBy: Schema.optional(MatterWorktreeRemoveErrorCode),
 });
 export type MatterUnusedWorktree = typeof MatterUnusedWorktree.Type;
 
@@ -59,20 +82,3 @@ export const MatterWorktreeRemoveResponse = Schema.Struct({
   keptBranch: Schema.NullOr(Schema.String),
 });
 export type MatterWorktreeRemoveResponse = typeof MatterWorktreeRemoveResponse.Type;
-
-export const MatterWorktreeRemoveErrorCode = Schema.Literals([
-  /** Not one of the unused worktrees this machine listed, or already gone. */
-  "not_found",
-  /** A chat, terminal or agent uses it again. */
-  "in_use",
-  /** It holds more work than the person was shown. */
-  "changed",
-  /** It has commits on no branch, a repository inside it or submodules, which would be lost. */
-  "holds_more",
-  /** Its files were to be kept, and a merge, rebase or the like in it is unfinished. */
-  "unfinished",
-  /** Its files were to be kept and could not all be saved. */
-  "not_kept",
-  "failed",
-]);
-export type MatterWorktreeRemoveErrorCode = typeof MatterWorktreeRemoveErrorCode.Type;

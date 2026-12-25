@@ -295,6 +295,7 @@ function WorktreeRow(props: {
   const [now] = useState(Date.now);
   const where = branch ?? gt`No branch`;
   const { lost, names, stays } = worktreeHolds(props.worktree, m);
+  const deletable = worktreeCanBeDeleted(props.worktree);
   const size = bytes === null ? gt`Size unknown` : formatBytes(bytes);
   return (
     <MChecklistRow
@@ -303,11 +304,11 @@ function WorktreeRow(props: {
         [size, gt`Used ${{ when: formatRelativeTimeLabel(lastUsedAt, m, now) }}`].join(" · "),
         [projectTitle, threadTitle === null ? gt`Chat deleted` : where].join(" · "),
         ...(stays === null ? [] : [stays]),
-        ...(props.problem === null ? [] : [worktreeRemoveProblem(props.problem, m)]),
+        ...(props.problem === null || !deletable ? [] : [worktreeRemoveProblem(props.problem, m)]),
       ].join("\n")}
       caution={lost !== null && names !== null ? `${lost} · ${names}` : lost}
       checked={props.checked}
-      disabled={props.disabled || !worktreeCanBeDeleted(props.worktree)}
+      disabled={props.disabled || !deletable}
       onToggle={props.onToggle}
     />
   );

@@ -6,7 +6,7 @@ import {
   type ProjectId,
 } from "@t3tools/contracts";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { type M, msg, part, plural } from "gt-i18n";
+import { type M, mSource, msg, part, plural } from "gt-i18n";
 
 /** Unused worktrees are worth a notice from here on, and again after growing by as much. */
 const NOTICE_BYTES = 5 * 1024 ** 3;
@@ -30,9 +30,12 @@ export const worktreeSpaceIsNotable = (bytes: number, dismissedBytes: number | u
 
 type Worktrees = ReadonlyArray<MatterUnusedWorktree>;
 
-/** Commits on no branch would go with the folder, so the machine refuses to delete it. */
-export const worktreeCanBeDeleted = ({ branch, unpushedCommits }: MatterUnusedWorktree) =>
-  branch !== null || unpushedCommits === 0;
+/** The machine refuses to delete work nothing else has, such as commits on no branch. */
+export const worktreeCanBeDeleted = ({
+  blockedBy,
+  branch,
+  unpushedCommits,
+}: MatterUnusedWorktree) => blockedBy === undefined && (branch !== null || unpushedCommits === 0);
 
 /**
  * The two groups a list shows, each in the list's order: `safe` loses nothing but ignored files.
@@ -61,9 +64,29 @@ function uncommittedNames({ uncommittedFiles, uncommittedPaths = [] }: MatterUnu
   return `${names.join(", ")}${more > 0 ? ` +${more}` : ""}`;
 }
 
+const PROBLEMS: Record<MatterWorktreeRemoveErrorCode, string> = {
+  not_found: msg("Not deleted: it is no longer where it was."),
+  in_use: msg("Not deleted: a chat or terminal uses it again."),
+  changed: msg("Not deleted: it holds newer work than was shown here."),
+  holds_more: msg(
+    "Can't be deleted: it holds a repository, files in a submodule or commits on no branch.",
+  ),
+  hidden_edits: msg("Can't be deleted: Git was told to ignore edits in it."),
+  autostash: msg("Can't be deleted: a paused merge or rebase in it holds stashed edits."),
+  unfinished: msg(
+    "Not deleted: a merge or rebase in it is unfinished, so its files can't be kept.",
+  ),
+  not_kept: msg("Not deleted: its uncommitted files couldn't all be kept."),
+  failed: msg("Couldn't delete it. Try again."),
+};
+
+/** Why a deletion was refused; anything else, a lost connection included, reads as a failure. */
+export const worktreeRemoveProblem = (problem: string, m: M) =>
+  m(new Map(Object.entries(PROBLEMS)).get(problem) ?? PROBLEMS.failed);
+
 /** What a worktree holds: `lost` goes with the folder, `names` says what that is, `stays` is only worth knowing. */
 export function worktreeHolds(worktree: MatterUnusedWorktree, m: M) {
-  const { uncommittedFiles, unpushedCommits } = worktree;
+  const { blockedBy, uncommittedFiles, unpushedCommits } = worktree;
   return {
     lost:
       uncommittedFiles === 0
@@ -79,27 +102,29 @@ export function worktreeHolds(worktree: MatterUnusedWorktree, m: M) {
           ),
     names: uncommittedNames(worktree),
     stays:
-      unpushedCommits === 0
-        ? null
-        : worktreeCanBeDeleted(worktree)
-          ? m(
-              msg`${plural(
-                { count: unpushedCommits },
-                {
-                  one: part`${{ count: unpushedCommits }} commit stays on the branch`,
-                  other: part`${{ count: unpushedCommits }} commits stay on the branch`,
-                },
-              )}`,
-            )
-          : m(
-              msg`${plural(
-                { count: unpushedCommits },
-                {
-                  one: part`Can't be deleted: ${{ count: unpushedCommits }} commit is on no branch`,
-                  other: part`Can't be deleted: ${{ count: unpushedCommits }} commits are on no branch`,
-                },
-              )}`,
-            ),
+      blockedBy !== undefined
+        ? worktreeRemoveProblem(blockedBy, m)
+        : unpushedCommits === 0
+          ? null
+          : worktreeCanBeDeleted(worktree)
+            ? m(
+                msg`${plural(
+                  { count: unpushedCommits },
+                  {
+                    one: part`${{ count: unpushedCommits }} commit stays on the branch`,
+                    other: part`${{ count: unpushedCommits }} commits stay on the branch`,
+                  },
+                )}`,
+              )
+            : m(
+                msg`${plural(
+                  { count: unpushedCommits },
+                  {
+                    one: part`Can't be deleted: ${{ count: unpushedCommits }} commit is on no branch`,
+                    other: part`Can't be deleted: ${{ count: unpushedCommits }} commits are on no branch`,
+                  },
+                )}`,
+              ),
   };
 }
 
@@ -143,22 +168,6 @@ export function worktreeRemoveAnswer(ok: boolean, body: unknown): WorktreeRemove
   };
 }
 
-const PROBLEMS: Record<MatterWorktreeRemoveErrorCode, string> = {
-  not_found: msg("Not deleted: it is no longer where it was."),
-  in_use: msg("Not deleted: a chat or terminal uses it again."),
-  changed: msg("Not deleted: it holds newer work than was shown here."),
-  holds_more: msg("Not deleted: it holds a repository or commits that would be lost."),
-  unfinished: msg(
-    "Not deleted: a merge or rebase in it is unfinished, so its files can't be kept.",
-  ),
-  not_kept: msg("Not deleted: its uncommitted files couldn't all be kept."),
-  failed: msg("Couldn't delete it. Try again."),
-};
-
-/** Why a deletion was refused; anything else, a lost connection included, reads as a failure. */
-export const worktreeRemoveProblem = (problem: string, m: M) =>
-  m(new Map(Object.entries(PROBLEMS)).get(problem) ?? PROBLEMS.failed);
-
 /**
  * A new chat that looks through these worktrees and changes nothing. It opens in the project most
  * of them belong to; the message names the folders of every project, which it can read from there.
@@ -176,21 +185,19 @@ export function worktreeReviewChat(
   const projectId = groups.find(([first]) => first?.projectId !== undefined)?.[0]?.projectId;
   if (projectId === undefined) return null;
   const line = (worktree: MatterUnusedWorktree) => {
-    const { path, branch, threadTitle, uncommittedFiles, unpushedCommits } = worktree;
+    const { path, branch, threadTitle, uncommittedFiles } = worktree;
     const facts = [
       branch === null ? "no branch" : `branch ${branch}`,
       `uncommitted: ${uncommittedFiles}`,
-      ...(worktreeCanBeDeleted(worktree)
-        ? []
-        : [`Matter won't delete it, commits on no branch: ${unpushedCommits}`]),
+      ...(worktreeCanBeDeleted(worktree) ? [] : [worktreeHolds(worktree, mSource).stays]),
       ...(threadTitle === null ? [] : [`chat: ${threadTitle.replace(/\s+/g, " ")}`]),
     ];
     return `- ${path} (${facts.join(", ")})`;
   };
   const prompt = [
-    `No chat has used these worktrees for ${MATTER_WORKTREE_UNUSED_DAYS} days, and each holds uncommitted files or commits that are on no branch. I want to delete them without losing work.`,
+    `No chat has used these worktrees for ${MATTER_WORKTREE_UNUSED_DAYS} days, and each holds uncommitted files or something else that deleting could lose. I want to delete them without losing work.`,
     "Only look. Don't edit, commit, stash, check out, clean up or delete anything, in them or anywhere else.",
-    "For each one, find out what the uncommitted files are (git status, git diff, and the new files themselves), what any commits on no branch are (git log), and whether that work already landed on the project's main branch or another one. Then tell me which hold something worth keeping and why, and which I can delete.",
+    "For each one, find out what the uncommitted files are (git status, git diff, and the new files themselves), what the ones that can't be deleted still hold, and whether that work already landed on the project's main branch or another one. Then tell me which hold something worth keeping and why, and which I can delete.",
     ...groups.map((group) => [`${group[0]!.projectTitle}:`, ...group.map(line)].join("\n")),
   ].join("\n\n");
   return { projectId, prompt };

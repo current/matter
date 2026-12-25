@@ -198,7 +198,12 @@ const holding = Effect.fnUntraced(function* <E>(
   yield* fill(path);
   yield* space.measure;
   const shown = (yield* space.list).worktrees.find((worktree) => worktree.path === path)!;
-  return { path, remove: space.remove(shown, { keepFiles: true }) };
+  return {
+    path,
+    shown,
+    remove: space.remove(shown, { keepFiles: true }),
+    removeAll: space.remove(shown, { keepFiles: false }),
+  };
 });
 
 it.live("keeps every uncommitted file, with its mode, on a new branch before deleting", () =>
@@ -356,7 +361,7 @@ it.live("deletes and changes nothing when the files can't all be kept", () =>
     expect(yield* fs.readFileString(`${late}/late.txt`)).toBe("late\n");
 
     // An edit Git was told not to look at.
-    yield* refuses("hidden", "not_kept", (path) =>
+    yield* refuses("hidden", "hidden_edits", (path) =>
       Effect.gen(function* () {
         yield* run(path, "update-index", "--assume-unchanged", "tracked.txt");
         yield* edit(path);
@@ -375,5 +380,114 @@ it.live("deletes and changes nothing when the files can't all be kept", () =>
         yield* run(path, "merge", "theirs").pipe(Effect.ignore);
       }),
     );
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live("counts every file of a new folder, so one added later stops the deletion", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs } = setup;
+    const write = Effect.fnUntraced(function* (at: string, from: number, to: number) {
+      yield* fs.makeDirectory(`${at}/src/feature`, { recursive: true });
+      for (let file = from; file < to; file++)
+        yield* fs.writeFileString(`${at}/src/feature/${`${file}`.padStart(200, "long-")}.ts`, "x");
+    });
+    // Longer than what is kept of Git's answer.
+    const { path, shown, removeAll } = yield* holding(setup, "feature", (at) => write(at, 0, 400));
+    expect(shown.uncommittedFiles).toBe(400);
+    yield* write(path, 400, 401);
+    expect(yield* Effect.flip(removeAll)).toMatchObject({ reason: "changed" });
+    expect(yield* fs.readDirectory(`${path}/src/feature`)).toHaveLength(401);
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live("never deletes work that git status leaves out, kept or not", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, repo, space } = setup;
+    const head = (yield* run(repo, "rev-parse", "HEAD")).stdout.trim();
+    yield* run(repo, "update-index", "--add", "--cacheinfo", `160000,${head},vendor/lib`);
+    yield* run(repo, "commit", "-m", "submodule");
+    yield* run(repo, "checkout", "-b", "theirs");
+    yield* fs.writeFileString(`${repo}/tracked.txt`, "theirs\n");
+    yield* fs.writeFileString(`${repo}/other.txt`, "other\n");
+    yield* run(repo, "add", "tracked.txt", "other.txt");
+    yield* run(repo, "commit", "-m", "theirs");
+    yield* run(repo, "checkout", "main");
+
+    const blocks = Effect.fnUntraced(function* <E>(
+      name: string,
+      blockedBy: string,
+      fill: (path: string) => Effect.Effect<void, E>,
+    ) {
+      const { path, shown, remove, removeAll } = yield* holding(setup, name, fill);
+      expect(shown).toMatchObject({ blockedBy });
+      for (const attempt of [removeAll, remove])
+        expect(yield* Effect.flip(attempt)).toMatchObject({ reason: blockedBy, keptBranch: null });
+      expect(yield* fs.exists(path)).toBe(true);
+      expect((yield* run(repo, "branch", "--list", "*-kept")).stdout).toBe("");
+    });
+
+    yield* blocks("submodule", "holds_more", (path) =>
+      fs.writeFileString(`${path}/vendor/lib/mine.txt`, "mine\n"),
+    );
+    for (const flag of ["--assume-unchanged", "--skip-worktree"])
+      yield* blocks(`flag${flag}`, "hidden_edits", (path) =>
+        Effect.gen(function* () {
+          yield* run(path, "update-index", flag, "tracked.txt");
+          yield* fs.writeFileString(`${path}/tracked.txt`, "hidden\n");
+        }),
+      );
+    for (const command of ["rebase", "merge"])
+      yield* blocks(command, "autostash", (path) =>
+        Effect.gen(function* () {
+          yield* fs.writeFileString(`${path}/tracked.txt`, "ours\n");
+          yield* fs.writeFileString(`${path}/mine.txt`, "first\n");
+          yield* run(path, "add", "tracked.txt", "mine.txt");
+          yield* run(path, "commit", "-m", "ours");
+          yield* fs.writeFileString(`${path}/mine.txt`, "only in the stash\n");
+          yield* run(path, command, "--autostash", "theirs").pipe(Effect.ignore);
+          expect(yield* fs.readFileString(`${path}/mine.txt`)).toBe("first\n");
+        }),
+      );
+
+    // The flag alone, or a submodule nobody touched, is no reason to keep a worktree.
+    const clean = yield* holding(setup, "clean", (path) =>
+      run(path, "update-index", "--assume-unchanged", "tracked.txt"),
+    );
+    expect(yield* clean.removeAll).toEqual({ removed: true, keptBranch: null });
+    expect((yield* space.list).worktrees).toHaveLength(5);
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live("says where the files are when the folder won't go, and saves them once", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, repo } = setup;
+    const { path, remove } = yield* holding(setup, "stuck", (at) =>
+      Effect.gen(function* () {
+        yield* fs.makeDirectory(`${at}/output`);
+        yield* fs.writeFileString(`${at}/output/built.txt`, "built\n");
+        yield* fs.writeFileString(`${at}/tracked.txt`, "staged\n");
+        yield* run(at, "add", "tracked.txt");
+        yield* fs.writeFileString(`${at}/tracked.txt`, "later\n");
+      }),
+    );
+    // As Docker leaves a folder it wrote as root.
+    yield* fs.chmod(`${path}/output`, 0o555);
+    yield* Effect.addFinalizer(() => fs.chmod(`${path}/output`, 0o755).pipe(Effect.ignore));
+    const branches = run(repo, "branch", "--list", "stuck-kept*").pipe(
+      Effect.map(({ stdout }) => stdout.trim()),
+    );
+    for (const _try of [1, 2]) {
+      expect(yield* Effect.flip(remove)).toMatchObject({
+        reason: "failed",
+        keptBranch: "stuck-kept",
+      });
+      expect(yield* branches).toBe("stuck-kept");
+    }
+    expect(yield* fs.readFileString(`${path}/output/built.txt`)).toBe("built\n");
+    yield* fs.writeFileString(`${path}/tracked.txt`, "changed since\n");
+    expect(yield* Effect.flip(remove)).toMatchObject({ keptBranch: "stuck-kept-2" });
   }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );

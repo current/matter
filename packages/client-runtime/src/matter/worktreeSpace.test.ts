@@ -47,6 +47,8 @@ it("warns only about what deleting loses", () => {
   });
   expect(worktreeHolds(loose, mSource).stays).toBe("Can't be deleted: 2 commits are on no branch");
   expect([ahead, edited, loose].map(worktreeCanBeDeleted)).toEqual([true, true, false]);
+  const hidden = worktree("hidden", { blockedBy: "hidden_edits" });
+  expect(worktreeGroups([hidden, ahead])).toEqual({ safe: [ahead], check: [hidden] });
   const settings = { ...edited, uncommittedPaths: [".claude/settings.json"] };
   const work = { uncommittedFiles: 5, uncommittedPaths: ["a/b/c/d.ts", "notes/"] };
   expect(worktreeHolds(settings, mSource).names).toBe(".claude/settings.json");
@@ -65,7 +67,7 @@ it("asks about every folder from the project that holds most of them", () => {
   ]);
   expect(chat?.projectId).toBe("site");
   expect(chat?.prompt).toContain(
-    "Site:\n- /w/two (branch /w/two, uncommitted: 1)\n- /w/three (no branch, uncommitted: 0, Matter won't delete it, commits on no branch: 2)\n\nApp:\n- /w/one (branch /w/one, uncommitted: 2, chat: Fix login)",
+    "Site:\n- /w/two (branch /w/two, uncommitted: 1)\n- /w/three (no branch, uncommitted: 0, Can't be deleted: 2 commits are on no branch)\n\nApp:\n- /w/one (branch /w/one, uncommitted: 2, chat: Fix login)",
   );
   expect(worktreeReviewChat([worktree("/w", { projectId: undefined })])).toBeNull();
 });
