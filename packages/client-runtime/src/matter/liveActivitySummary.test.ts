@@ -168,6 +168,10 @@ describe("live activity phrases", () => {
       "Checking PR #59890 status",
     ],
     ["mcp__custom__listProjects", {}, "Listing projects"],
+    ["Read src/api/auth.ts", { file_path: "/work/src/api/auth.ts" }, "Reading auth.ts"],
+    ["Edit `src/api/auth.ts`", {}, "Editing auth.ts"],
+    ["Write tests for sign-in", {}, "Writing tests for sign-in"],
+    ["Fetch https://me:pass@example.com/?key=1", {}, "Using tool"],
   ] as const)("describes %s without exposing its arguments", (name, input, expected) => {
     expect(phrase([tool(name, input)])).toBe(expected);
   });

@@ -392,7 +392,10 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
       .toLowerCase();
   const outer = normalizeName(item.toolName ?? "");
   const nested = /(?:^|[_.-])tool_call$/.test(outer) ? field("name", "tool") : undefined;
-  const rawName = nested ? normalizeName(nested) : outer;
+  // An ACP agent's subagents send a call's title for its name: "Read src/api/auth.ts".
+  const title = !nested && /\S\s+\S/.test(item.toolName ?? "") ? item.toolName!.trim() : null;
+  const titled = title?.match(/^(read|view|edit|write)(?:ing)?\s+`?([^\s`]*[./][^\s`]*)/i);
+  const rawName = titled ? titled[1]!.toLowerCase() : nested ? normalizeName(nested) : outer;
   const name = rawName
     .replace(/^mcp__(?:.+?)__|^mcp_t3[-_]code_|^mcp_/, "")
     .replace(/[-. ]+/g, "_");
@@ -409,6 +412,7 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
     item.viewedImagePath ??
     field("Path", "AbsolutePath", "TargetFile") ??
     paths[0] ??
+    titled?.[2] ??
     item.title?.match(/^(?:read|view|edit|write)(?:ing)?\s+(.+)$/i)?.[1];
   if (item.viewedImagePath || /^(?:read|view|read_file|view_file|file_read|view_image)$/.test(name))
     return { phrase: filePhrase(path, false, m), quality: "tool" };
@@ -444,6 +448,12 @@ function dynamicPhrase(item: Extract<Item, { type: "dynamic_tool" }>, m: M): Liv
   }
   const known = familyPhrase(name, rawName, m);
   if (known) return { phrase: known, quality: "tool" };
+  if (title) {
+    const command = field("command", "CommandLine", "cmd");
+    if (command) return commandPhrase(command, m);
+    const label = title.includes("://") ? null : cleanIntentLabel(title);
+    if (label) return { phrase: conciseLivePhrase(gerundizePhrase(label)), quality: "tool" };
+  }
   const tool = name.replace(/_+/g, " ").trim();
   if (!tool || tool === "tool call" || !/^[\w ]+$/.test(tool)) {
     return { phrase: m(msg("Using tool")), quality: "generic" };
