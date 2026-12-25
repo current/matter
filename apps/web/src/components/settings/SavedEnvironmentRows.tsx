@@ -59,7 +59,7 @@ import {
   resolveServerSelfUpdateCapability,
   supportsDesktopAppUpdate,
 } from "~/versionSkew";
-import { hasCloudPublicConfig } from "~/cloud/publicConfig";
+import { hasCloudPublicConfig, hasConnectDeployment } from "~/cloud/publicConfig";
 import { useT3ConnectTurnOn } from "~/cloud/useT3ConnectTurnOn";
 import { useConnectAccountMayBeGone } from "../../cloud/connectSignIn.matter";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
@@ -1126,7 +1126,14 @@ export function CloudLinkRow({
   readonly connectDeviceApproval: ConnectDeviceApprovalControl | null;
 }) {
   const gt = useGT();
-  if (!hasCloudPublicConfig()) return null;
+  if (!hasCloudPublicConfig()) {
+    return hasConnectDeployment() ? (
+      <SettingsRow
+        title={gt`T3 Connect`}
+        description={gt`Sign in from the Matter app on that machine.`}
+      />
+    ) : null;
+  }
   if (!canReadRelay) {
     return (
       <SettingsRow
