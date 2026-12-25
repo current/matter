@@ -67,7 +67,6 @@ import { animateComposerValue } from "../composer/composerMotion";
 import { MachineAwayNotice } from "../composer/ComposerNotices";
 import { MatterChatComposer } from "../composer/MatterChatComposer";
 import { machinesAwayAtom } from "../machines/machinesAwayAtom";
-import { useMachineAway } from "../machines/useMachineAway";
 import { tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { useTabletopPad } from "../navigation/TabletopDeck";
 import { OrchestrateAsksLane, useOpenAsks } from "../orchestrate/OrchestrateAsksLane";
@@ -155,16 +154,13 @@ function useQueuedMessage(thread: ScopedThreadRef, busy: boolean) {
   const waiting = sent.filter(
     ({ messageId }) => !joined.includes(messageId) && !unsent.has(messageId),
   );
-  const away = useMachineAway(thread.environmentId) !== null;
   // One on its way into the running turn mostly joins it within moments: shown at once, it would
-  // flash. While the machine is away it isn't on its way yet.
+  // flash. One the machine took before its connection dropped is no bubble, so it counts here.
   const late = useLateMessages(
-    away
-      ? ""
-      : waiting
-          .filter((message) => message.dispatchMode === "steer")
-          .map((message) => message.messageId)
-          .join(" "),
+    waiting
+      .filter((message) => message.dispatchMode === "steer")
+      .map((message) => message.messageId)
+      .join(" "),
   );
   const pending = waiting.filter(
     (message) => message.dispatchMode === "queue" || late.has(message.messageId),
