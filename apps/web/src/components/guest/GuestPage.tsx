@@ -685,12 +685,21 @@ function GuestThread({
           </p>
         </div>
         {link.lost ? (
-          <span role="status" className="shrink-0 text-xs text-warning-foreground">
+          <span
+            role="status"
+            className={cn(
+              "shrink-0 text-xs text-warning-foreground",
+              // The message box says it on a phone, where a wider word here would rewrap the header.
+              access !== "view" && "max-sm:sr-only",
+            )}
+          >
             <T>Reconnecting…</T>
           </span>
-        ) : (
-          <ExpiryLabel expiresAt={expiresAt} />
-        )}
+        ) : null}
+        <ExpiryLabel
+          expiresAt={expiresAt}
+          className={!link.lost ? undefined : access === "view" ? "hidden" : "sm:hidden"}
+        />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         {hidesEarlier ? (
@@ -784,12 +793,18 @@ function GuestThread({
   );
 }
 
-function ExpiryLabel({ expiresAt }: { readonly expiresAt: string | null }) {
+function ExpiryLabel({
+  expiresAt,
+  className,
+}: {
+  readonly expiresAt: string | null;
+  readonly className?: string | undefined;
+}) {
   const expired = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt));
   const nowMinute = useNowMinute();
   const m = useMessages();
   return (
-    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+    <span className={cn("shrink-0 text-xs text-muted-foreground tabular-nums", className)}>
       {expiresAt === null
         ? m(msg({ context: "shared thread status, live updates without expiry" })`Live`)
         : expired

@@ -510,7 +510,9 @@ describe("GuestPage", () => {
 
     session = () => new Response(null, { status: 204 });
     window.dispatchEvent(new Event("online"));
-    await expect.poll(() => sources.length).toBe(2);
+    await expect
+      .poll(() => sources.map((source) => (source as { url?: string }).url?.split("?")[0]))
+      .toEqual(["/api/guest/stream", "/api/guest/stream"]);
     await expect
       .element(screen.getByRole("status").getByText("Reconnecting…"))
       .not.toBeInTheDocument();

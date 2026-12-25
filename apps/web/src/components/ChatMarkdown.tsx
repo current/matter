@@ -2095,7 +2095,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
       classifiedSrc,
       // A guest reads the host's paths relative to the project, and asks for images by them.
       imageBaseDir ?? cwd,
-      hostImageUrl !== null,
+      hostImageUrl !== null && (imageBaseDir ?? cwd) === undefined,
     );
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (sourceControlContent && imageSource._tag === "WorkspaceFile") {
