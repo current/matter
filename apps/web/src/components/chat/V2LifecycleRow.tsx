@@ -215,7 +215,15 @@ export function V2LifecycleRow(props: {
         data-v2-item-type={item.type}
         icon={<T3Wordmark className="size-4 text-icon-muted" aria-hidden />}
         label={
-          item.title ? (
+          ownerName !== undefined ? (
+            item.title ? (
+              <T>
+                Created chat · <Var>{item.title}</Var>
+              </T>
+            ) : (
+              <T>Created chat</T>
+            )
+          ) : item.title ? (
             <T>
               Created thread · <Var>{item.title}</Var>
             </T>

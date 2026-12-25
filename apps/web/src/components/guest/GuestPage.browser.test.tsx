@@ -411,9 +411,7 @@ describe("GuestPage", () => {
 
     await expect.element(screen.getByText("Read-only reply")).toBeVisible();
     await expect.element(screen.getByText("Live")).toBeVisible();
-    await expect
-      .element(screen.getByText("You have view-only access to this thread."))
-      .toBeVisible();
+    await expect.element(screen.getByText("You have view-only access to this chat.")).toBeVisible();
     expect(window.location.search).toBe("?share=share-view");
     expect(window.location.hash).toBe("");
     expect(fetchSpy).toHaveBeenCalledWith(

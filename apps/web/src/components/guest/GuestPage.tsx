@@ -454,7 +454,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
         detail={
           expired
             ? gt`It reached its end date. Ask the owner for a new link.`
-            : gt`The owner stopped sharing this thread.`
+            : gt`The owner stopped sharing this chat.`
         }
       />
     );
@@ -535,11 +535,11 @@ function useGuestLinkSentence(access: ThreadGuestShareAccess): string {
   const gt = useGT();
   switch (access) {
     case "view":
-      return gt`The owner is sharing this chat with an AI agent. You can read along.`;
+      return gt`This is the owner’s chat with an AI agent. You can read along.`;
     case "propose":
-      return gt`The owner is sharing this chat with an AI agent. You can read along and suggest messages, which the owner approves first.`;
+      return gt`This is the owner’s chat with an AI agent. You can read along and suggest messages, which the owner approves first.`;
     case "full":
-      return gt`The owner is sharing this chat with an AI agent. You can read along and write to the agent.`;
+      return gt`This is the owner’s chat with an AI agent. You can read along and write to the agent.`;
   }
 }
 
@@ -770,7 +770,7 @@ function GuestThread({
                       className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
                       data-matter-guest-view-only=""
                     >
-                      <T>You have view-only access to this thread.</T>
+                      <T>You have view-only access to this chat.</T>
                     </p>
                   ) : (
                     <GuestComposer

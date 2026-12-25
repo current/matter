@@ -40,7 +40,7 @@ export const GUEST_FAILURE = {
   used: "This guest link was already used.",
   busy: "Wait for the owner to answer your earlier messages.",
   filesBusy: "Wait for the owner to answer your earlier messages before you attach more files.",
-  readOnly: "This link lets you watch the thread, not send messages.",
+  readOnly: "This link lets you read the chat, not send messages.",
   notAllowed: "Only the owner can do this.",
   earlierWork: "The agent is still busy with earlier work, so you can't stop it. Ask the owner.",
   agentBusy: "The agent can't take another message until it's done. Send yours again then.",
