@@ -524,6 +524,7 @@ function ThreadMovedRow(props: {
   const canOpen = use(SideThreadsOpenContext);
   const { from } = props;
   const fromEnvironmentId = from?.environmentId ?? null;
+  const onGuestPage = use(OwnerMessageAuthorContext) !== undefined;
   const fromLabel = useEnvironmentLabel(fromEnvironmentId);
   const toLabel = useEnvironmentLabel(props.toEnvironmentId);
   const fromMachine = useEnvironmentMachine(fromEnvironmentId);
@@ -543,10 +544,20 @@ function ThreadMovedRow(props: {
       isRow
       icon={MonitorUpIcon}
       // A read-only view has no environment of its own to name as the destination.
-      label={fromLabel !== null && !showDestination ? gt`Thread moved from` : gt`Thread moved`}
+      label={
+        onGuestPage
+          ? gt`Chat moved`
+          : fromLabel !== null && !showDestination
+            ? gt`Thread moved from`
+            : gt`Thread moved`
+      }
       detail={
         <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-          {fromLabel === null ? gt`from another machine` : endpoint(fromMachine, fromLabel)}
+          {fromLabel !== null
+            ? endpoint(fromMachine, fromLabel)
+            : onGuestPage
+              ? gt`from another computer`
+              : gt`from another machine`}
           {showDestination ? (
             <>
               <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />

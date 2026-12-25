@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -58,6 +60,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import { encodeThreadHistoryCursor } from "../orchestration-v2/threadHistoryPaging.ts";
@@ -153,6 +156,7 @@ const layerAnalytics = Layer.succeed(
 const makeLayerTest = (getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test")) =>
   GuestShareService.layer.pipe(
     Layer.provide(layerThreadManagement),
+    Layer.provideMerge(ProjectStore.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(
       CommandOutputHub.layer.pipe(
         Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
@@ -321,22 +325,38 @@ it.effect("closes an open guest stream when T3 Connect stops serving the link's 
   Effect.gen(function* () {
     const hostname = yield* Ref.make<string | null>("env.t3.test");
     yield* Effect.gen(function* () {
-      const { guestShares, credential } = yield* shareThread;
+      const { orchestrator, guestShares, credential } = yield* shareThread;
       const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
       const collecting = yield* Stream.runCollect(yield* guestShares.stream(session)).pipe(
         Effect.forkChild,
       );
       yield* Ref.set(hostname, null);
       yield* TestClock.adjust("30 seconds");
-      // No `ended`: the browser reconnects, and the host check refuses it while Connect is gone.
+      // No `ended`: the browser reconnects, and the host check holds it off while Connect is gone.
       const received = Array.from(yield* Fiber.join(collecting));
       assert.deepEqual(
         received.map((event) => (event.type === "thread" ? event.item.kind : event.type)),
         ["view", "snapshot"],
       );
-      assert.isTrue(Exit.isFailure(yield* Effect.exit(guestShares.stream(session))));
+      // A connector without a hostname may be starting or handing over, so nothing has ended.
+      assert.equal((yield* Effect.flip(guestShares.stream(session))).reason, "away");
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "away");
+      yield* Ref.set(hostname, "other.t3.test");
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
       yield* Ref.set(hostname, "env.t3.test");
       assert.isTrue(Exit.isSuccess(yield* Effect.exit(guestShares.stream(session))));
+      // Nor does a read that failed end it, but closing the link does, whatever the connector says.
+      const sql = yield* SqlClient.SqlClient;
+      yield* sql`ALTER TABLE orchestration_v2_projection_threads RENAME TO threads_away`;
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "away");
+      yield* sql`ALTER TABLE threads_away RENAME TO orchestration_v2_projection_threads`;
+      yield* Ref.set(hostname, null);
+      yield* orchestrator.dispatch({
+        type: "thread.guest-share.close",
+        commandId: CommandId.make("close-guest-share"),
+        threadId,
+      });
+      assert.equal((yield* Effect.flip(guestShares.check(session))).reason, "inactive");
     }).pipe(Effect.provide(makeLayerTest(Ref.get(hostname))));
   }),
 );
@@ -690,6 +710,59 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect("never sends a guest the project's folder or the owner's home, on any kind of link", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares } = yield* shareThread;
+    const sql = yield* SqlClient.SqlClient;
+    const project = "/srv/ledger";
+    yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at) VALUES (${"project:guest-share-service"}, ${"Ledger"}, ${project}, ${"[]"}, ${"2026-01-01T00:00:00.000Z"}, ${"2026-01-01T00:00:00.000Z"})`;
+    const home = NodeOS.homedir();
+    const text = `Read ${project}/a.ts and ${home}/notes.md`;
+    const input = { file_path: `${project}/a.ts`, other: `${home}/notes.md` };
+    const read = yield* writeItem("item:read", {
+      type: "dynamic_tool",
+      status: "completed",
+      toolName: "Read",
+      input,
+      output: text,
+    });
+    const command = yield* writeItem("item:paths-command", {
+      type: "command_execution",
+      status: "completed",
+      input: `cat ${project}/a.ts`,
+      output: `${text}\n`,
+    });
+    const { url } = yield* guestShares.create({ threadId, access: "full", hideEarlier: true });
+    const { token: hiding } = yield* guestShares.redeem({
+      credential: url.slice(url.indexOf("#") + 1),
+      name: "Sam",
+    });
+    const events = yield* guestShares.stream(hiding);
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    yield* guestShares.submit(hiding, { shareId: thread.guestShare!.id, text }, []);
+    const live = JSON.stringify(Array.from(yield* Stream.runCollect(Stream.take(events, 4))));
+    assert.include(live, "a.ts and ~/notes.md");
+    assert.notInclude(live, project);
+    assert.notInclude(live, home);
+    const { url: open } = yield* guestShares.create({ threadId });
+    const { token: session } = yield* guestShares.redeem({
+      credential: open.slice(open.indexOf("#") + 1),
+      name: "Sam",
+    });
+    const sent = [
+      ...(yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 2))),
+      yield* guestShares.item(session, read),
+      ...(yield* Stream.runCollect(yield* guestShares.commandOutput(session, command))),
+    ];
+    assert.notInclude(JSON.stringify(sent), project);
+    assert.notInclude(JSON.stringify(sent), home);
+    assert.deepInclude((yield* guestShares.item(session, read)).item, {
+      input: { file_path: "a.ts", other: "~/notes.md" },
+      output: "Read a.ts and ~/notes.md",
+    });
+  }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("gives the guest a failed edit without the text it tried to write", () =>
   Effect.gen(function* () {
     const { orchestrator, guestShares, credential } = yield* shareThread;
@@ -994,7 +1067,9 @@ it.effect("auto-redeems view-only links silently without a name and refuses muta
 it.effect("requires a name for full-access links and attributes each collaborator's messages", () =>
   Effect.gen(function* () {
     const { orchestrator, guestShares, credential } = yield* shareThreadFor(threadId, "full");
-    assert.equal((yield* Effect.flip(guestShares.redeem({ credential }))).reason, "name_required");
+    const unnamed = yield* Effect.flip(guestShares.redeem({ credential }));
+    assert.equal(unnamed.reason, "name_required");
+    assert.deepEqual(unnamed.link, { access: "full", hidesEarlier: false });
     const sam = yield* guestShares.redeem({ credential, name: "Sam" });
     const alex = yield* guestShares.redeem({ credential, name: "Alex" });
     yield* guestShares.submit(sam.token, { shareId: sam.shareId, text: "Run the tests" }, []);

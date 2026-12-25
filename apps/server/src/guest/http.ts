@@ -34,7 +34,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
-import { assetFileResponse, downloadContentDisposition } from "../http.ts";
+import { assetResponseHeaders, downloadContentDisposition } from "../http.ts";
 import type { GuestUpload } from "./guestAttachments.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
@@ -60,20 +60,31 @@ const encodeOutputFrame = Schema.encodeEffect(
 const encodeItem = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 const encodeHistoryPage = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
 
+// Named, so the page hears it and can tell a quiet chat from a dead line.
+const GUEST_BEAT = { every: Duration.seconds(5), frame: "event: beat\ndata: 1\n\n" };
+
 const errorResponse = (error: GuestShareAccessError) =>
   HttpServerResponse.json(
-    { reason: error.reason, message: error.message },
+    {
+      reason: error.reason,
+      message: error.message,
+      ...(error.link === undefined ? {} : { link: error.link }),
+    },
     {
       status:
-        error.reason === "invalid" || error.reason === "inactive" || error.reason === "unavailable"
-          ? 403
-          : error.reason === "empty" ||
-              error.reason === "too_many_files" ||
-              error.reason === "too_large" ||
-              error.reason === "answer_too_long" ||
-              error.reason === "unsupported_file"
-            ? 400
-            : 409,
+        error.reason === "away"
+          ? 503
+          : error.reason === "invalid" ||
+              error.reason === "inactive" ||
+              error.reason === "unavailable"
+            ? 403
+            : error.reason === "empty" ||
+                error.reason === "too_many_files" ||
+                error.reason === "too_large" ||
+                error.reason === "answer_too_long" ||
+                error.reason === "unsupported_file"
+              ? 400
+              : 409,
       headers: NO_STORE,
     },
   );
@@ -265,7 +276,7 @@ const streamRoute = HttpRouter.add(
         pruneOffWindowMessages,
       })
       .pipe(
-        Effect.map((events) => eventStreamResponse(events, encodeStreamEvent)),
+        Effect.map((events) => eventStreamResponse(events, encodeStreamEvent, GUEST_BEAT)),
         Effect.catchTags({ GuestShareAccessError: errorResponse }),
       );
   }),
@@ -296,11 +307,18 @@ const renderRoute = HttpRouter.add(
     if (!itemId) return yield* badRequest;
     const guestShares = yield* GuestShareService;
     return yield* guestShares.render(yield* sessionToken, itemId).pipe(
-      Effect.flatMap(({ path, title }) =>
-        assetFileResponse({ path, mimeType: "text/html", fileName: htmlRenderFileName(title) }),
+      Effect.map(({ path, title, html }) =>
+        HttpServerResponse.text(html, {
+          headers: {
+            ...assetResponseHeaders(path, {
+              mimeType: "text/html",
+              fileName: htmlRenderFileName(title),
+            }),
+            // Each load re-checks the share, so a closed, replaced, or expired link stops it at once.
+            ...NO_STORE,
+          },
+        }),
       ),
-      // Each load re-checks the share, so a closed, replaced, or expired link stops it at once.
-      Effect.map((response) => HttpServerResponse.setHeaders(response, NO_STORE)),
       Effect.catchTags({ GuestShareAccessError: errorResponse }),
     );
   }),

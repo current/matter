@@ -113,6 +113,7 @@ import {
 import * as DateTime from "effect/DateTime";
 import { mSource, msg, plural, part, type M, type Msg } from "gt-i18n";
 import { runStopReasonLabel } from "../contractLabels.ts";
+import { matterStoppedLabel, type MatterTurnStop } from "../matter/turnSteps.ts";
 import { IDLE_COMPACTION_TITLES, IDLE_COMPACTING_LABELS } from "../userMessage.ts";
 
 export type PendingApproval = ThreadPendingApproval;
@@ -1780,6 +1781,15 @@ function isTerminalFeedMessage(entry: ThreadFeedEntry): boolean {
   return entry.type === "message" && !isAsyncFeedMessage(entry.message);
 }
 
+const feedRunStop = (entries: ReadonlyArray<ThreadFeedEntry>): MatterTurnStop | undefined => {
+  for (const entry of entries) {
+    if (entry.type !== "activity-group") continue;
+    for (const { projectedItem } of entry.activities) {
+      if (projectedItem.item.type === "run_interrupt_request") return projectedItem.item;
+    }
+  }
+};
+
 function deriveThreadFeedRunFolds(
   feed: ReadonlyArray<ThreadFeedEntry>,
   latestRun: ThreadFeedLatestRun | null,
@@ -1802,6 +1812,7 @@ function deriveThreadFeedRunFolds(
           entry.activities.some((activity) => matches(activity.projectedItem.item)),
       );
     const stopped = hasItem((item) => item.type === "run_interrupt_result");
+    const stop = feedRunStop(group.entries);
     if (
       runId === activeRunId ||
       (runlessWorkActive && runId === runlessKey) ||
@@ -1892,9 +1903,7 @@ function deriveThreadFeedRunFolds(
       (latestRunMatches &&
         (latestRun.status === "interrupted" || latestRun.status === "cancelled"));
     const label = interrupted
-      ? duration
-        ? resolve(msg`You stopped after ${{ duration }}`)
-        : resolve(msg("You stopped this response"))
+      ? matterStoppedLabel(stop, duration, resolve)
       : duration
         ? resolve(msg`Worked for ${{ duration }}`)
         : resolve(msg("Worked"));

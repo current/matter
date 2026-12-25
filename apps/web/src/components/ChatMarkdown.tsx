@@ -2090,7 +2090,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       );
     }
-    const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
+    const hostImageUrl = use(HostImageUrlContext);
+    const imageSource = classifyMarkdownImageSource(
+      classifiedSrc,
+      // A guest reads the host's paths relative to the project, and asks for images by them.
+      imageBaseDir ?? cwd,
+      hostImageUrl !== null && (imageBaseDir ?? cwd) === undefined,
+    );
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (sourceControlContent && imageSource._tag === "WorkspaceFile") {
       return (
@@ -2223,7 +2229,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       );
     }
-    const hostImageUrl = use(HostImageUrlContext);
     if (imageSource._tag === "WorkspaceFile" && kind === "image" && hostImageUrl !== null) {
       const hostSrc = hostImageUrl(imageSource.path);
       return (

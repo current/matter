@@ -1,4 +1,8 @@
-import { matterStepsCount, matterStepsFailed } from "@t3tools/client-runtime/matter/turn-steps";
+import {
+  matterStepsCount,
+  matterStepsFailed,
+  matterStoppedLabel,
+} from "@t3tools/client-runtime/matter/turn-steps";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 
@@ -38,9 +42,7 @@ export function useStepsWords(group: ChatWorkGroup): ReadonlyArray<StepsWord> {
     words.push({
       text:
         group.label === "stopped"
-          ? duration === null
-            ? gt`You stopped this response`
-            : gt`You stopped after ${{ duration }}`
+          ? matterStoppedLabel(group.stop, duration, m)
           : group.label === "continued"
             ? duration === null
               ? gt`Continued`

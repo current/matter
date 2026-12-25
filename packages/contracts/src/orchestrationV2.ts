@@ -2523,6 +2523,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       message: Schema.String,
       /** The thread whose agent asked for the stop, when a person did not. */
       stoppedBy: Schema.optional(OrchestrationV2ThreadReference),
+      /** The guest who stopped it from a shared link, by the name they joined with. */
+      stoppedByGuest: Schema.optional(Schema.String),
       /** Set when the provider did not confirm the stop in time; clients then offer Force stop. */
       unresponsiveAt: Schema.optionalKey(timestamp),
     }),

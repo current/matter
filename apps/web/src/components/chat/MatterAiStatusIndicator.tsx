@@ -34,6 +34,7 @@ import {
   useMatterAiStatusStyle,
 } from "../../matterAiStatus";
 import {
+  TimelineReconnectingCtx,
   TimelineRowActivityCtx,
   TimelineRowCtx,
   type TimelineRow,
@@ -174,7 +175,9 @@ export function MatterWorkingTimelineRow({
   const { backgroundWorktreeSetup, waitingForAccount } = use(TimelineRowActivityCtx);
   const phrase = use(LivePhraseCtx);
   const { thinkingRowOwnsStatus } = use(MatterThinkingCoordinationCtx);
+  const reconnecting = use(TimelineReconnectingCtx);
   if (use(MatterBotChatPresentationCtx)) return <BotTypingRowSlot row={row} />;
+  if (reconnecting) return <ReconnectingRow />;
   // Upstream's row keeps the background setup chip, and stays a calm elapsed timer when a lower
   // thinking row (e.g. below a reply or steer) already owns the live RareUI status.
   if (
@@ -191,6 +194,16 @@ export function MatterWorkingTimelineRow({
     );
   }
   return <RareUiWorkingRow row={row} />;
+}
+
+/** Stands in for the live row, still and without a clock, until the page hears the agent again. */
+function ReconnectingRow() {
+  const gt = useGT();
+  return (
+    <div className="border-b border-border/60 py-0.5">
+      <MatterAiStatus icon="thinking" label={gt`Reconnecting…`} active={false} />
+    </div>
+  );
 }
 
 /** The live thinking row: upstream's brain row in Default mode, or RareUI's animated status. */
@@ -212,6 +225,7 @@ export function MatterThinkingTimelineRow({
   } = use(TimelineRowActivityCtx);
   const phrase = use(LivePhraseCtx);
   const { suppressPlainThinkingRow } = use(MatterThinkingCoordinationCtx);
+  const reconnecting = use(TimelineReconnectingCtx);
 
   if (style === "default" || isPreparingWorktree || isCompacting || providerStarting !== null) {
     return <ThinkingTimelineRow row={row} phrase={suppressPlainThinkingRow ? null : phrase} />;
@@ -227,7 +241,7 @@ export function MatterThinkingTimelineRow({
   }
 
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
-  const live = ctx.pendingApprovals.size === 0;
+  const live = ctx.pendingApprovals.size === 0 && !reconnecting;
   const isStreamingPreview =
     providerStartingLabel === null && row.label === undefined && liveAnswerPreview !== null;
   const label =

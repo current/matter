@@ -131,6 +131,9 @@ export interface TimelineRowActivityState {
 
 export const TimelineRowCtx = createContext<TimelineRowSharedState>(null!);
 
+/** The page lost the computer the agent runs on, so nobody here knows how long it has worked. */
+export const TimelineReconnectingCtx = createContext(false);
+
 export const TimelineRowActivityCtx = createContext<TimelineRowActivityState>(null!);
 
 export interface WorkGroupViewState {

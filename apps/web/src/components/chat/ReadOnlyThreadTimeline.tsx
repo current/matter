@@ -61,6 +61,8 @@ export function ReadOnlyThreadTimeline(props: {
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
   /** For a page that says itself why the timeline is empty. */
   readonly hideEmptyPlaceholder?: boolean;
+  /** The reader, when they are a guest: "You stopped" is said to them alone. */
+  readonly guest?: { readonly name: string | null } | undefined;
   /** What stands below the timeline, where the composer would. */
   readonly children: (controls: { readonly scroll: ChatScrollView }) => ReactNode;
 }) {
@@ -102,6 +104,7 @@ export function ReadOnlyThreadTimeline(props: {
             listRef={listRef}
             timelineEntries={entries}
             isWorking={isWorking}
+            guest={props.guest}
             activeTurnStartedAt={workStartedAt}
             latestRun={activityRun}
             runningRunId={runningRunId}

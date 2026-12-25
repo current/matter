@@ -17,7 +17,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -411,9 +411,7 @@ describe("GuestPage", () => {
 
     await expect.element(screen.getByText("Read-only reply")).toBeVisible();
     await expect.element(screen.getByText("Live")).toBeVisible();
-    await expect
-      .element(screen.getByText("You have view-only access to this thread."))
-      .toBeVisible();
+    await expect.element(screen.getByText("You have view-only access to this chat.")).toBeVisible();
     expect(window.location.search).toBe("?share=share-view");
     expect(window.location.hash).toBe("");
     expect(fetchSpy).toHaveBeenCalledWith(
@@ -484,6 +482,81 @@ describe("GuestPage", () => {
     await expect.element(screen.getByRole("button", { name: /stop/i })).not.toBeInTheDocument();
   });
 
+  it("keeps the chat and the draft while the tunnel answers for a computer that is away", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    let session = () => new Response("<h1>Error 1033</h1>", { status: 530 });
+    using _fetch = vi.spyOn(window, "fetch").mockImplementation(async () => session());
+    const sources: Array<EventTarget & { readyState?: number }> = [];
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(opening([run("run-1", 1, "running")], items), sources) as never,
+      );
+    const container = document.createElement("div");
+    container.style.cssText = "height: 900px; width: 900px; display: flex; flex-direction: column;";
+    await using screen = await render(<GuestPage />, { container });
+    const field = screen.getByRole("textbox", { name: "Message" });
+    await userEvent.type(field, "Half a thought");
+
+    await act(async () => {
+      Object.assign(sources[0]!, { readyState: 2 });
+      sources[0]!.dispatchEvent(new Event("error"));
+    });
+    await expect.element(screen.getByRole("status").getByText("Reconnecting…")).toBeVisible();
+    await expect.element(field).toHaveValue("Half a thought");
+    expect(screen.getByText("Working for").query()).toBeNull();
+
+    session = () => new Response(null, { status: 204 });
+    window.dispatchEvent(new Event("online"));
+    const streams = () =>
+      sources.filter((source) => "url" in source && String(source.url).includes("/guest/stream"));
+    await expect.poll(() => streams().length).toBe(2);
+    await expect
+      .element(screen.getByRole("status").getByText("Reconnecting…"))
+      .not.toBeInTheDocument();
+    await expect.element(field).toHaveValue("Half a thought");
+
+    // Only the owner's own server ends the link.
+    session = () => Response.json({ reason: "inactive", message: "Ended" }, { status: 403 });
+    await act(async () => streams()[1]!.dispatchEvent(new Event("error")));
+    await expect.element(screen.getByText("This link has ended"), { timeout: 5_000 }).toBeVisible();
+
+    // Nothing brings the chat back, not even this browser losing its own network.
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    expect(field.query()).toBeNull();
+    expect(screen.getByText("This link has ended").query()).not.toBeNull();
+  });
+
+  it("ends an expired link at its time while the computer is away", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _fetch = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response("<h1>Error 1033</h1>", { status: 530 }));
+    const sources: Array<EventTarget & { readyState?: number }> = [];
+    vi.setSystemTime("2026-10-24T10:00:00.000Z");
+    onTestFinished(() => void vi.useRealTimers());
+    const share = { ...view, expiresAt: "2026-10-24T10:00:01.000Z" };
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(
+          opening([run("run-1", 1, "completed")], items, undefined, share),
+          sources,
+        ) as never,
+      );
+    await using screen = await render(<GuestPage />);
+    await expect.element(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+    await act(async () => {
+      sources[0]!.dispatchEvent(new Event("error"));
+    });
+    vi.setSystemTime("2026-10-24T10:00:02.000Z");
+    await expect
+      .element(screen.getByText("It reached its end date. Ask the owner for a new link."), {
+        timeout: 5_000,
+      })
+      .toBeVisible();
+  });
+
   it("prompts for name on full-access links and remembers it in localStorage", async () => {
     localStorage.removeItem("mattr:guest-name:v1");
     using _page = visit("/guest#share-full.sig456");
@@ -501,7 +574,11 @@ describe("GuestPage", () => {
         const parsed = JSON.parse(String(init?.body ?? "{}")) as { name?: string };
         if (!parsed.name) {
           return new Response(
-            JSON.stringify({ reason: "name_required", message: "Enter your name to join." }),
+            JSON.stringify({
+              reason: "name_required",
+              message: "Enter your name to join.",
+              link: { access: "full", hidesEarlier: true },
+            }),
             { status: 409, headers: { "content-type": "application/json" } },
           );
         }
@@ -523,7 +600,7 @@ describe("GuestPage", () => {
       );
     await using screen = await render(<GuestPage />);
 
-    await expect.element(screen.getByRole("heading", { name: "Join thread" })).toBeVisible();
+    await expect.element(screen.getByRole("heading", { name: "Join a shared chat" })).toBeVisible();
     await userEvent.fill(screen.getByLabelText("Your name"), "Chris");
     await userEvent.click(screen.getByRole("button", { name: "Join" }));
     await expect.element(screen.getByText("Collab ready")).toBeVisible();

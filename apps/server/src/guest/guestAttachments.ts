@@ -70,20 +70,25 @@ export function guestHostImageType(path: string): string | null {
 }
 
 /**
- * Whether an agent reply shows the image at `path`, so the guest already sees it. `imageSources`
- * lets the caller reuse a reply's parse across requests.
+ * The host path of the image an agent reply shows as `shownPath`, or null when none does. The page
+ * names an image by the path the guest reads, which `asShown` gives for the reply's own.
+ * `imageSources` lets the caller reuse a reply's parse across requests.
  */
-export function repliesShowImage<Reply extends { readonly text: string }>(
-  path: string,
+export function replyImagePath<Reply extends { readonly text: string }>(
+  shownPath: string,
   replies: ReadonlyArray<Reply>,
   imageSources: (reply: Reply) => ReadonlyArray<string>,
-) {
-  // Parsing is the slow part; a reply with no image syntax shows no image.
-  return replies.some(
-    (reply) =>
-      (reply.text.includes("![") || /<img/i.test(reply.text)) &&
-      imageSources(reply).some((source) => markdownDestinationHostPath(source) === path),
-  );
+  asShown: (path: string) => string = (path) => path,
+): string | null {
+  for (const reply of replies) {
+    // Parsing is the slow part; a reply with no image syntax shows no image.
+    if (!reply.text.includes("![") && !/<img/i.test(reply.text)) continue;
+    for (const source of imageSources(reply)) {
+      const path = markdownDestinationHostPath(source);
+      if (path !== null && isAbsolutePath(path) && asShown(path) === shownPath) return path;
+    }
+  }
+  return null;
 }
 
 /**

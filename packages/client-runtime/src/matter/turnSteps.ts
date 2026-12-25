@@ -10,6 +10,7 @@ import {
   type TurnFoldReplyEntry,
 } from "@t3tools/shared/turnFoldReplies";
 import * as DateTime from "effect/DateTime";
+import { type M, msg } from "gt-i18n";
 
 import { createSubagentWakeMatcher, isLiveSubagentTurnItem } from "../state/subagentRuntime.ts";
 
@@ -104,6 +105,41 @@ export const matterStepsFailed = (tally: MatterStepsTally): number =>
 export const matterStepsCount = (tally: MatterStepsTally): number =>
   Object.values(tally).reduce((total, count) => total + count, 0);
 
+export type MatterTurnStop = Extract<Item, { type: "run_interrupt_request" }>;
+
+/**
+ * "You stopped after 5s", said to the one who did. `guest` is set on a guest's page, where the
+ * name they joined with is theirs and everything else a person did is the owner's. Without a
+ * request on record (the provider cut the turn, or a restart did) nobody is named, nor when an
+ * agent asked.
+ */
+export function matterStoppedLabel(
+  stop: Pick<MatterTurnStop, "stoppedBy" | "stoppedByGuest"> | undefined,
+  duration: string | null,
+  resolve: M,
+  guest?: { readonly name: string | null },
+): string {
+  if (stop === undefined || stop.stoppedBy) {
+    return duration === null
+      ? resolve(msg("This response was stopped"))
+      : resolve(msg`Stopped after ${{ duration }}`);
+  }
+  const stopper = stop.stoppedByGuest;
+  if (stopper !== undefined && stopper !== guest?.name) {
+    return duration === null
+      ? resolve(msg`${{ name: stopper }} stopped this response`)
+      : resolve(msg`${{ name: stopper }} stopped after ${{ duration }}`);
+  }
+  if (guest !== undefined && stopper === undefined) {
+    return duration === null
+      ? resolve(msg("The owner stopped this response"))
+      : resolve(msg`The owner stopped after ${{ duration }}`);
+  }
+  return duration === null
+    ? resolve(msg("You stopped this response"))
+    : resolve(msg`You stopped after ${{ duration }}`);
+}
+
 /** Everything a settled turn did before its answer, folded behind one line. */
 export interface MatterTurnSteps {
   /** The first folded item, where the line stands. */
@@ -113,6 +149,8 @@ export interface MatterTurnSteps {
   readonly items: ReadonlyArray<Item>;
   /** How the line opens; null when it holds only notices, whose counts say it all. */
   readonly label: "worked" | "stopped" | "continued" | null;
+  /** Who stopped it, when it was. */
+  readonly stop?: MatterTurnStop | undefined;
   readonly startedAtMs: number;
   readonly endedAtMs: number;
   /** Time between a turn and the wakes that continued it. */
@@ -300,6 +338,7 @@ export function foldMatterTurnSteps(
         replyId,
         items: held.map(({ entry }) => entry.item),
         label: !works ? null : part > 0 ? "continued" : stopped ? "stopped" : "worked",
+        stop: items.find((item) => item.type === "run_interrupt_request"),
         startedAtMs,
         endedAtMs: reached,
         idleMs,

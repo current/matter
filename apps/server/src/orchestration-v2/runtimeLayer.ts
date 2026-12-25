@@ -615,7 +615,9 @@ export const layerProduction = Layer.mergeAll(
   layerSecretRequestsProvided,
   layerFeedbackStoreProvided,
   GuestShareService.layer.pipe(
-    Layer.provide(Layer.merge(layerOrchestratorProvided, layerThreadManagementProvided)),
+    Layer.provide(
+      Layer.mergeAll(layerOrchestratorProvided, layerThreadManagementProvided, ProjectStore.layer),
+    ),
   ),
   UsageLimitRecoveryWorker.layer.pipe(
     Layer.provide(Layer.merge(layerThreadManagementProvided, layerOrchestratorProvided)),

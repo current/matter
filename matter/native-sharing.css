@@ -398,6 +398,14 @@ html[data-matter-native] [data-matter-guest-share] [data-matter-status]::before 
     overflow: hidden;
     clip-path: inset(50%);
   }
+  /* What stays of the pill is how many joined. */
+  html[data-matter-native] [data-matter-guest-share] [data-matter-guest-count] {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 3px;
+    font-variant-numeric: tabular-nums;
+  }
   /* The dot is a background layer (the chip's ::before and ::after are its own); the doubled
      [data-slot] outranks the chip's padding rule below. */
   html[data-matter-native] [data-matter-guest-share] [data-slot="button"][data-slot] {
@@ -405,6 +413,12 @@ html[data-matter-native] [data-matter-guest-share] [data-matter-status]::before 
     padding-inline-start: 22px;
     background-image: radial-gradient(circle at 13px 50%, var(--mnsh-dot) 2.6px, transparent 3.2px);
     background-repeat: no-repeat;
+  }
+  html[data-matter-native]
+    [data-matter-guest-share]:has([data-matter-guest-count])
+    [data-slot="button"][data-slot] {
+    padding-inline-start: 10px;
+    background-image: none;
   }
   html[data-matter-native]
     [data-matter-guest-share]:has([data-matter-status="expired"])

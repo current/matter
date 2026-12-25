@@ -5,12 +5,14 @@ import * as Stream from "effect/Stream";
 import { HttpServerResponse } from "effect/http";
 
 // Cloudflare closes idle streams after about 100 seconds.
-const HEARTBEAT_INTERVAL = Duration.seconds(20);
+const HEARTBEAT = { every: Duration.seconds(20), frame: ": ping\n\n" };
 
 /** Server-sent events with a heartbeat, never cached or buffered on the way. */
 export const eventStreamResponse = <A>(
   events: Stream.Stream<A>,
   encode: (event: A) => Effect.Effect<string, Schema.SchemaError>,
+  /** A heartbeat the reader can hear. The default is a comment, which an EventSource skips. */
+  beat: { readonly every: Duration.Duration; readonly frame: string } = HEARTBEAT,
 ) => {
   const data = events.pipe(
     Stream.mapEffect((event) =>
@@ -24,7 +26,7 @@ export const eventStreamResponse = <A>(
     ),
     Stream.flattenIterable,
   );
-  const heartbeat = Stream.tick(HEARTBEAT_INTERVAL).pipe(Stream.map(() => ": ping\n\n"));
+  const heartbeat = Stream.tick(beat.every).pipe(Stream.map(() => beat.frame));
   return HttpServerResponse.stream(
     data.pipe(Stream.merge(heartbeat, { haltStrategy: "left" }), Stream.encodeText),
     {
