@@ -1,14 +1,7 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { SFSymbol } from "expo-symbols";
 import { Children, createContext, use, useState, type ReactNode } from "react";
-import {
-  Pressable,
-  StyleSheet,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-  type ColorValue,
-} from "react-native";
+import { Pressable, StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, {
   runOnJS,
@@ -27,6 +20,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { MatterSpace, useLayoutMargin } from "../ui/tokens";
 import { tabletopBarOpacity } from "./shellLayout";
 import { useTabletopCrease, useTabletopDeck } from "./useShellLayout";
+import { useShellWindow } from "./useShellWindow";
 
 /** The bar's gap to the crease above it and to the composer below it. */
 const BAR_GAP = 8;
@@ -65,7 +59,7 @@ export function TabletopDeck(props: {
 }) {
   const deck = useTabletopDeck();
   const crease = useTabletopCrease();
-  const window = useWindowDimensions();
+  const window = useShellWindow();
   const margin = useLayoutMargin();
   const pad = useTabletopPad();
   const keyboard = useReanimatedKeyboardAnimation();

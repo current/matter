@@ -1,5 +1,5 @@
 import { useGT } from "gt-react-native";
-import { use, useState } from "react";
+import { useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 
 import { useClosesForLinks } from "../../../../native/presentedRoutes";
@@ -12,9 +12,10 @@ import {
   type ChatTextSelection,
 } from "./ChatTranscriptContext";
 import { selectionHaptic } from "../ui/haptics";
+import { MMeasured } from "../ui/MMeasured";
 import { MText } from "../ui/MText";
 import { SheetSides } from "../ui/SheetSides";
-import { MatterColors, MatterSpace, useMatterTint } from "../ui/tokens";
+import { MatterColors, MatterSpace, PAGE_COLUMN, useMatterTint } from "../ui/tokens";
 
 /**
  * The message on a page sheet with its text selectable, from a message's Select Text. Touch and
@@ -28,7 +29,9 @@ export function ChatSelectTextSheet(props: {
   const gt = useGT();
   const tint = useMatterTint();
   const transcript = useChatTranscript();
-  const { width: columnWidth } = use(ChatColumnContext);
+  // The sheet's own column: the chat's is as narrow as its pane beside the sidebar.
+  const [sheetWidth, setSheetWidth] = useState(0);
+  const width = Math.min(Math.max(0, sheetWidth - 2 * transcript.margin), PAGE_COLUMN);
   // The sheet keeps its message while it slides away.
   const [shown, setShown] = useState(props.selection);
   if (props.selection !== null && props.selection !== shown) setShown(props.selection);
@@ -69,18 +72,20 @@ export function ChatSelectTextSheet(props: {
               </MText>
             </Pressable>
           </View>
-          <NativeScrollView
-            contentContainerStyle={[styles.content, { paddingHorizontal: transcript.margin }]}
-          >
-            <View style={{ width: "100%", maxWidth: columnWidth, alignSelf: "center" }}>
-              {shown === null ? null : (
-                <ChatAssistantMarkdown
-                  blockMenus
-                  markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
-                />
-              )}
-            </View>
-          </NativeScrollView>
+          <MMeasured style={styles.page} onSize={(size) => setSheetWidth(size.width)}>
+            <NativeScrollView contentContainerStyle={styles.content}>
+              <ChatColumnContext value={{ width, tableBleed: (sheetWidth - width) / 2 }}>
+                <View style={{ width, alignSelf: "center" }}>
+                  {shown === null || width === 0 ? null : (
+                    <ChatAssistantMarkdown
+                      blockMenus
+                      markdown={shown.markdown ? shown.text : chatPlainTextMarkdown(shown.text)}
+                    />
+                  )}
+                </View>
+              </ChatColumnContext>
+            </NativeScrollView>
+          </MMeasured>
         </SheetSides>
       </View>
     </Modal>
@@ -89,6 +94,7 @@ export function ChatSelectTextSheet(props: {
 
 const styles = StyleSheet.create({
   sheet: { flex: 1, backgroundColor: MatterColors.background },
+  page: { flex: 1 },
   bar: {
     minHeight: 56,
     flexDirection: "row",

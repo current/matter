@@ -61,6 +61,16 @@ export function pushedChatShowing(
     : null;
 }
 
+/** The chat in front: one pushed over the shell, else the one in Home's place. */
+export function chatShowing(state: NavigationState | undefined): ChatParams | null {
+  const routes = state?.routes ?? [];
+  if (routes.length > 1) return pushedChatShowing(routes);
+  const shell = routes[0]?.state;
+  const page = shell?.routes[shell.index ?? 0];
+  if (page?.name !== "HomeTab") return null;
+  return (page.params as { readonly selected?: ChatParams } | undefined)?.selected ?? null;
+}
+
 type LinkState = PartialState<NavigationState>;
 
 /** A link to a chat (a notification, a shortcut) lands where a chat opens on this device. */

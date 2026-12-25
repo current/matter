@@ -178,6 +178,7 @@ const linkHost: Parameters<typeof openOverPages>[0] = {
   state: () => (matterNavigationRef.isReady() ? matterNavigationRef.getRootState() : undefined),
   pop: ({ stackKey, source, count }) =>
     matterNavigationRef.dispatch({ ...StackActions.pop(count), source, target: stackKey }),
+  isAsking: () => Dialog.isConfirming(),
   askToDiscard: (discard) =>
     void getMessages().then((m) =>
       Dialog.confirm({

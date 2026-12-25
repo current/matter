@@ -39,7 +39,7 @@ import {
   matterPageFromState,
   matterPathnameFromState,
 } from "./navigation/matterLinking";
-import { chatKey, pushedChatShowing } from "./navigation/chatPlacement";
+import { chatKey, chatShowing } from "./navigation/chatPlacement";
 import { isLaunchOpening, noteLaunchRoute } from "./navigation/launchedChat";
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
@@ -69,7 +69,7 @@ function handleStateChange(state: NavigationState | undefined) {
   setAgentNotificationPathname(matterPathnameFromState(state));
   notePostureCoverPage(matterPageFromState(state));
   openWaitingLink();
-  releaseKeyboardUnlessShowing(chatKey(pushedChatShowing(state?.routes ?? [])));
+  releaseKeyboardUnlessShowing(chatKey(chatShowing(state)));
 }
 
 function handleUnhandledAction(action: NavigationAction) {

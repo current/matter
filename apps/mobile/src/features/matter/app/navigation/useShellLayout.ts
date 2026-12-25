@@ -1,5 +1,5 @@
 import { use } from "react";
-import { Platform, useWindowDimensions } from "react-native";
+import { Platform } from "react-native";
 import { useSafeAreaFrame, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
@@ -20,6 +20,7 @@ import {
   type ShellLayout,
   verticalBarItemRoom,
 } from "./shellLayout";
+import { useShellWindow } from "./useShellWindow";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
 
@@ -29,7 +30,7 @@ const IS_PAD = Platform.OS === "ios" && Platform.isPad;
  */
 export function useShellLayout(): ShellLayout {
   return matterShellLayout({
-    window: useWindowDimensions(),
+    window: useShellWindow(),
     frame: useSafeAreaFrame(),
     insets: useSafeAreaInsets(),
     isPad: IS_PAD,
@@ -44,12 +45,12 @@ export function useShellLayout(): ShellLayout {
  * Home): what rests there stays below the crease, what is read stays above it. 0 otherwise.
  */
 export function useTabletopDeck(): number {
-  return tabletopDeck(useNativeLayoutMetrics(), useWindowDimensions());
+  return tabletopDeck(useNativeLayoutMetrics(), useShellWindow());
 }
 
 /** The crease at the top of the tabletop deck, which nothing is drawn on; 0 otherwise. */
 export function useTabletopCrease(): number {
-  return tabletopCrease(useNativeLayoutMetrics(), useWindowDimensions());
+  return tabletopCrease(useNativeLayoutMetrics(), useShellWindow());
 }
 
 /**
@@ -58,7 +59,7 @@ export function useTabletopCrease(): number {
  * area still counts, as `ShellSafeArea` reads it.
  */
 export function useDuoSpread() {
-  const spread = duoSpread(useNativeLayoutMetrics(), useWindowDimensions(), IS_PAD);
+  const spread = duoSpread(useNativeLayoutMetrics(), useShellWindow(), IS_PAD);
   const frame = useSafeAreaFrame();
   const insets = useSafeAreaInsets();
   if (!spread) return null;
@@ -86,7 +87,7 @@ export function usePageWidthPick<T extends string | number | boolean>(
 ): T {
   // Folding the Duo, the window (and with it the drawer) can arrive a render before the shell's
   // frame shrinks: a page that wide would drop its large title for that render.
-  const width = Math.min(useSafeAreaFrame().width, useWindowDimensions().width);
+  const width = Math.min(useSafeAreaFrame().width, useShellWindow().width);
   const chrome = use(ShellChromeContext);
   return useSidebarMode(chrome, (mode) => pick(pageWidthOf(chrome, mode, width)));
 }
@@ -116,7 +117,7 @@ export function usePageBarCapacity(): number {
   const chrome = use(ShellChromeContext);
   const room = verticalBarItemRoom(
     useNativeLayoutMetrics(),
-    useWindowDimensions(),
+    useShellWindow(),
     chrome?.barTabs ? BAR_TAB_COUNT : 0,
   );
   return layout.statusBand && narrow ? 0 : room;

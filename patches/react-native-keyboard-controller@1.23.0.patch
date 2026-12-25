@@ -23,10 +23,10 @@ index 6eb3817789f89c684d4b5e1830b21a9cc4b2ba03..315bcd3d281a61620901e31660ca7c01
          TAG,
          "detected desynchronized state - force updating it: $newHeight",
 diff --git a/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift b/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift
-index cdbd63359be9c04fbb0cb30b3cbd1e399bb72d9a..46a84d22ab3a75c444b0b279664aa1fb1594438d 100644
+index cdbd63359be9c04fbb0cb30b3cbd1e399bb72d9a..8deb03f69f72d16ae2c8f7a0aae859a7cb29b62f 100644
 --- a/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift
 +++ b/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift
-@@ -25,6 +25,24 @@ public extension KeyboardMovementObserver {
+@@ -25,6 +25,25 @@ public extension KeyboardMovementObserver {
        name: UIResponder.keyboardWillShowNotification,
        object: nil
      )
@@ -37,13 +37,14 @@ index cdbd63359be9c04fbb0cb30b3cbd1e399bb72d9a..46a84d22ab3a75c444b0b279664aa1fb
 +      object: nil
 +    )
 +    for name in [
++      UIResponder.keyboardDidShowNotification,
 +      UIResponder.keyboardDidHideNotification,
 +      UITextField.textDidEndEditingNotification,
 +      UITextView.textDidEndEditingNotification,
 +    ] {
 +      NotificationCenter.default.addObserver(
 +        self,
-+        selector: #selector(keyboardMayBeGone),
++        selector: #selector(keyboardMayHaveMoved),
 +        name: name,
 +        object: nil
 +      )
@@ -52,10 +53,10 @@ index cdbd63359be9c04fbb0cb30b3cbd1e399bb72d9a..46a84d22ab3a75c444b0b279664aa1fb
  
    @objc func unmount() {
 diff --git a/ios/observers/movement/observer/KeyboardMovementObserver+Listeners.swift b/ios/observers/movement/observer/KeyboardMovementObserver+Listeners.swift
-index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba386eefa1c 100644
+index 545a5b20f6caac289afdfd11cd7596d57de14122..a64caeb62236dd75efeb284ceb5b187fa460c98f 100644
 --- a/ios/observers/movement/observer/KeyboardMovementObserver+Listeners.swift
 +++ b/ios/observers/movement/observer/KeyboardMovementObserver+Listeners.swift
-@@ -6,13 +6,54 @@
+@@ -6,13 +6,88 @@
  //
  
  extension KeyboardMovementObserver {
@@ -80,18 +81,52 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
 +    inOrder { [weak self] in self?.sendWillDisappear(notification) }
 +  }
 +
-+  // UIKit has hidden the keyboard, or a field has ended editing. A height still up with no field in use
-+  // and no keyboard on screen is one whose hide never came, and nothing else would take it down.
-+  @objc func keyboardMayBeGone(_ notification: Notification) {
-+    DispatchQueue.main.async { [weak self] in
-+      guard let self = self, self.sentHeight > 0, !(UIResponder.current is UITextInput) else { return }
-+      if let keyboard = KeyboardView.find(), let window = keyboard.window,
-+         keyboard.frame.minY < window.bounds.height
-+      {
-+        return
++  // UIKit says where a keyboard is going, not that it gets there: while the window changes shape it
++  // announces keyboards it never shows, moves one without a word, and takes one away with no hide. So
++  // once a move is over, or the window has its shape, the height is read from what is on screen.
++  @objc func readKeyboard() {
++    // while the keyboard moves, the end of its move reads it
++    guard !UIResponder.isKeyboardPreloading, displayLink.isPaused, !isSending else { return }
++    let height = shownHeight
++    guard abs(height - sentHeight) > 1 else { return }
++    inOrder { [weak self] in
++      guard let self = self else { return }
++      if height > 0 {
++        self.keyboardHeight = height + KeyboardAreaExtender.shared.offset
++        self.setupKVObserver()
++      } else {
++        self.removeKVObserver()
++        self.prevKeyboardPosition = 0
 +      }
-+      self.keyboardWillDisappear(notification)
++      let progress: NSNumber = height > 0 ? 1 : 0
++      self.duration = 0
++      self.tag = UIResponder.current.reactViewTag
++      let params = buildEventParams(height, 0, self.tag)
++      let name = height > 0 ? "Show" : "Hide"
++      self.onEvent("onKeyboardMoveStart", height as NSNumber, progress, 0, self.tag)
++      self.onNotify("KeyboardController::keyboardWill\(name)", params)
++      self.onEvent("onKeyboardMoveEnd", height as NSNumber, progress, 0, self.tag)
++      self.onNotify("KeyboardController::keyboardDid\(name)", params)
 +    }
++  }
++
++  @objc func keyboardMayHaveMoved(_ notification: Notification) {
++    DispatchQueue.main.async { [weak self] in self?.readKeyboard() }
++  }
++
++  @objc public func windowDidResize() {
++    settledTask?.cancel()
++    let task = DispatchWorkItem { [weak self] in self?.readKeyboard() }
++    settledTask = task
++    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: task)
++  }
++
++  // how much of the window the keyboard on screen covers
++  private var shownHeight: CGFloat {
++    guard let keyboard = KeyboardView.find(), let window = keyboard.window else { return 0 }
++    let frame = keyboard.convert(keyboard.bounds, to: window.screen.coordinateSpace)
++    guard !isFloatingKeyboard(frame, on: window.screen) else { return 0 }
++    return max(0, heightOverlappingWindow(frame) - KeyboardAreaExtender.shared.offset)
 +  }
 +
 +  private func sendWillAppear(_ notification: Notification) {
@@ -111,15 +146,7 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
        self.keyboardHeight = keyboardHeight
        self.notification = notification
  
-@@ -28,6 +69,7 @@ extension KeyboardMovementObserver {
- 
-       onRequestAnimation()
-       onEvent("onKeyboardMoveStart", Float(self.keyboardHeight) as NSNumber, progress, duration as NSNumber, tag)
-+      sentHeight = self.keyboardHeight
-       onNotify("KeyboardController::keyboardWillShow", buildEventParams(self.keyboardHeight, duration, tag))
- 
-       setupKeyboardWatcher()
-@@ -36,8 +78,47 @@ extension KeyboardMovementObserver {
+@@ -36,8 +111,52 @@ extension KeyboardMovementObserver {
      }
    }
  
@@ -138,8 +165,13 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
 +  // iPadOS floating and minimized keyboards are narrower than the screen or end above the app's bottom, so
 +  // they cover no app content; UIKit switches to them without willHide, so they must count as hidden.
 +  private func isFloatingKeyboard(_ notification: Notification) -> Bool {
-+    guard let frame = notification.keyboardMetaData().1?.cgRectValue, !frame.isEmpty else { return false }
-+    let screen = (notification.object as? UIScreen ?? UIScreen.main).bounds
++    guard let frame = notification.keyboardMetaData().1?.cgRectValue else { return false }
++    return isFloatingKeyboard(frame, on: notification.object as? UIScreen ?? UIScreen.main)
++  }
++
++  private func isFloatingKeyboard(_ frame: CGRect, on screen: UIScreen) -> Bool {
++    guard !frame.isEmpty else { return false }
++    let screen = screen.bounds
 +    // in Slide Over a docked keyboard ends at the app window's bottom, above the screen's
 +    let windowBottom = UIApplication.shared.activeWindow.map {
 +      $0.convert($0.bounds, to: $0.screen.coordinateSpace).maxY
@@ -168,15 +200,7 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
      let (duration, _) = notification.keyboardMetaData()
      tag = UIResponder.current.reactViewTag
      self.notification = notification
-@@ -49,6 +130,7 @@ extension KeyboardMovementObserver {
- 
-     onRequestAnimation()
-     onEvent("onKeyboardMoveStart", 0, 0, duration as NSNumber, tag)
-+    sentHeight = 0
-     onNotify("KeyboardController::keyboardWillHide", buildEventParams(0, duration, tag))
- 
-     setupKeyboardWatcher()
-@@ -62,7 +144,7 @@ extension KeyboardMovementObserver {
+@@ -62,7 +181,7 @@ extension KeyboardMovementObserver {
  
      let (duration, frame) = notification.keyboardMetaData()
      if let keyboardFrame = frame {
@@ -185,7 +209,7 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
        tag = UIResponder.current.reactViewTag
        self.keyboardHeight = keyboardHeight
  
-@@ -106,11 +188,12 @@ extension KeyboardMovementObserver {
+@@ -106,12 +225,14 @@ extension KeyboardMovementObserver {
      }
  
      let task = DispatchWorkItem { [weak self] in
@@ -201,17 +225,20 @@ index 545a5b20f6caac289afdfd11cd7596d57de14122..420120cc7cd0b8d2344272d3cc944ba3
 +          self?.keyboardDidDisappear(notification)
 +        }
        }
++      self?.readKeyboard()
      }
  
+     keyboardDidTask = task
 diff --git a/ios/observers/movement/observer/KeyboardMovementObserver.swift b/ios/observers/movement/observer/KeyboardMovementObserver.swift
-index ae97d611a7f727ebbb0e17eabbb3294e1cc76a2f..9b143859f32f830b74aa55372379196459851659 100644
+index ae97d611a7f727ebbb0e17eabbb3294e1cc76a2f..f1e1f8e4828083a66948eff74318a0a80135878b 100644
 --- a/ios/observers/movement/observer/KeyboardMovementObserver.swift
 +++ b/ios/observers/movement/observer/KeyboardMovementObserver.swift
-@@ -37,6 +37,11 @@ public class KeyboardMovementObserver: NSObject {
+@@ -37,6 +37,12 @@ public class KeyboardMovementObserver: NSObject {
    // manual did events
    var notification: Notification?
    var keyboardDidTask: DispatchWorkItem?
 +  var floatingHideTask: DispatchWorkItem?
++  var settledTask: DispatchWorkItem?
 +  // events in the order UIKit posted them, and the height the last one sent
 +  var isSending = false
 +  var waiting: [() -> Void] = []
@@ -219,6 +246,29 @@ index ae97d611a7f727ebbb0e17eabbb3294e1cc76a2f..9b143859f32f830b74aa553723791964
  
    @objc public init(
      handler: @escaping (NSString, NSNumber, NSNumber, NSNumber, NSNumber) -> Void,
+@@ -51,6 +57,10 @@ public class KeyboardMovementObserver: NSObject {
+ 
+     super.init()
+ 
++    onEvent = { [weak self] event, height, progress, duration, tag in
++      self?.sentHeight = CGFloat(truncating: height)
++      handler(event, height, progress, duration, tag)
++    }
+     displayLink = CADisplayLink(target: self, selector: #selector(updateKeyboardFrame))
+     displayLink.preferredFramesPerSecond = 120 // will fallback to 60 fps for devices without Pro Motion display
+     displayLink.add(to: .main, forMode: .common)
+diff --git a/ios/views/KeyboardControllerView.mm b/ios/views/KeyboardControllerView.mm
+index 0beddab68a51996c6e109c60b711418a171be2f1..c30193bf12ce128cef2f29ac771d053078da195d 100644
+--- a/ios/views/KeyboardControllerView.mm
++++ b/ios/views/KeyboardControllerView.mm
+@@ -244,6 +244,7 @@ - (void)layoutSubviews
+   }
+ 
+   _lastScreenSize = screenSize;
++  [keyboardObserver windowDidResize];
+ 
+   NSDictionary *data = @{@"width" : @(screenSize.width), @"height" : @(screenSize.height)};
+ 
 diff --git a/lib/commonjs/components/KeyboardChatScrollView/index.js b/lib/commonjs/components/KeyboardChatScrollView/index.js
 index 0b78ff38d8f0a2360632df3d9988c0c32bd56b99..94b2cfa573be33478750d25f569f776953c10696 100644
 --- a/lib/commonjs/components/KeyboardChatScrollView/index.js

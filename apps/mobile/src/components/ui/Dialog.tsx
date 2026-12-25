@@ -14,14 +14,30 @@ export async function choose(title: string, choices: readonly AlertButton[]): Pr
   Alert.alert(title, undefined, [...choices, { text: m(msg("Cancel")), style: "cancel" }]);
 }
 
+let confirming = 0;
+
+/** Whether a question from `confirm` waits for its answer. */
+export function isConfirming(): boolean {
+  return confirming > 0;
+}
+
 export async function confirm(request: ConfirmDialogRequest): Promise<void> {
+  confirming += 1;
+  const answered = (then: (() => void) | undefined) => () => {
+    confirming -= 1;
+    then?.();
+  };
   const m = await getMessages();
   Alert.alert(request.title, request.message, [
-    { text: request.cancelText ?? m(msg("Cancel")), style: "cancel", onPress: request.onCancel },
+    {
+      text: request.cancelText ?? m(msg("Cancel")),
+      style: "cancel",
+      onPress: answered(request.onCancel),
+    },
     {
       text: request.confirmText,
       style: request.destructive ? "destructive" : "default",
-      onPress: request.onConfirm,
+      onPress: answered(request.onConfirm),
     },
   ]);
 }

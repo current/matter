@@ -31,6 +31,7 @@ import { StyleSheet, View } from "react-native";
 import { Stack } from "react-native-screens";
 import { NativeScrollEdgeEffectsContext } from "./NativeScrollViewMarker";
 import { V5StackHeader } from "./V5StackHeader.ios";
+import { SheetRoot } from "../features/matter/app/navigation/SheetRoot";
 import type { AppNativeStackNavigationOptions } from "./StackHeader";
 import { NativeColumnContent } from "./NativeColumnContent.ios";
 import { notePresentedRoute } from "./presentedRoutes";
@@ -336,8 +337,19 @@ export function V5StackView(props: V5StackViewProps) {
     return () => notePresentedRoute(stackKey, undefined);
   }, [stackKey, presentedKey]);
   const descriptors = Object.fromEntries(
-    groups.map((group) => {
+    groups.map((group, index) => {
       const first = group[0]!;
+      const stack = (
+        <V5CardStackView
+          {...props}
+          state={{
+            ...props.state,
+            routes: group,
+            index: group.length - 1,
+            preloadedRoutes: [],
+          }}
+        />
+      );
       const descriptor = props.descriptors[first.key]!;
       const visibleRoute = group.at(-1)!;
       return [
@@ -347,17 +359,7 @@ export function V5StackView(props: V5StackViewProps) {
           navigation: props.descriptors[visibleRoute.key]!.navigation,
           route: visibleRoute,
           options: modalEnvelopeOptions(descriptor.options),
-          render: () => (
-            <V5CardStackView
-              {...props}
-              state={{
-                ...props.state,
-                routes: group,
-                index: group.length - 1,
-                preloadedRoutes: [],
-              }}
-            />
-          ),
+          render: () => (index > 0 ? <SheetRoot>{stack}</SheetRoot> : stack),
         },
       ];
     }),

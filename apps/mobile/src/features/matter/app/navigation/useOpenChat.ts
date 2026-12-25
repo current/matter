@@ -1,7 +1,6 @@
 import { StackActions } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { use } from "react";
-import { useWindowDimensions } from "react-native";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { environmentThreadDetails, startOpeningEnvironmentThread } from "../../../../state/threads";
@@ -13,6 +12,7 @@ import { useHomeNavigation } from "./homeNavigation";
 import { useMatterNavigationMode } from "./matterNavigationStore";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
 import { ShellChromeContext } from "./shellChrome";
+import { useShellWindow } from "./useShellWindow";
 
 /**
  * Starts loading a chat a row was touched on, ahead of the tap that opens it, as the desktop
@@ -61,7 +61,7 @@ export function openWithRows(chat: ChatParams, open: () => void) {
 export function useOpenChat(): (chat: ChatParams) => void {
   const chrome = use(ShellChromeContext);
   const root = useMatterRootNavigation();
-  const wide = isRegularShell(useWindowDimensions());
+  const wide = isRegularShell(useShellWindow());
   const mode = useMatterNavigationMode();
   const home = useHomeNavigation();
   return (chat) =>

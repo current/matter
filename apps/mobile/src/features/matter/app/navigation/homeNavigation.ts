@@ -1,4 +1,4 @@
-import { Dimensions, Platform, useWindowDimensions } from "react-native";
+import { Dimensions, Platform } from "react-native";
 
 import {
   currentNativeLayoutMetrics,
@@ -10,6 +10,7 @@ import {
   useMatterNavigationMode,
 } from "./matterNavigationStore";
 import { isDuoCoverScreen } from "./shellLayout";
+import { useShellWindow } from "./useShellWindow";
 
 const IS_PAD = Platform.OS === "ios" && Platform.isPad;
 
@@ -19,7 +20,7 @@ export const HOME_NAVIGATION_SUPPORTED = !IS_PAD;
 /** The Home navigation on this device now (`isHomeNavigation`). */
 export function useHomeNavigation(): boolean {
   const mode = useMatterNavigationMode();
-  const window = useWindowDimensions();
+  const window = useShellWindow();
   const metrics = useNativeLayoutMetrics();
   const duoCover = Platform.OS === "ios" && isDuoCoverScreen({ window, isPad: IS_PAD, metrics });
   return isHomeNavigation(mode, IS_PAD, duoCover);
