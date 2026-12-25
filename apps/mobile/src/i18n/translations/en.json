@@ -11219,7 +11219,7 @@
   "1b2e321f6c7758f6": "Its uncommitted files are saved, but its folder couldn't be deleted. Try again.",
   "336070906a5b656e": "No answer came. Matter checks what happened once the machine is back.",
   "b0280b8c383de374": "No answer came, and it is still there. You can try again.",
-  "a28d0b7acdc17eef": "Not deleted: the connection was lost before its turn.",
+  "553e7cabdc14c97b": "Not deleted: this was interrupted before its turn.",
   "f27201be340972ae": "Size unknown",
   "4dc89379abb84a3f": ["Used ", ["when"]],
   "bda401d12132bf32": "Chat deleted",

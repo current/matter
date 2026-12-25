@@ -644,6 +644,15 @@ const make = Effect.gen(function* () {
     const first = known === undefined || known === "refused";
     if (first) remember({ path: worktreePath, state: "removing", keptBranch: null });
     const running = yield* removeListed(request, options).pipe(
+      Effect.catchIf(
+        (refusal) =>
+          refusal.reason === "not_found" && removals.get(worktreePath)?.state === "removed",
+        () =>
+          Effect.succeed({
+            removed: true as const,
+            keptBranch: removals.get(worktreePath)?.keptBranch ?? null,
+          }),
+      ),
       Effect.onExit((exit) =>
         Effect.sync(() => {
           if (Exit.isSuccess(exit)) return;

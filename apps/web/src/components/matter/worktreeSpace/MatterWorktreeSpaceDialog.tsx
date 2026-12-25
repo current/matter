@@ -21,11 +21,12 @@ import {
   type MatterUnusedWorktree,
 } from "@t3tools/contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 
 import { useNewThreadHandler } from "../../../hooks/useHandleNewThread";
 import { formatBytes } from "../../../lib/formatBytes";
 import { useOpenAfterMount } from "../../../lib/matterOnDemand";
+import { cn } from "../../../lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../ui/alert";
 import {
   AlertDialog,
@@ -109,11 +110,14 @@ export function MatterWorktreeSpaceDialog({
     void deleteWorktrees(environmentId, report.config, chosen, canKeep && keepFiles);
   };
   const outcome = worktreeOutcomeLines(removals, report, m);
-  const top = useRef<HTMLDivElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   const wasDeleting = useRef(deleting);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the list to the result as a deletion ends
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- shows the result as a deletion ends; focus reads it out, and the Delete button that had it is off
   useEffect(() => {
-    if (wasDeleting.current && !deleting) top.current?.scrollIntoView({ block: "nearest" });
+    if (wasDeleting.current && !deleting) {
+      result.current?.closest('[data-slot="scroll-area-viewport"]')?.scrollTo({ top: 0 });
+      result.current?.focus({ preventScroll: true });
+    }
     wasDeleting.current = deleting;
   }, [deleting]);
 
@@ -160,9 +164,10 @@ export function MatterWorktreeSpaceDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div ref={top} className="space-y-4">
+          <div className="space-y-4">
             {outcome.length > 0 || removals.kept.length > 0 ? (
               <OutcomeNote
+                ref={result}
                 lines={outcome}
                 kept={removals.kept}
                 onDismiss={() => worktreeRemovals.dismiss(environmentId)}
@@ -291,22 +296,32 @@ export function MatterWorktreeSpaceDialog({
 
 /** Says what went, and where every file kept since the window opened is now. */
 function OutcomeNote({
+  ref,
   lines,
   kept,
   onDismiss,
 }: {
+  readonly ref: Ref<HTMLDivElement>;
   readonly lines: ReturnType<typeof worktreeOutcomeLines>;
   readonly kept: ReadonlyArray<KeptWorktreeBranch>;
   readonly onDismiss: () => void;
 }) {
   const gt = useGT();
+  const id = useId();
   const [first, ...rest] = lines;
   const trouble = lines.some((line) => line.trouble);
   return (
-    <Alert role="status" variant={trouble ? "warning" : "success"}>
-      <AlertTitle>{first?.text ?? gt`Uncommitted files kept`}</AlertTitle>
+    <Alert
+      ref={ref}
+      role="status"
+      tabIndex={-1}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-text`}
+      variant={trouble ? "warning" : "success"}
+    >
+      <AlertTitle id={`${id}-title`}>{first?.text ?? gt`Uncommitted files kept`}</AlertTitle>
       {rest.length > 0 || kept.length > 0 ? (
-        <AlertDescription>
+        <AlertDescription id={`${id}-text`}>
           <div>
             {rest.map(({ text }) => (
               <p key={text}>{text}</p>
@@ -388,7 +403,6 @@ function WorktreeRow({
   const where = worktree.branch ?? gt`No branch`;
   const { lost, names, stays } = worktreeHolds(worktree, m);
   const deletable = worktreeCanBeDeleted(worktree);
-  const rest = [names, stays].filter((text) => text !== null);
   return (
     <label
       data-mns-list-row=""
@@ -401,7 +415,7 @@ function WorktreeRow({
         onCheckedChange={(next) => onCheckedChange(next === true)}
       />
       <span className="min-w-0 flex-1 text-xs">
-        <span className="block truncate font-medium text-foreground">
+        <span className={cn("block truncate font-medium", deletable && "text-foreground")}>
           {worktree.threadTitle ?? where}
         </span>
         <span className="block truncate leading-snug text-muted-foreground">
@@ -411,16 +425,14 @@ function WorktreeRow({
           {" · "}
           {gt`Used ${{ when: formatRelativeTimeLabel(worktree.lastUsedAt, m) }}`}
         </span>
-        {lost !== null || stays !== null ? (
+        {lost !== null ? (
           <span className="block leading-snug text-muted-foreground">
-            {lost !== null ? <span className="text-warning-foreground">{lost}</span> : null}
-            {rest.map((text, index) => (
-              <Fragment key={text}>
-                {lost !== null || index > 0 ? " · " : null}
-                <span className="inline-block">{text}</span>
-              </Fragment>
-            ))}
+            <span className="text-warning-foreground">{lost}</span>
+            {names !== null ? ` · ${names}` : null}
           </span>
+        ) : null}
+        {stays !== null ? (
+          <span className="block leading-snug text-muted-foreground">{stays}</span>
         ) : null}
         {problem !== null && deletable ? (
           <span role="alert" className="block leading-snug text-destructive-foreground">

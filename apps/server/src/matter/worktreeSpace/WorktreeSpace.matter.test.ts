@@ -192,8 +192,10 @@ it.live("lists quiet worktrees with the work they hold, and deletes only what wa
     yield* space.remove(shown, { keepFiles: false });
     expect(yield* fs.exists(quiet)).toBe(false);
     expect((yield* space.list).worktrees).toEqual([]);
-    expect(yield* Effect.flip(space.remove(shown, { keepFiles: false }))).toMatchObject({
-      reason: "not_found",
+    // Another window that still lists it asks for what has been done.
+    expect(yield* space.remove(shown, { keepFiles: false })).toEqual({
+      removed: true,
+      keptBranch: null,
     });
   }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );
@@ -315,8 +317,8 @@ it.live("finishes a deletion nobody waits for, and the list says where its files
     // The phone lost its connection.
     yield* Fiber.interrupt(asked);
     yield* Deferred.succeed(answerLost, undefined);
-    // Asked again, it waits for the first deletion, which left nothing for it.
-    expect(yield* Effect.flip(remove)).toMatchObject({ reason: "not_found" });
+    // Asked again, it waits for the first deletion and says what that one did.
+    expect(yield* remove).toEqual({ removed: true, keptBranch: "left-kept" });
     expect(yield* fs.exists(path)).toBe(false);
     expect(yield* removals).toEqual([{ path, state: "removed", keptBranch: "left-kept" }]);
   }).pipe(Effect.scoped, Effect.provide(testLayer)),

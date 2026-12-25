@@ -14,6 +14,7 @@ import {
   worktreeRemovalState,
   worktreeRemoveAnswer,
   worktreeRemovePath,
+  worktreeRemoveProblem,
   worktreeReviewChat,
 } from "./worktreeSpace.ts";
 
@@ -157,7 +158,36 @@ it("learns what became of a deletion without an answer from a later list", async
   expect(reloaded.read("mac")).toMatchObject({
     queue: [],
     kept: [{ branch: "one-kept" }],
-    problems: { three: "not_sent" },
+    problems: [{ worktree: three, problem: "not_sent" }],
     unanswered: [{ worktree: two, here: false }],
   });
+  // Nothing was lost there but the turn, so the words fit a reload and a lost connection alike.
+  expect(worktreeRemoveProblem("not_sent", mSource)).toBe(
+    "Not deleted: this was interrupted before its turn.",
+  );
+});
+
+it("counts a worktree another window deleted as deleted, not as a failure", async () => {
+  const removals = createWorktreeRemovals({ now: () => 0 });
+  const [one, two, three] = [worktree("one"), worktree("two"), worktree("three")];
+  const answers = new Map([
+    [one, "not_found"],
+    [two, "failed"],
+    [three, "in_use"],
+  ]);
+  await removals.start("mac", [one, two, three], async (asked) => ({
+    problem: answers.get(asked) ?? null,
+    keptBranch: null,
+  }));
+  const lines = () =>
+    worktreeOutcomeLines(removals.read("mac"), undefined, mSource).map(({ text }) => text);
+  const removed = { path: "two", state: "removed", keptBranch: "two-kept" } as const;
+
+  // An older machine only stops listing it. Leaving the list is no proof for the others.
+  removals.settle("mac", { worktrees: [two] }, 1);
+  expect(removals.read("mac").deleted).toEqual([one]);
+  expect(lines()).toEqual(["Deleted 1 worktree (1 B)", "2 worktrees weren't deleted."]);
+  removals.settle("mac", { worktrees: [], removals: [removed] }, 2);
+  expect(lines()).toEqual(["Deleted 2 worktrees (2 B)", "1 worktree wasn't deleted."]);
+  expect(removals.read("mac").kept).toEqual([{ branch: "two-kept", projectTitle: "App" }]);
 });

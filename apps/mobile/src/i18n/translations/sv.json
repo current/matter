@@ -11465,7 +11465,7 @@
   "1b2e321f6c7758f6": "Filerna utan commit är sparade, men mappen kunde inte tas bort. Försök igen.",
   "336070906a5b656e": "Inget svar kom. Matter kontrollerar vad som hände när maskinen är tillbaka.",
   "b0280b8c383de374": "Inget svar kom, och den finns kvar. Du kan försöka igen.",
-  "a28d0b7acdc17eef": "Inte borttagen: anslutningen bröts innan det var dess tur.",
+  "553e7cabdc14c97b": "Inte borttagen: det avbröts innan det var dess tur.",
   "f27201be340972ae": "Okänd storlek",
   "4dc89379abb84a3f": ["Använd: ", ["when"]],
   "bda401d12132bf32": "Chatt borttagen",

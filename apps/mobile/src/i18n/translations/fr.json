@@ -11732,7 +11732,7 @@
   "1b2e321f6c7758f6": "Ses fichiers non commités sont enregistrés, mais son dossier n’a pas pu être supprimé. Réessayez.",
   "336070906a5b656e": "Aucune réponse reçue. Matter vérifiera ce qui s’est passé au retour de la machine.",
   "b0280b8c383de374": "Aucune réponse reçue, et il est toujours là. Vous pouvez réessayer.",
-  "a28d0b7acdc17eef": "Non supprimé : la connexion a été perdue avant son tour.",
+  "553e7cabdc14c97b": "Non supprimé : l’opération a été interrompue avant son tour.",
   "f27201be340972ae": "Taille inconnue",
   "4dc89379abb84a3f": ["Utilisé : ", ["when"]],
   "bda401d12132bf32": "Discussion supprimée",

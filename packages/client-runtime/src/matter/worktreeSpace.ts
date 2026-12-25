@@ -87,7 +87,7 @@ const CLIENT_PROBLEMS = {
   ),
   no_answer: msg("No answer came. Matter checks what happened once the machine is back."),
   still_here: msg("No answer came, and it is still there. You can try again."),
-  not_sent: msg("Not deleted: the connection was lost before its turn."),
+  not_sent: msg("Not deleted: this was interrupted before its turn."),
 };
 type ClientProblem = keyof typeof CLIENT_PROBLEMS;
 
@@ -197,8 +197,11 @@ export interface WorktreeRemovals {
   readonly total: number;
   /** What the latest deletion removed. */
   readonly deleted: Worktrees;
-  /** Why the others are still there, by path. */
-  readonly problems: Readonly<Record<string, string>>;
+  /** Why the others are still there. */
+  readonly problems: ReadonlyArray<{
+    readonly worktree: MatterUnusedWorktree;
+    readonly problem: string;
+  }>;
   /** Asked for without an answer, since `lostAt`; `here` once a later list still had it. */
   readonly unanswered: ReadonlyArray<{
     readonly worktree: MatterUnusedWorktree;
@@ -215,7 +218,7 @@ const NO_REMOVALS: WorktreeRemovals = {
   queue: [],
   total: 0,
   deleted: [],
-  problems: {},
+  problems: [],
   unanswered: [],
   kept: [],
   changes: 0,
@@ -234,9 +237,7 @@ const problemOf = (error: string, keptBranch: string | null): string =>
   error === "failed" && keptBranch !== null ? ("failed_kept" satisfies ClientProblem) : error;
 
 const notSent = (worktrees: Worktrees) =>
-  Object.fromEntries(
-    worktrees.map(({ path }) => [path, "not_sent" satisfies ClientProblem] as const),
-  );
+  worktrees.map((worktree) => ({ worktree, problem: "not_sent" satisfies ClientProblem }));
 
 /** A window that reloaded mid-deletion lost the answer it waited for and sent nothing after it. */
 const resumed = (state: WorktreeRemovals, now: number): WorktreeRemovals => {
@@ -245,7 +246,7 @@ const resumed = (state: WorktreeRemovals, now: number): WorktreeRemovals => {
   return {
     ...state,
     queue: [],
-    problems: { ...state.problems, ...notSent(rest) },
+    problems: [...state.problems, ...notSent(rest)],
     unanswered: [...state.unanswered, { worktree: asked, lostAt: now, here: false }],
   };
 };
@@ -299,7 +300,7 @@ export function createWorktreeRemovals(options: {
         queue: worktrees,
         total: worktrees.length,
         deleted: [],
-        problems: {},
+        problems: [],
         unanswered: before.unanswered.filter(({ worktree }) => !again.has(worktree.path)),
       });
       for (const worktree of worktrees) {
@@ -309,7 +310,7 @@ export function createWorktreeRemovals(options: {
         if (answer === null) {
           update(machine, {
             queue: [],
-            problems: { ...problems, ...notSent(rest) },
+            problems: [...problems, ...notSent(rest)],
             unanswered: [...unanswered, { worktree, lostAt: options.now(), here: false }],
             changes: changes + 1,
           });
@@ -321,22 +322,36 @@ export function createWorktreeRemovals(options: {
           kept: withKept(kept, keptBranch, worktree),
           ...(problem === null
             ? { deleted: [...deleted, worktree] }
-            : { problems: { ...problems, [worktree.path]: problemOf(problem, keptBranch) } }),
+            : {
+                problems: [...problems, { worktree, problem: problemOf(problem, keptBranch) }],
+              }),
           changes: rest.length === 0 ? changes + 1 : changes,
         });
       }
     },
 
-    /** Learns from a list asked for at `readAt` what became of the deletions without an answer. */
+    /**
+     * Learns from a list asked for at `readAt` what became of the deletions without an answer, and
+     * which of the refused ones another window or device has deleted.
+     */
     settle(
       machine: string,
       report: Pick<MatterWorktreeSpaceResponse, "removals" | "worktrees">,
       readAt: number,
     ): void {
       const state = read(machine);
-      if (state.unanswered.length === 0) return;
+      if (state.unanswered.length === 0 && state.problems.length === 0) return;
       const listed = new Set(report.worktrees.map(({ path }) => path));
-      let { changes, deleted, kept, problems } = state;
+      let { changes, deleted, kept } = state;
+      const problems = state.problems.filter(({ worktree, problem }) => {
+        const said = report.removals?.find(({ path }) => path === worktree.path);
+        if (listed.has(worktree.path)) return true;
+        // Without a word on it, one no longer found is gone; a chat may use the others again.
+        if (said?.state !== "removed" && problem !== "not_found") return true;
+        kept = withKept(kept, said?.keptBranch, worktree);
+        deleted = [...deleted, worktree];
+        return false;
+      });
       const unanswered = state.unanswered.flatMap((entry) => {
         const { worktree, lostAt } = entry;
         const said = report.removals?.find(({ path }) => path === worktree.path);
@@ -346,15 +361,20 @@ export function createWorktreeRemovals(options: {
         kept = withKept(kept, said?.keptBranch, worktree);
         changes += 1;
         if (said?.state === "refused")
-          problems = {
-            ...problems,
-            [worktree.path]: problemOf(said.error ?? "failed", said.keptBranch),
-          };
+          problems.push({
+            worktree,
+            problem: problemOf(said.error ?? "failed", said.keptBranch),
+          });
         else deleted = [...deleted, worktree];
         return [];
       });
       const same = unanswered.every((entry, index) => entry === state.unanswered[index]);
-      if (same && unanswered.length === state.unanswered.length) return;
+      if (
+        same &&
+        unanswered.length === state.unanswered.length &&
+        problems.length === state.problems.length
+      )
+        return;
       update(machine, { changes, deleted, kept, problems, unanswered });
     },
 
@@ -363,7 +383,7 @@ export function createWorktreeRemovals(options: {
       update(machine, {
         deleted: [],
         kept: [],
-        problems: {},
+        problems: [],
         unanswered: read(machine).unanswered.filter(({ here }) => !here),
       }),
   };
@@ -397,7 +417,7 @@ export function worktreeRemovalState(
   const queued = queue.some((worktree) => worktree.path === path);
   const problem: string | null =
     lost === undefined
-      ? (problems[path] ?? null)
+      ? (problems.find(({ worktree }) => worktree.path === path)?.problem ?? null)
       : ((lost.here ? "still_here" : "no_answer") satisfies ClientProblem);
   return {
     deleting,
@@ -414,7 +434,7 @@ export function worktreeOutcomeLines(
   m: M,
 ): ReadonlyArray<{ readonly text: string; readonly trouble: boolean }> {
   if (queue.length > 0) return [];
-  const left = Object.keys(problems).length + unanswered.filter(({ here }) => here).length;
+  const left = problems.length + unanswered.filter(({ here }) => here).length;
   const size = worktreeFreesText(deleted, report, m);
   return [
     ...(deleted.length === 0

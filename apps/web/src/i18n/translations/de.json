@@ -18327,7 +18327,7 @@
   "1b2e321f6c7758f6": "Die nicht committeten Dateien sind gesichert, aber der Ordner konnte nicht gelöscht werden. Versuche es noch einmal.",
   "336070906a5b656e": "Es kam keine Antwort. Matter prüft, was passiert ist, sobald die Maschine wieder da ist.",
   "b0280b8c383de374": "Es kam keine Antwort, und er ist noch da. Du kannst es noch einmal versuchen.",
-  "a28d0b7acdc17eef": "Nicht gelöscht: Die Verbindung ging verloren, bevor er an der Reihe war.",
+  "553e7cabdc14c97b": "Nicht gelöscht: Der Vorgang wurde unterbrochen, bevor er an der Reihe war.",
   "bda401d12132bf32": "Chat gelöscht",
   "4dc89379abb84a3f": ["Genutzt: ", ["when"]],
   "f27201be340972ae": "Größe unbekannt",
