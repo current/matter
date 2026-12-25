@@ -145,8 +145,13 @@ export function ChatTitleMarks(props: { readonly item: MatterThreadItem }) {
   );
 }
 
+export function titleMarkCount(item: MatterThreadItem): number {
+  return [item.interactionMode === "goal", item.orchestrator === true, item.pinned].filter(Boolean)
+    .length;
+}
+
 export function hasTitleMarks(item: MatterThreadItem): boolean {
-  return item.interactionMode === "goal" || item.orchestrator === true || item.pinned;
+  return titleMarkCount(item) > 0;
 }
 
 /** What names a chat besides its title, when another chat in the list has the same one. */
@@ -266,9 +271,14 @@ function RunningLine(
   return (
     <View style={styles.line}>
       {tell === null ? null : (
-        <MText variant={variant} numberOfLines={1} style={[style, styles.tell, { color }]}>
-          {tell}
-        </MText>
+        <>
+          <MText variant={variant} numberOfLines={1} style={[style, styles.tell, { color }]}>
+            {tell}
+          </MText>
+          <MText variant={variant} style={[style, styles.dot, { color }]}>
+            ·
+          </MText>
+        </>
       )}
       <MatterStatusText
         text={text}
@@ -336,5 +346,7 @@ const styles = StyleSheet.create({
   rest: { flex: 1 },
   fixed: { flexShrink: 0 },
   tell: { flexShrink: 0, maxWidth: "45%" },
+  /** A word's space from each side, as the lines that join their parts in one text have. */
+  dot: { flexShrink: 0, marginHorizontal: -4 },
   pull: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0 },
 });

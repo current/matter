@@ -88,6 +88,7 @@ import {
 import {
   chatPillMargin,
   conversationText,
+  landscapeTitleRoom,
   DrawerChatRow,
   DrawerRowsLoading,
   ProjectMoreRow,
@@ -193,6 +194,7 @@ export function MatterDrawer() {
   // trailing margin: a selected row's pill ends where the band starts.
   const crease = Math.max(0, insets.right - chatPillMargin(edge));
   const trailing = edge + crease;
+  const titleRoom = landscape ? landscapeTitleRoom(chrome.sidebarWidth - crease) : undefined;
 
   const filter = useChatsFilter();
   const chatsFilterMenu = useChatsFilterMenu(filter);
@@ -861,6 +863,7 @@ export function MatterDrawer() {
                 <DrawerChatRow
                   messenger={pushes}
                   place={place}
+                  titleRoom={titleRoom}
                   outline={!pushes && crew && entry.grouped}
                   entry={entry}
                   selecting={bulk.selectionMode}

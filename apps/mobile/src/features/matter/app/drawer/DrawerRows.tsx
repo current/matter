@@ -21,6 +21,7 @@ import {
   chatMark,
   ChatTitleMarks,
   hasTitleMarks,
+  titleMarkCount,
   useChatRowLabel,
 } from "../chats/ChatRowLine";
 import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
@@ -34,6 +35,7 @@ import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MSkeletonGroup, MSkeletonRow } from "../ui/MSkeleton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { titleFitsBesideTime } from "../ui/textEms";
 import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import {
@@ -507,6 +509,12 @@ export function conversationText(place: ConversationPlace): number {
   return marginHorizontal + (row?.paddingLeft ?? conversationRow.paddingHorizontal) + face + gap;
 }
 
+/** What a sideways sidebar this wide leaves a row's title and its time. */
+export function landscapeTitleRoom(sidebar: number): number {
+  const { marginHorizontal, paddingRight } = CONVERSATION_PLACES.landscape.row;
+  return sidebar - conversationText("landscape") - paddingRight - marginHorizontal;
+}
+
 /** The roomy sidebar's row, for a chat and a bot alike: Messages' face, a title and one line. */
 export function ConversationContent(props: {
   readonly title: string;
@@ -561,6 +569,8 @@ export function ConversationContent(props: {
 interface DrawerChatRowProps {
   readonly messenger?: boolean;
   readonly place: ConversationPlace;
+  /** The sideways sidebar's width for a title and its time. */
+  readonly titleRoom?: number | undefined;
   readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
@@ -586,9 +596,6 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
   const selectedFill = useSelectionFill();
   const beside = props.place !== "drawer";
   const rowStacked = useConversationStacked(props.place);
-  // Under about 300pt a title beside its time keeps nine letters, so the time ends line two. A
-  // bot's short name leaves the time its place, and its line keeps its words.
-  const timeUnder = props.place === "upright" && !rowStacked;
   const conversationSelectedFill = useConversationSelectionFill(beside);
   const ground = useSidebarSurface(beside).ground;
   const [menuOpen, setMenuOpen] = useState(false);
@@ -596,6 +603,23 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
   const { preview, state, tell } = props.entry;
   const time = useChatRowTimeLabel()(props.entry.time);
   const { item, grouped, nested, lastInGroup } = props.entry;
+  const { fontScale } = useWindowDimensions();
+  // Under about 300pt a title beside its time keeps nine letters, so the time ends line two; in
+  // the wider sideways sidebar only a title that would be cut moves it. A bot's short name leaves
+  // the time its place, and its line keeps its words.
+  const timeUnder =
+    !rowStacked &&
+    (props.place === "upright" ||
+      (props.titleRoom !== undefined &&
+        !titleFitsBesideTime({
+          title: item.title,
+          unread: item.unread,
+          marks: titleMarkCount(item),
+          time,
+          ticks: props.entry.time?.kind === "elapsed",
+          room: props.titleRoom,
+          textScale: fontScale,
+        })));
   const accessibilityLabel = useChatRowLabel(props.entry, {
     place: nested
       ? gt({ context: "a chat row nested under the chat that started it" })`Subagent`

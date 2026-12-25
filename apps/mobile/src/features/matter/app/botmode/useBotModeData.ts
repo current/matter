@@ -1,4 +1,4 @@
-import { roomMachineLabels } from "@t3tools/client-runtime/matter/room-discussions";
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -64,7 +64,7 @@ export function useBotModeContext() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = roomMachineLabels(machines);
+  const labels = shortMachineNames(machines);
   const online = new Set(
     machines
       .filter(
