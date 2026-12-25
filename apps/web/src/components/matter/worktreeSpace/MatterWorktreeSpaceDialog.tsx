@@ -1,13 +1,18 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
+  type KeptWorktreeBranch,
   uncommittedFilesIn,
   worktreeCanBeDeleted,
   worktreeFreesText,
   worktreeGroups,
   worktreeHolds,
   worktreeLossText,
+  worktreeOutcomeLines,
+  worktreeProgressText,
+  worktreeRemovalState,
   worktreeRemoveProblem,
   worktreeReviewChat,
+  worktreesLeft,
 } from "@t3tools/client-runtime/matter/worktree-space";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import {
@@ -16,12 +21,12 @@ import {
   type MatterUnusedWorktree,
 } from "@t3tools/contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { useNewThreadHandler } from "../../../hooks/useHandleNewThread";
 import { formatBytes } from "../../../lib/formatBytes";
 import { useOpenAfterMount } from "../../../lib/matterOnDemand";
-import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
+import { Alert, AlertAction, AlertDescription, AlertTitle } from "../../ui/alert";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -42,14 +47,12 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../../ui/dialog";
-import { readWorktreeSpace, removeWorktree, useWorktreeSpace } from "./matterWorktreeSpaceStore";
-
-interface Outcome {
-  readonly deleted: number;
-  readonly freed: string;
-  readonly kept: ReadonlyArray<{ readonly branch: string; readonly projectTitle: string }>;
-  readonly problems: ReadonlyMap<string, string>;
-}
+import {
+  deleteWorktrees,
+  useWorktreeRemovals,
+  useWorktreeSpace,
+  worktreeRemovals,
+} from "./matterWorktreeSpaceStore";
 
 /** Lists one machine's unused worktrees with nothing picked, and deletes the ones the person picks. */
 export function MatterWorktreeSpaceDialog({
@@ -67,19 +70,26 @@ export function MatterWorktreeSpaceDialog({
   const [closing, setClosing] = useState(false);
   const open = useOpenAfterMount(!closing);
   const [report] = useWorktreeSpace([environmentId]);
-  const worktrees = report?.worktrees ?? [];
+  const removals = useWorktreeRemovals(environmentId);
+  const worktrees = worktreesLeft(report?.worktrees ?? [], removals);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
   const [keepFiles, setKeepFiles] = useState(true);
-  const [deleting, setDeleting] = useState<string | null>(null);
-  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const openNewThread = useNewThreadHandler();
-  const chosen = worktrees.filter((worktree) => picked.has(worktree.path));
+  const progress = worktreeProgressText(removals, m);
+  const deleting = progress !== null;
+  const stateOf = ({ path }: MatterUnusedWorktree) => worktreeRemovalState(removals, report, path);
+  const chosen = worktrees.filter(
+    (worktree) => picked.has(worktree.path) && !stateOf(worktree).held,
+  );
   const uncommitted = uncommittedFilesIn(chosen);
   const canKeep = report?.keepsFiles === true && uncommitted > 0;
   const { safe, check } = worktreeGroups(worktrees);
-  const safePaths = safe.map((worktree) => worktree.path);
-  const safePicked = safePaths.every((path) => picked.has(path));
+  const checkFrees = check.filter(worktreeCanBeDeleted);
+  const safePaths = safe
+    .filter((worktree) => !stateOf(worktree).held)
+    .map((worktree) => worktree.path);
+  const safePicked = safePaths.length > 0 && safePaths.every((path) => picked.has(path));
   const review = worktreeReviewChat(check);
 
   const pick = (paths: ReadonlyArray<string>, checked: boolean) =>
@@ -92,30 +102,20 @@ export function MatterWorktreeSpaceDialog({
       return next;
     });
 
-  const deleteChosen = async () => {
+  const deleteChosen = () => {
     setConfirming(false);
     if (report === undefined) return;
-    const problems = new Map<string, string>();
-    const kept: Array<Outcome["kept"][number]> = [];
-    const deleted: Array<MatterUnusedWorktree> = [];
-    for (const worktree of chosen) {
-      setDeleting(worktree.path);
-      const answer = await removeWorktree(report.config, worktree, canKeep && keepFiles);
-      if (answer.problem === null) deleted.push(worktree);
-      else problems.set(worktree.path, answer.problem);
-      if (answer.keptBranch !== null)
-        kept.push({ branch: answer.keptBranch, projectTitle: worktree.projectTitle });
-    }
-    await readWorktreeSpace(environmentId, report.config);
-    setOutcome({
-      deleted: deleted.length,
-      freed: worktreeFreesText(deleted, report, m),
-      kept,
-      problems,
-    });
     setPicked(new Set());
-    setDeleting(null);
+    void deleteWorktrees(environmentId, report.config, chosen, canKeep && keepFiles);
   };
+  const outcome = worktreeOutcomeLines(removals, report, m);
+  const top = useRef<HTMLDivElement>(null);
+  const wasDeleting = useRef(deleting);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the list to the result as a deletion ends
+  useEffect(() => {
+    if (wasDeleting.current && !deleting) top.current?.scrollIntoView({ block: "nearest" });
+    wasDeleting.current = deleting;
+  }, [deleting]);
 
   const askAgent = async () => {
     if (review === null) return;
@@ -132,10 +132,10 @@ export function MatterWorktreeSpaceDialog({
       <WorktreeRow
         key={worktree.path}
         worktree={worktree}
-        checked={picked.has(worktree.path)}
-        disabled={deleting !== null}
-        deleting={deleting === worktree.path}
-        problem={outcome?.problems.get(worktree.path) ?? null}
+        checked={(picked.has(worktree.path) && !deleting) || stateOf(worktree).queued}
+        disabled={deleting || stateOf(worktree).held}
+        deleting={stateOf(worktree).deleting}
+        problem={stateOf(worktree).problem}
         onCheckedChange={(checked) => pick([worktree.path], checked)}
       />
     ));
@@ -144,7 +144,7 @@ export function MatterWorktreeSpaceDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next && deleting === null) setClosing(true);
+        if (!next) setClosing(true);
       }}
       onOpenChangeComplete={(next) => {
         if (!next && closing) onClose();
@@ -160,12 +160,18 @@ export function MatterWorktreeSpaceDialog({
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          <div className="space-y-4">
-            {outcome !== null && (outcome.deleted > 0 || outcome.kept.length > 0) ? (
-              <OutcomeNote outcome={outcome} />
+          <div ref={top} className="space-y-4">
+            {outcome.length > 0 || removals.kept.length > 0 ? (
+              <OutcomeNote
+                lines={outcome}
+                kept={removals.kept}
+                onDismiss={() => worktreeRemovals.dismiss(environmentId)}
+              />
             ) : null}
-            {worktrees.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{gt`No unused worktrees.`}</p>
+            {worktrees.length === 0 && !deleting ? (
+              <p className="text-sm text-muted-foreground">
+                {report === undefined ? gt`Not connected` : gt`No unused worktrees.`}
+              </p>
             ) : null}
             {safe.length > 0 ? (
               <WorktreeGroup
@@ -175,7 +181,7 @@ export function MatterWorktreeSpaceDialog({
                   <Button
                     variant="outline"
                     size="xs"
-                    disabled={deleting !== null}
+                    disabled={deleting || safePaths.length === 0}
                     onClick={() => pick(safePaths, !safePicked)}
                   >
                     {safePicked ? gt`Select none` : gt`Select all`}
@@ -190,13 +196,13 @@ export function MatterWorktreeSpaceDialog({
                 title={gt({
                   context: "heading, worktrees to look at before deleting them",
                 })`Check first`}
-                size={worktreeFreesText(check, report, m)}
+                size={checkFrees.length === 0 ? null : worktreeFreesText(checkFrees, report, m)}
                 action={
                   review !== null ? (
                     <Button
                       variant="outline"
                       size="xs"
-                      disabled={deleting !== null}
+                      disabled={deleting}
                       onClick={() => void askAgent()}
                     >
                       {gt`Ask an agent`}
@@ -210,23 +216,22 @@ export function MatterWorktreeSpaceDialog({
           </div>
         </DialogPanel>
         <DialogFooter variant="bare">
-          <Button variant="outline" disabled={deleting !== null} onClick={() => setClosing(true)}>
+          <Button variant="outline" onClick={() => setClosing(true)}>
             {gt`Close`}
           </Button>
-          {worktrees.length > 0 ? (
+          {worktrees.length > 0 || deleting ? (
             <Button
               variant="destructive"
-              disabled={chosen.length === 0 || deleting !== null}
+              disabled={chosen.length === 0 || deleting}
               onClick={() => {
                 setKeepFiles(true);
                 setConfirming(true);
               }}
             >
-              {deleting !== null
-                ? gt`Deleting…`
-                : chosen.length === 0
+              {progress ??
+                (chosen.length === 0
                   ? gt`Delete`
-                  : gt`Delete ${{ count: chosen.length }} (${{ size: worktreeFreesText(chosen, report, m) }})`}
+                  : gt`Delete ${{ count: chosen.length }} (${{ size: worktreeFreesText(chosen, report, m) }})`)}
             </Button>
           ) : null}
         </DialogFooter>
@@ -273,7 +278,7 @@ export function MatterWorktreeSpaceDialog({
               <AlertDialogClose render={<Button variant="outline" />}>
                 {gt`Cancel`}
               </AlertDialogClose>
-              <Button variant="destructive" onClick={() => void deleteChosen()}>
+              <Button variant="destructive" onClick={deleteChosen}>
                 {gt`Delete`}
               </Button>
             </AlertDialogFooter>
@@ -284,39 +289,50 @@ export function MatterWorktreeSpaceDialog({
   );
 }
 
-/** Says what went, and where the files that were kept are now. */
-function OutcomeNote({ outcome }: { readonly outcome: Outcome }) {
+/** Says what went, and where every file kept since the window opened is now. */
+function OutcomeNote({
+  lines,
+  kept,
+  onDismiss,
+}: {
+  readonly lines: ReturnType<typeof worktreeOutcomeLines>;
+  readonly kept: ReadonlyArray<KeptWorktreeBranch>;
+  readonly onDismiss: () => void;
+}) {
   const gt = useGT();
-  const { deleted, freed, kept } = outcome;
+  const [first, ...rest] = lines;
+  const trouble = lines.some((line) => line.trouble);
   return (
-    <Alert role="status" variant="success">
-      <AlertTitle>
-        {deleted === 0
-          ? gt`Uncommitted files kept`
-          : gt`${plural(
-              { count: deleted },
-              {
-                one: part`Deleted ${{ count: deleted }} worktree (${{ size: freed }})`,
-                other: part`Deleted ${{ count: deleted }} worktrees (${{ size: freed }})`,
-              },
-            )}`}
-      </AlertTitle>
-      {kept.length > 0 ? (
+    <Alert role="status" variant={trouble ? "warning" : "success"}>
+      <AlertTitle>{first?.text ?? gt`Uncommitted files kept`}</AlertTitle>
+      {rest.length > 0 || kept.length > 0 ? (
         <AlertDescription>
           <div>
-            {deleted > 0 ? <p>{gt`Their uncommitted files are on these branches:`}</p> : null}
-            <ul className="select-text">
-              {kept.map(({ branch, projectTitle }) => (
-                <li key={`${projectTitle} ${branch}`} className="wrap-anywhere">
-                  <code className="text-foreground">{branch}</code>
-                  {" · "}
-                  {projectTitle}
-                </li>
-              ))}
-            </ul>
+            {rest.map(({ text }) => (
+              <p key={text}>{text}</p>
+            ))}
+            {kept.length > 0 ? (
+              <>
+                {first !== undefined ? <p>{gt`Uncommitted files are on these branches:`}</p> : null}
+                <ul className="select-text">
+                  {kept.map(({ branch, projectTitle }) => (
+                    <li key={`${projectTitle} ${branch}`} className="wrap-anywhere">
+                      <code className="text-foreground">{branch}</code>
+                      {" · "}
+                      {projectTitle}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
           </div>
         </AlertDescription>
       ) : null}
+      <AlertAction>
+        <Button variant="outline" size="xs" onClick={onDismiss}>
+          {gt`Dismiss`}
+        </Button>
+      </AlertAction>
     </Alert>
   );
 }
@@ -328,7 +344,7 @@ function WorktreeGroup({
   children,
 }: {
   readonly title: string;
-  readonly size: string;
+  readonly size: string | null;
   readonly action: ReactNode;
   readonly children: ReactNode;
 }) {

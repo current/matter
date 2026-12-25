@@ -57,6 +57,16 @@ export const MatterUnusedWorktree = Schema.Struct({
 });
 export type MatterUnusedWorktree = typeof MatterUnusedWorktree.Type;
 
+/** What came of a request to delete a worktree, for a client that never got the answer. */
+export const MatterWorktreeRemoval = Schema.Struct({
+  path: Schema.String,
+  state: Schema.Literals(["removing", "removed", "refused"]),
+  error: Schema.optional(MatterWorktreeRemoveErrorCode),
+  /** The new local branch its uncommitted files were saved on. */
+  keptBranch: Schema.NullOr(Schema.String),
+});
+export type MatterWorktreeRemoval = typeof MatterWorktreeRemoval.Type;
+
 export const MatterWorktreeSpaceResponse = Schema.Struct({
   /** Null until this machine measured for the first time. */
   measuredAt: Schema.NullOr(Schema.String),
@@ -65,6 +75,8 @@ export const MatterWorktreeSpaceResponse = Schema.Struct({
   keepsFiles: Schema.optional(Schema.Boolean),
   /** Checkouts here can share disk blocks (APFS clones), so deleting may free less than `bytes`. */
   sharesBlocks: Schema.optional(Schema.Boolean),
+  /** The latest requests to delete one since this server started; absent when too old to say. */
+  removals: Schema.optional(Schema.Array(MatterWorktreeRemoval)),
 });
 export type MatterWorktreeSpaceResponse = typeof MatterWorktreeSpaceResponse.Type;
 

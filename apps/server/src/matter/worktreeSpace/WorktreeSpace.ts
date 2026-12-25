@@ -1,6 +1,7 @@
 import {
   MATTER_WORKTREE_UNUSED_DAYS,
   MatterUnusedWorktree,
+  type MatterWorktreeRemoval,
   MatterWorktreeRemoveErrorCode,
   type MatterWorktreeRemoveRequest,
   type MatterWorktreeRemoveResponse,
@@ -19,6 +20,8 @@ import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -51,6 +54,8 @@ const UNUSED_MS = MATTER_WORKTREE_UNUSED_DAYS * DAY_MS;
 const KEEP_SIZE_MS = 7 * DAY_MS;
 /** The list waits for this, so a locked worktree that takes longer to check stays locked. */
 const RECHECK_TIMEOUT = "10 seconds";
+/** How many finished deletions the list still names for a client that missed the answer. */
+const REMEMBERED_REMOVALS = 200;
 
 const StoredWorktree = Schema.Struct({
   ...MatterUnusedWorktree.fields,
@@ -127,6 +132,8 @@ const make = Effect.gen(function* () {
     decode: decodeStored,
   });
   const lock = yield* Semaphore.make(1);
+  const scope = yield* Effect.scope;
+  const removals = new Map<string, MatterWorktreeRemoval>();
   const keep = yield* KeepWorktreeFiles.make;
 
   const pathKey = (target: string) => (isWindows ? target.toLowerCase() : target);
@@ -474,6 +481,7 @@ const make = Effect.gen(function* () {
       measuredAt: stored.measuredAt,
       keepsFiles: true,
       sharesBlocks,
+      removals: [...removals.values()],
       worktrees: current.map(
         ({
           threadIds: _threadIds,
@@ -521,7 +529,15 @@ const make = Effect.gen(function* () {
     return false;
   });
 
-  const remove = Effect.fn("WorktreeSpace.remove")(
+  const remember = (removal: MatterWorktreeRemoval) => {
+    removals.delete(removal.path);
+    removals.set(removal.path, removal);
+    for (const { path: oldest, state } of removals.values()) {
+      if (removals.size <= REMEMBERED_REMOVALS) break;
+      if (state !== "removing") removals.delete(oldest);
+    }
+  };
+  const removeListed = Effect.fn("WorktreeSpace.remove")(
     function* (request: MatterWorktreeRemoveRequest, options: { readonly keepFiles: boolean }) {
       const stored = (yield* file.read).worktrees.find(
         (worktree) => worktree.path === request.path,
@@ -590,7 +606,14 @@ const make = Effect.gen(function* () {
             Effect.mapError(() => refuse("failed", kept.branch)),
           );
           return kept.branch;
-        }),
+        }).pipe(
+          // Within the lease, so a second request for the folder ends after this is known.
+          Effect.tap((branch) =>
+            Effect.sync(() =>
+              remember({ path: worktreePath, state: "removed", keptBranch: branch }),
+            ),
+          ),
+        ),
       );
       yield* gitManager.invalidateStatus(repositoryPath);
       yield* updateStored((worktrees) =>
@@ -609,6 +632,35 @@ const make = Effect.gen(function* () {
         : refuse(KeepWorktreeFiles.isKeepFilesError(error) ? error.reason : "failed"),
     ),
   );
+
+  /** Runs to its end when the client goes away, and the list then says what came of it. */
+  const remove = Effect.fnUntraced(function* (
+    request: MatterWorktreeRemoveRequest,
+    options: { readonly keepFiles: boolean },
+  ) {
+    const { path: worktreePath } = request;
+    // Two devices can ask for the same folder; the second only waits for what the first one does.
+    const known = removals.get(worktreePath)?.state;
+    const first = known === undefined || known === "refused";
+    if (first) remember({ path: worktreePath, state: "removing", keptBranch: null });
+    const running = yield* removeListed(request, options).pipe(
+      Effect.onExit((exit) =>
+        Effect.sync(() => {
+          if (Exit.isSuccess(exit)) return;
+          const refusal = Option.getOrNull(Exit.findErrorOption(exit));
+          if (!first && refusal?.reason === "not_found") return;
+          remember({
+            path: worktreePath,
+            state: "refused",
+            error: refusal?.reason ?? "failed",
+            keptBranch: refusal?.keptBranch ?? null,
+          });
+        }),
+      ),
+      Effect.forkIn(scope),
+    );
+    return yield* Fiber.join(running);
+  });
 
   /** Daily, and only while the machine has memory to spare. */
   const measureWhenDue = Effect.gen(function* () {

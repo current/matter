@@ -80,9 +80,20 @@ const PROBLEMS: Record<MatterWorktreeRemoveErrorCode, string> = {
   failed: msg("Couldn't delete it. Try again."),
 };
 
-/** Why a deletion was refused; anything else, a lost connection included, reads as a failure. */
+/** What only the client can tell: a request without an answer, or one it never sent. */
+const CLIENT_PROBLEMS = {
+  failed_kept: msg(
+    "Its uncommitted files are saved, but its folder couldn't be deleted. Try again.",
+  ),
+  no_answer: msg("No answer came. Matter checks what happened once the machine is back."),
+  still_here: msg("No answer came, and it is still there. You can try again."),
+  not_sent: msg("Not deleted: the connection was lost before its turn."),
+};
+type ClientProblem = keyof typeof CLIENT_PROBLEMS;
+
+/** Why a worktree is still there; a reason this version doesn't know reads as a failure. */
 export const worktreeRemoveProblem = (problem: string, m: M) =>
-  m(new Map(Object.entries(PROBLEMS)).get(problem) ?? PROBLEMS.failed);
+  m(new Map(Object.entries({ ...PROBLEMS, ...CLIENT_PROBLEMS })).get(problem) ?? PROBLEMS.failed);
 
 /** What a worktree holds: `lost` goes with the folder, `names` says what that is, `stays` is only worth knowing. */
 export function worktreeHolds(worktree: MatterUnusedWorktree, m: M) {
@@ -103,7 +114,8 @@ export function worktreeHolds(worktree: MatterUnusedWorktree, m: M) {
     names: uncommittedNames(worktree),
     stays:
       blockedBy !== undefined
-        ? worktreeRemoveProblem(blockedBy, m)
+        ? // One fact among others in a row and in the agent's list, so it ends without a full stop.
+          worktreeRemoveProblem(blockedBy, m).replace(/[.。]$/, "")
         : unpushedCommits === 0
           ? null
           : worktreeCanBeDeleted(worktree)
@@ -159,13 +171,295 @@ export interface WorktreeRemoveAnswer {
   readonly keptBranch: string | null;
 }
 
-/** Reads the machine's answer; a request that got none has no body. */
-export function worktreeRemoveAnswer(ok: boolean, body: unknown): WorktreeRemoveAnswer {
-  const { error, keptBranch } = (body ?? {}) as Readonly<Record<string, unknown>>;
+/**
+ * Reads the machine's answer. Null when it isn't one: a tunnel answers for a machine that is away
+ * with pages of its own, and the deletion may have gone ahead all the same.
+ */
+export function worktreeRemoveAnswer(ok: boolean, body: unknown): WorktreeRemoveAnswer | null {
+  const { error, keptBranch, removed } = (body ?? {}) as Readonly<Record<string, unknown>>;
+  if (ok ? removed !== true : typeof error !== "string") return null;
   return {
-    problem: ok ? null : typeof error === "string" ? error : "failed",
+    problem: ok ? null : String(error),
     keptBranch: typeof keptBranch === "string" ? keptBranch : null,
   };
+}
+
+export interface KeptWorktreeBranch {
+  readonly branch: string;
+  readonly projectTitle: string;
+}
+
+/** One machine's deletions as this app knows them. Plain data, so a window can save it. */
+export interface WorktreeRemovals {
+  /** What is still to go in the running deletion; the first is being deleted now. */
+  readonly queue: Worktrees;
+  /** How many the running deletion started with. */
+  readonly total: number;
+  /** What the latest deletion removed. */
+  readonly deleted: Worktrees;
+  /** Why the others are still there, by path. */
+  readonly problems: Readonly<Record<string, string>>;
+  /** Asked for without an answer, since `lostAt`; `here` once a later list still had it. */
+  readonly unanswered: ReadonlyArray<{
+    readonly worktree: MatterUnusedWorktree;
+    readonly lostAt: number;
+    readonly here: boolean;
+  }>;
+  /** Every branch files were kept on, until the person dismisses them. */
+  readonly kept: ReadonlyArray<KeptWorktreeBranch>;
+  /** Changes when the machine's list has to be read again. */
+  readonly changes: number;
+}
+
+const NO_REMOVALS: WorktreeRemovals = {
+  queue: [],
+  total: 0,
+  deleted: [],
+  problems: {},
+  unanswered: [],
+  kept: [],
+  changes: 0,
+};
+
+const withKept = (
+  kept: WorktreeRemovals["kept"],
+  branch: string | null | undefined,
+  { projectTitle }: MatterUnusedWorktree,
+) =>
+  !branch || kept.some((entry) => entry.branch === branch && entry.projectTitle === projectTitle)
+    ? kept
+    : [...kept, { branch, projectTitle }];
+
+const problemOf = (error: string, keptBranch: string | null): string =>
+  error === "failed" && keptBranch !== null ? ("failed_kept" satisfies ClientProblem) : error;
+
+const notSent = (worktrees: Worktrees) =>
+  Object.fromEntries(
+    worktrees.map(({ path }) => [path, "not_sent" satisfies ClientProblem] as const),
+  );
+
+/** A window that reloaded mid-deletion lost the answer it waited for and sent nothing after it. */
+const resumed = (state: WorktreeRemovals, now: number): WorktreeRemovals => {
+  const [asked, ...rest] = state.queue;
+  if (asked === undefined) return state;
+  return {
+    ...state,
+    queue: [],
+    problems: { ...state.problems, ...notSent(rest) },
+    unanswered: [...state.unanswered, { worktree: asked, lostAt: now, here: false }],
+  };
+};
+
+/**
+ * Deletions per machine, kept outside the screen that starts them: they go on while it is closed,
+ * and what came of them is there when it opens again. `now` is the clock the list's reads use.
+ */
+export function createWorktreeRemovals(options: {
+  readonly now: () => number;
+  /** What an earlier page of this window saved. */
+  readonly saved?: Readonly<Record<string, WorktreeRemovals>>;
+  readonly save?: (machines: Readonly<Record<string, WorktreeRemovals>>) => void;
+}) {
+  let machines: Readonly<Record<string, WorktreeRemovals>> = Object.fromEntries(
+    Object.entries(options.saved ?? {}).map(([machine, state]) => [
+      machine,
+      resumed(state, options.now()),
+    ]),
+  );
+  const listeners = new Set<() => void>();
+  const read = (machine: string) => machines[machine] ?? NO_REMOVALS;
+  const update = (machine: string, change: Partial<WorktreeRemovals>) => {
+    machines = { ...machines, [machine]: { ...read(machine), ...change } };
+    options.save?.(machines);
+    for (const listener of listeners) listener();
+  };
+
+  return {
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    read,
+    /** Changes whenever some machine's list has to be read again. */
+    changes: () => Object.values(machines).reduce((sum, { changes }) => sum + changes, 0),
+
+    /**
+     * Deletes these one after the other; nothing while a deletion runs. `send` answers null when no
+     * answer came, which ends the run: the machine may be gone, and the rest was never asked for.
+     */
+    async start(
+      machine: string,
+      worktrees: Worktrees,
+      send: (worktree: MatterUnusedWorktree) => Promise<WorktreeRemoveAnswer | null>,
+    ): Promise<void> {
+      const before = read(machine);
+      if (before.queue.length > 0 || worktrees.length === 0) return;
+      const again = new Set(worktrees.map(({ path }) => path));
+      update(machine, {
+        queue: worktrees,
+        total: worktrees.length,
+        deleted: [],
+        problems: {},
+        unanswered: before.unanswered.filter(({ worktree }) => !again.has(worktree.path)),
+      });
+      for (const worktree of worktrees) {
+        const answer = await send(worktree).catch(() => null);
+        const { changes, deleted, kept, problems, queue, unanswered } = read(machine);
+        const rest = queue.slice(1);
+        if (answer === null) {
+          update(machine, {
+            queue: [],
+            problems: { ...problems, ...notSent(rest) },
+            unanswered: [...unanswered, { worktree, lostAt: options.now(), here: false }],
+            changes: changes + 1,
+          });
+          return;
+        }
+        const { keptBranch, problem } = answer;
+        update(machine, {
+          queue: rest,
+          kept: withKept(kept, keptBranch, worktree),
+          ...(problem === null
+            ? { deleted: [...deleted, worktree] }
+            : { problems: { ...problems, [worktree.path]: problemOf(problem, keptBranch) } }),
+          changes: rest.length === 0 ? changes + 1 : changes,
+        });
+      }
+    },
+
+    /** Learns from a list asked for at `readAt` what became of the deletions without an answer. */
+    settle(
+      machine: string,
+      report: Pick<MatterWorktreeSpaceResponse, "removals" | "worktrees">,
+      readAt: number,
+    ): void {
+      const state = read(machine);
+      if (state.unanswered.length === 0) return;
+      const listed = new Set(report.worktrees.map(({ path }) => path));
+      let { changes, deleted, kept, problems } = state;
+      const unanswered = state.unanswered.flatMap((entry) => {
+        const { worktree, lostAt } = entry;
+        const said = report.removals?.find(({ path }) => path === worktree.path);
+        if (readAt <= lostAt || said?.state === "removing") return [entry];
+        if (said === undefined && listed.has(worktree.path))
+          return entry.here ? [entry] : [{ ...entry, here: true }];
+        kept = withKept(kept, said?.keptBranch, worktree);
+        changes += 1;
+        if (said?.state === "refused")
+          problems = {
+            ...problems,
+            [worktree.path]: problemOf(said.error ?? "failed", said.keptBranch),
+          };
+        else deleted = [...deleted, worktree];
+        return [];
+      });
+      const same = unanswered.every((entry, index) => entry === state.unanswered[index]);
+      if (same && unanswered.length === state.unanswered.length) return;
+      update(machine, { changes, deleted, kept, problems, unanswered });
+    },
+
+    /** Takes away what the last deletions left to read. */
+    dismiss: (machine: string) =>
+      update(machine, {
+        deleted: [],
+        kept: [],
+        problems: {},
+        unanswered: read(machine).unanswered.filter(({ here }) => !here),
+      }),
+  };
+}
+
+/** The list without what this app has deleted since it was read. */
+export const worktreesLeft = (worktrees: Worktrees, { deleted }: WorktreeRemovals): Worktrees =>
+  deleted.length === 0
+    ? worktrees
+    : worktrees.filter(({ path }) => !deleted.some((gone) => gone.path === path));
+
+/** Whether a deletion's end is still to be learnt from the machine's list, so it is read again. */
+export const worktreeRemovalPending = (
+  { unanswered }: WorktreeRemovals,
+  report: Pick<MatterWorktreeSpaceResponse, "removals"> | undefined,
+) =>
+  unanswered.some(({ here }) => !here) ||
+  report?.removals?.some(({ state }) => state === "removing") === true;
+
+/** How one worktree stands: `deleting` now, `held` from being picked, or still there with a `problem`. */
+export function worktreeRemovalState(
+  { problems, queue, unanswered }: WorktreeRemovals,
+  report: Pick<MatterWorktreeSpaceResponse, "removals"> | undefined,
+  path: string,
+) {
+  const lost = unanswered.find(({ worktree }) => worktree.path === path);
+  // Another device, or this window before it was reloaded, can have asked for it.
+  const deleting =
+    queue[0]?.path === path ||
+    report?.removals?.some((entry) => entry.path === path && entry.state === "removing") === true;
+  const queued = queue.some((worktree) => worktree.path === path);
+  const problem: string | null =
+    lost === undefined
+      ? (problems[path] ?? null)
+      : ((lost.here ? "still_here" : "no_answer") satisfies ClientProblem);
+  return {
+    deleting,
+    queued,
+    held: deleting || queued || lost?.here === false,
+    problem: deleting || queued ? null : problem,
+  };
+}
+
+/** What the latest deletion did, a line each. The rows still there say why. */
+export function worktreeOutcomeLines(
+  { deleted, problems, queue, unanswered }: WorktreeRemovals,
+  report: Pick<MatterWorktreeSpaceResponse, "sharesBlocks"> | undefined,
+  m: M,
+): ReadonlyArray<{ readonly text: string; readonly trouble: boolean }> {
+  if (queue.length > 0) return [];
+  const left = Object.keys(problems).length + unanswered.filter(({ here }) => here).length;
+  const size = worktreeFreesText(deleted, report, m);
+  return [
+    ...(deleted.length === 0
+      ? []
+      : [
+          {
+            trouble: false,
+            text: m(
+              msg`${plural(
+                { count: deleted.length },
+                {
+                  one: part`Deleted ${{ count: deleted.length }} worktree (${{ size }})`,
+                  other: part`Deleted ${{ count: deleted.length }} worktrees (${{ size }})`,
+                },
+              )}`,
+            ),
+          },
+        ]),
+    ...(left === 0
+      ? []
+      : [
+          {
+            trouble: true,
+            text: m(
+              msg`${plural(
+                { count: left },
+                {
+                  one: part`${{ count: left }} worktree wasn't deleted.`,
+                  other: part`${{ count: left }} worktrees weren't deleted.`,
+                },
+              )}`,
+            ),
+          },
+        ]),
+    ...(unanswered.some(({ here }) => !here)
+      ? [{ trouble: true, text: m(CLIENT_PROBLEMS.no_answer) }]
+      : []),
+  ];
+}
+
+/** "Deleting 2 of 5…", or null while nothing is being deleted. */
+export function worktreeProgressText({ queue, total }: WorktreeRemovals, m: M) {
+  if (queue.length === 0) return null;
+  const current = total - queue.length + 1;
+  return total === 1 ? m(msg("Deleting…")) : m(msg`Deleting ${{ current }} of ${{ total }}…`);
 }
 
 /**

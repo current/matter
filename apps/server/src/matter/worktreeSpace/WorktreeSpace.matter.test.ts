@@ -13,6 +13,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 
@@ -53,7 +54,10 @@ const fixture = Effect.gen(function* () {
   const root = yield* fs.realPath(config.worktreesDir);
   const threads = new Map<string, OrchestrationV2ThreadShell>();
   /** Why the walk of the whole folder keeps a worktree. */
-  const walk: { reason: string | null } = { reason: null };
+  const walk: { reason: string | null; before: Effect.Effect<unknown> } = {
+    reason: null,
+    before: Effect.void,
+  };
   const addWorktree = Effect.fnUntraced(function* (name: string, quietDays: number) {
     const path = `${root}/${name}`;
     yield* run(repo, "worktree", "add", "-b", name, path);
@@ -85,7 +89,10 @@ const fixture = Effect.gen(function* () {
   });
   const context = yield* Layer.build(Layer.fresh(WorktreeSpace.layer)).pipe(
     Effect.provideService(StorageCleanup.StorageCleanup, {
-      measureWorktree: () => Effect.sync(() => ({ bytes: 4096, reason: walk.reason })),
+      measureWorktree: () =>
+        Effect.suspend(() => walk.before).pipe(
+          Effect.map(() => ({ bytes: 4096, reason: walk.reason })),
+        ),
     } as unknown as StorageCleanup.StorageCleanup["Service"]),
     Effect.provideService(Settings.ServerSettingsService, {
       getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
@@ -287,6 +294,32 @@ it.live("keeps every uncommitted file, with its mode, on a new branch before del
     Effect.provideService(HostProcess.Environment, { ...process.env, GIT_CONFIG_COUNT: "0" }),
     Effect.provide(testLayer),
   ),
+);
+
+it.live("finishes a deletion nobody waits for, and the list says where its files are", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, space, walk } = setup;
+    const { path, remove } = yield* holding(setup, "left", (at) =>
+      fs.writeFileString(`${at}/new.txt`, "not committed\n"),
+    );
+    const removals = space.list.pipe(Effect.map((list) => list.removals));
+    const started = yield* Deferred.make<void>();
+    const answerLost = yield* Deferred.make<void>();
+    walk.before = Deferred.succeed(started, undefined).pipe(
+      Effect.andThen(Deferred.await(answerLost)),
+    );
+    const asked = yield* Effect.forkChild(remove);
+    yield* Deferred.await(started);
+    expect(yield* removals).toEqual([{ path, state: "removing", keptBranch: null }]);
+    // The phone lost its connection.
+    yield* Fiber.interrupt(asked);
+    yield* Deferred.succeed(answerLost, undefined);
+    // Asked again, it waits for the first deletion, which left nothing for it.
+    expect(yield* Effect.flip(remove)).toMatchObject({ reason: "not_found" });
+    expect(yield* fs.exists(path)).toBe(false);
+    expect(yield* removals).toEqual([{ path, state: "removed", keptBranch: "left-kept" }]);
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );
 
 it.live("keeps the files a sparse checkout leaves out", () =>

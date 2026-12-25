@@ -5,7 +5,10 @@ import { useState } from "react";
 
 import { formatBytes } from "../../lib/formatBytes";
 import { MatterWorktreeSpaceDialog } from "../matter/worktreeSpace/MatterWorktreeSpaceNotice";
-import { useWorktreeSpace } from "../matter/worktreeSpace/matterWorktreeSpaceStore";
+import {
+  useWorktreeRemovals,
+  useWorktreeSpace,
+} from "../matter/worktreeSpace/matterWorktreeSpaceStore";
 import { Button } from "../ui/button";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
@@ -18,7 +21,8 @@ export function MatterWorktreeSpaceSetting() {
   const { connectedEnvironments } = useSettingsScope();
   const machines = useWorktreeSpace(connectedEnvironments.map((entry) => entry.environmentId));
   const [reviewing, setReviewing] = useState<EnvironmentId | null>(null);
-  if (machines.length === 0) return null;
+  // An open list stays through a lost connection, to say what became of a deletion.
+  if (machines.length === 0 && reviewing === null) return null;
   const several = connectedEnvironments.length > 1;
   const labelOf = (environmentId: EnvironmentId) =>
     connectedEnvironments.find((entry) => entry.environmentId === environmentId)?.label ?? "";
@@ -45,19 +49,16 @@ export function MatterWorktreeSpaceSetting() {
                     )}`
             }
             control={
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={worktrees.length === 0}
-                aria-label={
+              <ReviewButton
+                environmentId={environmentId}
+                empty={worktrees.length === 0}
+                label={
                   several
                     ? gt`Review unused worktrees on ${{ machine: labelOf(environmentId) }}`
                     : gt`Review unused worktrees`
                 }
-                onClick={() => setReviewing(environmentId)}
-              >
-                {gt`Review`}
-              </Button>
+                onReview={() => setReviewing(environmentId)}
+              />
             }
           />
         );
@@ -71,5 +72,28 @@ export function MatterWorktreeSpaceSetting() {
         />
       ) : null}
     </SettingsSection>
+  );
+}
+
+function ReviewButton(props: {
+  readonly environmentId: EnvironmentId;
+  readonly empty: boolean;
+  readonly label: string;
+  readonly onReview: () => void;
+}) {
+  const gt = useGT();
+  const { kept, queue, unanswered } = useWorktreeRemovals(props.environmentId);
+  // What was kept, or is still being deleted, can be read with nothing left to pick.
+  const quiet = kept.length === 0 && queue.length === 0 && unanswered.length === 0;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={props.empty && quiet}
+      aria-label={props.label}
+      onClick={props.onReview}
+    >
+      {gt`Review`}
+    </Button>
   );
 }

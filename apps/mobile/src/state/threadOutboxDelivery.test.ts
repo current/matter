@@ -561,6 +561,12 @@ describe("words written around a new chat's send", () => {
       text: "Look at these\n\nSomething else",
       project: { ...project, picked: true },
     });
+    expect(draftOf(HOME).runtimeMode).toBeUndefined();
+    // The project it moves to would allow more than Home showed; the person's own pick stands.
+    prepareHomeDraft(project, "Look at these", "approval-required");
+    expect(draftOf(HOME).runtimeMode).toBe("approval-required");
+    prepareHomeDraft(project, "Look at these", "auto");
+    expect(draftOf(HOME).runtimeMode).toBe("approval-required");
   });
 
   it.effect("lists a refused chat as failed until it is opened, and for as long as it waits", () =>

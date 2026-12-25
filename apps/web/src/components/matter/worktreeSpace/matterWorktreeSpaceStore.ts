@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
-  type WorktreeRemoveAnswer,
+  createWorktreeRemovals,
+  type WorktreeRemovals,
+  worktreeRemovalPending,
   worktreeRemoveAnswer,
   worktreeRemovePath,
 } from "@t3tools/client-runtime/matter/worktree-space";
@@ -24,6 +26,10 @@ import { preparedConnectionsAtom } from "../../../state/session";
 const PATH = "/api/mattr/worktree-space";
 /** The machine measures about once a day, so an open window asks seldom. */
 const REFRESH_MS = 60 * 60_000;
+/** Sooner while the end of a deletion is still to be learnt from the list; a failed read waits longer. */
+const RECHECK_MS = { answered: 3_000, failed: 15_000 };
+/** Per window: a reload keeps what was deleted and kept, and closing the window ends it. */
+const REMOVALS_KEY = "mattr:worktree-removals:v1";
 
 const reports = new Map<EnvironmentId, MatterWorktreeSpaceResponse>();
 const reads = new Map<EnvironmentId, { readonly config: MatterApiConfig; readonly at: number }>();
@@ -43,37 +49,81 @@ function publish(environmentId: EnvironmentId, report: MatterWorktreeSpaceRespon
   for (const listener of listeners) listener();
 }
 
-/** Reads a machine's list again. One without the route, or offline, simply shows nothing. */
-export async function readWorktreeSpace(environmentId: EnvironmentId, config: MatterApiConfig) {
-  reads.set(environmentId, { config, at: Date.now() });
+function savedRemovals(): Record<string, WorktreeRemovals> {
   try {
-    const report = await matterApiRequest<MatterWorktreeSpaceResponse>(config, PATH);
-    if (Array.isArray(report.worktrees)) publish(environmentId, report);
-  } catch (error) {
-    if (isMatterApiError(error)) publish(environmentId, null);
+    return JSON.parse(window.sessionStorage.getItem(REMOVALS_KEY) ?? "{}") as Record<
+      string,
+      WorktreeRemovals
+    >;
+  } catch {
+    return {};
   }
 }
 
-/** Deletes one worktree the person picked, or says why the machine kept it. */
-export async function removeWorktree(
-  config: MatterApiConfig,
-  worktree: MatterUnusedWorktree,
-  keepFiles: boolean,
-): Promise<WorktreeRemoveAnswer> {
-  const { path, uncommittedFiles, unpushedCommits } = worktree;
+/** Deletions go on, and their results stay, while the dialog that started them is closed. */
+export const worktreeRemovals = createWorktreeRemovals({
+  now: Date.now,
+  saved: savedRemovals(),
+  save: (machines) => {
+    try {
+      window.sessionStorage.setItem(REMOVALS_KEY, JSON.stringify(machines));
+    } catch {
+      // Without storage they are kept until the window reloads.
+    }
+  },
+});
+
+export const useWorktreeRemovals = (environmentId: EnvironmentId) =>
+  useSyncExternalStore(worktreeRemovals.subscribe, () => worktreeRemovals.read(environmentId));
+
+const rechecks = new Map<EnvironmentId, ReturnType<typeof setTimeout>>();
+
+/** Reads a machine's list again. One without the route, or offline, simply shows nothing. */
+async function readWorktreeSpace(environmentId: EnvironmentId, config: MatterApiConfig) {
+  const at = Date.now();
+  reads.set(environmentId, { config, at });
+  let answered = false;
   try {
-    const answer = await matterApiRequest<unknown>(
-      config,
-      worktreeRemovePath(worktree, keepFiles),
-      {
-        method: "POST",
-        body: { path, uncommittedFiles, unpushedCommits },
-      },
-    );
-    return worktreeRemoveAnswer(true, answer);
+    const report = await matterApiRequest<MatterWorktreeSpaceResponse>(config, PATH);
+    if (Array.isArray(report.worktrees)) {
+      answered = true;
+      publish(environmentId, report);
+      worktreeRemovals.settle(environmentId, report, at);
+    }
   } catch (error) {
-    return worktreeRemoveAnswer(false, isMatterApiError(error) ? error.body : null);
+    if (isMatterApiError(error)) publish(environmentId, null);
   }
+  clearTimeout(rechecks.get(environmentId));
+  if (!worktreeRemovalPending(worktreeRemovals.read(environmentId), reports.get(environmentId)))
+    return;
+  const again = () => {
+    // A new connection has its own config by now.
+    void readWorktreeSpace(environmentId, reads.get(environmentId)?.config ?? config);
+  };
+  rechecks.set(environmentId, setTimeout(again, RECHECK_MS[answered ? "answered" : "failed"]));
+}
+
+/** Deletes the worktrees the person picked, then reads the list again. */
+export async function deleteWorktrees(
+  environmentId: EnvironmentId,
+  config: MatterApiConfig,
+  worktrees: ReadonlyArray<MatterUnusedWorktree>,
+  keepFiles: boolean,
+): Promise<void> {
+  await worktreeRemovals.start(environmentId, worktrees, async (worktree) => {
+    const { path, uncommittedFiles, unpushedCommits } = worktree;
+    try {
+      const answer = await matterApiRequest<unknown>(
+        config,
+        worktreeRemovePath(worktree, keepFiles),
+        { method: "POST", body: { path, uncommittedFiles, unpushedCommits } },
+      );
+      return worktreeRemoveAnswer(true, answer);
+    } catch (error) {
+      return isMatterApiError(error) ? worktreeRemoveAnswer(false, error.body) : null;
+    }
+  });
+  await readWorktreeSpace(environmentId, reads.get(environmentId)?.config ?? config);
 }
 
 export interface MachineWorktreeSpace extends MatterWorktreeSpaceResponse {

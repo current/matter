@@ -1,4 +1,10 @@
-import type { EnvironmentId, MessageId, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  RuntimeMode,
+  ScopedThreadRef,
+} from "@t3tools/contracts";
 
 import type { TurnCommandMetadata } from "../../../../lib/commandMetadata";
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
@@ -14,6 +20,7 @@ import {
   rememberComposerDraftSelection,
   retargetNewTaskDraft,
   setComposerDraftText,
+  updateComposerDraftSettings,
   type ComposerDraft,
 } from "../../../../state/use-composer-drafts";
 import { readNewTaskFlowState, updateNewTaskFlowState } from "../../../threads/new-task-flow-state";
@@ -109,18 +116,24 @@ export function putBackRefusedChat(messageId: MessageId): void {
 
 /**
  * Puts prepared words in Home's draft, in front of any it holds, for the person to read and send.
- * False while a send is being saved, which empties the box when it is done.
+ * False while a send is being saved, which empties the box when it is done. A draft without a
+ * permission of its own takes `runtimeMode`, where the project's own default would allow more than
+ * Home showed.
  */
 export function prepareHomeDraft(
   project: { readonly environmentId: EnvironmentId; readonly projectId: ProjectId },
   words: string,
+  runtimeMode?: RuntimeMode,
 ): boolean {
   const home = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
   if (home.submitting) return false;
   const homeKey = home.draftKey ?? createNewTaskDraft(project);
   retargetNewTaskDraft(homeKey, project);
   markDraftProjectPicked(homeKey);
-  const held = getComposerDraftSnapshot(homeKey).text;
+  const draft = getComposerDraftSnapshot(homeKey);
+  if (runtimeMode !== undefined && draft.runtimeMode === undefined)
+    updateComposerDraftSettings(homeKey, { runtimeMode });
+  const held = draft.text;
   const text = held === "" || held.startsWith(words) ? held || words : `${words}\n\n${held}`;
   setComposerDraftText(homeKey, text);
   rememberComposerDraftSelection(homeKey, text, { start: text.length, end: text.length });

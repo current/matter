@@ -4,6 +4,7 @@ import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   StyleSheet,
   TextInput,
@@ -15,14 +16,16 @@ import {
 
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
 import { selectionHaptic } from "../../ui/haptics";
-import { MRowTile, type MRowIcon } from "../../ui/MList";
+import { MCheckmark, MRowTile, type MRowIcon } from "../../ui/MList";
 import { MNativeControl, MSegmented } from "../../ui/MNativeControl";
 import { MSymbol } from "../../ui/MSymbol";
 import { MText } from "../../ui/MText";
-import { MatterColors, MatterSpace, useMatterTint } from "../../ui/tokens";
+import { MatterColors, MatterSpace, useMatterGlyphScale, useMatterTint } from "../../ui/tokens";
 
 const ROW_PADDING = 16;
 const PRESSED = MatterColors.pressed;
+/** The checkmark's lane at the default text size. */
+const CHECK = 20;
 
 export interface MChoice<Value> {
   readonly value: Value;
@@ -175,13 +178,22 @@ export function MChecklistRow(props: {
   readonly leading?: ReactNode;
   readonly checked: boolean;
   readonly disabled?: boolean;
+  /** Being worked on, with a spinner in the checkmark's place. */
+  readonly busy?: boolean;
+  /** For words that don't read well one line after the other. */
+  readonly accessibilityLabel?: string;
   readonly onToggle: (checked: boolean) => void;
 }) {
-  const tint = useMatterTint();
+  const scale = useMatterGlyphScale();
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: props.checked, disabled: props.disabled === true }}
+      accessibilityLabel={props.accessibilityLabel}
+      accessibilityState={{
+        checked: props.checked,
+        disabled: props.disabled === true,
+        busy: props.busy === true,
+      }}
       disabled={props.disabled}
       onPress={() => {
         selectionHaptic();
@@ -205,14 +217,11 @@ export function MChecklistRow(props: {
           </MText>
         ) : null}
       </View>
-      <View style={styles.check}>
-        {props.checked ? (
-          <MSymbol
-            name="checkmark"
-            size={17}
-            weight="semibold"
-            tintColor={props.disabled ? MatterColors.tertiaryLabel : tint}
-          />
+      <View style={{ width: CHECK * scale, alignItems: "center" }}>
+        {props.busy ? (
+          <ActivityIndicator />
+        ) : props.checked ? (
+          <MCheckmark disabled={props.disabled} />
         ) : null}
       </View>
     </Pressable>
@@ -432,7 +441,7 @@ const styles = StyleSheet.create({
     maxWidth: "55%",
   },
   valueText: { flexShrink: 1, textAlign: "right" },
-  check: { width: 20, alignItems: "center" },
+  check: { width: CHECK, alignItems: "center" },
   dimmed: { opacity: 0.45 },
   controlRow: {
     paddingHorizontal: ROW_PADDING,
