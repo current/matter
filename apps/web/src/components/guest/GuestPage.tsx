@@ -504,8 +504,8 @@ function AwayNotice() {
   return (
     <Notice
       glyph="computer"
-      title={gt`The owner’s computer can’t be reached right now`}
-      detail={gt`This page keeps trying and opens the chat when it’s back.`}
+      title={gt`Can’t connect to the chat right now`}
+      detail={gt`This page keeps trying and opens the chat when the connection is back.`}
     />
   );
 }
@@ -1131,7 +1131,7 @@ function GuestComposer({
         <GuestModelLabel model={model} />
         {link.lost ? (
           <p className={cn(HINT, "text-warning-foreground")}>
-            <T>The owner’s computer can’t be reached. What you typed stays here.</T>
+            <T>Connection lost. What you typed stays here.</T>
           </p>
         ) : error ? (
           <p role="alert" className={cn(HINT, "text-destructive")}>
