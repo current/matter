@@ -30,15 +30,24 @@ export const worktreeSpaceIsNotable = (bytes: number, dismissedBytes: number | u
 
 type Worktrees = ReadonlyArray<MatterUnusedWorktree>;
 
-/** The two groups a list shows, the ones that lose nothing first; each keeps the list's order. */
-export const worktreeGroups = (worktrees: Worktrees) => ({
-  clean: worktrees.filter((worktree) => worktree.uncommittedFiles === 0),
-  holding: worktrees.filter((worktree) => worktree.uncommittedFiles > 0),
-});
-
 /** Commits on no branch would go with the folder, so the machine refuses to delete it. */
 export const worktreeCanBeDeleted = ({ branch, unpushedCommits }: MatterUnusedWorktree) =>
   branch !== null || unpushedCommits === 0;
+
+/**
+ * The two groups a list shows, each in the list's order: `safe` loses nothing but ignored files.
+ * The ones that can't be deleted end the other.
+ */
+export const worktreeGroups = (worktrees: Worktrees) => {
+  const deletable = worktrees.filter(worktreeCanBeDeleted);
+  return {
+    safe: deletable.filter((worktree) => worktree.uncommittedFiles === 0),
+    check: [
+      ...deletable.filter((worktree) => worktree.uncommittedFiles > 0),
+      ...worktrees.filter((worktree) => !worktreeCanBeDeleted(worktree)),
+    ],
+  };
+};
 
 /** What deleting these loses for good unless it is kept. Branches stay, so their commits do too. */
 export const uncommittedFilesIn = (worktrees: Worktrees) =>
@@ -166,18 +175,22 @@ export function worktreeReviewChat(
   const groups = [...projects.values()].sort((left, right) => right.length - left.length);
   const projectId = groups.find(([first]) => first?.projectId !== undefined)?.[0]?.projectId;
   if (projectId === undefined) return null;
-  const line = ({ path, branch, threadTitle, uncommittedFiles }: MatterUnusedWorktree) =>
-    [
-      `- ${path}`,
-      ` (${branch === null ? "no branch" : `branch ${branch}`}`,
-      `, uncommitted: ${uncommittedFiles}`,
-      threadTitle === null ? "" : `, chat: ${threadTitle.replace(/\s+/g, " ")}`,
-      ")",
-    ].join("");
+  const line = (worktree: MatterUnusedWorktree) => {
+    const { path, branch, threadTitle, uncommittedFiles, unpushedCommits } = worktree;
+    const facts = [
+      branch === null ? "no branch" : `branch ${branch}`,
+      `uncommitted: ${uncommittedFiles}`,
+      ...(worktreeCanBeDeleted(worktree)
+        ? []
+        : [`Matter won't delete it, commits on no branch: ${unpushedCommits}`]),
+      ...(threadTitle === null ? [] : [`chat: ${threadTitle.replace(/\s+/g, " ")}`]),
+    ];
+    return `- ${path} (${facts.join(", ")})`;
+  };
   const prompt = [
-    `No chat has used these worktrees for ${MATTER_WORKTREE_UNUSED_DAYS} days, and each holds uncommitted files. I want to delete them without losing work.`,
+    `No chat has used these worktrees for ${MATTER_WORKTREE_UNUSED_DAYS} days, and each holds uncommitted files or commits that are on no branch. I want to delete them without losing work.`,
     "Only look. Don't edit, commit, stash, check out, clean up or delete anything, in them or anywhere else.",
-    "For each one, find out what the uncommitted files are (git status, git diff, and the new files themselves) and whether that work already landed on the project's main branch or another one. Then tell me which hold something worth keeping and why, and which I can delete.",
+    "For each one, find out what the uncommitted files are (git status, git diff, and the new files themselves), what any commits on no branch are (git log), and whether that work already landed on the project's main branch or another one. Then tell me which hold something worth keeping and why, and which I can delete.",
     ...groups.map((group) => [`${group[0]!.projectTitle}:`, ...group.map(line)].join("\n")),
   ].join("\n\n");
   return { projectId, prompt };

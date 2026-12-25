@@ -77,10 +77,10 @@ export function MatterWorktreeSpaceDialog({
   const chosen = worktrees.filter((worktree) => picked.has(worktree.path));
   const uncommitted = uncommittedFilesIn(chosen);
   const canKeep = report?.keepsFiles === true && uncommitted > 0;
-  const { clean, holding } = worktreeGroups(worktrees);
-  const cleanPaths = clean.filter(worktreeCanBeDeleted).map((worktree) => worktree.path);
-  const cleanPicked = cleanPaths.length > 0 && cleanPaths.every((path) => picked.has(path));
-  const review = worktreeReviewChat(holding);
+  const { safe, check } = worktreeGroups(worktrees);
+  const safePaths = safe.map((worktree) => worktree.path);
+  const safePicked = safePaths.every((path) => picked.has(path));
+  const review = worktreeReviewChat(check);
 
   const pick = (paths: ReadonlyArray<string>, checked: boolean) =>
     setPicked((current) => {
@@ -165,30 +165,30 @@ export function MatterWorktreeSpaceDialog({
             {worktrees.length === 0 ? (
               <p className="text-sm text-muted-foreground">{gt`No unused worktrees.`}</p>
             ) : null}
-            {clean.length > 0 ? (
+            {safe.length > 0 ? (
               <WorktreeGroup
-                title={gt`No uncommitted files`}
-                size={worktreeFreesText(clean, report, m)}
+                title={gt`Safe to delete`}
+                size={worktreeFreesText(safe, report, m)}
                 action={
-                  cleanPaths.length > 0 ? (
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={deleting !== null}
-                      onClick={() => pick(cleanPaths, !cleanPicked)}
-                    >
-                      {cleanPicked ? gt`Select none` : gt`Select all`}
-                    </Button>
-                  ) : null
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={deleting !== null}
+                    onClick={() => pick(safePaths, !safePicked)}
+                  >
+                    {safePicked ? gt`Select none` : gt`Select all`}
+                  </Button>
                 }
               >
-                {rows(clean)}
+                {rows(safe)}
               </WorktreeGroup>
             ) : null}
-            {holding.length > 0 ? (
+            {check.length > 0 ? (
               <WorktreeGroup
-                title={gt`With uncommitted files`}
-                size={worktreeFreesText(holding, report, m)}
+                title={gt({
+                  context: "heading, worktrees to look at before deleting them",
+                })`Check first`}
+                size={worktreeFreesText(check, report, m)}
                 action={
                   review !== null ? (
                     <Button
@@ -202,7 +202,7 @@ export function MatterWorktreeSpaceDialog({
                   ) : null
                 }
               >
-                {rows(holding)}
+                {rows(check)}
               </WorktreeGroup>
             ) : null}
           </div>

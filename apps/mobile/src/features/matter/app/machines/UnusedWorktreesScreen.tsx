@@ -99,10 +99,10 @@ export function UnusedWorktreesScreen(
   const [problems, setProblems] = useState<ReadonlyMap<string, string>>(new Map());
   const [keptBranches, setKeptBranches] = useState<ReadonlyArray<KeptBranch>>([]);
   const chosen = worktrees.filter((worktree) => picked.has(worktree.path));
-  const { clean, holding } = worktreeGroups(worktrees);
-  const cleanPaths = clean.filter(worktreeCanBeDeleted).map((worktree) => worktree.path);
-  const cleanPicked = cleanPaths.length > 0 && cleanPaths.every((path) => picked.has(path));
-  const review = worktreeReviewChat(holding);
+  const { safe, check } = worktreeGroups(worktrees);
+  const safePaths = safe.map((worktree) => worktree.path);
+  const safePicked = safePaths.every((path) => picked.has(path));
+  const review = worktreeReviewChat(check);
 
   const pick = (paths: ReadonlyArray<string>, checked: boolean) =>
     setPicked((current) => {
@@ -225,33 +225,31 @@ export function UnusedWorktreesScreen(
   return (
     <MGroupedScreen>
       {kept}
-      {clean.length > 0 ? (
+      {safe.length > 0 ? (
         <MSection
-          header={gt`No Uncommitted Files · ${{ size: worktreeFreesText(clean, report, m) }}`}
+          header={gt`Safe to Delete · ${{ size: worktreeFreesText(safe, report, m) }}`}
           footer={gt`No chat has used these for ${{ days: MATTER_WORKTREE_UNUSED_DAYS }} days. Deleting one removes its folder. Its branch and commits stay.`}
         >
-          {cleanPaths.length > 0 ? (
-            <MRow
-              action
-              title={cleanPicked ? gt`Select None` : gt`Select All`}
-              accessory="none"
-              disabled={deleting}
-              onPress={() => pick(cleanPaths, !cleanPicked)}
-            />
-          ) : null}
-          {rows(clean)}
+          <MRow
+            action
+            title={safePicked ? gt`Select None` : gt`Select All`}
+            accessory="none"
+            disabled={deleting}
+            onPress={() => pick(safePaths, !safePicked)}
+          />
+          {rows(safe)}
         </MSection>
       ) : null}
-      {holding.length > 0 ? (
+      {check.length > 0 ? (
         <MSection
-          header={gt`With Uncommitted Files · ${{ size: worktreeFreesText(holding, report, m) }}`}
+          header={gt`Check First · ${{ size: worktreeFreesText(check, report, m) }}`}
           footer={
             review === null || chrome === null
               ? undefined
-              : gt`Ask an Agent opens a new chat with a message ready to send. It asks what these files are and which are worth keeping, and to change nothing.`
+              : gt`Ask an Agent opens a new chat with a message ready to send. It asks what these worktrees hold and what is worth keeping, and to change nothing.`
           }
         >
-          {rows(holding)}
+          {rows(check)}
           {review === null || chrome === null ? null : (
             <MRow
               action

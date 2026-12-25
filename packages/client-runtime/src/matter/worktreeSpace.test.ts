@@ -32,9 +32,9 @@ it("warns only about what deleting loses", () => {
   const ahead = worktree("ahead", { unpushedCommits: 1199 });
   const edited = worktree("edited", { uncommittedFiles: 1 });
   const loose = worktree("loose", { branch: null, unpushedCommits: 2 });
-  expect(worktreeGroups([edited, ahead, loose])).toEqual({
-    clean: [ahead, loose],
-    holding: [edited],
+  expect(worktreeGroups([loose, edited, ahead])).toEqual({
+    safe: [ahead],
+    check: [edited, loose],
   });
   expect(worktreeHolds(ahead, mSource)).toEqual({
     lost: null,
@@ -61,11 +61,11 @@ it("asks about every folder from the project that holds most of them", () => {
   const chat = worktreeReviewChat([
     worktree("/w/one", { uncommittedFiles: 2, threadTitle: "Fix\nlogin" }),
     worktree("/w/two", site),
-    worktree("/w/three", site),
+    worktree("/w/three", { ...site, branch: null, uncommittedFiles: 0, unpushedCommits: 2 }),
   ]);
   expect(chat?.projectId).toBe("site");
   expect(chat?.prompt).toContain(
-    "Site:\n- /w/two (branch /w/two, uncommitted: 1)\n- /w/three (branch /w/three, uncommitted: 1)\n\nApp:\n- /w/one (branch /w/one, uncommitted: 2, chat: Fix login)",
+    "Site:\n- /w/two (branch /w/two, uncommitted: 1)\n- /w/three (no branch, uncommitted: 0, Matter won't delete it, commits on no branch: 2)\n\nApp:\n- /w/one (branch /w/one, uncommitted: 2, chat: Fix login)",
   );
   expect(worktreeReviewChat([worktree("/w", { projectId: undefined })])).toBeNull();
 });
