@@ -6828,6 +6828,7 @@
   "e4cc0c9d2dab4b7a": "Ce projet n’a pas encore de script enregistré",
   "ff14af278ec777a8": ["Ignorer le message de ", ["guestName"]],
   "8f08cbfce09b2162": ["Envoyer le message de ", ["guestName"]],
+  "4583ffe4ea12fd1e": "Les liens invités sont désactivés. Activez-les dans Paramètres → Avancé → Labs sur la machine qui exécute ce fil.",
   "fc276e57fc0e5c99": "Impossible de partager le lien",
   "3e1fb0fa426dd629": "Copiez-le à la place.",
   "f174b5d3c91658f9": "Le fil est déplacé avec sa conversation et son code, y compris les commits non poussés et les modifications non commitées. Cette copie passe en lecture seule.",

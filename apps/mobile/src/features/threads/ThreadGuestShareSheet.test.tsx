@@ -90,7 +90,9 @@ vi.mock("../../components/ui/Dialog", () => ({ choose: () => {} }));
 vi.mock("../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../lib/copyTextWithHaptic", () => ({ tryCopyTextWithHaptic: () => true }));
 
-import { ThreadGuestShareSheet } from "./ThreadGuestShareSheet";
+import { type GuestLinkLastsPickerProps, ThreadGuestShareSheet } from "./ThreadGuestShareSheet";
+
+const Lasts = (props: GuestLinkLastsPickerProps) => `${props.title}: ${props.value}`;
 
 it.each(["expired", "stopped", "redeemed"] as const)(
   "handles created link visibility when %s, while keeping reusable links visible after guests join",
@@ -198,6 +200,35 @@ it("starts the access picker on the live link's, once that has loaded, and keeps
     expect(picker().dataset.access).toBe("full");
     await act(() => picker().click());
     expect(picker().dataset.access).toBe("view");
+  } finally {
+    act(() => sheet.unmount());
+    vi.unstubAllGlobals();
+    created.share = undefined;
+  }
+});
+
+it("pins the button under the form where the choice of how long is drawn for it", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  created.share = null;
+  const container = document.createElement("div");
+  const sheet = createRoot(container);
+  try {
+    await act(() =>
+      sheet.render(
+        <ThreadGuestShareSheet
+          route={{
+            params: {
+              environmentId: EnvironmentId.make("test"),
+              threadId: ThreadId.make("thread"),
+            },
+          }}
+          LastsPicker={Lasts}
+        />,
+      ),
+    );
+    expect(container.textContent).toContain("Link lasts: 7");
+    // Nothing between the last choice and the button says the form's sentence again.
+    expect(container.textContent).toMatch(/Link lastsLink lasts: 7Create link$/);
   } finally {
     act(() => sheet.unmount());
     vi.unstubAllGlobals();

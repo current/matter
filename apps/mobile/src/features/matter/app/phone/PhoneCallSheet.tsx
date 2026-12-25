@@ -72,6 +72,7 @@ import {
   isCallOnLine,
   type MachineCall,
 } from "./phoneCalls";
+import { useDraftHoldsLinks } from "../../../../native/presentedRoutes";
 
 const SHEET_BAR_HEIGHT = 56;
 const FIELD_RADIUS = 22;
@@ -375,6 +376,7 @@ function CallControls(props: { readonly entry: MachineCall; readonly reply: bool
   const [busy, setBusy] = useState<Busy>(null);
   const [text, setText] = useState("");
   const [typing, setTyping] = useState(false);
+  useDraftHoldsLinks(text.trim() !== "");
   const asking = call.pendingQuestion !== null;
   const withUser = call.status === "taken-over";
   // Until someone answers there is no assistant to tell and nothing to hand over.

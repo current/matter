@@ -6800,6 +6800,7 @@
   "e4cc0c9d2dab4b7a": "Este proyecto aún no tiene scripts guardados",
   "ff14af278ec777a8": ["Descartar el mensaje de ", ["guestName"]],
   "8f08cbfce09b2162": ["Enviar el mensaje de ", ["guestName"]],
+  "4583ffe4ea12fd1e": "Los enlaces de invitado están desactivados. Actívalos en Ajustes → Avanzado → Experimentos en la máquina que ejecuta este hilo.",
   "fc276e57fc0e5c99": "No se pudo compartir el enlace",
   "3e1fb0fa426dd629": "Cópialo en su lugar.",
   "f174b5d3c91658f9": "El hilo se mueve con su conversación y su código, incluidos los commits que no has enviado y los cambios sin confirmar. Esta copia pasa a ser de solo lectura.",

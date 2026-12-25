@@ -2,6 +2,7 @@ import { useGT } from "gt-react-native";
 import { use, useState } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 
+import { useClosesForLinks } from "../../../../native/presentedRoutes";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { ChatAssistantMarkdown } from "./ChatMessageRows";
 import { chatPlainTextMarkdown } from "./chatReplyExcerpt";
@@ -31,6 +32,7 @@ export function ChatSelectTextSheet(props: {
   // The sheet keeps its message while it slides away.
   const [shown, setShown] = useState(props.selection);
   if (props.selection !== null && props.selection !== shown) setShown(props.selection);
+  useClosesForLinks(props.selection !== null, props.onClose);
   return (
     <Modal
       visible={props.selection !== null}

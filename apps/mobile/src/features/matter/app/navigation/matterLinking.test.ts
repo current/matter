@@ -13,8 +13,27 @@ let linksAllowed = true;
 let chatInPage = false;
 
 vi.mock("@react-navigation/native", () => navigationCore);
-vi.mock("expo-linking", () => ({ createURL: () => "t3code-dev://" }));
+let openedUrl: string | null = null;
+let tapped = () => {};
+let onUrl: (event: { url: string }) => void = () => {};
+vi.mock("expo-linking", () => ({
+  createURL: () => "t3code-dev://",
+  addEventListener: (_type: string, listener: typeof onUrl) => {
+    onUrl = listener;
+    return { remove: () => {} };
+  },
+  getInitialURL: async () => null,
+  getLinkingURL: () => openedUrl,
+}));
+vi.mock("expo-notifications", () => ({
+  getLastNotificationResponseAsync: async () => tapped(),
+}));
 vi.mock("@t3tools/shared/connectAuth", () => ({ DEFAULT_HOSTED_APP_URL: "https://app.example" }));
+vi.mock("../../../../components/ui/Dialog", () => ({}));
+vi.mock("../../../../native/native-layout-metrics", () => ({
+  firstNativeLayoutMetrics: async () => null,
+  NATIVE_METRICS_TIMEOUT_MS: 1000,
+}));
 vi.mock("../../../../connection/catalog", () => ({ environmentCatalog: {} }));
 vi.mock("../../../../lib/appLinking", () => ({ shouldHandleAppLink: () => true }));
 vi.mock("../../../../state/atom-registry", () => ({
@@ -193,5 +212,45 @@ describe("matterPathnameFromState", () => {
       "/threads/e/t",
     );
     expect(matterPathnameFromState(tabs(undefined) as never)).toBe("/");
+  });
+});
+
+describe("a link that comes while the app launches", () => {
+  const launch = async () => {
+    vi.resetModules();
+    openedUrl = null;
+    tapped = () => {};
+    const { flushMatterLinks, linkToMatterPath, matterLinking } = await import("./matterLinking");
+    return { flushMatterLinks, linkToMatterPath, matterLinking };
+  };
+
+  it("is where the app starts, though nothing listened yet when it was opened", async () => {
+    const { matterLinking } = await launch();
+    openedUrl = "t3code://threads/env-1/early";
+    await expect(matterLinking.getInitialURL?.()).resolves.toBe("t3code://threads/env-1/early");
+    // Another container, after a switch of interface, never opens it again.
+    await expect(matterLinking.getInitialURL?.()).resolves.toBeNull();
+  });
+
+  it("takes the notification that launched the app, once", async () => {
+    const { flushMatterLinks, linkToMatterPath, matterLinking } = await launch();
+    const listener = vi.fn();
+    matterLinking.subscribe?.(listener);
+    onUrl({ url: "t3code://threads/env-1/older" });
+    tapped = () => linkToMatterPath("/threads/env-1/tapped");
+    await expect(matterLinking.getInitialURL?.()).resolves.toBe("t3code://threads/env-1/tapped");
+    flushMatterLinks();
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it("holds one that comes after that until the container is ready", async () => {
+    const { flushMatterLinks, matterLinking } = await launch();
+    const listener = vi.fn();
+    matterLinking.subscribe?.(listener);
+    await matterLinking.getInitialURL?.();
+    onUrl({ url: "t3code://threads/env-1/late" });
+    expect(listener).not.toHaveBeenCalled();
+    flushMatterLinks();
+    expect(listener).toHaveBeenCalledWith("t3code://threads/env-1/late");
   });
 });

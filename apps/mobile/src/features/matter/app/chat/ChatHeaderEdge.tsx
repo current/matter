@@ -24,7 +24,6 @@ import {
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { ProjectFace } from "../drawer/ProjectFace";
-import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { GlassLayer } from "../ui/GlassMaterial";
@@ -32,7 +31,6 @@ import { MText } from "../ui/MText";
 import { useChatBarInset } from "./useChatBarInset";
 import { RAIL_BLEED } from "../navigation/PageSlideLayout";
 import { PageContentWidthContext, ShellChromeContext } from "../navigation/shellChrome";
-import { useHomeNavigation } from "../navigation/homeNavigation";
 
 interface NativeTopEdgeBlurProps extends ViewProps {
   readonly appearance: "light" | "dark";
@@ -90,7 +88,6 @@ export function RailChatTitle(props: {
   // Keep the title's layout origin fixed through React commits, including rapid reversals.
   const edge = slide?.contentEdge;
   const sidebarWidth = slide?.openPaneWidth == null ? 0 : slide.shellWidth - slide.openPaneWidth;
-  const centred = useHomeNavigation() || split;
   const slideStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: split && edge ? (sidebarWidth - edge.get()) / 2 : 0 }],
   }));
@@ -102,7 +99,7 @@ export function RailChatTitle(props: {
         pointerEvents="box-none"
         onLayout={(event) => props.onHeight(Math.ceil(event.nativeEvent.layout.height))}
         style={[
-          centred ? styles.centred : styles.title,
+          styles.title,
           split && edge && slide?.openPaneWidth != null
             ? { top, width: slide.openPaneWidth, left: 0 }
             : { top, left: margin, right: margin },
@@ -130,14 +127,9 @@ export function RailChatTitle(props: {
         >
           <GlassLayer radius={22} lightTint={0.62}>
             <View style={styles.row}>
-              {centred ? (
-                <ProjectFace project={project ?? undefined} size={25} />
-              ) : (
-                <ProjectFace project={project ?? undefined} size={25} />
-              )}
+              <ProjectFace project={project ?? undefined} size={25} />
               <MText
                 variant="subheadline"
-                weight={centred ? undefined : "600"}
                 numberOfLines={1}
                 maxFontSizeMultiplier={1.3}
                 style={{ flexShrink: 1 }}
@@ -145,9 +137,6 @@ export function RailChatTitle(props: {
                 {shell.title}
               </MText>
               {guests?.spoken ? <GuestMark /> : null}
-              {centred ? null : (
-                <MSymbol name="chevron.right" size={10} weight="semibold" color="secondaryInk" />
-              )}
             </View>
           </GlassLayer>
         </Pressable>
@@ -218,8 +207,7 @@ export function ChatHeaderEdge(props: {
 }
 
 const styles = StyleSheet.create({
-  title: { position: "absolute", alignItems: "flex-start" },
-  centred: { position: "absolute", alignItems: "center" },
+  title: { position: "absolute", alignItems: "center" },
   wholeTitle: { maxWidth: "100%" },
   row: {
     minHeight: TITLE_HEIGHT,

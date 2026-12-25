@@ -54,6 +54,7 @@ import { LatestReplyCapture } from "../drawer/latestReplies";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
+import { useEndsLaunch } from "../navigation/launchedChat";
 import { useChatGround } from "./chatColors";
 import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
@@ -85,6 +86,7 @@ const TRANSCRIPT_DOCK_GAP = 14;
 /** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
+  useEndsLaunch();
   if (asideSessionIdOfThread(route.params.threadId) !== null)
     return <AsideChat key={chatKey(route.params)} chat={route.params} placement="pushed" />;
   return <PushedChat key={chatKey(route.params)} chat={route.params} />;

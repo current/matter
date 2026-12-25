@@ -8,13 +8,11 @@ import { useGT } from "gt-react-native";
 import { useLayoutEffect, type ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
-import {
-  holdLaunchSplashForWelcome,
-  releaseLaunchSplashForWelcome,
-} from "../../../lib/launch-splash";
+import { holdLaunchSplashForWelcome } from "../../../lib/launch-splash";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
 import { notePostureCoverPage } from "../../../native/posture-cover";
+import { openWaitingLink } from "../../../native/presentedRoutes";
 import type { AppScreenOptions } from "../../../native/glass-header-options";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
@@ -42,6 +40,7 @@ import {
   matterPathnameFromState,
 } from "./navigation/matterLinking";
 import { chatKey, pushedChatShowing } from "./navigation/chatPlacement";
+import { isLaunchOpening, noteLaunchRoute } from "./navigation/launchedChat";
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
@@ -61,8 +60,7 @@ const Root = createV5StackNavigator<MatterRootParamList>();
 
 function handleReady() {
   settleLaunchSplashHomeRows();
-  // A link can open another page over Welcome, or in its place, which then has nothing to wait for.
-  if (matterNavigationRef.getCurrentRoute()?.name !== "Welcome") releaseLaunchSplashForWelcome();
+  noteLaunchRoute(matterNavigationRef.getCurrentRoute()?.name);
   handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
 }
@@ -70,6 +68,7 @@ function handleReady() {
 function handleStateChange(state: NavigationState | undefined) {
   setAgentNotificationPathname(matterPathnameFromState(state));
   notePostureCoverPage(matterPageFromState(state));
+  openWaitingLink();
   releaseKeyboardUnlessShowing(chatKey(pushedChatShowing(state?.routes ?? [])));
 }
 
@@ -133,11 +132,13 @@ export function MatterApp() {
                   contentStyle: { backgroundColor: ground },
                   // UIKit's push carries the keyboard off with the page that had it, so a chat just
                   // sent takes New Chat's place at once, its composer where that one was.
-                  animation: isComposerFocusHandedOff(
-                    `${route.params.environmentId}:${route.params.threadId}`,
-                  )
-                    ? "none"
-                    : "default",
+                  animation:
+                    isLaunchOpening() ||
+                    isComposerFocusHandedOff(
+                      `${route.params.environmentId}:${route.params.threadId}`,
+                    )
+                      ? "none"
+                      : "default",
                 })}
               />
               {CHAT_ROUTES.map((route) => (

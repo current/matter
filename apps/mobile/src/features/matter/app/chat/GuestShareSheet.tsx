@@ -1,16 +1,22 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import {
+  GUEST_LINK_LASTS,
+  guestLinkLastsLabel,
+} from "@t3tools/client-runtime/matter/guest-link-end";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { plural, part, n, useGT } from "gt-react-native";
+import { plural, part, n, useGT, useMessages } from "gt-react-native";
 import { useMemo } from "react";
 import { View } from "react-native";
 
 import { useEnvironmentScope } from "../../../../state/session";
 import { useGuestShareSummary, useStopGuestShare } from "../../../threads/ThreadGuestShareBar";
 import {
+  type GuestLinkLastsPickerProps,
   ThreadGuestShareSheet,
   type ThreadGuestShareSheetProps,
 } from "../../../threads/ThreadGuestShareSheet";
 import { MRow, MSection } from "../ui/MList";
+import { PopUpButton } from "../ui/PopUpButton";
 import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace } from "../ui/tokens";
 import { shortGuestName } from "./guestName";
@@ -22,6 +28,28 @@ export function GuestShareSheet(props: ThreadGuestShareSheetProps) {
       {...props}
       ground={MatterColors.groupedBackground}
       lead={<SharedWith {...props.route.params} />}
+      LastsPicker={LastsPicker}
+    />
+  );
+}
+
+function LastsPicker(props: GuestLinkLastsPickerProps) {
+  const m = useMessages();
+  return (
+    <PopUpButton
+      label={props.title}
+      value={guestLinkLastsLabel(props.value, m)}
+      groups={[
+        GUEST_LINK_LASTS.map((days) => ({
+          id: String(days),
+          label: guestLinkLastsLabel(days, m),
+          on: days === props.value,
+        })),
+      ]}
+      onSelect={(id) => {
+        const days = GUEST_LINK_LASTS.find((choice) => String(choice) === id);
+        if (days !== undefined) props.onSelect(days);
+      }}
     />
   );
 }

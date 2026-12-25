@@ -65,6 +65,7 @@ import { useConnectionResource } from "./BotConnectionsResource";
 import { MatterBotAvatar } from "./avatar/MatterBotAvatar";
 import { BotConnectionsGmail, useBotGmail } from "./BotConnectionsGmail";
 import { describeBotError } from "./botErrors";
+import { useDraftHoldsLinks } from "../../../../native/presentedRoutes";
 
 type ConnectionPages = {
   Connections: undefined;
@@ -1252,6 +1253,7 @@ function ApiSetupScreen({
   const [auth, setAuth] = useState<MatterBotApiInstall["auth"]>("bearer");
   const [authName, setAuthName] = useState("x-api-key");
   const [credential, setCredential] = useState("");
+  useDraftHoldsLinks(url !== "" || document !== "" || credential !== "");
 
   const submit = async () => {
     if (busy) return;

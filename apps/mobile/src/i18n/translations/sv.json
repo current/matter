@@ -6570,6 +6570,7 @@
   "e4cc0c9d2dab4b7a": "Projektet har inga sparade skript än",
   "ff14af278ec777a8": ["Avvisa meddelande från ", ["guestName"]],
   "8f08cbfce09b2162": ["Skicka meddelande från ", ["guestName"]],
+  "4583ffe4ea12fd1e": "Gästlänkar är avstängda. Slå på dem i Inställningar → Avancerat → Labs på datorn som kör den här tråden.",
   "fc276e57fc0e5c99": "Kunde inte dela länken",
   "3e1fb0fa426dd629": "Kopiera den i stället.",
   "f174b5d3c91658f9": "Tråden flyttas med sin konversation och sin kod, inklusive commits som du inte har pushat och ändringar som inte är committade. Den här kopian blir skrivskyddad.",

@@ -6766,6 +6766,7 @@
   "e4cc0c9d2dab4b7a": "Este projeto ainda não tem scripts salvos",
   "ff14af278ec777a8": ["Dispensar a mensagem de ", ["guestName"]],
   "8f08cbfce09b2162": ["Enviar a mensagem de ", ["guestName"]],
+  "4583ffe4ea12fd1e": "Os links de convidado estão desativados. Ative-os em Configurações → Avançado → Labs na máquina que executa esta thread.",
   "fc276e57fc0e5c99": "Não foi possível compartilhar o link",
   "3e1fb0fa426dd629": "Copie o link em vez disso.",
   "f174b5d3c91658f9": "A thread é movida com a conversa e o código, incluindo commits que você não enviou e alterações não commitadas. Esta cópia passa a ser somente leitura.",

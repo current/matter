@@ -22,6 +22,7 @@ import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
+import { useDraftHoldsLinks } from "../../../native/presentedRoutes";
 
 type GitCommitSheetProps = StaticScreenProps<
   {
@@ -99,6 +100,7 @@ export function GitCommitSheet(props: GitCommitSheetProps) {
   );
   const setRetainedCommitDraft = useAtomSet(retainedCommitDraftAtom);
   const [dialogCommitMessage, setDialogCommitMessage] = useState(retained?.commitMessage ?? "");
+  useDraftHoldsLinks(dialogCommitMessage !== (retained?.commitMessage ?? ""));
   const [excludedFiles, setExcludedFiles] = useState<ReadonlySet<string>>(
     retained?.excluded ?? new Set(),
   );

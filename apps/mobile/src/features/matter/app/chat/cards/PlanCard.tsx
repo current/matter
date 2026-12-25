@@ -8,6 +8,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useClosesForLinks } from "../../../../../native/presentedRoutes";
 import { SelectableMarkdownText } from "../../../../../native/SelectableMarkdownText";
 import { useQuietThreadShell } from "../../../../../state/entities";
 import { useQuietThreadStructure } from "../../../../../state/use-thread-detail";
@@ -235,6 +236,7 @@ export function PlanSheet(props: {
   const transcript = useChatTranscript();
   const reduced = useReducedMotion();
   const stacked = useAccessibilityTextSize();
+  useClosesForLinks(props.open, props.onClose);
   return (
     <Modal
       visible={props.open}
