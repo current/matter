@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   groupAsideSessions,
@@ -10,6 +9,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, View } from "react-native";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { relativeTime } from "../../relativeTime";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -114,7 +114,7 @@ export function AsideScreen() {
       : machine,
   );
   const several = list.machines.length > 1;
-  const names = shortMachineNames(list.machines);
+  const names = useMachineNames();
   const loading = list.machines.length > 0 && list.machines.every((m) => m.sessions === null);
   const count = list.machines.reduce((sum, m) => sum + (m.sessions?.length ?? 0), 0);
   const failed = list.machines.filter((m) => m.error !== null);

@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
@@ -13,6 +12,7 @@ import { useEffect, useLayoutEffect, useState } from "react";
 
 import { View } from "react-native";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { environmentPresentations } from "../../../../state/presentation";
@@ -73,9 +73,7 @@ export function PullRequestsScreen() {
   const offline = environments.filter(
     (environment) => environment.isEnabled && environment.connectionState !== "connected",
   );
-  const machineLabels = shortMachineNames(
-    environments.map(({ environmentId, environmentLabel: label }) => ({ environmentId, label })),
-  );
+  const machineLabels = useMachineNames();
   const selectedMachine = serving.some(
     (environment) => environment.environmentId === listControls.environmentId,
   )
