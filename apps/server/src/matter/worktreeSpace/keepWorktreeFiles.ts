@@ -35,8 +35,9 @@ export interface KeptFiles {
 }
 
 /**
- * Finds what `git status` leaves out, and saves a worktree's uncommitted files as a commit on a new local branch. Everything goes through
- * an index of its own, so the worktree's branch, index and files are never written.
+ * Finds what `git status` leaves out, and saves a worktree's uncommitted files as a commit on a
+ * new local branch. Everything goes through an index of its own, so the worktree's branch, index
+ * and files are never written.
  */
 export const make = Effect.gen(function* () {
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -117,7 +118,8 @@ export const make = Effect.gen(function* () {
         const folder = path.join(cwd, file);
         if (!(yield* fs.exists(folder))) continue;
         const names = yield* fs.readDirectory(folder).pipe(Effect.orElseSucceed(() => [file]));
-        if (names.length > 0) return "holds_more" as const;
+        // Finder leaves one in every folder it shows.
+        if (names.some((name) => name !== ".DS_Store")) return "holds_more" as const;
       } else if (/^[a-zS] /.test(entry)) flagged.push(file);
     }
     if (flagged.length === 0) return null;

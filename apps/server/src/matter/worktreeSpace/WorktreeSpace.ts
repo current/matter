@@ -49,6 +49,8 @@ const DAY_MS = 86_400_000;
 const UNUSED_MS = MATTER_WORKTREE_UNUSED_DAYS * DAY_MS;
 /** A worktree nobody used since keeps its measured size this long; the walk is the costly part. */
 const KEEP_SIZE_MS = 7 * DAY_MS;
+/** The list waits for this, so a locked worktree that takes longer to check stays locked. */
+const RECHECK_TIMEOUT = "10 seconds";
 
 const StoredWorktree = Schema.Struct({
   ...MatterUnusedWorktree.fields,
@@ -57,8 +59,11 @@ const StoredWorktree = Schema.Struct({
   /** The project's own checkout, which Git removes the worktree from. */
   repositoryPath: Schema.String,
   sizedAt: Schema.String,
+  /** The lock is a repository inside it, which only a walk of the whole folder can find. */
+  nestedRepository: Schema.optional(Schema.Boolean),
 });
 type StoredWorktree = typeof StoredWorktree.Type;
+const UNLOCKED = { blockedBy: undefined, nestedRepository: undefined };
 const StoredFile = Schema.Struct({
   version: Schema.Literal(1),
   measuredAt: Schema.NullOr(Schema.String),
@@ -393,6 +398,55 @@ const make = Effect.gen(function* () {
     ),
   );
 
+  const updateStored = (update: (worktrees: StoredFile["worktrees"]) => StoredFile["worktrees"]) =>
+    lock.withPermit(
+      file.read.pipe(
+        Effect.flatMap((current) => save({ ...current, worktrees: update(current.worktrees) })),
+        Effect.ignore,
+      ),
+    );
+
+  /** The list then says what a worktree holds now, so the person can choose again. */
+  const updateListed = (worktreePath: string, now: Partial<StoredWorktree>) =>
+    updateStored((worktrees) =>
+      worktrees.map((worktree) =>
+        worktree.path === worktreePath ? { ...worktree, ...UNLOCKED, ...now } : worktree,
+      ),
+    );
+
+  /** Unlocks a worktree whose reason has gone, with what it holds now. */
+  const recheckLocked = Effect.fnUntraced(
+    function* (stored: StoredWorktree) {
+      if (stored.blockedBy === undefined) return stored;
+      const { path: worktreePath, repositoryPath } = stored;
+      if (
+        stored.nestedRepository === true &&
+        (yield* cleanup.measureWorktree(worktreePath, true)).reason !== null
+      )
+        return stored;
+      const blockedBy = yield* keep.blocker(worktreePath);
+      if (blockedBy !== null) return { ...stored, blockedBy };
+      const linked = (yield* linkedWorktrees(repositoryPath)).find(
+        (entry) => path.resolve(entry.path) === worktreePath,
+      );
+      if (linked === undefined) return stored;
+      // Its hidden edits can be listed now, and a finished rebase is back on its branch.
+      const { stagedApart: _stagedApart, ...work } = yield* localWork(
+        worktreePath,
+        linked.branch,
+        headOf(repositoryPath),
+      );
+      const now = { ...work, branch: linked.branch };
+      yield* updateListed(worktreePath, now);
+      return { ...stored, ...UNLOCKED, ...now };
+    },
+    (effect, stored) =>
+      effect.pipe(
+        Effect.timeout(RECHECK_TIMEOUT),
+        Effect.orElseSucceed(() => stored),
+      ),
+  );
+
   const list = Effect.gen(function* () {
     const stored = yield* read;
     const current = yield* Effect.filter(
@@ -405,7 +459,7 @@ const make = Effect.gen(function* () {
           ),
         ),
       { concurrency: 4 },
-    );
+    ).pipe(Effect.flatMap(Effect.forEach(recheckLocked, { concurrency: 4 })));
     const projects = new Map(
       yield* projectStore.listShells().pipe(
         Effect.flatMap(
@@ -421,7 +475,13 @@ const make = Effect.gen(function* () {
       keepsFiles: true,
       sharesBlocks,
       worktrees: current.map(
-        ({ threadIds: _threadIds, repositoryPath, sizedAt: _sizedAt, ...worktree }) => {
+        ({
+          threadIds: _threadIds,
+          repositoryPath,
+          sizedAt: _sizedAt,
+          nestedRepository: _nestedRepository,
+          ...worktree
+        }) => {
           const projectId = projects.get(repositoryPath);
           return { ...worktree, ...(projectId === undefined ? {} : { projectId }) };
         },
@@ -461,22 +521,6 @@ const make = Effect.gen(function* () {
     return false;
   });
 
-  const updateStored = (update: (worktrees: StoredFile["worktrees"]) => StoredFile["worktrees"]) =>
-    lock.withPermit(
-      file.read.pipe(
-        Effect.flatMap((current) => save({ ...current, worktrees: update(current.worktrees) })),
-        Effect.ignore,
-      ),
-    );
-
-  /** The list then says what a worktree holds now, so the person can choose again. */
-  const updateListed = (worktreePath: string, now: Partial<StoredWorktree>) =>
-    updateStored((worktrees) =>
-      worktrees.map((worktree) =>
-        worktree.path === worktreePath ? { ...worktree, blockedBy: undefined, ...now } : worktree,
-      ),
-    );
-
   const remove = Effect.fn("WorktreeSpace.remove")(
     function* (request: MatterWorktreeRemoveRequest, options: { readonly keepFiles: boolean }) {
       const stored = (yield* file.read).worktrees.find(
@@ -500,10 +544,11 @@ const make = Effect.gen(function* () {
             return yield* refuse("not_found");
           if (yield* inUse(worktreePath)) return yield* refuse("in_use");
           const inspected = yield* cleanup.measureWorktree(worktreePath, true);
-          const blockedBy =
-            inspected.reason !== null ? "holds_more" : yield* keep.blocker(worktreePath);
+          const nestedRepository = inspected.reason === StorageCleanup.NESTED_REPOSITORY;
+          if (inspected.reason !== null && !nestedRepository) return yield* refuse("failed");
+          const blockedBy = nestedRepository ? "holds_more" : yield* keep.blocker(worktreePath);
           if (blockedBy !== null) {
-            yield* updateListed(worktreePath, { blockedBy });
+            yield* updateListed(worktreePath, { blockedBy, nestedRepository });
             return yield* refuse(blockedBy);
           }
           // Last, since the walk above takes time and this is what the person agreed to lose.

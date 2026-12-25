@@ -52,6 +52,8 @@ const fixture = Effect.gen(function* () {
   yield* fs.makeDirectory(config.worktreesDir, { recursive: true });
   const root = yield* fs.realPath(config.worktreesDir);
   const threads = new Map<string, OrchestrationV2ThreadShell>();
+  /** Why the walk of the whole folder keeps a worktree. */
+  const walk: { reason: string | null } = { reason: null };
   const addWorktree = Effect.fnUntraced(function* (name: string, quietDays: number) {
     const path = `${root}/${name}`;
     yield* run(repo, "worktree", "add", "-b", name, path);
@@ -83,7 +85,7 @@ const fixture = Effect.gen(function* () {
   });
   const context = yield* Layer.build(Layer.fresh(WorktreeSpace.layer)).pipe(
     Effect.provideService(StorageCleanup.StorageCleanup, {
-      measureWorktree: () => Effect.succeed({ bytes: 4096, reason: null }),
+      measureWorktree: () => Effect.sync(() => ({ bytes: 4096, reason: walk.reason })),
     } as unknown as StorageCleanup.StorageCleanup["Service"]),
     Effect.provideService(Settings.ServerSettingsService, {
       getSettings: Effect.succeed(DEFAULT_SERVER_SETTINGS),
@@ -122,6 +124,7 @@ const fixture = Effect.gen(function* () {
     repo,
     run,
     threads,
+    walk,
     addWorktree,
     space: Context.get(context, WorktreeSpace.WorktreeSpace),
   };
@@ -451,12 +454,49 @@ it.live("never deletes work that git status leaves out, kept or not", () =>
         }),
       );
 
-    // The flag alone, or a submodule nobody touched, is no reason to keep a worktree.
+    // The flag alone, or a submodule folder with only Finder's own file, keeps nothing.
     const clean = yield* holding(setup, "clean", (path) =>
-      run(path, "update-index", "--assume-unchanged", "tracked.txt"),
+      Effect.gen(function* () {
+        yield* run(path, "update-index", "--assume-unchanged", "tracked.txt");
+        yield* fs.writeFileString(`${path}/vendor/lib/.DS_Store`, "Finder\n");
+      }),
     );
+    expect(clean.shown.blockedBy).toBeUndefined();
     expect(yield* clean.removeAll).toEqual({ removed: true, keptBranch: null });
     expect((yield* space.list).worktrees).toHaveLength(5);
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live("unlocks a worktree once what kept it is gone, without another measurement", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, space, walk } = setup;
+    const listed = space.list.pipe(Effect.map(({ worktrees }) => worktrees[0]!));
+    const { path, shown, removeAll } = yield* holding(setup, "locked", (at) =>
+      Effect.gen(function* () {
+        yield* run(at, "update-index", "--assume-unchanged", "tracked.txt");
+        yield* fs.writeFileString(`${at}/tracked.txt`, "hidden\n");
+      }),
+    );
+    expect(shown).toMatchObject({ blockedBy: "hidden_edits", uncommittedFiles: 0 });
+    yield* run(path, "update-index", "--no-assume-unchanged", "tracked.txt");
+    const unlocked = yield* listed;
+    expect(unlocked.blockedBy).toBeUndefined();
+    // The edit is no secret any more, so the row has to own up to it.
+    expect(unlocked).toMatchObject({ uncommittedFiles: 1, uncommittedPaths: ["tracked.txt"] });
+    yield* run(path, "checkout", "tracked.txt");
+
+    // A walk that broke off has found nothing, so it locks nothing.
+    walk.reason = "worktree could not be fully inspected";
+    expect(yield* Effect.flip(removeAll)).toMatchObject({ reason: "failed" });
+    expect((yield* listed).blockedBy).toBeUndefined();
+
+    walk.reason = StorageCleanup.NESTED_REPOSITORY;
+    expect(yield* Effect.flip(removeAll)).toMatchObject({ reason: "holds_more" });
+    expect((yield* listed).blockedBy).toBe("holds_more");
+    walk.reason = null;
+    expect((yield* listed).blockedBy).toBeUndefined();
+    expect(yield* removeAll).toEqual({ removed: true, keptBranch: null });
   }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );
 
