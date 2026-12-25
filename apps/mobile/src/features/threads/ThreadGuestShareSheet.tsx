@@ -70,7 +70,10 @@ export function ThreadGuestShareSheet({
   lead,
   ground,
 }: ThreadGuestShareSheetProps & {
-  /** Stands over the form for a new link, but not over a link just made. */
+  /**
+   * Stands over the form for a new link, but not over a link just made. With a live link it says
+   * that a new one ends it, so the form doesn't.
+   */
   readonly lead?: ReactNode;
   readonly ground?: ColorValue;
 }) {
@@ -108,8 +111,10 @@ export function ThreadGuestShareSheet({
     reportFailure: false,
   });
   const [state, setState] = useState<CreateState>({ status: "idle" });
-  const [chosenAccess, setAccess] = useState<GuestShareAccess>("view");
-  const access: GuestShareAccess = canGrantFull ? chosenAccess : "view";
+  const [chosenAccess, setAccess] = useState<GuestShareAccess | null>(null);
+  // Until one is picked it is the live link's own, which may load after the sheet has opened.
+  const startAccess = activeShare?.access === "full" ? "full" : "view";
+  const access: GuestShareAccess = canGrantFull ? (chosenAccess ?? startAccess) : "view";
   const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
   const [hideEarlier, setHideEarlier] = useState(false);
   const canCreate = useAtomValue(
@@ -336,7 +341,7 @@ export function ThreadGuestShareSheet({
                     ? threadErrorText(threadLoadError, m)
                     : gt`Checking for an active link…`}
               </Text>
-            ) : activeShare !== null ? (
+            ) : activeShare !== null && lead === undefined ? (
               <Text className="text-sm text-foreground">
                 <T>A shared link is active. A new link ends the current one.</T>
               </Text>

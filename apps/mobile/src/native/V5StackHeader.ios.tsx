@@ -652,7 +652,8 @@ export function V5StackHeader(props: {
       <Stack.HeaderConfig
         hidden={options.headerShown === false}
         transparent={options.headerTransparent}
-        title={title}
+        // UIKit names the bar after its own title, which VoiceOver would read beside a marked one.
+        title={mark && useReservedTitle ? "" : title}
         subtitle={reservedTitleElement ? undefined : subtitle}
         backButtonHidden={backHidden}
         ios={{
@@ -708,7 +709,8 @@ export function V5StackHeader(props: {
           backButtonDisplayMode: options.headerBackButtonDisplayMode ?? "minimal",
           backButtonMenuEnabled: options.headerBackButtonMenuEnabled ?? true,
           // VoiceOver reads it; the minimal button never draws it.
-          backButtonTitle: options.headerBackTitle || (props.backUntitled ? gt`Back` : undefined),
+          backButtonTitle:
+            options.headerBackTitle || (props.backUntitled ? gt`Back` : mark ? title : undefined),
           standardAppearance: appearance,
           scrollEdgeAppearance: appearance,
         }}

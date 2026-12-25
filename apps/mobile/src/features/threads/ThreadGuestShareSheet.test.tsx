@@ -75,7 +75,15 @@ vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ui/AppBar", () => ({ AppBar: () => null }));
 vi.mock("../../components/ui/SheetHeader", () => ({ SheetHeader: () => null }));
 vi.mock("../../components/ui/ScreenContent", () => ({ ScreenContent: Slot }));
-vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: () => null }));
+vi.mock("../../components/ui/SegmentedControl", () => ({
+  SegmentedControl: ({
+    selected,
+    onSelect,
+  }: {
+    selected: string;
+    onSelect: (v: string) => void;
+  }) => <button data-access={selected} onClick={() => onSelect("view")} />,
+}));
 vi.mock("../../components/ui/ThemedSwitch", () => ({ ThemedSwitch: () => null }));
 vi.mock("../../components/ui/Notice", () => ({ Notice: () => null }));
 vi.mock("../../components/ui/Dialog", () => ({ choose: () => {} }));
@@ -154,3 +162,45 @@ it.each(["expired", "stopped", "redeemed"] as const)(
     }
   },
 );
+
+it("starts the access picker on the live link's, once that has loaded, and keeps what is picked", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  created.share = null;
+  const container = document.createElement("div");
+  const sheet = createRoot(container);
+  const render = () =>
+    act(() =>
+      sheet.render(
+        <ThreadGuestShareSheet
+          route={{
+            params: {
+              environmentId: EnvironmentId.make("test"),
+              threadId: ThreadId.make("thread"),
+            },
+          }}
+        />,
+      ),
+    );
+  const picker = () => container.querySelector<HTMLButtonElement>("[data-access]")!;
+  try {
+    await render();
+    expect(picker().dataset.access).toBe("view");
+    created.share = {
+      id: GuestShareId.make("live"),
+      host: "env.t3.test",
+      access: "full",
+      createdAt: "1970-01-01T00:00:00.100Z",
+      expiresAt: null,
+      guestName: "Sam",
+      messages: [],
+    };
+    await render();
+    expect(picker().dataset.access).toBe("full");
+    await act(() => picker().click());
+    expect(picker().dataset.access).toBe("view");
+  } finally {
+    act(() => sheet.unmount());
+    vi.unstubAllGlobals();
+    created.share = undefined;
+  }
+});

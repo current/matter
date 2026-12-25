@@ -11,6 +11,7 @@ import {
   type ThreadGuestShareSheetProps,
 } from "../../../threads/ThreadGuestShareSheet";
 import { MRow, MSection } from "../ui/MList";
+import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace } from "../ui/tokens";
 import { shortGuestName } from "./guestName";
 
@@ -46,31 +47,44 @@ function SharedWith(props: ThreadGuestShareSheetProps["route"]["params"]) {
       : []),
   ].join(", ");
   return (
-    // The section keeps its own page margins and gap.
-    <View style={{ marginHorizontal: -20, marginBottom: -MatterSpace.sectionGap }}>
-      <MSection>
-        <MRow
-          title={
-            share.expired
-              ? gt`Guest link expired`
-              : names === ""
-                ? gt`Shared by Link`
-                : gt`Shared with ${{ names }}`
-          }
-          subtitle={share.detail}
-          detailColor="secondaryInk"
-          icon={
-            share.expired ? { name: "person.2.fill" } : { name: "person.2.fill", tone: "running" }
-          }
-        />
-        <MRow
-          title={gt`Stop Sharing`}
-          destructive
-          accessory="none"
-          disabled={disabled}
-          onPress={stop}
-        />
-      </MSection>
-    </View>
+    <>
+      {/* The section keeps its own page margins and gap. */}
+      <View style={{ marginHorizontal: -20, marginBottom: -MatterSpace.sectionGap }}>
+        <MSection>
+          <MRow
+            title={
+              share.expired
+                ? gt`Guest link expired`
+                : names === ""
+                  ? gt`Shared by Link`
+                  : gt`Shared with ${{ names }}`
+            }
+            subtitle={share.detail}
+            detailColor="secondaryInk"
+            icon={
+              share.expired ? { name: "person.2.fill" } : { name: "person.2.fill", tone: "running" }
+            }
+          />
+          <MRow
+            title={gt`Stop Sharing`}
+            destructive
+            accessory="none"
+            disabled={disabled}
+            onPress={stop}
+          />
+        </MSection>
+      </View>
+      {share.expired ? null : (
+        // On the form's own text edge, whose fields are not in a card.
+        <View style={{ gap: 4, marginTop: 12, paddingHorizontal: 4 }}>
+          <MText variant="sectionHeader" color="secondaryInk" accessibilityRole="header">
+            {gt`New Link`}
+          </MText>
+          <MText variant="subheadline" color="secondaryInk">
+            {gt`A new link ends the current one.`}
+          </MText>
+        </View>
+      )}
+    </>
   );
 }
