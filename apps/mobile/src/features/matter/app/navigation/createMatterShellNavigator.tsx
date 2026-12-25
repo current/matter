@@ -42,12 +42,14 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
 import { holdPostureCover, notePostureCoverKeepable } from "../../../../native/posture-cover";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
+import { getComposerDraftSnapshot } from "../../../../state/use-composer-drafts";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
+import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
 import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
 import { handOverChatPlace } from "../chat/useChatScroll";
-import { addTypedToDraft } from "../composer/carriedDrafts";
+import { addTypedToDraft, holdsWords, MATTER_HOME_DRAFT_FLOW_KEY } from "../composer/carriedDrafts";
 import { handOffComposerFocus } from "../composer/composerFocusHandoff";
 import { holdKeyboard } from "../composer/keyboardHold";
 import { openNewChat } from "../composer/newChatFocus";
@@ -102,6 +104,15 @@ function keepTyping(chat: ChatParams, move: () => void) {
       release();
     },
   });
+}
+
+/** Whether someone is writing a new chat on Home, which then stays the page in front through a fold. */
+function newChatInUse() {
+  const { draftKey } = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
+  return (
+    KeyboardController.isVisible() ||
+    (draftKey !== null && holdsWords(getComposerDraftSnapshot(draftKey)))
+  );
 }
 
 function FadingMenuDisc({
@@ -535,13 +546,13 @@ function MatterShellNavigator({
   const enterHomeNav = useEffectEvent(() => {
     if (!homeNav || selected !== undefined) return;
     const now = navigation.getState();
-    if (now.routes[now.index]?.name !== "HomeTab") return;
+    if (now.routes[now.index]?.name !== "HomeTab" || newChatInUse()) return;
     if (!now.routes.some((route) => route.name === HOME_PAGE)) return;
     navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
   });
   const wasHomeNav = useRef(homeNav);
   const pendingHomeNav = useRef(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- folding onto the Duo cover screen moves an idle Home screen onto the full-screen HomeNavPage once ChatsTab joins the navigator
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- folding onto the Duo cover screen moves a Home nobody writes on to the full-screen HomeNavPage once ChatsTab joins the navigator
   useEffect(() => {
     if (!wasHomeNav.current && homeNav) pendingHomeNav.current = true;
     if (!homeNav) pendingHomeNav.current = false;
@@ -581,9 +592,10 @@ function MatterShellNavigator({
     wasInPage.current = inPage;
   }, [inPage]);
   // Folding the Duo collapses the split as UIKit collapses a split view: a chat in Home's place
-  // stays in view, and Home without one keeps the list, in the drawer, open where the sidebar was.
+  // stays in view, as does a new chat being written, and Home without either keeps the list, in the
+  // drawer, open where the sidebar was.
   const collapseToDrawer = useEffectEvent(() => {
-    if (!pageDrawer || deck > 0 || !onHome || selected !== undefined) return;
+    if (!pageDrawer || deck > 0 || !onHome || selected !== undefined || newChatInUse()) return;
     void KeyboardController.dismiss();
     pageOffset.set(drawer.width);
   });
@@ -741,14 +753,13 @@ function MatterShellNavigator({
             titleLeadingReserve: MatterSpace.hit + 12,
           }
         : null;
-  // Each page takes its own items, so a section on its way out never shows another's Back.
+  // Each page takes its own items, so a section on its way out never shows another's Back. One tree
+  // in every navigation: a page mounted anew as the Duo folds would drop the keyboard.
   const withPageBar = (route: (typeof state.routes)[number], content: ReactNode) => (
     <HiddenPageHold hidden={route.key !== focused.key}>
-      {homeNav ? (
-        <ShellBarItemsContext value={homeBar(route)}>{content}</ShellBarItemsContext>
-      ) : (
-        content
-      )}
+      <ShellBarItemsContext value={homeNav ? homeBar(route) : shellBar}>
+        {content}
+      </ShellBarItemsContext>
     </HiddenPageHold>
   );
 
