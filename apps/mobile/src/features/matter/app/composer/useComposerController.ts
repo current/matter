@@ -181,7 +181,10 @@ export function useComposerController(input: {
   const [awaitingRun, setAwaitingRun] = useState(false);
   // From the tap until the send settles, whatever the field shows meanwhile.
   const [dispatching, setDispatching] = useState(false);
-  if (awaitingRun && (thread?.canStop ?? false)) setAwaitingRun(false);
+  // With the machine away a message is kept on this device, so its send waits for nothing. One
+  // that answers an approval still needs the machine first.
+  const keptHere = thread !== null && !connected && !thread.redirectsApproval;
+  if (awaitingRun && ((thread?.canStop ?? false) || keptHere)) setAwaitingRun(false);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
   const [previewVideo, setPreviewVideo] = useState<VideoPreviewSource | null>(null);
 
@@ -762,7 +765,7 @@ export function useComposerController(input: {
   const holdingSend = awaitingRun && !showStop;
   const dictationOwnsSend = voiceInput.sendPending;
   // From the tap, and once the draft has left until the run is reported: the send is in flight.
-  const sending = dispatching || dictationOwnsSend || (holdingSend && !hasContent);
+  const sending = (dispatching && !keptHere) || dictationOwnsSend || (holdingSend && !hasContent);
   const circleKind =
     holdingSend || dictationOwnsSend
       ? "send"
