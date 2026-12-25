@@ -4,7 +4,7 @@ import { Platform } from "react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 
 // With a hardware keyboard UIKit still reports the field's thin assistant bar.
-const KEYS_MIN_HEIGHT = 120;
+export const KEYS_MIN_HEIGHT = 120;
 
 let shown = false;
 const listeners = new Set<() => void>();
@@ -25,6 +25,8 @@ function subscribe(listener: () => void) {
     // The keyboard's start, not its landing, so what shows with it moves with it.
     const subscriptions = [
       KeyboardEvents.addListener("keyboardWillShow", ({ height }) => set(height > KEYS_MIN_HEIGHT)),
+      // A fold or a turn can leave the keyboard at another height, or gone, than its start said.
+      KeyboardEvents.addListener("keyboardDidShow", ({ height }) => set(height > KEYS_MIN_HEIGHT)),
       KeyboardEvents.addListener("keyboardWillHide", () => set(false)),
       KeyboardEvents.addListener("keyboardDidHide", () => set(false)),
     ];
@@ -43,9 +45,12 @@ function subscribe(listener: () => void) {
 
 const isShown = () => (stop === null ? readShown() : shown);
 
+/** Whether the on-screen keyboard is up, on any device. */
+export const useKeyboardShown = () => useSyncExternalStore(subscribe, isShown);
+
 /** Whether the on-screen keyboard covers part of an iPhone's page; an iPad's has a hide key. */
-function useSoftwareKeyboard(): boolean {
-  const up = useSyncExternalStore(subscribe, isShown);
+export function useSoftwareKeyboard(): boolean {
+  const up = useKeyboardShown();
   return up && !(Platform.OS === "ios" && Platform.isPad);
 }
 
@@ -74,7 +79,7 @@ export function useComposerKeyboardButton(shown: boolean): boolean {
     countComposer(1);
     return () => countComposer(-1);
   }, [claims]);
-  return useSoftwareKeyboard() && shown;
+  return useSoftwareKeyboard() && claims;
 }
 
 export function useComposerHidesKeyboard(): boolean {

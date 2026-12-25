@@ -1,4 +1,4 @@
-import { roomMachineLabels } from "@t3tools/client-runtime/matter/room-discussions";
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -21,6 +21,9 @@ import {
   useMatterBots,
 } from "../api/matterBots";
 import { BOT_STATE } from "../bots/CrewRowContent";
+import { botsEmpty } from "../bots/botsEmpty";
+import { useAddonMachines } from "../api/matterHttp";
+import { useMachinesReach } from "../tasks/MachinesAway";
 import { useMatterBotInbox } from "../api/matterBotInbox";
 import { matterBotRoomsActions, useMatterBotRooms } from "../api/matterBotRooms";
 import { useBotPins } from "../bots/botPins";
@@ -61,7 +64,7 @@ export function useBotModeContext() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = roomMachineLabels(machines);
+  const labels = shortMachineNames(machines);
   const online = new Set(
     machines
       .filter(
@@ -80,6 +83,8 @@ export function useBotModeContext() {
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   const rooms = useMatterBotRooms(hosts);
   const { items, shellByKey } = useChatsTimeline(undefined, { pageArchived: false });
+  const reach = useMachinesReach();
+  const addons = useAddonMachines();
   const [generation, setGeneration] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -110,6 +115,7 @@ export function useBotModeContext() {
         online.has(id) && readable.has(id) ? [[id, label] as const] : [],
       ),
     ),
+    machineNames: labels,
     replies,
     rooms: rooms.rooms,
     pins,
@@ -136,6 +142,15 @@ export function useBotModeContext() {
 
   return {
     data,
+    reach,
+    empty: botsEmpty({
+      bots: data.crew.length,
+      online: online.size,
+      loaded: roster.loaded,
+      failed: roster.failed.length > 0,
+      reach,
+      addonsLoading: addons.loading,
+    }),
     roster,
     machines,
     labels,

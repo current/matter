@@ -153,6 +153,12 @@ export const ProviderAdapterTurnMessage = Schema.Struct({
   senderThreadId: OrchestrationV2ConversationMessage.fields.senderThreadId,
   /** Pending steers included in this prompt, in delivery order. */
   carriedSteerMessageIds: Schema.optional(Schema.Array(MessageId)),
+  /**
+   * A guest who can't see this chat's earlier work reads along, so a turn the provider opened by
+   * itself shares no run with this one. "guest" is that guest's own message, which waits for any
+   * such turn; "chat" waits only for one that gets a run.
+   */
+  keepsWakesApart: Schema.optional(Schema.Literals(["guest", "chat"])),
 });
 export type ProviderAdapterTurnMessage = typeof ProviderAdapterTurnMessage.Type;
 
@@ -603,6 +609,7 @@ export class ProviderAdapterEventStreamError extends Schema.TaggedError<Provider
 // Only fixed reasons reach failure messages; detail can contain private configuration.
 const ProviderAdapterFailureReason = Schema.Literals([
   "previous_turn_active",
+  "wake_running",
   "attachment_unreadable",
 ]);
 export type ProviderAdapterFailureReason = typeof ProviderAdapterFailureReason.Type;
@@ -733,6 +740,7 @@ export type ProviderAdapterResumeTurnInput = Omit<
   "message" | "resume"
 > & {
   readonly messageId: MessageId;
+  readonly keepsWakesApart?: ProviderAdapterTurnMessage["keepsWakesApart"];
 };
 
 /** Placeholder turn identity for code that opens a turn's process ahead of the turn. */
@@ -754,11 +762,18 @@ export function prewarmTurnInput(input: ProviderAdapterPrewarmInput): ProviderAd
 }
 
 export function resumeTurnInput(input: ProviderAdapterResumeTurnInput): ProviderAdapterTurnInput {
-  const { messageId, ...turn } = input;
+  const { messageId, keepsWakesApart, ...turn } = input;
   return {
     ...turn,
     resume: true,
-    message: { messageId, text: "", attachments: [], createdBy: "user", creationSource: "server" },
+    message: {
+      messageId,
+      text: "",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "server",
+      ...(keepsWakesApart === undefined ? {} : { keepsWakesApart }),
+    },
   };
 }
 
@@ -961,6 +976,14 @@ export interface ProviderAdapterSessionRuntime {
     providerThread: OrchestrationV2ProviderThread,
     options?: { readonly includeSubagents?: boolean },
   ) => Effect.Effect<boolean>;
+  /**
+   * The turn the provider opened by itself and is still in, while no run shows it: "shown" once a
+   * run is asked for, "behind" another such turn's run, or "unshown" when none will come. Set it
+   * only if a message with `keepsWakesApart` is refused with `wake_running` meanwhile.
+   */
+  readonly openWake?: (
+    providerThread: OrchestrationV2ProviderThread,
+  ) => Effect.Effect<"shown" | "behind" | "unshown" | undefined>;
   /**
    * Set only if all session background tasks and tool calls end with its process. Releasing the
    * session then clears its task roster and interrupts its open tool calls; otherwise threads

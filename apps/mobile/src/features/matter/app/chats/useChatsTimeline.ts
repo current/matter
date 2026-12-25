@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import {
   emptyTimelineSettledSection,
@@ -35,9 +36,11 @@ import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
 } from "@t3tools/client-runtime/state/thread-list";
+import { listedThreadShellsAtom } from "./refusedChats";
 import { useLatestReplies } from "../drawer/latestReplies";
 import { useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
 import { buildMatterTimelineItems } from "../../timeline/matterTimelineList";
+import { machinesAwayAtom } from "../machines/machinesAwayAtom";
 import { matterOrchestratorSummariesAtom } from "../orchestrate/orchestratorStore";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { buildHomeList, homeBotItems, type HomeBotRef } from "../homenav/homeList";
@@ -189,7 +192,7 @@ export function useChatsTimeline(
     readonly bots?: ReadonlyArray<HomeBotRef>;
   } = {},
 ) {
-  const threads = useLaunchingThreads(useAtomValue(steadyNavigationThreadShellsAtom));
+  const threads = useLaunchingThreads(useAtomValue(listedThreadShellsAtom));
   const projects = useProjects();
   const { settlementEnvironmentIds } = useAtomValue(threadListEnvironmentsAtom);
   const now = useThreadListNow(threads);
@@ -245,6 +248,7 @@ export function useChatsTimeline(
   });
 
   const orchestrator = useAtomValue(matterOrchestratorSummariesAtom);
+  const away = useAtomValue(machinesAwayAtom);
   const allItems = useMemo(
     () => [
       ...buildMatterTimelineItems({
@@ -252,16 +256,22 @@ export function useChatsTimeline(
         projectNameByKey,
         nowIso: now,
         orchestrator,
+        away,
       }).values(),
     ],
-    [threads, projectNameByKey, now, orchestrator],
+    [threads, projectNameByKey, now, orchestrator, away],
   );
   const replies = useLatestReplies();
   const configs = useAtomValue(environmentServerConfigsAtom);
   const environments = useWorkspaceEnvironments();
   const machineNames = useMemo(
     () =>
-      new Map(environments.map((entry) => [entry.environmentId as string, entry.environmentLabel])),
+      shortMachineNames(
+        environments.map((entry) => ({
+          environmentId: entry.environmentId as string,
+          label: entry.environmentLabel,
+        })),
+      ),
     [environments],
   );
   const sources = useMemo((): ChatRowSources => {
@@ -328,6 +338,7 @@ export function useChatsTimeline(
     archived: {
       loading: shelf.loading,
       failed: shelf.failed,
+      failedEnvironments: shelf.failedEnvironments,
       showMore: () => {
         shelf.retry();
         setArchivedLimit((limit) => limit + THREAD_LIST_SETTLED_PAGE_COUNT);

@@ -1044,7 +1044,11 @@ function RoomPage(props: {
   const [composerHeight, setComposerHeight] = useState(64);
   const [searchHeight, setSearchHeight] = useState(92);
   const [noticeHeight, setNoticeHeight] = useState(NOTICE_HEIGHT);
+  const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
+  // A message starts the room again, so the notice leaves as it rises, not once the room is read.
+  const starts = sent.some((message) => !detail.messages.some((known) => known.id === message.id));
   const notice =
+    !starts &&
     !search &&
     room.archivedAt === null &&
     props.onContinue !== undefined &&
@@ -1095,7 +1099,6 @@ function RoomPage(props: {
     discussionSheet,
     goalSheet,
   ]);
-  const [sent, setSent] = useState<ReadonlyArray<MatterBotRoomMessage>>([]);
   const [sending, setSending] = useState(false);
   const sendingNow = useRef(false);
   const pending = props.pending.filter((attempt) => attempt.roomId === room.id);
@@ -1129,13 +1132,13 @@ function RoomPage(props: {
   const bottom = useSharedValue(dockHeight + dockBottom + 12);
   const glide = useFollowGlide();
   const expectGlide = useStableCallback(glide.expect);
-  const noticed = useRef(notice);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new heights, that the next follow is for a notice that came or went
+  const docked = useRef(dockHeight);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the UI thread, before it hears of the new heights, that the next follow is for what the dock gained
   useLayoutEffect(() => {
-    if (noticed.current === notice) return;
-    noticed.current = notice;
+    if (docked.current === dockHeight) return;
+    docked.current = dockHeight;
     expectGlide();
-  }, [notice, expectGlide]);
+  }, [dockHeight, expectGlide]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the room's measured chrome to the UI thread
   useLayoutEffect(() => {
     top.set(barInset + 12);
@@ -1167,6 +1170,7 @@ function RoomPage(props: {
     marker: markerRef,
     spacer: spacerRef,
     roomStyle,
+    dockStyle,
   } = useChatScroll({
     key: "room:" + scope,
     rows: {
@@ -1195,6 +1199,8 @@ function RoomPage(props: {
     scrollRef,
     momentum,
     anchored: false,
+    holdsDock: true,
+    typingRows: true,
     onPill: setPill,
     onFollow: glide.follow,
     onDrag: () => setPostJump(null),
@@ -1620,12 +1626,11 @@ function RoomPage(props: {
               restingOffset={restingOffset}
               keyboardDismissMode="interactive"
               keyboardShouldPersistTaps="always"
-              offset={insets.bottom}
+              offset={insets.bottom - 8}
               contentContainerStyle={{
                 paddingLeft: reach.content.paddingLeft + margin - barReach.left,
                 paddingRight: reach.content.paddingRight + margin - barReach.right,
                 paddingTop: barInset + 12,
-                paddingBottom: dockHeight + dockBottom + 12,
                 flexGrow: 1,
               }}
               onContentSizeChange={onScrollLayout}
@@ -1679,6 +1684,7 @@ function RoomPage(props: {
                 collapsable={false}
                 style={roomStyle}
               />
+              <Animated.View style={dockStyle} />
             </KeyboardChatScrollView>
           </ScrollRowsContext>
         </ChatScrollRefContext>
@@ -1697,7 +1703,7 @@ function RoomPage(props: {
             },
           ]}
         >
-          <DockGround raised={!search && pill !== null} height={dockHeight + dockBottom} />
+          <DockGround height={dockHeight + dockBottom} />
           <JumpToLatestButton
             pill={search ? null : pill}
             onPress={() => end.latest.set(end.latest.get() + 1)}
@@ -2240,6 +2246,7 @@ function RoomLog(props: {
           ? replyLanding(
               divider || unread ? null : (plan.landed.get(message.id) ?? null),
               { paddingTop: grouped ? 4 : 12, grouped, drop: BOT_FACE_DROP },
+              plan.displaces,
               reduced,
             )
           : undefined;

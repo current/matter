@@ -161,6 +161,7 @@ export function chatEntries(
       shell: sources.shells?.get(item.key),
       reply: sources.replies?.get(item.key) ?? null,
       quietFor: quietSince === undefined ? null : compactAge(quietSince, nowMs),
+      machine: machineName(item.ref.environmentId),
     });
     return {
       type: "chat",

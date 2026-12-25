@@ -7,6 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT, useMessages } from "gt-react-native";
 import {
+  use,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -15,9 +16,15 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { Linking, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
-import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import {
+  Keyboard,
+  Linking,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
@@ -35,7 +42,8 @@ import {
   parsePairingUrl,
 } from "../../../connection/pairing";
 import { useMatterNavigation } from "../navigation/matterRoutes";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
+import { FormErrorReveal } from "../ui/formErrorReveal";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MSection } from "../ui/MList";
 import { MSymbol } from "../ui/MSymbol";
@@ -50,12 +58,15 @@ import {
   usePageMargins,
 } from "../ui/tokens";
 import { shouldPrioritizeConnectSection } from "../onboarding/onboardingFlow";
+import { Footer } from "../settings/scheduled/ScheduledTaskFields";
 import { MatterConnectSection } from "./MatterConnectSection";
 
 const SCAN_HEIGHT = 236;
 /** Shorter than any iPhone held upright but the Duo folded shut. */
 const SHORT_PAGE = 700;
 const RETICLE = 148;
+// With a hardware keyboard UIKit still reports the field's thin assistant bar.
+const KEYS_MIN_HEIGHT = 120;
 
 export interface MatterPairingFormProps {
   /** A pairing link's URL; only development builds pass one (see `pairingLinksAllowed`). */
@@ -124,6 +135,7 @@ function MatterPairingFormContent(
   const cameraActive = permission?.granted === true && focused && !scanned && !cameraPaused;
   const canConnect = !connecting && canPair(host, code);
   const { onPaired } = props;
+  const reveal = use(FormErrorReveal);
   const codeInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const mountedRef = useRef(true);
   const scanUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,7 +160,6 @@ function MatterPairingFormContent(
   const submit = async () => {
     if (!canConnect) return;
     setOwnAttempt(true);
-    setSubmitError(null);
     setSubmitting(true);
     const outcome = await pairEnvironment(buildPairingUrl(host, code), props.routeFor);
     if (!mountedRef.current) return;
@@ -160,7 +171,10 @@ function MatterPairingFormContent(
     if (outcome.ok) {
       successHaptic();
       onPaired();
-    } else errorHaptic();
+    } else {
+      errorHaptic();
+      reveal?.failed();
+    }
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a development link pairs on its own; once it lands, the form closes as its own Connect would
@@ -178,12 +192,12 @@ function MatterPairingFormContent(
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: () => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt`Connect`,
           enabled: canConnect,
           busy: connecting,
           fill: tintFill,
-          verticalBar,
+          spinner: !verticalBar,
           onPress: () => submitFromBar(),
         }),
       ],
@@ -246,17 +260,17 @@ function MatterPairingFormContent(
   };
 
   // The Duo folded shut has no room for the scanner, the fields and the keyboard, so the scanner
-  // shuts as the keys rise and Code stays above them.
+  // shuts as the keys rise and Code stays above them. It shuts in one commit that UIKit animates,
+  // never by a height that runs with the keys: a refused code is placed by where the fields stand,
+  // and a height still on its way had it measured under the scanner and left behind the keyboard.
   const { height: windowHeight } = useWindowDimensions();
-  const short = windowHeight < SHORT_PAGE && !props.spread;
-  const keyboard = useReanimatedKeyboardAnimation();
-  const scannerHeight = useSharedValue(0);
-  const scannerStyle = useAnimatedStyle(() => {
-    if (!short || keyboard.progress.get() === 0 || scannerHeight.get() === 0)
-      return { height: "auto" as const, opacity: 1 };
-    const open = 1 - keyboard.progress.get();
-    return { height: scannerHeight.get() * open, opacity: open };
-  });
+  const typing = useTypingHere();
+  const scannerShut = typing && windowHeight < SHORT_PAGE && !props.spread;
+  const toStart = useEffectEvent(() => reveal?.toStart());
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the native list scrolled the field over the keys with the scanner still open; without it the fields fit from the page's start
+  useEffect(() => {
+    if (scannerShut) toStart();
+  }, [scannerShut]);
   const connectSection = props.routeFor ? null : <MatterConnectSection onConnected={onPaired} />;
   const scanner = (
     <View style={[readableColumn(margins), { marginBottom: MatterSpace.sectionGap }]}>
@@ -320,15 +334,15 @@ function MatterPairingFormContent(
       <MSection
         header={gt`Enter Manually`}
         footer={
-          <MText
-            variant="footnote"
-            color={error ? "errorInk" : "secondaryLabel"}
-            accessibilityLiveRegion="polite"
-            style={styles.footer}
+          <Footer
+            error={error}
+            // Also over the last try's error, which keeps its room until this one ends.
+            instead={connecting && (verticalBar || error) ? gt`Connecting…` : null}
           >
-            {error ??
-              gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
-          </MText>
+            {error
+              ? null
+              : gt`For machines on your local network or tailnet. The machine keeps its own provider credentials.`}
+          </Footer>
         }
       >
         <FieldRow
@@ -360,11 +374,12 @@ function MatterPairingFormContent(
     return (
       <>
         {connectFirst ? connectSection : null}
-        <Animated.View style={[styles.scannerFold, scannerStyle]}>
-          <View onLayout={({ nativeEvent }) => scannerHeight.set(nativeEvent.layout.height)}>
-            {scanner}
-          </View>
-        </Animated.View>
+        <View
+          accessibilityElementsHidden={scannerShut}
+          style={[styles.scannerFold, scannerShut ? styles.scannerShut : null]}
+        >
+          {scanner}
+        </View>
         {fields}
       </>
     );
@@ -378,6 +393,27 @@ function MatterPairingFormContent(
       </View>
     </View>
   );
+}
+
+/** Whether the on-screen keyboard is up, the change laid out with the keys' own motion. */
+function useTypingHere(): boolean {
+  const [typing, setTyping] = useState(() => (Keyboard.metrics()?.height ?? 0) > KEYS_MIN_HEIGHT);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the system keyboard
+  useEffect(() => {
+    const subscriptions = [
+      Keyboard.addListener("keyboardWillShow", (event) => {
+        if (event.endCoordinates.height <= KEYS_MIN_HEIGHT) return;
+        Keyboard.scheduleLayoutAnimation(event);
+        setTyping(true);
+      }),
+      Keyboard.addListener("keyboardWillHide", (event) => {
+        Keyboard.scheduleLayoutAnimation(event);
+        setTyping(false);
+      }),
+    ];
+    return () => subscriptions.forEach((subscription) => subscription.remove());
+  }, []);
+  return typing;
 }
 
 function FieldRow({
@@ -411,6 +447,8 @@ function FieldRow({
         placeholderTextColor={MatterColors.placeholder}
         keyboardType={props.keyboardType}
         returnKeyType={props.returnKeyType}
+        // The keyboard stays up for the next field, and to put right what Connect refused.
+        submitBehavior="submit"
         autoCapitalize="none"
         autoComplete="off"
         autoCorrect={false}
@@ -429,6 +467,7 @@ const styles = StyleSheet.create({
   spread: { flexDirection: "row", alignItems: "flex-start" },
   spreadPage: { flex: 1 },
   scannerFold: { overflow: "hidden" },
+  scannerShut: { height: 0, opacity: 0 },
   scan: {
     minHeight: SCAN_HEIGHT,
     borderRadius: MatterSpace.groupRadius,
@@ -458,7 +497,6 @@ const styles = StyleSheet.create({
   scanTitle: { marginTop: 6 },
   liveTitle: { color: "#fff" },
   liveCaption: { color: "rgba(255,255,255,0.7)" },
-  footer: { paddingHorizontal: 16, paddingTop: 7 },
   field: {
     minHeight: MatterSpace.rowMinHeight + 8,
     flexDirection: "row",

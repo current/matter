@@ -73,8 +73,10 @@ import {
   scheduledTaskThreadMode,
   trimAsciiWhitespace,
 } from "@t3tools/contracts";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   atomCommandFailureMessage,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
@@ -1156,7 +1158,17 @@ export function ScheduledTaskRow({
           ? await runScheduledTaskOnce(run, environmentId, task.id)
           : await remove({ environmentId, input: { id: task.id } });
     setBusy(false);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    // A lost answer is not a failure: the machine may have started it.
+    if (action === "run" && result._tag === "Failure" && isAtomCommandOutcomeUnknown(result)) {
+      const machine = readEnvironment(environmentId)?.label ?? environmentId;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: task.title,
+          description: commandErrorText(machine, result, await getMessages()),
+        }),
+      );
+    } else if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       toastManager.add(
         stackedThreadToast({
           type: "error",

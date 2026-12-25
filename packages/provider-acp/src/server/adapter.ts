@@ -8938,6 +8938,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               label: known.task.title ?? known.task.prompt,
               outcome: notice.status,
               childThreadId: known.childThreadId,
+              runId: known.task.runId ?? undefined,
             });
           }
           if (context !== null && subagent !== undefined && !context.finalized) {

@@ -13,6 +13,7 @@ import { type MessageResolver } from "../../../../i18n/messages";
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import type { HomeProjectScope } from "../../../home/homeThreadList";
 import type { IncomingShareDraft } from "../../../sharing/incoming-share-model";
+import type { ComposerDraft } from "../../../../state/use-composer-drafts";
 import type { ShareImportTarget } from "../../../threads/incomingShareImport";
 
 type WorkspaceMode = "local" | "worktree";
@@ -58,10 +59,46 @@ export function draftProjectLabel(
   return scope?.title ?? project.title;
 }
 
+/** The saved mobile preferences a Home draft starts from. */
+interface DraftProjectPreferences {
+  readonly useLastProjectForNewThreads?: boolean | undefined;
+  readonly lastThreadProject?:
+    | {
+        readonly environmentId: string;
+        readonly projectId: string;
+        readonly picked?: true | undefined;
+      }
+    | undefined;
+}
+
+function lastDraftProject(
+  projects: ReadonlyArray<EnvironmentProject>,
+  preferences: DraftProjectPreferences | undefined,
+): EnvironmentProject | undefined {
+  const last = preferences?.lastThreadProject;
+  if (last === undefined || preferences?.useLastProjectForNewThreads === false) return undefined;
+  return projects.find(
+    (project) =>
+      project.environmentId === last.environmentId &&
+      project.id === last.projectId &&
+      isPickableProjectMember(project),
+  );
+}
+
+/** The project the person last picked for Home's box, once its machine lists it. */
+export function pickedHomeProject(
+  projects: ReadonlyArray<EnvironmentProject>,
+  preferences: DraftProjectPreferences | undefined,
+): EnvironmentProject | null {
+  if (preferences?.lastThreadProject?.picked !== true) return null;
+  return lastDraftProject(projects, preferences) ?? null;
+}
+
 /**
  * The project a Home draft starts in: the one last used for a new thread, else the most recently
  * active group's open copy (on a connected machine, a repository root first). Only projects on
- * `environmentId` count when it is set; scratch projects only when nothing else is open.
+ * `environmentId` count when it is set, save one the person picked; scratch projects only when
+ * nothing else is open.
  */
 export function chooseHomeDraftProject(input: {
   readonly projects: ReadonlyArray<EnvironmentProject>;
@@ -70,28 +107,16 @@ export function chooseHomeDraftProject(input: {
   readonly environmentId: EnvironmentId | null;
   readonly connectedEnvironmentIds: ReadonlySet<EnvironmentId>;
   /** The saved mobile preferences, when loaded. */
-  readonly preferences:
-    | {
-        readonly useLastProjectForNewThreads?: boolean | undefined;
-        readonly lastThreadProject?:
-          | { readonly environmentId: string; readonly projectId: string }
-          | undefined;
-      }
-    | undefined;
+  readonly preferences: DraftProjectPreferences | undefined;
   readonly isScratch: (project: EnvironmentProject) => boolean;
 }): EnvironmentProject | null {
+  const picked = pickedHomeProject(input.projects, input.preferences);
+  if (picked) return picked;
+
   const eligible = (project: EnvironmentProject) =>
     isPickableProjectMember(project) &&
     (input.environmentId === null || project.environmentId === input.environmentId);
-  const remembered = input.preferences?.lastThreadProject;
-  const last =
-    input.preferences?.useLastProjectForNewThreads === false || remembered === undefined
-      ? undefined
-      : input.projects.find(
-          (project) =>
-            project.environmentId === remembered.environmentId &&
-            project.id === remembered.projectId,
-        );
+  const last = lastDraftProject(input.projects, input.preferences);
   if (last && eligible(last)) return last;
 
   const rank = (project: EnvironmentProject) =>
@@ -107,6 +132,37 @@ export function chooseHomeDraftProject(input: {
     }
   }
   return null;
+}
+
+/**
+ * Whether Home's draft moves by itself to `target`. Only one nobody has written in or chosen
+ * anything for does: to the project picked before a relaunch once its machine lists it, else off a
+ * machine that isn't connected to one that came online.
+ */
+export function draftFollowsMachine(input: {
+  readonly draft: ComposerDraft;
+  readonly target: Pick<EnvironmentProject, "environmentId" | "id">;
+  /** `target` is the project the person last picked for this box. */
+  readonly targetPicked: boolean;
+  readonly connectedEnvironmentIds: ReadonlySet<EnvironmentId>;
+}): boolean {
+  const { draft, target, connectedEnvironmentIds } = input;
+  const untouched =
+    draft.project !== undefined &&
+    draft.project.picked === undefined &&
+    draft.project.failed === undefined &&
+    draft.text.length === 0 &&
+    draft.attachments.length === 0 &&
+    draft.context === undefined &&
+    draft.modelSelection === undefined &&
+    draft.interactionMode === undefined &&
+    draft.workspaceSelection === undefined;
+  if (!untouched) return false;
+  const { environmentId, projectId } = draft.project;
+  return input.targetPicked
+    ? environmentId !== target.environmentId || projectId !== target.id
+    : !connectedEnvironmentIds.has(environmentId) &&
+        connectedEnvironmentIds.has(target.environmentId);
 }
 
 function projectChoice(

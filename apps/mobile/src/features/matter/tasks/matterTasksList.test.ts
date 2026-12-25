@@ -8,6 +8,7 @@ import {
   awaitingTaskKeys,
   buildMatterTaskSections,
   describeMatterTaskError,
+  describeMatterTasksLoadError,
   indexThreadsForTasks,
   linkedTaskThread,
   matterTaskDueLabel,
@@ -186,5 +187,12 @@ describe("describeMatterTaskError", () => {
     expect(describeMatterTaskError(tasksApiError(500, "write_failed"), m)).toBe(
       "The server couldn't save the change (500).",
     );
+  });
+
+  it("speaks of loading, never of a change, when a list didn't load", () => {
+    for (const status of [401, 403, 404, 500])
+      expect(describeMatterTasksLoadError(tasksApiError(status, "failed"), m)).toMatch(
+        /allowed to see the tasks|couldn't load its tasks/,
+      );
   });
 });

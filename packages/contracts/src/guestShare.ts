@@ -5,6 +5,9 @@ import {
   GuestMessageId,
   GuestShareId,
   IsoDateTime,
+  MessageId,
+  NonNegativeInt,
+  RunId,
   RuntimeRequestId,
   ThreadId,
   TrimmedNonEmptyString,
@@ -58,10 +61,26 @@ export type GuestShareAccess = typeof GuestShareAccess.Type;
 export const ThreadGuestShareAccess = Schema.Literals(["view", "propose", "full"]);
 export type ThreadGuestShareAccess = typeof ThreadGuestShareAccess.Type;
 
+/**
+ * Where a link that hides earlier messages starts, taken from the thread's own order as the link
+ * was made, never from a clock. Its guests get only runs that came after it.
+ */
+export const GuestShareCutoff = Schema.Struct({
+  /** The newest run there was. Every run up to it is earlier. */
+  runOrdinal: NonNegativeInt,
+  /** Runs still open then. One that waited in the queue takes a newer ordinal as it starts. */
+  openRunIds: Schema.Array(RunId),
+  /** Their messages. One a finished turn never read opens a run of its own. */
+  openMessageIds: Schema.Array(MessageId),
+});
+export type GuestShareCutoff = typeof GuestShareCutoff.Type;
+
 export const ThreadGuestShare = Schema.Struct({
   id: GuestShareId,
   /** Absent on links made before access levels, which work as `propose`. */
   access: Schema.optional(ThreadGuestShareAccess),
+  /** Set on a link that hides earlier messages, for the life of the link. */
+  hidesBefore: Schema.optional(GuestShareCutoff),
   /** The Matter Connect tunnel hostname the link points at. Guest routes require it to still serve. */
   host: TrimmedNonEmptyString,
   createdAt: IsoDateTime,
@@ -110,6 +129,11 @@ export const GuestShareCreateInput = Schema.Struct({
    * ignores it, so show the end from the created share.
    */
   expiresInDays: Schema.optional(Schema.NullOr(GuestShareDays)),
+  /**
+   * Guests see only what comes after the link is made. A server without the
+   * `guestShareHideEarlier` capability ignores it and would share everything, so never send it one.
+   */
+  hideEarlier: Schema.optional(Schema.Boolean),
 });
 export type GuestShareCreateInput = typeof GuestShareCreateInput.Type;
 

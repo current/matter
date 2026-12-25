@@ -57,10 +57,10 @@ function sidebarSurface(rgb: string, ground: ColorValue) {
 
 const SIDEBAR_LIGHT = sidebarSurface("242,242,247", MatterColors.sidebar);
 const SIDEBAR_DARK = sidebarSurface("28,28,30", MatterColors.sidebar);
-/** Beside the flat Duo's page in landscape, a cooler step off the page's near white. */
-const SIDEBAR_LANDSCAPE = sidebarSurface("230,233,239", "#E6E9EF");
+/** Beside the flat Duo's page open, a cooler step off the page's near white. */
+const SIDEBAR_BESIDE = sidebarSurface("230,233,239", "#E6E9EF");
 
-export function useSidebarSurface(landscape: boolean) {
+export function useSidebarSurface(beside: boolean) {
   if (useColorScheme() === "dark") return SIDEBAR_DARK;
-  return landscape ? SIDEBAR_LANDSCAPE : SIDEBAR_LIGHT;
+  return beside ? SIDEBAR_BESIDE : SIDEBAR_LIGHT;
 }

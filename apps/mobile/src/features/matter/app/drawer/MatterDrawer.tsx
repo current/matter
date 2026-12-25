@@ -35,10 +35,15 @@ import { useDeviceType, useNativeLayoutMetrics } from "../../../../native/native
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { setMatterTimelineFold, useMatterTimelineFolds } from "../../timeline/matterTimelineFolds";
+import { ChatsNotLoaded } from "../chats/ChatsNotLoaded";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { chatsFilterName, ChatsUndoNotice, useChatsFilterMenu } from "../chats/ChatsListParts";
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
@@ -48,6 +53,7 @@ import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { inChatsScope } from "../chats/chatsTimeline";
 import { useChatsFilter, useChatsTimeline } from "../chats/useChatsTimeline";
+import { openNewChat } from "../composer/newChatFocus";
 import { chatKey } from "../navigation/chatPlacement";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import {
@@ -81,6 +87,8 @@ import {
 } from "./drawerChats";
 import {
   chatPillMargin,
+  conversationText,
+  landscapeTitleRoom,
   DrawerChatRow,
   DrawerRowsLoading,
   ProjectMoreRow,
@@ -154,7 +162,8 @@ export function MatterDrawer() {
   const glyphScale = useMatterGlyphScale();
   const title = useRef<ComponentRef<typeof Text>>(null);
   const mode = overlay ? "overlay" : chrome.sidebarMode;
-  const pushes = chrome.sidebarFold !== null;
+  // The Duo's inner display has one sidebar, flat or half-open.
+  const pushes = chrome.sidebarLook !== null;
   const slidesIn = mode === "drawer" || mode === "overlay";
   // Moves VoiceOver into the drawer as it opens, without a render: one of the whole drawer kept a
   // tap sent while it slid waiting until the slide had ended. Only while VoiceOver runs: the event
@@ -172,18 +181,20 @@ export function MatterDrawer() {
     [drawerOffset],
   );
 
-  // The flat Duo held sideways: its header sits level with the toggle beside it.
-  const landscape = chrome.sidebarFold?.posture === "book";
-  const surface = useSidebarSurface(landscape);
+  // Held sideways its header sits level with the toggle beside it.
+  const landscape = chrome.sidebarLook === "landscape";
+  const surface = useSidebarSurface(pushes);
+  const place = !pushes ? "drawer" : landscape ? "landscape" : "upright";
   const edge = landscape
     ? DUO_LANDSCAPE_DISCS.inset
-    : mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN
+    : !pushes && mode !== "drawer" && chrome.sidebarWidth <= NARROW_COLUMN
       ? 16
       : 20;
   // Half-open as a book the sidebar reaches across the crease, whose band stands in for its
   // trailing margin: a selected row's pill ends where the band starts.
   const crease = Math.max(0, insets.right - chatPillMargin(edge));
   const trailing = edge + crease;
+  const titleRoom = landscape ? landscapeTitleRoom(chrome.sidebarWidth - crease) : undefined;
 
   const filter = useChatsFilter();
   const chatsFilterMenu = useChatsFilterMenu(filter);
@@ -355,6 +366,8 @@ export function MatterDrawer() {
     },
   );
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
   const offline = connectionState !== "connected" && connectionState !== "connecting";
   // The open chat's latest reply becomes its row's preview; never while a run streams into it.
   const selectedItem = items.find((item) => item.key === selectedKey);
@@ -463,7 +476,7 @@ export function MatterDrawer() {
         alert={nav.alert}
         edge={edge}
         flush={crew}
-        conversation={crew && pushes ? (landscape ? "landscape" : "upright") : undefined}
+        conversation={crew && pushes ? place : undefined}
         onPress={() => {
           selectionHaptic();
           nav.onPress();
@@ -474,7 +487,7 @@ export function MatterDrawer() {
   };
   const newChat = () => {
     tapHaptic();
-    chrome.openSection("HomeTab");
+    openNewChat(chrome);
   };
   const openSearch = useOpenSearch();
   const search = () => {
@@ -602,7 +615,8 @@ export function MatterDrawer() {
           <View
             style={{
               marginTop: landscape ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
-              paddingHorizontal: edge,
+              paddingLeft: edge,
+              paddingRight: trailing,
               flexDirection: "row",
               justifyContent: "flex-end",
               gap: landscape ? 8 : 10,
@@ -647,10 +661,14 @@ export function MatterDrawer() {
           </SidebarHeader>
         )}
         {pushes && filterTrailing ? (
-          <View style={{ alignItems: "flex-end", paddingHorizontal: edge }}>{filterTrailing}</View>
+          <View style={{ alignItems: "flex-end", paddingLeft: edge, paddingRight: trailing }}>
+            {filterTrailing}
+          </View>
         ) : null}
         {pushes && !crew ? (
-          <View style={{ alignItems: "flex-end", paddingHorizontal: edge }}>{filterButton}</View>
+          <View style={{ alignItems: "flex-end", paddingLeft: edge, paddingRight: trailing }}>
+            {filterButton}
+          </View>
         ) : null}
         {!crew && rows === null ? (
           <SidebarDestinations
@@ -754,8 +772,13 @@ export function MatterDrawer() {
               </>
             }
             ListEmptyComponent={
-              connectionState === "connecting" ? (
+              connectionState === "connecting" || (items.length === 0 && syncing) ? (
                 <DrawerRowsLoading edge={edge} messenger={pushes} />
+              ) : unsynced.length > 0 &&
+                (items.length === 0 || unsynced.some((id) => id === filter.environmentId)) ? (
+                <View style={styles.empty}>
+                  <ChatsNotLoaded failed={unsynced} />
+                </View>
               ) : (
                 <DrawerEmptyState
                   state={offline ? "offline" : filter.active ? "filtered" : "empty"}
@@ -839,7 +862,8 @@ export function MatterDrawer() {
               return (
                 <DrawerChatRow
                   messenger={pushes}
-                  landscape={landscape}
+                  place={place}
+                  titleRoom={titleRoom}
                   outline={!pushes && crew && entry.grouped}
                   entry={entry}
                   selecting={bulk.selectionMode}
@@ -893,6 +917,7 @@ export function MatterDrawer() {
                 navs={columnNavs.filter((nav) => !nav.badge && nav.key !== "SettingsTab")}
                 filter={filterMenu}
                 edge={edge}
+                words={place === "upright" ? conversationText(place) : undefined}
                 trailing={landscape ? 11.5 + crease : trailing}
                 bottom={landscape ? LANDSCAPE_FOOT : railFoot}
                 trouble={trouble}

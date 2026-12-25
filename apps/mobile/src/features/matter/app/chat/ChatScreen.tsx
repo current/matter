@@ -3,6 +3,7 @@ import { useAtomMount } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { NavigationRouteContext, useIsFocused } from "@react-navigation/native";
 import {
   AuthOrchestrationOperateScope,
@@ -10,8 +11,6 @@ import {
   EnvironmentId,
   isProviderNativeSubagentThread,
   MATTER_ROOM_THREAD_PREFIX,
-  matterBotMainThreadId,
-  matterRoomThreadBinding,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -21,9 +20,9 @@ import { StyleSheet, View } from "react-native";
 import type { KeyboardChatScrollViewRef } from "react-native-keyboard-controller";
 import { useAnimatedReaction, useSharedValue } from "react-native-reanimated";
 
-import { useBotForChat, useMachineBot } from "../api/matterBots";
+import { useBotForChat } from "../api/matterBots";
 import { BotChatContext, useBotChatPresentation } from "./bot/BotChatContext";
-import { liveRoomThread } from "../bots/rooms/roomDelivery";
+import { useRoomSide } from "../bots/rooms/useRoomSide";
 import { botChatReadOnly, isBotConversation } from "../bots/botTopics";
 import { BotChatAssignments } from "../bots/BotChatAssignments";
 import { BotChatArtifacts } from "../bots/BotChatArtifacts";
@@ -36,8 +35,8 @@ import {
 } from "../../../../components/ui/FilePreviewModal";
 import { useProject, useQuietThreadShell } from "../../../../state/entities";
 import { useEnvironmentScope } from "../../../../state/session";
-import { useEnvironmentShellReadiness } from "../../../../state/shell";
 import { environmentThreads } from "../../../../state/threads";
+import { markFailedThreadCreationSeen } from "../../../../state/pending-thread-creation";
 import { useSelectedThreadWorktree } from "../../../../state/use-selected-thread-worktree";
 import { COMPOSER_COLLAPSED_CHROME } from "../../../threads/ThreadComposer";
 import {
@@ -55,12 +54,15 @@ import { LatestReplyCapture } from "../drawer/latestReplies";
 import { ShellChromeContext } from "../navigation/shellChrome";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { usePageBarCapacity, useTabletopDeck } from "../navigation/useShellLayout";
+import { useEndsLaunch } from "../navigation/launchedChat";
 import { useChatGround } from "./chatColors";
 import { COMPOSER_HIT } from "../composer/composerLogic";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { BotTopicFamily, BotTopicUndo, ReadOnlyBotDock } from "./BotTopicDock";
 import { CrampedChatContext } from "./crampedChat";
+import { ChatBandContext, opensWorking, useChatBandSpace } from "./chatBandSpace";
 import { CHAT_BAND } from "./ChatLiveLine";
+import { dockKeyboardMoves, makeDockKeyboard } from "./dockKeyboard";
 import { ChatComposerDock, openingDockHeight, shellAwaitsQuestion } from "./ChatComposerDock";
 import { DUO_STAGE, useDuoStageFor } from "./bot/duoStage";
 import { ChatDeckBar } from "./ChatDeckBar";
@@ -68,6 +70,8 @@ import { ChatFocusedReplyBackdrop } from "./ChatFocusedReply";
 import { useChatCreationDetail } from "./chatCreation";
 import { useChatHeader } from "./chatHeader";
 import { ChatHeaderEdge, useSideStatusBar } from "./ChatHeaderEdge";
+import { ComposerStandIn } from "../composer/ComposerStandIn";
+import { boxLeaving, oneRowRoom } from "../composer/oneRowBox";
 import { ChatRevealContext, makeChatEndState } from "./ChatMotionHeight";
 import { ChatTranscript } from "./ChatTranscript";
 import { PlainGlassContext } from "../ui/GlassSurface";
@@ -82,6 +86,7 @@ const TRANSCRIPT_DOCK_GAP = 14;
 /** The pushed chat (a linked or side chat, or any chat under the Tab Bar): the bar has Back. */
 export function ChatScreen() {
   const route = useMatterRoute<MatterRootParamList, "Chat">();
+  useEndsLaunch();
   if (asideSessionIdOfThread(route.params.threadId) !== null)
     return <AsideChat key={chatKey(route.params)} chat={route.params} placement="pushed" />;
   return <PushedChat key={chatKey(route.params)} chat={route.params} />;
@@ -159,32 +164,11 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   const conversations = owner?.bot.topicsSupported === true;
   const readOnly = botChatReadOnly(thread.threadId, owner);
   const reserved = thread.threadId.startsWith(MATTER_ROOM_THREAD_PREFIX);
-  const binding = matterRoomThreadBinding(thread.threadId);
-  const bot = useMachineBot(thread.environmentId, binding?.botId ?? "")?.bot;
-  const main = useQuietThreadShell(
-    binding
-      ? {
-          environmentId: thread.environmentId,
-          threadId: matterBotMainThreadId(binding.botId),
-        }
-      : null,
-  );
-  const { synced, hasError } = useEnvironmentShellReadiness(binding ? thread.environmentId : null);
-  const discussion =
-    binding &&
-    canRead &&
-    synced &&
-    !hasError &&
-    (!bot || bot.mainThreadId === main?.id) &&
-    liveRoomThread(thread, binding.roomId, binding.botId, bot?.projectId ?? null, shell, main)
-      ? binding.roomId
-      : null;
+  const roomSide = useRoomSide(props.chat);
+  const discussion = roomSide?.roomId ?? null;
   // The bot's own conversations speak as it: Main, its topics and its side of a room.
   const sideStatusBar = useSideStatusBar();
-  const botChat = useBotChatPresentation(
-    owner?.bot ?? (discussion !== null && bot !== undefined ? bot : null),
-    !reserved,
-  );
+  const botChat = useBotChatPresentation(owner?.bot ?? roomSide?.entry?.bot ?? null, !reserved);
   const capsuleBar = botChat !== null;
   const showsRailTitle = sideStatusBar && !zen && botChat === null;
   const project = useProject(
@@ -216,12 +200,45 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
   // In the Duo's tabletop pose the transcript's end rests above the crease, and the dock and the keyboard share the lower half, so the keyboard lifts the
   // transcript only past it.
   const deck = useTabletopDeck();
-  const openingRoom = Math.max(openingComposerHeight + TRANSCRIPT_DOCK_GAP, deck);
-  const contentInsetEndAdjustment = useSharedValue(openingRoom);
-  useAnimatedReaction(
-    () => Math.max(dockHeight.get() + TRANSCRIPT_DOCK_GAP, deck),
-    (room) => contentInsetEndAdjustment.set(room),
+  const [opening] = useState(() => ({
+    open: opensWorking(shell),
+    room:
+      readOnly || stage || threadHandoffClosesComposer(shell?.handoff ?? null) ? 0 : CHAT_BAND.room,
+  }));
+  const { space, spare } = useChatBandSpace(opening, end);
+  const openingRoom = Math.max(
+    openingComposerHeight + TRANSCRIPT_DOCK_GAP - (opening.open ? 0 : opening.room),
+    deck,
   );
+  const contentInsetEndAdjustment = useSharedValue(openingRoom);
+  const [dockKeyboard] = useState(makeDockKeyboard);
+  const queuedLine = end.queuedLine;
+  // One worklet that names every value it reads: a reaction reruns only for those.
+  const dockPlace = () => {
+    "worklet";
+    const up = dockKeyboard.up.get();
+    const closed = Math.max(up ? dockKeyboard.row.get() : 0, spare.get());
+    // The Queued line is out of the way while the keyboard is up on a short page.
+    const line = queuedLine.get();
+    const queued = up && dockKeyboard.dropsQueue.get() ? line : 0;
+    const box = up ? oneRowRoom(dockKeyboard.box) : 0;
+    return {
+      room: Math.max(dockHeight.get() - closed - queued - box + TRANSCRIPT_DOCK_GAP, deck),
+      line: line - queued,
+      box: boxLeaving(dockKeyboard.box, up),
+    };
+  };
+  // What leaves goes with the room it is part of, or the two would disagree for a frame.
+  useAnimatedReaction(dockPlace, ({ room, line, box }) => {
+    end.leaving.set({ line, box });
+    contentInsetEndAdjustment.set(room);
+  });
+  // Before the chat's new place is worked out, so UIKit carries it there in the keyboard's one move.
+  const onKeyboard = (inset: number) => {
+    "worklet";
+    dockKeyboardMoves(dockKeyboard, inset);
+    contentInsetEndAdjustment.set(dockPlace().room);
+  };
   const keyboardOffset =
     deck > 0
       ? deck - COMPOSER_COLLAPSED_CHROME
@@ -242,6 +259,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
     <ThreadInspectorNavigationContext value={openLinkedThread}>
       <ChatRevealContext value={end.revealing}>
         <KeepThreadLoaded thread={thread} />
+        {focused ? <RefusalSeen thread={thread} /> : null}
         {zen &&
         focused &&
         canRead &&
@@ -286,6 +304,7 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                       onPreview={setPreview}
                       onPill={setPill}
                       onCramped={setCramped}
+                      onKeyboard={onKeyboard}
                     />
                   </BotChatAssignments>
                 </BotChatArtifacts>
@@ -324,13 +343,22 @@ function ChatBody(props: { readonly chat: ChatParams; readonly placement: "pushe
                     />
                   )
                 ) : (
-                  <ChatComposerDock
-                    pane={props.placement}
-                    thread={thread}
-                    contentInsetEndAdjustment={dockHeight}
-                    pill={pill}
-                    onJumpToLatest={latest}
-                  />
+                  <>
+                    <ComposerStandIn
+                      thread={thread}
+                      height={openingComposerHeight - CHAT_BAND.room}
+                    />
+                    <ChatBandContext value={space}>
+                      <ChatComposerDock
+                        pane={props.placement}
+                        thread={thread}
+                        contentInsetEndAdjustment={dockHeight}
+                        dockKeyboard={dockKeyboard}
+                        pill={pill}
+                        onJumpToLatest={latest}
+                      />
+                    </ChatBandContext>
+                  </>
                 )}
                 {conversations && owner.bot.mainThreadId === thread.threadId ? (
                   <BotTopicUndo bottom={openingRoom + 8} />
@@ -359,6 +387,17 @@ function KeepThreadLoaded(props: { readonly thread: ScopedThreadRef }) {
       : environmentThreads.stateAtom(detailRef.environmentId, detailRef.threadId),
   );
   useAtomMount(chatVisitTracker(props.thread));
+  return null;
+}
+
+/** A refused chat has no thread to visit: its page showing the reason is what reads it. */
+function RefusalSeen(props: { readonly thread: ScopedThreadRef }) {
+  const refused = useChatCreationDetail(props.thread).failedCreation !== null;
+  const threadKey = scopedThreadKey(props.thread.environmentId, props.thread.threadId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records that the page showed, as a visit does for a thread
+  useEffect(() => {
+    if (refused) markFailedThreadCreationSeen(threadKey);
+  }, [refused, threadKey]);
   return null;
 }
 

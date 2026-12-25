@@ -24,6 +24,7 @@ import { MATTER_EASE_OUT, MATTER_REDUCED_FADE_MS } from "../ui/motion";
 import { MText } from "../ui/MText";
 import { withSteadyClock } from "../ui/steadyClock";
 import { useMatterGlyphScale } from "../ui/tokens";
+import { useZenChatsNotLoaded } from "./useZenChats";
 import { ZenChatRow, type ChatActions } from "./ZenChatRow";
 import { GroupName, ZenGroups } from "./ZenGroups";
 import { ZenMenu, type ZenSort } from "./ZenMenu";
@@ -216,6 +217,7 @@ function Topics(props: {
   const reduced = useReducedMotion();
   const color = useColorScheme() === "dark" ? "0,0,0" : "255,255,255";
   const { group, sort, actions, focus } = props;
+  const notLoaded = useZenChatsNotLoaded(group.owner).length > 0;
   const heading = useAnimatedStyle(() => ({ opacity: Math.max(0, (focus.get() - 0.83) / 0.17) }));
   const chats =
     sort === "name" ? [...group.chats].sort((a, b) => a.title.localeCompare(b.title)) : group.chats;
@@ -270,7 +272,11 @@ function Topics(props: {
           onScroll={onScroll}
           ListEmptyComponent={
             <MText style={[pageStyles.regular, styles.empty]} color="secondaryInk">
-              {group.owner && !group.owner.bot.enabled ? gt`This bot is paused.` : gt`No Chats Yet`}
+              {group.owner && !group.owner.bot.enabled
+                ? gt`This bot is paused.`
+                : notLoaded
+                  ? gt`Couldn’t Load Chats`
+                  : gt`No Chats Yet`}
             </MText>
           }
           renderItem={({ item }: { item: ZenChat }) => (

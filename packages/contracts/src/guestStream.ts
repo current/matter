@@ -29,6 +29,8 @@ export const GuestShareView = Schema.Struct({
   expiresAt: Schema.NullOr(IsoDateTime),
   messages: Schema.Array(ThreadGuestMessage),
   model: GuestThreadModel,
+  /** The thread has earlier messages this link hides. `title` is then a neutral one. */
+  hidesEarlier: Schema.optional(Schema.Literal(true)),
 });
 export type GuestShareView = typeof GuestShareView.Type;
 

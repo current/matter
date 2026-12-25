@@ -1877,6 +1877,8 @@ export type OrchestrationV2NotificationSource = typeof OrchestrationV2Notificati
 export const OrchestrationV2Notification = Schema.Struct({
   source: OrchestrationV2NotificationSource,
   sourceRunId: Schema.optional(RunId),
+  /** The runs that started the background work it reports, only when every one is known. */
+  workRunIds: Schema.optional(Schema.Array(RunId)),
   outcome: OrchestrationV2NotificationOutcome,
   summary: TrimmedNonEmptyString,
   detail: Schema.optional(Schema.String),
@@ -4391,6 +4393,7 @@ const OrchestrationV2InternalCommand = Schema.Union([
     host: TrimmedNonEmptyString,
     expiresAt: Schema.NullOr(IsoDateTime),
     access: Schema.optional(ThreadGuestShareAccess),
+    hideEarlier: Schema.optional(Schema.Boolean),
   }),
   Schema.Struct({
     type: Schema.Literal("thread.guest-share.redeem"),

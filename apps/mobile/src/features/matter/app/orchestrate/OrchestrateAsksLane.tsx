@@ -5,8 +5,10 @@ import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 
+import { useChatGround } from "../chat/chatColors";
+import { type QueuedCount, QueuedTrace } from "../chat/QueuedPreview";
 import { ComposerFold } from "../composer/ComposerFold";
-import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useFloatingQuietInk } from "../composer/ComposerRow";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -24,25 +26,31 @@ interface Counts {
   readonly decisions: number;
 }
 
+/** An Orchestrate chat's open asks; null outside Orchestrate and with nothing open. */
+export function useOpenAsks(
+  thread: ChatParams,
+  latestRun: { readonly runId: string; readonly status: string } | null,
+): Counts | null {
+  const ref = scopeThreadRef(thread.environmentId as EnvironmentId, thread.threadId as ThreadId);
+  const state = useMatterOrchestratorThread(ref, {
+    refreshKey: `${latestRun?.runId ?? ""}:${latestRun?.status ?? ""}`,
+    live: latestRun !== null && LIVE_RUNS.has(latestRun.status),
+  });
+  const counts = state?.enabled ? matterAskCounts(state.asks) : null;
+  return counts !== null && counts.open > 0 ? counts : null;
+}
+
 /**
  * An Orchestrate chat's open asks, in the lane over its composer as the call capsule sits:
- * "3 asks · 1 decision". Opens the asks sheet. Hidden outside Orchestrate and with nothing open.
+ * "3 asks · 1 decision". Opens the asks sheet.
  */
 export function OrchestrateAsksLane(props: {
   readonly thread: ChatParams;
-  readonly latestRun: { readonly runId: string; readonly status: string } | null;
+  readonly asks: Counts | null;
+  readonly queued: QueuedCount | null;
 }) {
   const margin = useLayoutMargin();
-  const ref = scopeThreadRef(
-    props.thread.environmentId as EnvironmentId,
-    props.thread.threadId as ThreadId,
-  );
-  const state = useMatterOrchestratorThread(ref, {
-    refreshKey: `${props.latestRun?.runId ?? ""}:${props.latestRun?.status ?? ""}`,
-    live: props.latestRun !== null && LIVE_RUNS.has(props.latestRun.status),
-  });
-  const counts = state?.enabled ? matterAskCounts(state.asks) : null;
-  const current = counts !== null && counts.open > 0 ? counts : null;
+  const current = props.asks;
   // Keeps the last counts drawn while the lane folds away.
   const [shown, setShown] = useState(current);
   if (current !== null && (shown?.open !== current.open || shown.decisions !== current.decisions)) {
@@ -53,17 +61,22 @@ export function OrchestrateAsksLane(props: {
     <ComposerFold open={current !== null} anchor="bottom" fade={false}>
       {content === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
-          <AsksPill thread={props.thread} counts={content} />
+          <AsksPill thread={props.thread} counts={content} queued={props.queued} />
         </View>
       )}
     </ComposerFold>
   );
 }
 
-function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts }) {
+function AsksPill(props: {
+  readonly thread: ChatParams;
+  readonly counts: Counts;
+  readonly queued: QueuedCount | null;
+}) {
   const gt = useGT();
   const root = useMatterRootNavigation();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const { open, decisions } = props.counts;
   const asks = gt`${plural(
     { count: open },
@@ -85,7 +98,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={decisionText === null ? asks : `${asks}, ${decisionText}`}
+      accessibilityLabel={[asks, decisionText, props.queued?.spoken].filter(Boolean).join(", ")}
       accessibilityHint={gt`Lists what you asked the lead and where each ask stands`}
       onPress={() => {
         Keyboard.dismiss();
@@ -93,7 +106,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl ground={ground} radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol name={ORCHESTRATE_SYMBOL} size={13} weight="medium" tintColor={quietInk} />
         <MText variant="subheadline" weight="500" numberOfLines={1} maxFontSizeMultiplier={1.6}>
           {asks}
@@ -109,6 +122,7 @@ function AsksPill(props: { readonly thread: ChatParams; readonly counts: Counts 
             {`· ${decisionText}`}
           </MText>
         )}
+        {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
         <MSymbol name="chevron.up" size={10} weight="semibold" tintColor={quietInk} />
       </GlassControl>
     </Pressable>

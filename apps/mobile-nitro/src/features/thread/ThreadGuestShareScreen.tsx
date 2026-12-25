@@ -2,9 +2,14 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   GUEST_LINK_LASTS,
   guestLinkEndsText,
+  guestLinkHideEarlierAbout,
+  guestLinkHideEarlierLabel,
+  guestLinkHideEarlierNote,
+  guestLinkKindText,
   guestLinkLastsLabel,
   guestLinkNote,
 } from "@t3tools/client-runtime/matter/guest-link-end";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { canShareWithGuest } from "@t3tools/client-runtime/state/guest-share";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
 import {
@@ -33,6 +38,7 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { environmentThreadDetails } from "../../state/threads.ts";
+import { Switch } from "../settings/controls.tsx";
 import { useDeadlinePassed } from "../../lib/useDeadlinePassed.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -89,6 +95,7 @@ export function ThreadGuestShareScreen() {
   const [chosenAccess, setAccess] = useState<GuestShareAccess>("view");
   const access: GuestShareAccess = canGrantFull ? chosenAccess : "view";
   const [lasts, setLasts] = useState<GuestShareDays | null>(GUEST_SHARE_DEFAULT_DAYS);
+  const [hideEarlier, setHideEarlier] = useState(false);
   const canCreate = useAtomValue(
     serverEnvironment.createGuestShare.permissionAtom(environmentId, { threadId, access }),
   );
@@ -107,7 +114,10 @@ export function ThreadGuestShareScreen() {
     const result = await runAtomCommand(
       appAtomRegistry,
       serverEnvironment.createGuestShare,
-      { environmentId, input: { threadId, access, expiresInDays: lasts } },
+      {
+        environmentId,
+        input: { threadId, access, expiresInDays: lasts, ...(hideEarlier ? { hideEarlier } : {}) },
+      },
       { reportFailure: false },
     );
     if (result._tag === "Success") {
@@ -121,7 +131,7 @@ export function ThreadGuestShareScreen() {
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: error instanceof Error ? error.message : mNow(msg("Could not create a guest link.")),
+      message: errorDisplayMessage(error, mNow) ?? mNow(msg("Could not create a guest link.")),
     });
   };
 
@@ -184,6 +194,9 @@ export function ThreadGuestShareScreen() {
                 {createdLink.share.expiresAt === null
                   ? ""
                   : ` ${guestLinkEndsText(createdLink.share.expiresAt, m, { withTime: true })}`}
+                {createdLink.share.hidesBefore === undefined
+                  ? ""
+                  : ` · ${guestLinkKindText(createdLink.share, m)}`}
               </Text>
               {createdLink.share.access === undefined ? (
                 <Text
@@ -239,11 +252,13 @@ export function ThreadGuestShareScreen() {
                 <Icon name="person.badge.plus" size={18} color={theme.foreground} />
               </View>
               <Text fontSize={14} color={theme.secondary} numberOfLines={0} layout={{ flex: 1 }}>
-                {m(
-                  msg(
-                    "Anyone with the link sees the thread as you do, including command output and reasoning. Stop sharing anytime.",
-                  ),
-                )}
+                {hideEarlier
+                  ? guestLinkHideEarlierAbout(m)
+                  : m(
+                      msg(
+                        "Anyone with the link sees the thread as you do, including command output and reasoning. Stop sharing anytime.",
+                      ),
+                    )}
               </Text>
             </View>
             <View key="access" layout={{ gap: 8 }}>
@@ -275,6 +290,19 @@ export function ThreadGuestShareScreen() {
                       ),
                     )
                   : m(msg("Watches the thread live without signing in. Cannot send messages."))}
+              </Text>
+            </View>
+            <View key="earlier" layout={{ gap: 8 }}>
+              <View
+                layout={{ flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 4 }}
+              >
+                <Text fontSize={14} color={theme.foreground} layout={{ flex: 1 }}>
+                  {guestLinkHideEarlierLabel(m)}
+                </Text>
+                <Switch value={hideEarlier} disabled={creating} onChange={setHideEarlier} />
+              </View>
+              <Text fontSize={12} color={theme.muted} numberOfLines={0} layout={{ paddingLeft: 4 }}>
+                {guestLinkHideEarlierNote(m)}
               </Text>
             </View>
             <View

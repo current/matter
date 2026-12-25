@@ -1,4 +1,5 @@
 import {
+  openingArrival,
   rememberSendingPane,
   scrollArrival,
   transcriptScrollRows,
@@ -286,6 +287,36 @@ describe("buildChatRows", () => {
     const opened = buildChatRows(items, [], { ...running, folds: new Map([["work:r", true]]) });
     expect(opened.map((row) => row.kind)).toEqual(["user", "work-group", "work", "work"]);
     expect(opened.at(-1)).toMatchObject({ kind: "work", last: true, groupKey: "work:r" });
+  });
+
+  it("keeps a working subagent's newest steps under the line that counts the rest", () => {
+    const steps = ["c1", "c2", "c3", "c4"].map((id, index) => command(id, index + 1));
+    const tail = { ...running, openTail: 2 };
+    const rows = buildChatRows(entries([user("u", 0), ...steps]), [], tail);
+    expect(rows.map((row) => row.key)).toEqual(["msg:m-u", "work:c1", "item:c3", "item:c4"]);
+    expect(rows[1]).toMatchObject({ group: { open: false, tally: { steps: 2 } } });
+
+    // With no more than those, no line stands over them; a finished turn folds them all.
+    const few = entries([user("u", 0), ...steps.slice(0, 2)]);
+    expect(buildChatRows(few, [], tail).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "item:c1",
+      "item:c2",
+    ]);
+    expect(buildChatRows(few, [], { ...idle, openTail: 2 }).map((row) => row.key)).toEqual([
+      "msg:m-u",
+      "work:c1",
+    ]);
+
+    // The reader's unfold grows the older steps in; the next step joins as any live row does.
+    const opened = buildChatRows(entries([user("u", 0), ...steps]), [], {
+      ...tail,
+      folds: new Map([["work:c1", true]]),
+    });
+    expect([...arrivedRowKeys(rows, opened, new Set(), Number.MAX_SAFE_INTEGER)]).toEqual([
+      "item:c1",
+      "item:c2",
+    ]);
   });
 
   it("leaves a settled turn's answer, and folds the replies before it with their steps", () => {
@@ -1203,6 +1234,16 @@ describe("native scroll events", () => {
     expect(scrollArrival(delivered, rows([user("old", 0), item]), false)).toBe("layout");
     expect(scrollArrival(start, delivered, false)).toBe("remote");
   });
+  it("takes a prompt that joins with older rows above the reply for history, not a new message", () => {
+    const asked = [user("asked", 1), assistant("said", 2)];
+    const opened = rows([assistant("said", 2)]);
+    expect(opened.user).toBeNull();
+    expect(scrollArrival(opened, rows(asked), false)).toBe("layout");
+    expect(scrollArrival(opened, rows([...asked, user("next", 3)]), false)).toBe("remote");
+    // A lone row of steps takes a new key as older steps join it.
+    const steps = rows([command("late", 9)]);
+    expect(scrollArrival(steps, rows([...asked, command("early", 3)]), false)).toBe("layout");
+  });
   it("lifts a shared outbox row only in its sending pane", () => {
     const before = rows([]);
     const after = rows([user("split", 1)]);
@@ -1210,6 +1251,34 @@ describe("native scroll events", () => {
     expect(scrollArrival(before, { ...after, local: true }, false, "pushed:thread")).toBe("layout");
     expect(scrollArrival(before, after, false, "page:thread")).toBe("send");
     expect(scrollArrival(after, after, false, "page:thread")).toBe("layout");
+  });
+  it("reads the rows of a first sync against what the chat opened with, whatever came before", () => {
+    const saved = rows([user("ask", 1), assistant("said", 2)]);
+    const synced = rows([user("ask", 1), assistant("said", 2), user("newer", 3), command("c", 4)]);
+    const cold = { opening: true, opened: null, holds: false };
+    const once = openingArrival({ ...cold, last: null }, synced);
+    const after = openingArrival({ ...cold, last: saved }, synced);
+    expect(once).toMatchObject({ event: "layout", again: false });
+    expect(after).toMatchObject({ event: "layout", again: true, opening: true });
+    expect(openingArrival({ ...cold, opening: false, last: saved }, synced).event).toBe("remote");
+    const warm = { opening: true, opened: saved, last: synced };
+    expect(openingArrival({ ...warm, holds: false }, synced)).toMatchObject({
+      event: "unread",
+      target: "msg:m-newer",
+    });
+    expect(openingArrival({ ...warm, holds: true }, synced).event).toBe("restore");
+    const sent = { ...synced, user: "msg:sent", local: true };
+    expect(openingArrival({ ...cold, last: synced }, sent)).toMatchObject({
+      event: "send",
+      again: false,
+      opening: false,
+    });
+  });
+  it("lets go of a message that waited in the chat once the server queues it", () => {
+    const start = rows([user("ask", 1)]);
+    const waiting = { ...start, user: "msg:m-sent", local: true };
+    expect(scrollArrival(start, waiting, false)).toBe("send");
+    expect(scrollArrival(waiting, { ...start, queued: ["msg:m-sent"] }, false)).toBe("withdrawn");
   });
   it("chooses the first queued prompt in a combined run and ignores queue reordering", () => {
     const start = rows([]);

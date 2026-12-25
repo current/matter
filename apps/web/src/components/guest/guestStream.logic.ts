@@ -177,6 +177,26 @@ export function applyGuestStreamEvent(
   }
 }
 
+/** The guest messages whose turn hasn't started, and whether the owner has to resume the queue. */
+export function queuedGuestMessages(
+  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "messages">,
+): ReadonlyMap<GuestMessageId, "waiting" | "held"> {
+  const queued = new Map(
+    projection.runs.flatMap((run) =>
+      run.status === "queued"
+        ? [[run.id, run.queueHeld === true ? "held" : "waiting"] as const]
+        : [],
+    ),
+  );
+  return new Map(
+    projection.messages.flatMap((message) => {
+      const id = message.context?.guest?.guestMessageId;
+      const state = message.runId === null ? undefined : queued.get(message.runId);
+      return id === undefined || state === undefined ? [] : [[id, state] as const];
+    }),
+  );
+}
+
 const EMPTY_GUEST_MESSAGES: ReadonlyArray<ThreadGuestMessage> = [];
 
 /**

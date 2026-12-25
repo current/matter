@@ -33,6 +33,8 @@ export interface ShellChrome {
    * re-renders only its readers, never the shell or its pages.
    */
   readonly sidebarFold: SidebarFoldSource | null;
+  /** The Duo's own sidebar on its inner display, flat or half-open; null for any other. */
+  readonly sidebarLook: "landscape" | "upright" | null;
   /** The sidebar's full width as a column, or the drawer's. */
   readonly sidebarWidth: number;
   /** Opens or closes the drawer, or folds the pinned sidebar. */
@@ -100,12 +102,10 @@ export interface PageContentWidth {
   /** The page beside the open sidebar on the flat Duo, whichever way it stands; else null. */
   readonly openPaneWidth: number | null;
   readonly sliding: boolean;
-  /** Beside the system bar, the stack stays put and only its contents move. */
+  /** The flat Duo's sidebar edge, which the page's content slides with. */
   readonly contentEdge: SharedValue<number> | null;
-  /** A chat mounting under Home at the width it will have when the sidebar shuts. */
-  readonly pickEdge: SharedValue<number> | null;
-  /** The narrower of its widths before and after the slide, which its bar lays out for meanwhile. */
-  readonly narrowest: number;
+  /** Beside the system's vertical bar the stack stays put and only its contents ride the edge. */
+  readonly anchored: boolean;
   /** The width left of the bar, frame by frame, which centred content stays centred in. */
   readonly visible: SharedValue<number>;
 }
@@ -115,7 +115,7 @@ export const PageContentWidthContext = createContext<PageContentWidth | null>(nu
 /** What follows the sidebar's edge frame by frame, for what needs only that: a fold leaves it as it is. */
 export const PageSlideContext = createContext<Pick<
   PageContentWidth,
-  "contentEdge" | "visible"
+  "anchored" | "contentEdge" | "visible"
 > | null>(null);
 
 /**

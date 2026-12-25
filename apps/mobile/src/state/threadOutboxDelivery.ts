@@ -1,7 +1,8 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import { launchRefusalText } from "@t3tools/client-runtime/matter/failure-reason";
 import { trimMessageText } from "@t3tools/shared/model";
 import { changeRequestTermKind } from "../lib/changeRequestTerm";
-import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { errorDisplayMessage, wasLaunchThreadIdTaken } from "@t3tools/client-runtime/errors";
 import * as Dialog from "../components/ui/Dialog";
 import {
   type EnvironmentProject,
@@ -472,7 +473,7 @@ export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recove
  * cannot take it yet (attachment cap); "deferred" means an editor or newer write owns it.
  */
 export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejectedMessage")(
-  function* (queuedMessage: QueuedThreadMessage, message: string) {
+  function* (queuedMessage: QueuedThreadMessage, message: string, idTaken = false) {
     const draftKey = recoveryDraftKey(queuedMessage);
     const threadKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
     const editing = () => isEditingQueuedMessage(queuedMessage.messageId);
@@ -525,7 +526,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
       if (!queuedMessage.creation) {
         setThreadComposerError(threadKey, message, queuedMessage.messageId);
       }
-      stampRecoveryDraftProject(queuedMessage, draftKey);
+      stampRecoveryDraftProject(queuedMessage, draftKey, idTaken);
       // The merge publishes even when persisting it fails, so the rollback is captured either way.
       yield* storage("restore-to-draft", queuedMessage.messageId, () =>
         mergeComposerDraftContent(draftKey, {
@@ -582,7 +583,7 @@ export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejec
         recordPendingThreadCreationOutcome({
           kind: "failed",
           message: queuedMessage,
-          reason: message,
+          reason: launchRefusalText(message, m),
         });
       }
       return "restored" as const;
@@ -625,7 +626,11 @@ function recoveryDraftKey(queuedMessage: QueuedThreadMessage): string {
     : scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
 }
 
-function stampRecoveryDraftProject(queuedMessage: QueuedThreadMessage, draftKey: string): void {
+function stampRecoveryDraftProject(
+  queuedMessage: QueuedThreadMessage,
+  draftKey: string,
+  idTaken: boolean,
+): void {
   if (!queuedMessage.creation) {
     return;
   }
@@ -634,6 +639,13 @@ function stampRecoveryDraftProject(queuedMessage: QueuedThreadMessage, draftKey:
       environmentId: queuedMessage.environmentId,
       projectId: queuedMessage.creation.projectId,
       createdAt: queuedMessage.createdAt,
+      failed: {
+        environmentId: queuedMessage.environmentId,
+        threadId: queuedMessage.threadId,
+        messageId: queuedMessage.messageId,
+        ...(queuedMessage.orchestrate ? { orchestrate: true } : {}),
+        ...(idTaken ? { idTaken } : {}),
+      },
     },
   });
 }
@@ -745,7 +757,11 @@ function reportCommandFailure(
   commandResult: AtomCommandResult<unknown, unknown>,
   stage: ThreadOutboxCommandStage,
   m: M,
-): { readonly action: "retry" | "restore"; readonly message: string } | null {
+): {
+  readonly action: "retry" | "restore";
+  readonly message: string;
+  readonly idTaken: boolean;
+} | null {
   if (!AsyncResult.isFailure(commandResult)) {
     return null;
   }
@@ -764,6 +780,7 @@ function reportCommandFailure(
   return {
     action,
     message: errorDisplayMessage(error, m) ?? m(msg("The message could not be sent.")),
+    idTaken: wasLaunchThreadIdTaken(error),
   };
 }
 
@@ -844,8 +861,9 @@ export function createThreadOutboxDelivery(): {
   const restoreQueuedMessage = Effect.fn("ThreadOutbox.restoreQueuedMessage")(function* (
     queuedMessage: QueuedThreadMessage,
     message: string,
+    idTaken = false,
   ) {
-    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message);
+    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message, idTaken);
     if (result === "retry") return yield* retryDelivery;
     if (result !== "blocked" || disposed || blockedRecoveries.has(queuedMessage.messageId)) {
       return;
@@ -1273,7 +1291,7 @@ export function createThreadOutboxDelivery(): {
       return yield* retryDelivery;
     }
     if (failure?.action === "restore") {
-      return yield* restoreQueuedMessage(persistedMessage, failure.message);
+      return yield* restoreQueuedMessage(persistedMessage, failure.message, failure.idTaken);
     }
     recordPendingThreadCreationOutcome({ kind: "delivered", message: persistedMessage });
     const outcome = yield* completeQueuedMessageDelivery(

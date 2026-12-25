@@ -57,6 +57,30 @@ model.
   Answers stay inside what the owner's thread already allows: no secret or sign-in cards, no
   approval that raises the thread's access or runs push hooks, and no approval beyond this once. A
   thread that moves to another environment ends its share; the owner makes a new link there.
+- **A link that hides earlier messages is cut by run, never by time.** The share keeps the highest
+  run ordinal and what was open when it was made (`hidesBefore`), read under the thread lock.
+  [blindGuestView](../../apps/server/src/matter/guests/blindGuestView.ts) is the only way out for
+  such a link: a run up to the cutoff stays hidden to its end, and so does a later run that carries
+  it on, since either can repeat what came before. The host also writes old work into new runs (a
+  phone result, a wake, a restart's note, a provider's task list), so the view shows only what is
+  known to be new: messages by origin, items by type, and records through the named fields in
+  [blindGuestFields](../../apps/server/src/matter/guests/blindGuestFields.ts). Add a new kind there
+  only once nothing old can reach it. A guest's message never steers into a run they can't see.
+  A restart continues the latest run, not the one that owned the lost background work, so such a
+  continuation shows only when every owner it names is known and shown.
+  Ids, ordinals and cursors are masked because they count the hidden part; the stream's own
+  sequence numbers are the host's, as on every link, so they do show that something else happens.
+- **Work Claude resumes by itself never shares a turn with such a guest.** Claude can start a turn
+  of its own when old background work ends. The guest's run stays queued while one is open, checked
+  when the queue picks it and again under the adapter's message lock, since a turn can open in
+  between ([guestWakeGate](../../apps/server/src/matter/guests/guestWakeGate.ts)). Output that
+  arrives before Claude confirms the guest's prompt belongs to Claude's own turn. A request from an
+  agent the turn didn't start carries no run id, so only the owner sees and answers it.
+  Guests see the owner's new turns too, so while such a link is live those keep clear of Claude's
+  own turn as well. The owner never waits for it to end: once its run starts, their waiting message
+  is steered into it. Claude's own runs are exempt, or each would wait for itself.
+- **A link that ended sends nothing.** Closing or replacing one cancels its queued messages in the
+  same commit; expiry and archiving are caught when the queue would start them.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or

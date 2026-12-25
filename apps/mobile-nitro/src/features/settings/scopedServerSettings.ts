@@ -38,20 +38,6 @@ export function clampAutoSettleDays(value: number): number {
   );
 }
 
-export function toggleSettingsEnvironment(
-  selected: ReadonlySet<EnvironmentId> | null,
-  available: readonly { readonly environmentId: EnvironmentId }[],
-  toggledId: EnvironmentId,
-  known: readonly { readonly environmentId: EnvironmentId }[] = available,
-): ReadonlySet<EnvironmentId> | null {
-  if (!available.some((entry) => entry.environmentId === toggledId)) return selected;
-  const ids = known.map((entry) => entry.environmentId);
-  const next = new Set(selected ?? ids);
-  if (next.has(toggledId)) next.delete(toggledId);
-  else next.add(toggledId);
-  return ids.every((id) => next.has(id)) ? null : next;
-}
-
 export function managedSettingReason(
   targets: readonly ScopedMobileSettingsTarget[],
   paths: readonly string[],

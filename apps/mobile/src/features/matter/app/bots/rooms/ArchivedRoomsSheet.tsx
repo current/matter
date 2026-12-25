@@ -1,5 +1,5 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
-  roomMachineLabels,
   roomArchiveKind,
   roomRoot,
   roomDisplayTitle,
@@ -70,7 +70,7 @@ export function ArchivedRoomsSheet() {
 
   const day = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" });
   const several = roster.machines.length > 1;
-  const labels = roomMachineLabels(roster.machines);
+  const labels = shortMachineNames(roster.machines);
   const restore = (entry: MachineRoom) => {
     if (restoring !== null || !writable.has(entry.environmentId)) return;
     setRestoring(entry.room.id);

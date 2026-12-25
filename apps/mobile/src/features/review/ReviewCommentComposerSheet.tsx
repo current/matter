@@ -33,6 +33,7 @@ import { useAppearancePreferences } from "../settings/appearance/AppearancePrefe
 import { changeTone, DiffTokenText, ReviewChangeBar } from "./reviewDiffRendering";
 import { highlightReviewSelectedLines } from "./highlightReviewSelectedLines";
 import type { ReviewRenderableLineRow } from "./reviewModel";
+import { useDraftHoldsLinks } from "../../native/presentedRoutes";
 
 const REVIEW_COMMENT_PREVIEW_MAX_LINES = 5;
 const NO_LINES: ReadonlyArray<ReviewRenderableLineRow> = [];
@@ -80,6 +81,7 @@ export function ReviewCommentComposerSheet(props: ReviewCommentComposerSheetProp
       replaceAttachments([...attachmentsRef.current, ...images]);
     }
   }
+  useDraftHoldsLinks(commentText.trim().length > 0 || attachments.length > 0);
   const [previewFile, setPreviewFile] = useState<FilePreviewSource | null>(null);
 
   const { selectedLines, highlightedLinesById } = useMemo(() => {

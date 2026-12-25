@@ -1,6 +1,7 @@
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { ChatGptUsageSummary } from "./ChatGptUsageSummary";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { EnvironmentId, USAGE_CONTRACT_VERSION, type UsageProviderKind } from "@t3tools/contracts";
 import { type RouteProp, useIsFocused, useRoute } from "@react-navigation/native";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
@@ -62,7 +63,6 @@ import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
 import { UsageDailyChart } from "./UsageDailyChart";
-import { toggleUsageEnvironment } from "./usageEnvironmentSelection";
 import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
@@ -282,11 +282,10 @@ function UsageScreen(props: {
         id: `environment:${environment.environmentId}`,
         title: environment.label,
         subtitle: usageEnvironmentStatus(environment, refreshingUsage, m),
-        selected:
-          selectedEnvironmentIds === null || selectedEnvironmentIds.has(environment.environmentId),
+        selected: selectedEnvironmentIds?.has(environment.environmentId) ?? false,
         onPress: () =>
           setSelectedEnvironmentIds((selected) =>
-            toggleUsageEnvironment(selected, environments, environment.environmentId),
+            pickMachine(selected, environments, environment.environmentId),
           ),
       })),
       ...(showingLimits ? [] : [providerGroup]),

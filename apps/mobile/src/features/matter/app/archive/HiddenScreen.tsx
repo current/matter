@@ -11,6 +11,8 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachineNotes } from "../tasks/MachineNotes";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, usePageMargins, useUnderBarReach } from "../ui/tokens";
@@ -23,7 +25,8 @@ import { useHiddenChatActions, useHiddenChats } from "./useHiddenChats";
  */
 export function HiddenScreen() {
   const gt = useGT();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
+  const reach = useMachinesReach();
   const openChat = useOpenChat();
   const margins = usePageMargins();
   const hidden = useHiddenChats();
@@ -37,15 +40,28 @@ export function HiddenScreen() {
     startOpeningEnvironmentThread(environmentId as EnvironmentId, threadId as ThreadId);
     openChat({ environmentId, threadId });
   });
+  // A machine that is away never answers, so only the connected ones hold the list back.
+  const unread = (state: "loading" | "failed") =>
+    reach.connected.flatMap(({ environmentId }) =>
+      hidden.unanswered.get(environmentId) === state ? [environmentId] : [],
+    );
+  const failed = unread("failed");
+  const missing = reach.missingLines(new Set(failed));
   const empty =
-    hidden.loading && hidden.entries.length === 0 ? (
+    reach.connected.length === 0 ? (
+      <MachinesAway
+        none={gt`Connect a machine to see its chats.`}
+        offline={gt`It may be asleep. Its chats come back when it is on.`}
+        loading={<ChatRowsLoading margins={margins} />}
+      />
+    ) : reach.connecting || unread("loading").length > 0 ? (
       <ChatRowsLoading margins={margins} />
-    ) : hidden.failed ? (
+    ) : failed.length > 0 ? (
       <View style={styles.empty}>
         <MEmptyState
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Archived Chats`}
-          description={gt`Check that your machines are online, then try again.`}
+          description={reach.missing(new Set(failed))}
         >
           <MButton title={gt`Try Again`} variant="tinted" size="small" onPress={refresh} />
         </MEmptyState>
@@ -54,8 +70,15 @@ export function HiddenScreen() {
       <View style={styles.empty}>
         <MEmptyState
           symbol="eye.slash"
-          title={gt`No Archived Chats`}
-          description={gt`Chats you archive leave every list and wait here until you unarchive them.`}
+          title={
+            reach.note === null
+              ? gt`No Archived Chats`
+              : gt`No Archived Chats on ${{ machines: reach.connectedNames }}`
+          }
+          description={
+            reach.note ??
+            gt`Chats you archive leave every list and wait here until you unarchive them.`
+          }
         />
       </View>
     );
@@ -70,9 +93,17 @@ export function HiddenScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenChatRow}
       refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} />}
-      style={[styles.fill, reach.frame]}
-      contentContainerStyle={[styles.content, reach.content]}
+      style={[styles.fill, barReach.frame]}
+      contentContainerStyle={[styles.content, barReach.content]}
       ListEmptyComponent={empty}
+      // Under the rows: a machine that drops out must not move them.
+      ListFooterComponent={
+        hidden.entries.length > 0 && missing.length > 0 ? (
+          <View style={styles.notes}>
+            <MachineNotes notes={missing.map((text) => ({ key: text, text }))} />
+          </View>
+        ) : null
+      }
       renderItem={({ item: entry, index }) => {
         const shell = hidden.shellByKey.get(entry.key);
         return (
@@ -100,4 +131,5 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingTop: 8 },
   empty: { paddingTop: 120 },
+  notes: { paddingTop: 20 },
 });

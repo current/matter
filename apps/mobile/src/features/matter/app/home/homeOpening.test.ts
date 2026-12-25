@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import {
   afterChatPageDrawn,
@@ -8,73 +8,51 @@ import {
 } from "../chat/chatOpening";
 import {
   afterComposerFocusHandoff,
+  afterComposerFocusSettled,
   clearComposerFocusHandoff,
+  disarmComposerFocusHandoff,
   handOffComposerFocus,
+  holdComposerFocusHandoff,
   isComposerFocusHandedOff,
 } from "../composer/composerFocusHandoff";
-import { shouldHandOffHomeComposerFocus, shouldWaitForDrawerClose } from "./homeOpening";
+import { shouldWaitForDrawerClose } from "./homeOpening";
 
-describe("shouldHandOffHomeComposerFocus", () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+describe("composer focus handoff", () => {
+  const threadKey = "env-1:thread-new";
 
-  it("skips focus handoff when a newly queued thread has no server shell yet", () => {
-    expect(shouldHandOffHomeComposerFocus({ keyboardVisible: true, hasThreadShell: false })).toBe(
-      false,
-    );
-    expect(shouldHandOffHomeComposerFocus({ keyboardVisible: false, hasThreadShell: true })).toBe(
-      false,
-    );
-    expect(shouldHandOffHomeComposerFocus({ keyboardVisible: true, hasThreadShell: true })).toBe(
-      true,
-    );
-  });
-
-  it("lets Home start fading immediately on first chat draw without waiting on a 1500ms timeout", () => {
+  it("lets Home go once the stand-in holds the keyboard, and keeps it for the composer", () => {
     const openingKey = chatOpeningKey("env-1", "thread-new");
-    const threadKey = "env-1:thread-new";
     const startFade = vi.fn();
-
-    // New queued thread has no server shell yet, so Home does not arm composer focus handoff.
-    if (shouldHandOffHomeComposerFocus({ keyboardVisible: true, hasThreadShell: false })) {
-      handOffComposerFocus(threadKey);
-    }
-
+    const standInLeaves = vi.fn();
+    handOffComposerFocus(threadKey);
+    afterComposerFocusSettled(threadKey, standInLeaves);
     const cancelDrawn = afterChatPageDrawn(
       openingKey,
-      () => {
-        afterComposerFocusHandoff(threadKey, startFade);
-      },
+      () => afterComposerFocusHandoff(threadKey, startFade),
       1500,
     );
 
-    // ChatTranscript commits the queued outbox row synchronously on mount.
     chatPageDrawn(openingKey);
+    expect(startFade).not.toHaveBeenCalled();
+    holdComposerFocusHandoff(threadKey);
+    expect(startFade).toHaveBeenCalledTimes(1);
+    expect(isComposerFocusHandedOff(threadKey)).toBe(true);
+    expect(standInLeaves).not.toHaveBeenCalled();
+
+    clearComposerFocusHandoff(threadKey);
+    expect(standInLeaves).toHaveBeenCalledTimes(1);
     expect(startFade).toHaveBeenCalledTimes(1);
     expect(isComposerFocusHandedOff(threadKey)).toBe(false);
-
     cancelDrawn();
     chatPageGone(openingKey);
   });
 
-  it("clears a handed-off focus entry if Home gives up waiting so it never pops the keyboard late", () => {
-    const threadKey = "env-1:thread-existing";
-    const startFade = vi.fn();
-
-    expect(shouldHandOffHomeComposerFocus({ keyboardVisible: true, hasThreadShell: true })).toBe(
-      true,
-    );
+  it("does not bring back a keyboard put away before the composer came", () => {
     handOffComposerFocus(threadKey);
-    expect(isComposerFocusHandedOff(threadKey)).toBe(true);
-
-    const cancelFocus = afterComposerFocusHandoff(threadKey, startFade);
-    expect(startFade).not.toHaveBeenCalled();
-
-    // If Home cancels/times out before ThreadComposerBody settles, clearing drops the stale entry.
-    cancelFocus();
-    clearComposerFocusHandoff(threadKey);
+    holdComposerFocusHandoff(threadKey);
+    disarmComposerFocusHandoff(threadKey);
     expect(isComposerFocusHandedOff(threadKey)).toBe(false);
-    expect(startFade).not.toHaveBeenCalled();
+    clearComposerFocusHandoff(threadKey);
   });
 });
 

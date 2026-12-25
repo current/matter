@@ -15,6 +15,7 @@ import type { GitActionProgress } from "../../../../state/use-vcs-action-state";
 import type { HardwareKeyboardCommand } from "../../../keyboard/hardwareKeyboardCommands";
 import { GitActionProgressOverlay } from "../../../threads/GitActionProgressOverlay";
 import { jumpToMatterAttention } from "../../attention/useNextAttention";
+import { openNewChat } from "../composer/newChatFocus";
 import { chatKey } from "../navigation/chatPlacement";
 import { matterNavigationRef } from "../navigation/matterLinking";
 import type { ChatParams } from "../navigation/matterRoutes";
@@ -139,7 +140,7 @@ export function MatterKeyCommands(props: PropsWithChildren) {
   const onCommand = (command: HardwareKeyboardCommand) => {
     switch (command) {
       case "newTask":
-        chrome.openSection("HomeTab");
+        openNewChat(chrome);
         return;
       case "focusSearch":
       case "commandPalette":

@@ -39,6 +39,7 @@ import Animated, {
 
 import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
+import { restsBy } from "../ui/restsBy";
 import { withSteadyClock } from "../ui/steadyClock";
 import { useChatGround } from "./chatColors";
 import { swapFadeFrame, type SwapFadeState } from "./chatSwapFade";
@@ -110,6 +111,10 @@ export interface ChatEndState {
   /** How far the reader has scrolled up from the end. */
   readonly fromEnd: SharedValue<number>;
   readonly insetBottom: SharedValue<number>;
+  /** How tall the Queued line over the composer stands. */
+  readonly queuedLine: SharedValue<number>;
+  /** How much of the chat's inset is that line and the lines, row or photos a send empties the box of. */
+  readonly leaving: SharedValue<{ readonly line: number; readonly box: number }>;
   /** Temporary clearance while collapsing rows would otherwise clamp the native offset. */
   readonly shrinking: SharedValue<number>;
   readonly layoutVersion: SharedValue<number>;
@@ -138,6 +143,8 @@ export interface ChatEndState {
   readonly keeps: SharedValue<boolean>;
   /** That room: it opens and is taken in the frames the rows shut and grow. */
   readonly kept: SharedValue<number>;
+  /** The most of it a page takes and still shows its last rows. */
+  readonly keepsMost: SharedValue<number>;
   /** The rows as the flat Duo's sidebar slides. */
   readonly slide: ChatSlideState;
   /** The page can take the height the newest turn's steps give up, so its reply stays put. */
@@ -155,6 +162,8 @@ export function makeChatEndState(): ChatEndState {
     scrollY: makeMutable(0),
     fromEnd: makeMutable(0),
     insetBottom: makeMutable(0),
+    queuedLine: makeMutable(0),
+    leaving: makeMutable({ line: 0, box: 0 }),
     shrinking: makeMutable(0),
     layoutVersion: makeMutable(0),
     latest: makeMutable(0),
@@ -168,6 +177,7 @@ export function makeChatEndState(): ChatEndState {
     reply: makeMutable<string | null>(null),
     keeps: makeMutable(false),
     kept: makeMutable(0),
+    keepsMost: makeMutable(Infinity),
     slide: makeChatSlideState(),
     takesFold: makeMutable(false),
     stepsAbove: makeMutable(false),
@@ -466,6 +476,8 @@ export function ChatShell(props: {
       goal.set(content.get());
 
       motion.height.set(NOT_MEASURED);
+      // The spring this drops was to bring its fade.
+      if (shown.get() === 0) shown.set(1);
     },
   );
 
@@ -553,7 +565,8 @@ export function ChatShell(props: {
         step: (delta: number) => {
           "worklet";
           const kept = end.kept.get();
-          if (delta < 0 ? end.keeps.get() : kept > 0) end.kept.set(Math.max(0, kept - delta));
+          if (delta < 0 ? end.keeps.get() : kept > 0)
+            end.kept.set(Math.max(0, Math.min(end.keepsMost.get(), kept - delta)));
         },
         cut: () => {
           "worklet";
@@ -581,6 +594,19 @@ export function ChatShell(props: {
     });
   };
 
+  /** Whatever an open row still waits for, it shows. */
+  const rest = () => {
+    "worklet";
+    if (target.get() === 0 || shown.get() === 1) return;
+    shown.set(1);
+    // Free, or on its way: only a row that never opened needs its height.
+    if (motion.height.get() !== 0) return;
+    const box = measure(contentRef);
+    if (box !== null) content.set(pixelCeil(box.height));
+    goal.set(content.get());
+    motion.height.set(content.get());
+  };
+
   // Mounting or closing, the shell reads its content's committed layout on the UI thread with the
   // rest of its commit, not a layout event later: rows that change in one commit (a fold shutting
   // as the reply arrives) start their springs in the same frame, so the rows above move one way.
@@ -591,6 +617,7 @@ export function ChatShell(props: {
         "worklet";
         const changed = target.get() !== (isOpen ? 1 : 0);
         target.set(isOpen ? 1 : 0);
+        if (isOpen && shown.get() < 1) restsBy(rest);
         if (content.get() === NOT_MEASURED) {
           const box = measure(contentRef);
           if (box === null) return;
@@ -601,7 +628,7 @@ export function ChatShell(props: {
         settle(content.get(), isOpen);
       })(open),
     );
-  }, [open, content, target, contentRef, settle]);
+  }, [open, content, target, contentRef, settle, shown, rest]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     // Free rows measure their final height together when the rewrap settles.

@@ -60,7 +60,11 @@ export function chatMark(entry: Pick<ChatEntry, "item" | "state" | "preview">): 
 /** The state word at line two's end, as the Mac sets it; none at rest. */
 export interface RowState {
   readonly word: string;
-  readonly state: MatterState;
+  readonly state: MatterState | "away";
+}
+
+export function rowStateInk({ state }: RowState) {
+  return state === "away" ? "secondaryLabel" : MATTER_STATE_INK[state];
 }
 
 interface LineLook {
@@ -70,6 +74,11 @@ interface LineLook {
   readonly color?: ColorValue | undefined;
   /** At accessibility sizes the state leads and the words wrap. */
   readonly stacked: boolean;
+  /**
+   * What ends the line where no state word does: the time in a narrow list, whose title has its line
+   * to itself, or an agent's model.
+   */
+  readonly end?: string | null | undefined;
 }
 
 /** Line two: the words, then the state in its ink at the row's end. */
@@ -77,22 +86,24 @@ export function RowLine(
   props: LineLook & { readonly text: string; readonly state: RowState | null },
 ) {
   const { variant, style, state, stacked, color = MatterColors.secondaryLabel } = props;
-  const word = state ? (
+  const word = !state ? (
+    <LineEnd end={props.end} />
+  ) : (
     <MText
       variant={variant}
       weight="500"
-      color={MATTER_STATE_INK[state.state]}
+      color={rowStateInk(state)}
       numberOfLines={stacked ? undefined : 1}
       style={[style, styles.fixed]}
     >
       {state.word}
     </MText>
-  ) : null;
+  );
   if (stacked) {
     return (
       <MText variant={variant} numberOfLines={4} style={[style, { color }]}>
-        {word}
-        {word && props.text ? " · " : null}
+        {state ? word : null}
+        {state && props.text ? " · " : null}
         {props.text}
       </MText>
     );
@@ -105,6 +116,14 @@ export function RowLine(
       {word}
     </View>
   );
+}
+
+function LineEnd(props: { readonly end: string | null | undefined }) {
+  return props.end ? (
+    <MText variant="rowTime" numberOfLines={1} style={styles.fixed}>
+      {props.end}
+    </MText>
+  ) : null;
 }
 
 /** The marks that follow a title, in the Mac Timeline's order: its goal, Orchestrate and its pin. */
@@ -126,8 +145,13 @@ export function ChatTitleMarks(props: { readonly item: MatterThreadItem }) {
   );
 }
 
+export function titleMarkCount(item: MatterThreadItem): number {
+  return [item.interactionMode === "goal", item.orchestrator === true, item.pinned].filter(Boolean)
+    .length;
+}
+
 export function hasTitleMarks(item: MatterThreadItem): boolean {
-  return item.interactionMode === "goal" || item.orchestrator === true || item.pinned;
+  return titleMarkCount(item) > 0;
 }
 
 /** What names a chat besides its title, when another chat in the list has the same one. */
@@ -168,7 +192,15 @@ export function ChatRowLine(
   }
   const said = chatPreviewDetail(preview, m);
   const project = props.projectNamed ? null : (item.projectName ?? gt`No Project`);
-  const text = [tell, said ?? (tell === item.projectName ? null : project)]
+  const away = preview.kind === "away";
+  // The word at the end is about the machine, so the line names it.
+  const text = [
+    ...new Set([
+      away ? preview.machine : null,
+      tell,
+      said ?? (tell === item.projectName ? null : project),
+    ]),
+  ]
     .filter(Boolean)
     .join(" · ");
   if (word !== null) {
@@ -176,7 +208,7 @@ export function ChatRowLine(
       <RowLine
         {...props}
         text={text}
-        state={{ word, state: state.tone === "failed" ? "failed" : "needs" }}
+        state={{ word, state: away ? "away" : state.tone === "failed" ? "failed" : "needs" }}
       />
     );
   }
@@ -190,16 +222,20 @@ export function ChatRowLine(
       </MText>
       <View style={styles.pull}>
         <MGlyph name={pull.glyph} beside={variant} color={pull.ink} />
-        <MText
-          variant={variant}
-          tabular
-          color={pull.ink}
-          numberOfLines={1}
-          style={[style, styles.fixed]}
-        >
-          {`#${pr.number}`}
-        </MText>
+        {/* Beside the time its mark says how it stands; the number would leave the words no room. */}
+        {props.end ? null : (
+          <MText
+            variant={variant}
+            tabular
+            color={pull.ink}
+            numberOfLines={1}
+            style={[style, styles.fixed]}
+          >
+            {`#${pr.number}`}
+          </MText>
+        )}
       </View>
+      <LineEnd end={props.end} />
     </View>
   );
 }
@@ -235,9 +271,14 @@ function RunningLine(
   return (
     <View style={styles.line}>
       {tell === null ? null : (
-        <MText variant={variant} numberOfLines={1} style={[style, styles.tell, { color }]}>
-          {tell}
-        </MText>
+        <>
+          <MText variant={variant} numberOfLines={1} style={[style, styles.tell, { color }]}>
+            {tell}
+          </MText>
+          <MText variant={variant} style={[style, styles.dot, { color }]}>
+            ·
+          </MText>
+        </>
       )}
       <MatterStatusText
         text={text}
@@ -248,7 +289,9 @@ function RunningLine(
         animate={shows}
         live={entry.preview.kind !== "quiet"}
       />
-      {more === null ? null : (
+      {more === null ? (
+        <LineEnd end={props.end} />
+      ) : (
         <MText variant={variant} tabular style={[style, styles.fixed, { color }]}>
           {more}
         </MText>
@@ -303,5 +346,7 @@ const styles = StyleSheet.create({
   rest: { flex: 1 },
   fixed: { flexShrink: 0 },
   tell: { flexShrink: 0, maxWidth: "45%" },
+  /** A word's space from each side, as the lines that join their parts in one text have. */
+  dot: { flexShrink: 0, marginHorizontal: -4 },
   pull: { flexDirection: "row", alignItems: "center", gap: 3, flexShrink: 0 },
 });

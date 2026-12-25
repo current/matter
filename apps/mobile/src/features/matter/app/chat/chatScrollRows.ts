@@ -76,6 +76,17 @@ export function unreadRow(before: ScrollRows, next: ScrollRows): string | null {
   return row === null || row === "end" ? row : row.id;
 }
 
+/**
+ * Whether a message came after everything shown before, rather than with older rows joining above.
+ * A lone row of steps takes a new key as older steps join it, so with none known it came with those.
+ */
+function arrivedLast(before: ScrollRows, next: ScrollRows, id: string) {
+  if (before.rows.length === 0) return true;
+  const known = new Set(before.rows.map((row) => row.id));
+  const last = next.rows.findLastIndex((row) => known.has(row.id));
+  return last >= 0 && next.rows.findIndex((row) => row.id === id) > last;
+}
+
 export function scrollArrival(
   before: ScrollRows | null,
   next: ScrollRows,
@@ -91,12 +102,44 @@ export function scrollArrival(
     return row === "end" ? "latest" : row ? "unread" : "layout";
   }
   if (before.user !== next.user) {
+    if (before.user !== null && next.queued.includes(before.user)) return "withdrawn";
     if (before.local && !next.local) return "failed";
     if (elsewhere) return "layout";
     if (next.user && before.queued.includes(next.user)) return "dequeue";
     if (next.local || sender !== undefined) return "send";
-    if (next.user) return "remote";
+    if (next.user && arrivedLast(before, next, next.user)) return "remote";
   }
   if (next.queued.some((key) => !before.queued.includes(key))) return "queue";
   return "layout";
+}
+
+/**
+ * What rows mean to a chat, by where it stood. Until its first sync lands it is still opening, and
+ * whatever rows that brings are read against those it `opened` with, never as arrivals: it comes to
+ * where it would have opened on all of them. A message the reader sends ends that.
+ */
+export function openingArrival(
+  chat: {
+    readonly opening: boolean;
+    /** The rows it showed when it was left; null for a first open. */
+    readonly opened: ScrollRows | null;
+    readonly last: ScrollRows | null;
+    /** It was left away from its end, so it opens on that place. */
+    readonly holds: boolean;
+  },
+  next: ScrollRows,
+  paneKey?: string,
+) {
+  const { opened, last } = chat;
+  const opens = chat.opening && !(next.local && last !== opened);
+  const from = opens ? opened : last;
+  const restored = opens && opened !== null;
+  const event = restored && chat.holds ? "restore" : scrollArrival(from, next, restored, paneKey);
+  return {
+    event,
+    target: event === "unread" && from ? unreadRow(from, next) : null,
+    /** It starts over, as if these were the first rows it had. */
+    again: opens && opened === null && last !== null,
+    opening: opens && !next.local,
+  };
 }

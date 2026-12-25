@@ -1,6 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { guestLinkEndsText } from "@t3tools/client-runtime/matter/guest-link-end";
+import {
+  guestLinkEndsText,
+  guestLinkKindText,
+} from "@t3tools/client-runtime/matter/guest-link-end";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -58,38 +61,52 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
   }
 }
 
-/**
- * Owner controls for a guest link, above the composer: who the link is for and a way to stop
- * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`. Waiting
- * messages show in the feed, see `ThreadGuestPendingMessage`.
- */
-export function ThreadGuestShareBar(props: {
-  readonly threadRef: ScopedThreadRef | null;
-  readonly canOperateThread: boolean;
-}) {
+export interface GuestShareSummary {
+  readonly participants: ReadonlyArray<string>;
+  /** What its guests may do, whether earlier messages are hidden, and when it ends. */
+  readonly detail: string;
+  readonly expired: boolean;
+}
+
+/** The thread's guest link in words for its owner; null without one. */
+export function useGuestShareSummary(threadRef: ScopedThreadRef | null): GuestShareSummary | null {
   const m = useMessages();
-  const locale = useFormattingLocale();
-  const { threadRef } = props;
   const gt = useGT();
+  const locale = useFormattingLocale();
   const share = useThreadGuestShare(threadRef);
-  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
-  const [busy, setBusy] = useState(false);
   // The server keeps an expired link so waiting messages stay resolvable; the label flips when
   // it expires.
   const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
-  if (threadRef === null || !share) return null;
+  if (share === null) return null;
+  const detail = [
+    share.access === "full"
+      ? gt({ context: "guest link access level" })`Full access`
+      : share.access === "view"
+        ? gt({ context: "guest link access level" })`Can view`
+        : null,
+    expired ? null : guestLinkKindText(share, m),
+    share.expiresAt === null || expired ? null : guestLinkEndsText(share.expiresAt, m, { locale }),
+  ];
+  return {
+    participants: guestShareParticipants(share),
+    detail: detail.filter((part) => part !== null).join(" · "),
+    expired,
+  };
+}
 
-  const disabled = busy || !props.canOperateThread;
-  const participants = guestShareParticipants(share);
-  const participantSummary =
-    participants.length === 0
-      ? gt({ context: "thread share indicator in header" })`Shared`
-      : participants.length === 1
-        ? participants[0]!
-        : participants.length === 2
-          ? `${participants[0]}, ${participants[1]}`
-          : `${participants[0]} + ${participants.length - 1}`;
-  const stopSharing = () =>
+/** One or two guests by name, more as the first and a count; empty before anyone joined. */
+export function guestNamesText(names: ReadonlyArray<string>): string {
+  return names.length > 2 ? `${names[0]} + ${names.length - 1}` : names.join(", ");
+}
+
+/** Asks, then ends the thread's guest link. */
+export function useStopGuestShare(threadRef: ScopedThreadRef | null, canOperateThread: boolean) {
+  const m = useMessages();
+  const gt = useGT();
+  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const [busy, setBusy] = useState(false);
+  const disabled = busy || !canOperateThread || threadRef === null;
+  const stop = () =>
     Dialog.confirm({
       title: gt`Stop sharing?`,
       message: gt`Guests lose access and the link stops working.`,
@@ -107,22 +124,33 @@ export function ThreadGuestShareBar(props: {
         });
       },
     });
+  return { disabled, stop };
+}
 
+/**
+ * Owner controls for a guest link, above the composer: who the link is for and a way to stop
+ * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`. Waiting
+ * messages show in the feed, see `ThreadGuestPendingMessage`.
+ */
+export function ThreadGuestShareBar(props: {
+  readonly threadRef: ScopedThreadRef | null;
+  readonly canOperateThread: boolean;
+}) {
+  const gt = useGT();
+  const share = useGuestShareSummary(props.threadRef);
+  const { disabled, stop } = useStopGuestShare(props.threadRef, props.canOperateThread);
+  if (!share) return null;
+
+  const who =
+    guestNamesText(share.participants) ||
+    gt({ context: "thread share indicator in header" })`Shared`;
   return (
     <View className="flex-row items-center gap-2 px-4 pb-2">
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        {expired ? gt`Guest link expired` : participantSummary}
-        {share.access === "full"
-          ? ` · ${gt({ context: "guest link access level" })`Full access`}`
-          : share.access === "view"
-            ? ` · ${gt({ context: "guest link access level" })`Can view`}`
-            : null}
-        {share.expiresAt === null || expired
-          ? null
-          : ` · ${guestLinkEndsText(share.expiresAt, m, { locale })}`}
+        {[share.expired ? gt`Guest link expired` : who, share.detail].filter(Boolean).join(" · ")}
       </Text>
-      <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
+      <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stop} />
     </View>
   );
 }

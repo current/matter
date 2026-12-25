@@ -3,7 +3,15 @@ import { useEnvironmentConnection } from "../state/presentation";
 import { useEnvironmentQuery } from "../state/query";
 import { resolveMobileMarkdownMediaSource } from "../lib/markdownMediaSource";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import {
+  AssetWorkspaceAssetNotFoundError,
+  AssetWorkspaceContextNotFoundError,
+  type EnvironmentId,
+  type ThreadId,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { MarkdownImageFailure } from "./markdownImageFailure";
 import type { MarkdownImageSourceResolver } from "./SelectableMarkdownText.types";
 import { normalizeNativeMarkdownUrl } from "../lib/markdownLinks";
 import { useCallback } from "react";
@@ -14,6 +22,10 @@ import { useMessages } from "gt-react-native";
 import { assetEnvironment } from "../state/assets";
 import { environmentSession, usePreparedConnection } from "../state/session";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
+
+const isMissingAsset = Schema.is(
+  Schema.Union([AssetWorkspaceAssetNotFoundError, AssetWorkspaceContextNotFoundError]),
+);
 
 export function useMarkdownImageSource(props: {
   readonly environmentId: EnvironmentId;
@@ -46,20 +58,27 @@ export function useMarkdownImageSource(props: {
         imageEmbed: true,
       });
       if (media?.access === "direct") return { uri: normalizeNativeMarkdownUrl(media.uri) };
+      if (media === null || media.access === "unavailable")
+        throw new MarkdownImageFailure({ reason: "gone" });
+      if (
+        connectionPhase === "offline" ||
+        connectionPhase === "error" ||
+        connectionPhase === "unsupported"
+      )
+        throw new MarkdownImageFailure({ reason: "away" });
       if (
         captured ||
         !fileAccess.canReadFiles ||
-        media === null ||
-        media.access === "unavailable" ||
         httpBaseUrl === null ||
-        connectionPhase === "offline" ||
-        connectionPhase === "error" ||
-        connectionPhase === "unsupported" ||
         connectionPhase === "reconnecting"
       )
         throw new Error("Markdown image is unavailable");
       const result = await createUrl({ environmentId, input: { resource: media.resource } });
-      if (result._tag !== "Success") throw new Error("Could not authorize Markdown image");
+      if (result._tag !== "Success") {
+        if (isMissingAsset(squashAtomCommandFailure(result)))
+          throw new MarkdownImageFailure({ reason: "gone" });
+        throw new Error("Could not authorize Markdown image");
+      }
       const uri = resolveAssetUrl(httpBaseUrl, result.value.relativeUrl);
       if (uri === null) throw new Error("Markdown image URL is invalid");
       return { uri };

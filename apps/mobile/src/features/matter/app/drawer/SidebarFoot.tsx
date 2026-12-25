@@ -31,6 +31,8 @@ export function SidebarFoot(props: {
     readonly onPick: (id: string) => void;
   };
   readonly edge: number;
+  /** Where the rows' words start, for the name to stand under them with its disc under the faces. */
+  readonly words: number | undefined;
   readonly trailing: number;
   readonly bottom: number;
   /** What is wrong with a machine: the account wears a badge, and leads there. */
@@ -47,7 +49,11 @@ export function SidebarFoot(props: {
       pointerEvents="box-none"
       style={[
         styles.foot,
-        { paddingLeft: props.edge + 2, paddingRight: props.trailing, paddingBottom: props.bottom },
+        {
+          paddingLeft: props.edge + (props.words ? 0 : 2),
+          paddingRight: props.trailing,
+          paddingBottom: props.bottom,
+        },
       ]}
     >
       <Pressable
@@ -57,7 +63,11 @@ export function SidebarFoot(props: {
           selectionHaptic();
           props.onAccount();
         }}
-        style={({ pressed }) => [styles.account, { opacity: pressed ? 0.55 : 1 }]}
+        style={({ pressed }) => [
+          styles.account,
+          props.words ? { gap: props.words - props.edge - DISC } : null,
+          { opacity: pressed ? 0.55 : 1 },
+        ]}
       >
         <View style={styles.disc}>
           {name ? (
@@ -130,6 +140,8 @@ export function SidebarFoot(props: {
   );
 }
 
+const DISC = 32;
+
 const styles = StyleSheet.create({
   foot: { flexDirection: "row", alignItems: "center", gap: 12 },
   account: {
@@ -141,9 +153,9 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   disc: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: DISC,
+    height: DISC,
+    borderRadius: DISC / 2,
     backgroundColor: MatterColors.fill,
     alignItems: "center",
     justifyContent: "center",

@@ -6,6 +6,7 @@ vi.mock("react-native-reanimated", () => ({
 }));
 
 const { steadyStep, withSteadyClock } = await import("./steadyClock");
+const { movesToRest, REST_MS } = await import("./restsBy");
 
 /** A 500ms linear move from 0 to 100, which records the times it is given. */
 function linearMove() {
@@ -91,4 +92,18 @@ describe("steadyStep", () => {
     expect(steadyStep(51.2, 50.6, 50, 1)).toEqual({ value: 50, ends: true });
     expect(steadyStep(50.3, 50.1, 50, 1)).toEqual({ value: 50, ends: true });
   });
+});
+
+it("stands what a motion brings at rest in time, though the motion never ran", () => {
+  vi.useFakeTimers();
+  try {
+    let below = 84;
+    const place = { get: () => below, set: (value: number) => void (below = value) };
+    movesToRest(place, 84);
+    expect(below).toBe(84);
+    vi.advanceTimersByTime(REST_MS);
+    expect(below).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

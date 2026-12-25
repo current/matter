@@ -59,6 +59,8 @@ export function ReadOnlyThreadTimeline(props: {
   readonly onFileOpen: (file: ChatFileAttachment) => void;
   readonly renderHtmlRender: (row: Extract<TimelineRow, { kind: "html-render" }>) => ReactNode;
   readonly renderFooter?: (items: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) => ReactNode;
+  /** For a page that says itself why the timeline is empty. */
+  readonly hideEmptyPlaceholder?: boolean;
   /** What stands below the timeline, where the composer would. */
   readonly children: (controls: { readonly scroll: ChatScrollView }) => ReactNode;
 }) {
@@ -124,6 +126,7 @@ export function ReadOnlyThreadTimeline(props: {
             scroll={scroll}
             contentInsetEndAdjustment={0}
             emptyPlaceholderInset={0}
+            hideEmptyPlaceholder={props.hideEmptyPlaceholder === true}
             footer={props.renderFooter?.(items) ?? null}
           />
         </SideThreadsOpenContext>

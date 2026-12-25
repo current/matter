@@ -1,5 +1,4 @@
 import {
-  roomMachineLabels,
   roomArchiveKind,
   roomGroups,
   roomNeedsDiscussionArchive,
@@ -8,7 +7,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useAtomValue } from "@effect/atom-react";
 import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
 import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
-import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   botNamesakes,
   botPinKey,
@@ -47,6 +46,7 @@ import { useAddonMachines } from "../api/matterHttp";
 import { useMatterNavigation, useMatterRootNavigation } from "../navigation/matterRoutes";
 import { searchFieldOptions, useLargeTitle } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -56,6 +56,7 @@ import { setBotPinned, useBotPins } from "./botPins";
 import { useBotRestingText } from "./useBotRestingText";
 import { BotDayBrief } from "./BotDayBrief";
 import { BotHealth } from "./BotHealth";
+import { botsEmpty } from "./botsEmpty";
 import { CREW_FACE } from "./CrewRowContent";
 import { BotRow, type BotRowAction } from "./BotRow";
 import { RoomRow, type RoomRowAction } from "./rooms/RoomRow";
@@ -78,6 +79,7 @@ export function BotsScreen() {
   const pins = useBotPins();
   const environments = useWorkspaceEnvironments();
   const addons = useAddonMachines();
+  const reach = useMachinesReach();
   const emailHosts = new Set(
     addons.enabled("matter-email").machines.map((machine) => machine.environmentId),
   );
@@ -98,7 +100,7 @@ export function BotsScreen() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = roomMachineLabels(machines);
+  const labels = shortMachineNames(machines);
   const online = new Set(
     machines
       .filter(
@@ -273,13 +275,12 @@ export function BotsScreen() {
   const duplicates = botNamesakes(
     bots.map(({ environmentId, bot }) => ({ environmentId, botId: bot.id, name: bot.name })),
   );
-  const shortLabels = new Set([...labels.values()].map(shortHostLabel));
   const term = query.trim().toLocaleLowerCase();
   const ranked = bots
     .filter(
       ({ bot, machineLabel, environmentId }) =>
         !term ||
-        [bot.name, `@${bot.handle}`, labels.get(environmentId) ?? machineLabel].some((text) =>
+        [bot.name, `@${bot.handle}`, machineLabel, labels.get(environmentId) ?? ""].some((text) =>
           text.toLocaleLowerCase().includes(term),
         ),
     )
@@ -304,28 +305,46 @@ export function BotsScreen() {
     pinnedBotsFirst(ranked, pins),
     (row) => row.entry.bot.primary === true,
   );
+  const state = botsEmpty({
+    bots: bots.length,
+    online: online.size,
+    loaded: roster.loaded,
+    failed: roster.failed.length > 0,
+    reach,
+    addonsLoading: addons.loading,
+  });
+  const loadingRows = (
+    <MSkeletonSection
+      rows={4}
+      face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
+      title="rowTitle"
+      detail="rowDetail"
+    />
+  );
   const empty = (() => {
-    if (machines.length === 0) {
+    if (state === "away") {
+      return (
+        <MachinesAway
+          none={gt`Connect a machine to see its bots.`}
+          offline={gt`It may be asleep. Its bots come back when it is on.`}
+          loading={loadingRows}
+        />
+      );
+    }
+    if (state === "unavailable") {
       return (
         <MEmptyState
           page
           symbol="person.2"
           title={gt`No Bots Available`}
-          description={gt`Connect to a machine with Matter Bots turned on.`}
+          description={reach.note ?? gt`Connect to a machine with Matter Bots turned on.`}
         />
       );
     }
-    if (!roster.loaded && bots.length === 0) {
-      return (
-        <MSkeletonSection
-          rows={4}
-          face={{ size: CREW_FACE, radius: CREW_FACE / 2 }}
-          title="rowTitle"
-          detail="rowDetail"
-        />
-      );
+    if (state === "loading") {
+      return loadingRows;
     }
-    if (bots.length === 0 && (online.size === 0 || roster.failed.length > 0)) {
+    if (state === "failed") {
       return (
         <MEmptyState page symbol="exclamationmark.triangle" title={gt`Couldn’t Load Bots`}>
           <MButton
@@ -338,16 +357,18 @@ export function BotsScreen() {
         </MEmptyState>
       );
     }
-    if (bots.length === 0) {
+    if (state === "none") {
       return (
         <MEmptyState
           page
           symbol="person.2"
           title={gt`No Bots Yet`}
           description={
-            canAdd
-              ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
-              : undefined
+            reach.note !== null
+              ? reach.note
+              : canAdd
+                ? gt`A bot is a teammate with its own chat, memory and routines. Add one to get started.`
+                : undefined
           }
         />
       );
@@ -378,7 +399,6 @@ export function BotsScreen() {
               callsOn={callHosts.has(entry.environmentId)}
               entry={entry}
               namesake={duplicates.has(key)}
-              compactMachine={shortLabels.size === labels.size}
               activity={activity}
               quiet={quiet && activity === "working"}
               digest={digests.get(key) ?? NO_BOT_DIGEST}
@@ -390,24 +410,6 @@ export function BotsScreen() {
           ))}
         </MSection>
       )}
-      {!term && empty === null ? (
-        <BotDayBrief
-          machines={hosts.flatMap((id) =>
-            settled(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
-          )}
-          bots={bots}
-          generation={generation}
-        />
-      ) : null}
-      {!term ? (
-        <BotHealth
-          machines={machines
-            .filter((machine) => settled(machine.environmentId))
-            .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
-          hasBots={(id) => hosts.includes(id)}
-          generation={generation}
-        />
-      ) : null}
       {!term &&
       empty === null &&
       (canRoom || rooms.rooms.length > 0 || rooms.archived.length > 0) ? (
@@ -432,13 +434,7 @@ export function BotsScreen() {
                   );
                   return match ? [match.bot] : [];
                 })}
-                machine={
-                  several
-                    ? (roster.machines.find(
-                        (machine) => machine.environmentId === entry.environmentId,
-                      )?.label ?? null)
-                    : null
-                }
+                machine={several ? (labels.get(entry.environmentId) ?? null) : null}
                 nowMs={nowMs}
                 onAction={onRoomAction}
               />
@@ -459,6 +455,24 @@ export function BotsScreen() {
             />
           ) : null}
         </MSection>
+      ) : null}
+      {!term && empty === null ? (
+        <BotDayBrief
+          machines={hosts.flatMap((id) =>
+            settled(id) && readable.has(id) ? [{ value: id, label: labels.get(id)! }] : [],
+          )}
+          bots={bots}
+          generation={generation}
+        />
+      ) : null}
+      {!term ? (
+        <BotHealth
+          machines={machines
+            .filter((machine) => settled(machine.environmentId))
+            .map(({ environmentId: id }) => ({ value: id, label: labels.get(id)! }))}
+          hasBots={(id) => hosts.includes(id)}
+          generation={generation}
+        />
       ) : null}
       {!term && roster.failed.length > 0 && bots.length > 0 ? (
         <MSection

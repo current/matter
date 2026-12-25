@@ -120,6 +120,12 @@ import { matterDesignTurnContext } from "../matter/design/canvasTurnContext.ts";
 import { claudeCloudTurnContext } from "../cloud/claudeCloudTurnContext.ts";
 import { prepareClaudeCloudWorkspace } from "../cloud/threads/claudeCloudThreadBackend.ts";
 import { isMatterGuestMessage } from "../matter/guests/guestAgentText.ts";
+import {
+  isWakeRunningError,
+  returnedEventId,
+  returnToQueueEvents,
+  wakesKeptApart,
+} from "../matter/guests/guestWakeGate.ts";
 import { matterOrchestratorTurnContext } from "../matter/orchestrator/matterOrchestratorRegistry.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { restartSteerPrompt } from "./restartSteerPrompt.ts";
@@ -363,6 +369,7 @@ const refusedBeforePrompt = (error: unknown): boolean =>
   (isProviderAdapterProtocolError(error) &&
     error.driver === CLAUDE_PROVIDER &&
     error.detail === CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL) ||
+  isWakeRunningError(error) ||
   (Predicate.hasProperty(error, "cause") && refusedBeforePrompt(error.cause));
 
 // The provider may have acted on a request it never answered, so a retry could duplicate it.
@@ -1303,6 +1310,11 @@ export const layer: Layer.Layer<
           ? projection.messages.find((source) => source.id === resumeSource.userMessageId)
           : undefined;
       const providerMessage = unsentResumeMessage ?? message;
+      const keepsWakesApart = wakesKeptApart(
+        projection.thread,
+        providerMessage,
+        yield* DateTime.now,
+      );
       const settleStartFailure = Effect.fn("ProviderTurnStartService.settleStartFailure")(
         function* (failed: {
           readonly signal: string;
@@ -3744,7 +3756,11 @@ export const layer: Layer.Layer<
           const text = slashCommand ? userText : withInlineContext(context, requestText);
           const operation =
             turnInput.resume && !prompted
-              ? (session.resumeTurn?.({ ...resumeInput, messageId: resumeMessage.messageId }) ??
+              ? (session.resumeTurn?.({
+                  ...resumeInput,
+                  messageId: resumeMessage.messageId,
+                  keepsWakesApart: resumeMessage.keepsWakesApart,
+                }) ??
                 Effect.fail(
                   new ProviderAdapter.ProviderResumeUnsupportedError({
                     driver: session.driver,
@@ -4063,7 +4079,41 @@ export const layer: Layer.Layer<
             }),
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
+        returnToQueue: DateTime.now.pipe(
+          Effect.flatMap((returnedAt) =>
+            Effect.forEach(
+              returnToQueueEvents({
+                run,
+                attempt,
+                rootNode,
+                providerThread: runningProviderThread,
+                turnItems: projection.turnItems,
+                now: returnedAt,
+              }),
+              (event) =>
+                idAllocator.allocate
+                  .event({ threadId })
+                  .pipe(
+                    Effect.map(
+                      (id) => ({ ...event, id: returnedEventId(id) }) as OrchestrationV2DomainEvent,
+                    ),
+                  ),
+            ),
+          ),
+          Effect.flatMap((events) =>
+            eventSink.writeIfRunCurrent({
+              threadId,
+              runId: run.id,
+              activeAttemptId: attempt.id,
+              expectedStatus: "running",
+              unlessInterruptRequested: runControls.interruptItems,
+              events,
+            }),
+          ),
+          Effect.map(({ committed }) => committed),
+        ),
         message: {
+          ...(keepsWakesApart === undefined ? {} : { keepsWakesApart }),
           messageId: message.id,
           text: userText,
           attachments: promptAttachments,

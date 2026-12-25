@@ -54,7 +54,8 @@ export function CardHeader(props: {
   readonly tone?: keyof typeof TONES;
   /** What the card is about, on a pill beside its title. */
   readonly topic?: string | null;
-  readonly title: string;
+  /** Left out where the card's own heading follows, as a question's does. */
+  readonly title?: string;
   readonly caption?: string | null;
   /** Why the card can't be answered, or that an answer failed: up here nothing covers it. */
   readonly problem?: string | null;
@@ -87,7 +88,7 @@ export function CardHeader(props: {
       </View>
       <View style={styles.headerText} accessibilityRole="header">
         <View style={styles.titleLine}>
-          <MText variant="cardTitle">{props.title}</MText>
+          {props.title ? <MText variant="cardTitle">{props.title}</MText> : null}
           {props.topic ? (
             <View style={styles.topic}>
               <MText variant="rowState" numberOfLines={1}>
@@ -101,16 +102,7 @@ export function CardHeader(props: {
             {props.caption}
           </MText>
         ) : null}
-        {props.problem ? (
-          <MText
-            variant="footnote"
-            color="errorInk"
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-          >
-            {props.problem}
-          </MText>
-        ) : null}
+        {props.problem ? <CardProblem>{props.problem}</CardProblem> : null}
       </View>
       {large ? null : props.trailing}
     </View>
@@ -121,6 +113,19 @@ export function CardHeader(props: {
       {header}
       {props.trailing}
     </View>
+  );
+}
+
+export function CardProblem(props: { readonly children: string }) {
+  return (
+    <MText
+      variant="footnote"
+      color="errorInk"
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+    >
+      {props.children}
+    </MText>
   );
 }
 

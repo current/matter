@@ -1,10 +1,19 @@
-import type { ScheduledTask, ScheduledTaskThreadMode } from "@t3tools/contracts";
+import {
+  reportedScheduledRunStatus,
+  type ScheduledTask,
+  type ScheduledTaskThreadMode,
+} from "@t3tools/contracts";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { msg, part, plural } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";
 import { formatScheduledTaskInterval } from "../../../../settings/scheduledTaskPresentation";
-import { botWatchSummary, routineProblemDate, routineNext } from "../../bots/botWatchSummary";
+import {
+  botWatchSummary,
+  routineDate,
+  routineProblemDate,
+  routineNext,
+} from "../../bots/botWatchSummary";
 import { describeMatterTrigger } from "./matterRoutineTriggerDraft";
 
 export const WEEK_DAYS = [1, 2, 3, 4, 5, 6, 0] as const;
@@ -117,6 +126,28 @@ function scheduleLabel(
   return zone === undefined
     ? resolve(msg`${{ days }} at ${{ time }}`)
     : resolve(msg`${{ days }} at ${{ time }} ${{ zone }}`);
+}
+
+/** The last run in the Mac's words; null before the first one. */
+export function scheduledRunState(
+  task: Pick<ScheduledTask, "lastRunAt" | "lastRunStatus" | "lastRunQueued" | "lastRunInProgress">,
+  m: MessageResolver,
+) {
+  const status = reportedScheduledRunStatus(task);
+  if (status === "never") return null;
+  const word = m(
+    {
+      queued: msg({ context: "scheduled task run status" })`Queued`,
+      running: msg({ context: "scheduled task run status" })`Running`,
+      succeeded: msg("Succeeded"),
+      failed: msg({ context: "scheduled task run status" })`Failed`,
+    }[status],
+  );
+  return {
+    status,
+    word,
+    line: task.lastRunAt ? `${word} · ${routineDate(task.lastRunAt)}` : word,
+  };
 }
 
 export function scheduledRoutineStatus(task: ScheduledTask, m: MessageResolver) {

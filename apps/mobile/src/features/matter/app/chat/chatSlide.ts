@@ -4,7 +4,7 @@ import { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { ChatEndContext } from "./ChatMotionHeight";
 
 /**
- * The chat's pane beside the flat Duo's sidebar in landscape. The rows take the width the slide
+ * The chat's pane beside the flat Duo's sidebar. The rows take the width the slide
  * ends at as it starts; what sits on the pane's trailing edge or its centre stays on the live one.
  */
 export interface ChatSlide {

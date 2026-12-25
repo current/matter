@@ -21,7 +21,11 @@ import {
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import { jumpToMatterAttention, useMatterNeedsYouCount } from "../../attention/useNextAttention";
@@ -31,12 +35,13 @@ import { MatterBotAvatar } from "../bots/avatar/MatterBotAvatar";
 import { useStableCallback } from "../../../../lib/useStableCallback";
 import { useBotRestingText } from "../bots/useBotRestingText";
 import { ChatRow, ChatRowsLoading, closeOpenChatRow, type ChatEntry } from "../chats/ChatRow";
-import { PageRows, type RowState } from "../chats/ChatRowLine";
+import { PageRows, type RowState, rowStateInk } from "../chats/ChatRowLine";
 import { useRowsOnScreen } from "../chats/rowsOnScreen";
 import { botRowLine } from "../drawer/botRowLine";
 import { useChatSelection } from "../chats/ChatsScreen";
 import { useMachineTrouble, useOpenMachines } from "../machines/useMachineTrouble";
 import { ChatsUndoNotice, ShowMoreRow } from "../chats/ChatsListParts";
+import { ChatsNotLoaded } from "../chats/ChatsNotLoaded";
 import { useChatRowActions } from "../chats/chatRowActions";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
 import { useBotModeContext } from "../botmode/useBotModeData";
@@ -45,6 +50,7 @@ import type {
   NativeStackHeaderItem,
   NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
+import { openNewChat } from "../composer/newChatFocus";
 import { ShellChromeContext, type MatterSection } from "../navigation/shellChrome";
 import {
   useMatterNavigation,
@@ -53,7 +59,6 @@ import {
 } from "../navigation/matterRoutes";
 import { useOpenChat, useOpenSearch } from "../navigation/useOpenChat";
 import { MEmptyState } from "../ui/MEmptyState";
-import { MATTER_STATE_INK } from "../ui/MStateMark";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
 import { useNeedsYouText } from "../ui/NeedsYouBadge";
@@ -173,6 +178,7 @@ export function HomeNavPage() {
   const onNeedsYou = useEffectEvent(openNextNeedsYou);
   const onSearch = useEffectEvent(openSearch);
   const onSection = useEffectEvent((name: MatterSection) => chrome?.openSection(name));
+  const onNewChat = useEffectEvent(() => chrome && openNewChat(chrome));
   const onPage = useEffectEvent((name: "Bots" | "Aside" | "PullRequests" | "Usage" | "Archived") =>
     navigation.navigate(name),
   );
@@ -218,7 +224,7 @@ export function HomeNavPage() {
         accessibilityLabel: gt`New chat`,
         icon: { type: "sfSymbol", name: "plus" },
         identifier: "home-new-chat",
-        onPress: () => onSection("HomeTab"),
+        onPress: () => onNewChat(),
       },
     ];
     // Toolbar items end the bar; a fixed space parts them into two discs instead of one capsule.
@@ -295,6 +301,8 @@ export function HomeNavPage() {
   ]);
 
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     entries.flatMap((entry) => (entry.type === "chat" ? (shellByKey.get(entry.key) ?? []) : [])),
@@ -392,7 +400,7 @@ export function HomeNavPage() {
                   onOpen={() => openBot(primary)}
                 />
               ) : (
-                <AgentHero onOpen={() => chrome?.openSection("HomeTab")} />
+                <AgentHero onOpen={() => chrome && openNewChat(chrome)} />
               )}
               {machineTrouble?.kind === "not-connected" ? (
                 <HeroNotConnected
@@ -404,8 +412,12 @@ export function HomeNavPage() {
             </View>
           }
           ListEmptyComponent={
-            timeline.empty && connectionState === "connecting" ? (
+            timeline.empty && (connectionState === "connecting" || syncing) ? (
               <ChatRowsLoading margins={margins} />
+            ) : timeline.empty && unsynced.length > 0 ? (
+              <View style={styles.empty}>
+                <ChatsNotLoaded failed={unsynced} />
+              </View>
             ) : timeline.empty && crew.length === 0 ? (
               <View style={styles.empty}>
                 <MEmptyState
@@ -527,7 +539,7 @@ function HomeHero(props: {
           <MText
             variant="rowDetail"
             weight={line.state ? "500" : undefined}
-            color={line.state ? MATTER_STATE_INK[line.state.state] : undefined}
+            color={line.state ? rowStateInk(line.state) : undefined}
             align="center"
             numberOfLines={stacked ? 3 : 1}
           >

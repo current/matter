@@ -56,6 +56,7 @@ import {
 } from "./runtime.ts";
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import * as EnvironmentSupervisor from "../connection/supervisor.ts";
+import { requestGuestShare } from "../matter/guestShareRequest.ts";
 import { safeErrorLogAttributes } from "../errors/safeLog.ts";
 import * as Persistence from "../platform/persistence.ts";
 import { persistQuery, type QueryPersistence } from "./queryPersistence.ts";
@@ -2190,6 +2191,7 @@ export function createServerEnvironmentAtoms<R, E>(
     createGuestShare: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:guest-share:create",
       tag: WS_METHODS.guestShareCreate,
+      execute: (input, _registry, environmentId) => requestGuestShare(input, environmentId),
     }),
     // Off the config lane: answering a card must not queue behind settings
     // edits. One answer per card at a time.

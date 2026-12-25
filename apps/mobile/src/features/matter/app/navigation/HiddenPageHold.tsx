@@ -3,7 +3,7 @@ import { startTransition, use, useEffect, useState, type ReactNode } from "react
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BarSlideContext,
 } from "../../../../native/header-shell-items";
 import { NativeColumnSlidingContext } from "../../../../native/native-layout-metrics";
 import { PageContentWidthContext } from "./shellChrome";
@@ -12,16 +12,16 @@ import { PageContentWidthContext } from "./shellChrome";
 const HIDDEN_PAGE_DELAY_MS = 600;
 
 /**
- * A section out of sight on the flat Duo in landscape takes a new page width once the sidebar has
+ * A section out of sight on the flat Duo takes a new page width once the sidebar has
  * landed, or as it shows, since every page's layout in the slide's first commit holds the slide.
  */
 export function HiddenPageHold(props: { readonly hidden: boolean; readonly children: ReactNode }) {
   const width = use(PageContentWidthContext);
   const sliding = use(NativeColumnSlidingContext);
-  const reserve = use(BarTrailingReserveContext);
+  const slide = use(BarSlideContext);
   const leading = use(BarAnchoredLeadingContext);
   const available = use(BarAvailableWidthContext);
-  const live = { width, sliding, reserve, leading, available };
+  const live = { width, sliding, slide, leading, available };
   const [held, setHeld] = useState(live);
   // Another posture's page lays out at once, under the cover its turn draws.
   const holds =
@@ -35,22 +35,22 @@ export function HiddenPageHold(props: { readonly hidden: boolean; readonly child
   useEffect(() => {
     if (!holds || !behind || sliding) return;
     const timer = setTimeout(
-      () => startTransition(() => setHeld({ width, sliding, reserve, leading, available })),
+      () => startTransition(() => setHeld({ width, sliding, slide, leading, available })),
       HIDDEN_PAGE_DELAY_MS,
     );
     return () => clearTimeout(timer);
-  }, [holds, behind, width, sliding, reserve, leading, available]);
+  }, [holds, behind, width, sliding, slide, leading, available]);
   const shown = holds ? held : live;
   return (
     <NativeColumnSlidingContext value={shown.sliding}>
       <PageContentWidthContext value={shown.width}>
-        <BarTrailingReserveContext value={shown.reserve}>
+        <BarSlideContext value={shown.slide}>
           <BarAnchoredLeadingContext value={shown.leading}>
             <BarAvailableWidthContext value={shown.available}>
               {props.children}
             </BarAvailableWidthContext>
           </BarAnchoredLeadingContext>
-        </BarTrailingReserveContext>
+        </BarSlideContext>
       </PageContentWidthContext>
     </NativeColumnSlidingContext>
   );

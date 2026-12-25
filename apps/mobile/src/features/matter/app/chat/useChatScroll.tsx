@@ -12,6 +12,7 @@ import {
 import {
   createContext,
   use,
+  useCallback,
   useLayoutEffect,
   useRef,
   useState,
@@ -39,11 +40,9 @@ import { endAnchorMove, NO_END_ANCHOR_MOVE } from "./chatEndAnchor";
 import { afterCommitMount, type ChatEndState } from "./ChatMotionHeight";
 import { startStall } from "../ui/startStall";
 import { useMatterMotion } from "./chatMotion";
-import { scrollArrival, unreadRow, type ScrollRows } from "./chatScrollRows";
+import { SENT_RISE_MS } from "./SentRise";
+import { openingArrival, type ScrollRows } from "./chatScrollRows";
 import { useSendToTopSetting } from "./sendToTopStore";
-
-/** How long a sent message takes to rise from the composer to its place, as in Messages. */
-export const SENT_RISE_MS = 290;
 
 // The title carries its own material. A second UIKit edge would blur the lines below it.
 const CHAT_SCROLL_EDGES = {
@@ -204,6 +203,8 @@ export const CHAT_SCROLL_VIEW = ChatScrollView as NonNullable<
 const LANDING_FRAMES = 10;
 /** How long a scroll waits for the room it needs. An opening chat is blank meanwhile, so never for good. */
 const ROOM_FRAMES = 30;
+/** An end that grows by this much in one frame has a whole message in it: other rows grow in. */
+const WHOLE_MESSAGE = 48;
 /** How long after its page an opening list may land and still read as part of it. */
 const SEEN_EMPTY_MS = 150;
 /** Words that miss that show at once, faint, and take this long to reach full ink. */
@@ -307,6 +308,8 @@ export function useChatScroll(options: {
   key: string;
   rows: ScrollRows;
   ready: boolean;
+  /** The chat's first sync has landed: until then every row was there before the chat opened. */
+  synced?: boolean;
   active: boolean;
   working: boolean;
   selected: boolean;
@@ -323,6 +326,12 @@ export function useChatScroll(options: {
   momentum: SharedValue<boolean>;
   /** The native list holds a row or its end, so an offset read under a finger has moved with it. */
   anchored: boolean;
+  /** The page holds still as part of what stands over its end leaves, until its rows need the room. */
+  holdsDock?: boolean;
+  /** What follows the last message is rows of bots at work, as in a room. */
+  typingRows?: boolean;
+  /** Older rows are still to join above, so rows that don't fill the page stand at its foot. */
+  earlier?: boolean;
   /** The flat Duo's sidebar rewraps the rows while they show. */
   rewraps?: boolean;
   /**
@@ -332,21 +341,27 @@ export function useChatScroll(options: {
   folds?: Folds;
   column?: number;
   reflow?: (key: string, share: number, from: number, to: number) => number;
+  /** Whether a new width while the chat shows keeps the line at the top of the page. */
+  holdsLine?: boolean;
   onPill: (pill: ChatScrollState["pill"]) => void;
   /**
-   * On the UI thread, once a layout has moved the chat: `by` a distance no row above explains, whether
-   * the scroll is sent here or UIKit clamped the offset first, and `moved` in all.
+   * On the UI thread, as a layout moves the chat: `by` a distance no row above explains, whether
+   * the scroll is sent here or UIKit clamped the offset first, and `moved` in all. A scroll UIKit
+   * takes in parts calls it for each.
    */
   onFollow?: (by: number, moved: number) => void;
   /** Whether a waiting card is taller than its page, so the notices over the composer give way. */
   onCramped?: (cramped: boolean) => void;
   onDrag?: () => void;
+  /** On the UI thread, as the keyboard starts for `inset` and before the chat's new place is worked out. */
+  onKeyboard?: (inset: number) => void;
   onHistory?: (event: NativeScrollEvent, begin: boolean) => void;
 }) {
   const {
     key,
     rows,
     ready,
+    synced = true,
     active,
     working,
     selected,
@@ -361,15 +376,20 @@ export function useChatScroll(options: {
     scrollRef,
     momentum,
     anchored,
+    holdsDock = false,
+    typingRows = false,
+    earlier = false,
     rewraps = false,
     folds = NO_FOLDS,
     column = 0,
     reflow,
+    holdsLine = false,
     onPill,
     onFollow,
     onCramped,
     onHistory,
     onDrag,
+    onKeyboard,
   } = options;
   const { reduced } = useMatterMotion();
   const { value: enabled, loaded } = useSendToTopSetting();
@@ -383,7 +403,7 @@ export function useChatScroll(options: {
   const place = useSharedValue<Place | null>(
     saved?.handed && saved.place ? { ...saved.place, relayout: -1 } : null,
   );
-  /** The line a chat handed over opens on, held until its rows have settled or the reader scrolls. */
+  /** The line held while the rows take a new width, or a chat handed over opens: until they settle. */
   const openingLine = useSharedValue<Place | null>(saved?.handed ? saved.place : null);
   const openingFrames = useSharedValue(0);
   const resizedAt = useSharedValue(0);
@@ -394,6 +414,17 @@ export function useChatScroll(options: {
   const head = useAnimatedRef<View>();
   const marker = useAnimatedRef<View>();
   const spacer = useAnimatedRef<View>();
+  const headroom = useAnimatedRef<View>();
+  /** What the rows of a chat with older ones to come leave of its page, kept above them. */
+  const above = useSharedValue(0);
+  const keptCut = useSharedValue(false);
+  const abovePage = useSharedValue({ width: 0, height: 0 });
+  const aboveWait = useSharedValue(0);
+  const aboveMoves = useSharedValue(false);
+  const aboveTail = useSharedValue(0);
+  /** How much of the page the rows leave empty, room kept above them included. */
+  const pageLeft = useSharedValue(0);
+  const readerActed = useSharedValue(false);
   const pending = useSharedValue<ChatScrollEvent>("layout");
   const anchorMove = useSharedValue(NO_END_ANCHOR_MOVE);
   /** How far a lift's clock runs behind, for the mount of its own commit that held its first frames. */
@@ -407,6 +438,7 @@ export function useChatScroll(options: {
   const heldUntil = useSharedValue(0);
   const rewrapWait = useSharedValue(0);
   const roomWait = useSharedValue(0);
+  const messageWait = useSharedValue(0);
   /** The page's height when a waiting card outgrew it; 0 while none does. */
   const cramped = useSharedValue(0);
   const unread = useSharedValue<string | null>(null);
@@ -415,19 +447,33 @@ export function useChatScroll(options: {
   const ignoreMomentum = useSharedValue(false);
   const scheduled = useSharedValue(false);
   const mounted = useSharedValue(true);
-  const previous = useRef<ScrollRows | null>(saved?.rows ?? null);
-  const restoring = useRef(!!saved);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to open on, on the UI thread, wrapped to this pane's column before its rows are measured
+  const opened = saved?.rows ?? null;
+  const holds = saved !== undefined && saved.state.mode !== "FOLLOW";
+  const previous = useRef<ScrollRows | null>(opened);
+  // The chat opens until its first sync has landed or the reader acts: whatever rows that brings, it
+  // comes to where it would have opened on all of them.
+  const opening = useRef(true);
+  const endOpening = useCallback(() => {
+    opening.current = false;
+  }, []);
+  const reopens = useSharedValue(false);
+  const wrapped = useRef(saved?.handed ? null : column);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the line to hold through a new width, on the UI thread, wrapped to its column before the rows are measured
   useLayoutEffect(() => {
-    const from = saved?.handed ? saved.place : null;
-    if (!from || !reflow) return;
+    if (!reflow || wrapped.current === column) return;
+    const opens = wrapped.current === null;
+    wrapped.current = column;
+    // Read before the width changed: nothing notes a new one until the rows have settled in it.
+    const from = opens ? saved?.place : place.get();
+    if (!from || (!opens && (from.atEnd || !holdsLine))) return;
     const share = reflow(from.key, from.share, from.column, column);
     runOnUI(() => {
       "worklet";
-      const line = openingLine.get();
-      if (line) openingLine.set({ ...line, share });
+      if (opens && !openingLine.get()) return;
+      openingFrames.set(0);
+      openingLine.set({ ...from, share });
     })();
-  }, [saved, column, reflow, openingLine]);
+  }, [saved, column, reflow, holdsLine, place, openingLine, openingFrames]);
   const latestFolds = useRef(folds);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the open steps go with the chat's place when it moves to its other pane
   useLayoutEffect(() => {
@@ -437,12 +483,41 @@ export function useChatScroll(options: {
   const landing = useSharedValue(0);
   const committedAt = useSharedValue(0);
   const shown = useSharedValue(0);
+  const dockRoom = useSharedValue<number | null>(null);
   const visibility = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const roomStyle = useAnimatedStyle(() => ({ height: state.get().room }));
+  const headroomStyle = useAnimatedStyle(() => ({ height: above.get() }));
+  // As tall as the dock the room was worked out for, so UIKit never finds the content short between
+  // the two and pulls the page down.
+  const dockStyle = useAnimatedStyle(
+    () => ({ height: (ready ? dockRoom.get() : null) ?? composer.get() }),
+    [ready],
+  );
   const { user, answer, kind, queued, steered } = rows;
   // Read by the UI thread as they commit. A busy JS thread can leave its reactions on an older
   // render's values for hundreds of milliseconds, in which the chat would follow past an answer.
   const facts = useSharedValue({ user, answer, kind, queued, steered });
+  /**
+   * What the rows give back for a scroll UIKit hasn't taken yet, or only in part: it stops at the
+   * end of the rows it has mounted. Given before the offset moves, the page would drop by it for a
+   * frame. `from` is the offset given back so far.
+   */
+  const follow = useSharedValue<{ by: number; moved: number; from: number; top: number } | null>(
+    null,
+  );
+  const giveBack = (y: number) => {
+    "worklet";
+    const owed = follow.get();
+    if (!onFollow || !owed) return;
+    const landed = Math.abs(y - owed.top) < 1;
+    const moved = landed ? owed.moved : y - owed.from;
+    if (!landed && Math.abs(moved) < 1) return;
+    const by = landed
+      ? owed.by
+      : Math.max(Math.min(moved, Math.max(0, owed.by)), Math.min(0, owed.by));
+    follow.set(landed ? null : { ...owed, by: owed.by - by, moved: owed.moved - moved, from: y });
+    onFollow(by, moved);
+  };
   const wake = () => {
     "worklet";
     if (scheduled.get() || !mounted.get()) return;
@@ -470,7 +545,65 @@ export function useChatScroll(options: {
     const viewport = list.height - contentTop.get() - composer.get() - end.insetBottom.get();
     if (viewport <= 0) return;
     const top = offset ?? list.pageY + contentTop.get() - start.pageY;
-    const before = state.get();
+    let before = state.get();
+    if (reopens.get()) {
+      reopens.set(false);
+      if (before.mode !== "FREE" && !input) {
+        before = initialChatScroll();
+        anchor.set(null);
+      }
+    }
+    // Rows that leave some of the page empty with older ones to come stand at its foot, so those
+    // join over them without moving them. The room above is set as the chat opens, takes another
+    // page, gets other rows or, before the reader acts, loses some; it goes once it is out of
+    // sight over rows that fill the page.
+    const stands = earlier || above.get() > 0 || aboveMoves.get();
+    const over = stands ? (measure(headroom)?.height ?? 0) : 0;
+    const page = viewport + end.insetBottom.get();
+    const lacks = Math.max(0, page - (last.pageY - start.pageY - over));
+    const height = list.height - contentTop.get();
+    pageLeft.set(lacks);
+    const sized = abovePage.get();
+    const heldBefore = anchor.get();
+    // The composer still growing in as the chat opens scrolls it, as it does any chat at its end.
+    const opens =
+      Math.abs(sized.width - list.width) > 1 ||
+      Math.abs(sized.height - height) > 1 ||
+      (heldBefore !== null && !registry.value[heldBefore.key]) ||
+      (!readerActed.get() && lacks > above.get() + 0.5);
+    if (stands && !input && end.relayoutTail.get() === 0 && before.mode !== "LIFTING") {
+      const placed =
+        opens && (above.get() > 0 || (earlier && before.mode === "FOLLOW"))
+          ? lacks
+          : lacks === 0 && before.top >= over && !end.dragging.get() && !momentum.get()
+            ? 0
+            : above.get();
+      if (Math.abs(placed - above.get()) > 0.5) {
+        // Taken away over a page at its end, UIKit would clamp the offset on top of the anchor's move.
+        const goes = Math.max(0, over - placed);
+        end.shrinking.set(end.shrinking.get() + goes - aboveTail.get());
+        aboveTail.set(goes);
+        above.set(placed);
+      } else if (aboveTail.get() > 0 && Math.abs(above.get() - over) < 0.5) {
+        end.shrinking.set(Math.max(0, end.shrinking.get() - aboveTail.get()));
+        aboveTail.set(0);
+      }
+      if (above.get() > 0.5 && over < 0.5 && aboveWait.get() < ROOM_FRAMES) {
+        aboveWait.set(aboveWait.get() + 1);
+        wake();
+        return;
+      }
+      aboveWait.set(0);
+      if (opens) abovePage.set({ width: list.width, height });
+      // A chat at its end takes it afresh as that room changes, whatever it held the page still for.
+      const changes = Math.abs(above.get() - over) > 0.5;
+      if (before.mode === "FOLLOW" && (changes || aboveMoves.get())) {
+        before = { ...before, answeredEnd: null, dock: undefined };
+        anchor.set(null);
+      }
+      aboveMoves.set(changes);
+      if (changes) wake();
+    }
     const event = input ?? pending.get();
     if (event === "latest") {
       end.dragging.set(false);
@@ -516,6 +649,25 @@ export function useChatScroll(options: {
       return;
     }
     doubted.set(false);
+    // A waiting message can be measured in the chat before a busy JS thread has said it joined. The
+    // end it adds is left alone until then, or the chat would jump to it instead of rising.
+    if (
+      event === "layout" &&
+      before.viewport > 0 &&
+      queued.length > 0 &&
+      (before.mode === "FOLLOW" || before.mode === "HOLD") &&
+      end.relayoutTail.get() === 0 &&
+      // Older rows joining above move the end as well, and the row held with it.
+      !aboveMoves.get() &&
+      !(held && !old) &&
+      last.pageY - start.pageY - before.end - moved >= WHOLE_MESSAGE &&
+      messageWait.get() < ROOM_FRAMES
+    ) {
+      messageWait.set(messageWait.get() + 1);
+      wake();
+      return;
+    }
+    messageWait.set(0);
     // Rows that rewrap beside the Duo's sidebar move the offset as UIKit mounts them, some frames
     // after they can be measured. A scroll sent before that would be moved with it.
     const rewrapping = rewraps && end.relayoutTail.get() > 0;
@@ -557,13 +709,26 @@ export function useChatScroll(options: {
         frames: frames + 1,
         behind: behind + startStall(frames + 1, clock - at),
       });
+    // Steps that fold leave their room under the rows, which never takes the rows off a page the
+    // keyboard or the dock made shorter. The room given up counts as gone until its commit.
+    const keptBox = box("kept");
+    const most = Math.max(0, viewport - chatScrollTuning.replyRoom);
+    end.keepsMost.set(most);
+    if (end.kept.get() > most) {
+      end.kept.set(most);
+      keptCut.set(true);
+    }
+    const cut = keptBox && keptCut.get() ? Math.max(0, keptBox.height - end.kept.get()) : 0;
+    if (cut < 0.5) keptCut.set(false);
+    const rowsEnd = last.pageY - start.pageY - cut;
+    const lastMessage = typingRows ? box(answer ?? user) : undefined;
     const frame = {
       now: clock - liftClock.get().behind,
       mountedRoom: roomWait.get() > ROOM_FRAMES ? undefined : room.height,
       queuedIds: queued,
       top,
       viewport,
-      end: last.pageY - start.pageY,
+      end: rowsEnd,
       message,
       answerTop: box(answer)?.top,
       kind,
@@ -577,6 +742,11 @@ export function useChatScroll(options: {
       card: box(card),
       typing: fields && end.insetBottom.get() > 0,
       kept: end.kept.get(),
+      // Another message waiting keeps the line where it is.
+      leaving: end.leaving.get().box + (queued.length > 0 ? 0 : end.leaving.get().line),
+      // The box a send empties leaves its room to the message, which joins once the machine has it.
+      dock: holdsDock || queued.length > 0 ? composer.get() : undefined,
+      typingTop: lastMessage && lastMessage.top + lastMessage.height,
       anchorDelta:
         readingTarget !== null
           ? readingTarget - before.top
@@ -588,6 +758,7 @@ export function useChatScroll(options: {
       pending.set("layout");
     const next = chatScroll(before, frame, event);
     state.set(next);
+    dockRoom.set(composer.get());
     // The reader's own toggle moves the reply, so it lets go until those rows have settled.
     const toggled = !!input && !end.dragging.get() && !momentum.get();
     if (toggled) heldReply.set(null);
@@ -607,7 +778,7 @@ export function useChatScroll(options: {
         ),
       );
     }
-    end.fromEnd.set(frame.end - next.top - viewport);
+    end.fromEnd.set(next.reach - next.top - viewport);
     end.pinned.set(next.mode === "FOLLOW");
     end.lifting.set(next.mode === "LIFTING");
     // Only while the end itself decides the offset: a chat shorter than its page rests at its top.
@@ -629,20 +800,21 @@ export function useChatScroll(options: {
         !answerNears &&
         !frame.card &&
         !before.cardVisible &&
-        bottom > end.shrinking.get()
+        // With older rows to come it stands at the page's foot however short it is. The load that
+        // brings them can also make its first row anew, which would leave UIKit nothing to hold.
+        (bottom > end.shrinking.get() || above.get() > 0)
         ? "end"
         : "first",
     );
     // What the list still holds counts until UIKit has let go, however late that is.
     const footer = box("footer");
-    const kept = box("kept");
     end.replyLimit.set(
-      footer && kept && (holdsEnd.get() || nativeAnchor.get() === "end")
-        ? chatAnswerLimit(next, frame, kept.top - footer.top)
+      footer && keptBox && (holdsEnd.get() || nativeAnchor.get() === "end")
+        ? chatAnswerLimit(next, frame, keptBox.top - footer.top)
         : null,
     );
     end.keeps.set(
-      kept !== undefined &&
+      keptBox !== undefined &&
         working &&
         !reduced &&
         next.mode === "FOLLOW" &&
@@ -736,11 +908,22 @@ export function useChatScroll(options: {
       !waiting &&
       event === "layout" &&
       next.mode !== "LIFTING" &&
+      // The last step of a rise is its own motion, unless rows that came meanwhile take it further.
+      (before.mode !== "LIFTING" || next.mode === "FOLLOW") &&
       positioned.get() &&
       !end.dragging.get() &&
       !momentum.get()
-    )
-      onFollow(next.top - before.top - frame.anchorDelta, next.top - before.top);
+    ) {
+      const moved = next.top - before.top;
+      const owed = follow.get();
+      if (owed || moved !== 0 || frame.anchorDelta !== 0)
+        follow.set({
+          by: (owed?.by ?? 0) + moved - frame.anchorDelta,
+          moved: (owed?.moved ?? 0) + moved,
+          from: owed?.from ?? before.top,
+          top: next.top,
+        });
+    } else if (follow.get()) follow.set(null);
     const correcting =
       (offset === undefined || input === "scroll") && Math.abs(frame.anchorDelta) > 0.5;
     if (
@@ -753,8 +936,9 @@ export function useChatScroll(options: {
       move = { ...move, from: end.scrollY.get(), offset: next.top - move.owed };
       if (!carried) scrollTo(scrollRef, 0, move.offset, false);
     }
+    giveBack(end.scrollY.get());
     anchorMove.set(move);
-    if (move.owed !== 0) wake();
+    if (move.owed !== 0 || follow.get()) wake();
     // The list shows once its first offset has landed: UIKit clamps one sent before the rows mount.
     // A short chat rests at its top, whatever room it waits for.
     if (!positioned.get() && (!waiting || next.top < 1)) {
@@ -814,22 +998,38 @@ export function useChatScroll(options: {
       })();
       return;
     }
-    const event =
-      restoring.current && state.get().mode !== "FOLLOW"
-        ? "restore"
-        : scrollArrival(previous.current, rows, restoring.current, key);
-    const target =
-      event === "unread" && previous.current ? unreadRow(previous.current, rows) : null;
+    const { event, target, again, ...arrival } = openingArrival(
+      { opening: opening.current, opened, last: previous.current, holds },
+      rows,
+      key,
+    );
     previous.current = rows;
-    restoring.current = false;
+    opening.current = arrival.opening && !synced;
     runOnUI(() => {
       "worklet";
       if (event !== "layout") pending.set(event);
+      if (again) reopens.set(true);
       if (target) unread.set(target);
       if (!active && state.get().mode === "LIFTING") pending.set("finish");
       update();
     })();
-  }, [rows, active, ready, loaded, pending, unread, state, update, key, facts, end]);
+  }, [
+    rows,
+    opened,
+    holds,
+    synced,
+    reopens,
+    active,
+    ready,
+    loaded,
+    pending,
+    unread,
+    state,
+    update,
+    key,
+    facts,
+    end,
+  ]);
   useAnimatedReaction(
     () => tick.get() + resume.get(),
     () => update(),
@@ -859,6 +1059,8 @@ export function useChatScroll(options: {
     onBeginDrag(event) {
       ignoreMomentum.set(false);
       end.dragging.set(true);
+      readerActed.set(true);
+      runOnJS(endOpening)();
       if (onDrag) runOnJS(onDrag)();
       momentum.set(false);
       update("input", event.contentOffset.y);
@@ -868,6 +1070,7 @@ export function useChatScroll(options: {
       const y = event.contentOffset.y;
       const moved = y !== end.scrollY.get();
       end.scrollY.set(y);
+      giveBack(y);
       if (moved && (end.dragging.get() || momentum.get())) {
         update("scroll", y);
         onHistory?.(event, false);
@@ -894,6 +1097,7 @@ export function useChatScroll(options: {
    */
   const restingOffset = (inset: number) => {
     "worklet";
+    onKeyboard?.(inset);
     end.insetBottom.set(inset);
     if (end.dragging.get() || momentum.get()) return null;
     const before = state.get();
@@ -912,6 +1116,7 @@ export function useChatScroll(options: {
       scrollTo(scrollRef, 0, y, false);
     })();
   return {
+    pageLeft,
     jump,
     nativeAnchor,
     heldRow,
@@ -922,7 +1127,10 @@ export function useChatScroll(options: {
     head,
     marker,
     spacer,
+    headroom,
+    headroomStyle,
     roomStyle,
+    dockStyle,
     onScroll,
     restingOffset,
     onLayout: () => runOnUI(wake)(),

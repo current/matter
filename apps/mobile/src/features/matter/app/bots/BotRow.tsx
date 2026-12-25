@@ -1,5 +1,4 @@
 import type { BotDigest } from "@t3tools/client-runtime/matter/bot-digest";
-import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
 import type { MatterBotActivity } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { Pressable, useColorScheme } from "react-native";
@@ -36,7 +35,6 @@ export function BotRow(props: {
   readonly entry: MachineBot;
   readonly pinned: boolean;
   readonly namesake: boolean;
-  readonly compactMachine: boolean;
   readonly disconnected: boolean;
   readonly canEdit: boolean;
   /** Bot Email and Phone Calls are add-ons of the machine the bot lives on. */
@@ -162,9 +160,7 @@ export function BotRow(props: {
             name={bot.name}
             primary={primary}
             pinned={props.pinned}
-            machine={
-              props.machine && props.compactMachine ? shortHostLabel(props.machine) : props.machine
-            }
+            machine={props.machine}
             at={digest.at}
             nowMs={props.nowMs}
             unread={unread}

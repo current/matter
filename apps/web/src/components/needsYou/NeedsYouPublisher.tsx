@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
+import { machinesAwayAtom } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { hasDesktopNotifications, setNotificationBadge } from "../../threadNotifications";
 import { useUiStateStore } from "../../uiStateStore";
@@ -64,6 +65,7 @@ function useNeedsYouSnapshot(model: MatterSidebarModel, crew: Crew): NeedsYouSna
   const workflows = useAtomValue(
     serverEnvironment.workflowsWaitingAcross(JSON.stringify(useWorkflowEnvironmentIds())),
   );
+  const away = useAtomValue(machinesAwayAtom);
   const { inbox } = crew;
   const waitingBots = crew.rows.flatMap((row) => {
     const { bot } = row;
@@ -86,6 +88,7 @@ function useNeedsYouSnapshot(model: MatterSidebarModel, crew: Crew): NeedsYouSna
     workflows: workflows.flatMap(({ environmentId, snapshot }) =>
       snapshot ? [{ environmentId, snapshot }] : [],
     ),
+    away,
   });
 
   const failed = new Map<EnvironmentId, NeedsYouProblem["kind"]>();

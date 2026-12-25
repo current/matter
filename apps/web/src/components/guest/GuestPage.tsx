@@ -73,6 +73,7 @@ import {
   inviteShareId,
   type GuestStreamState,
   parseGuestStreamEvent,
+  queuedGuestMessages,
   unplacedGuestMessages,
 } from "./guestStream.logic";
 import { guestTurnItemSource } from "./guestTurnItemSource";
@@ -398,8 +399,14 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   const broadcasting = useBroadcastModeEnabled();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets document.title to the shared thread's title
   useEffect(() => {
-    if (stream.view) document.title = broadcasting ? APP_DISPLAY_NAME : stream.view.title;
-  }, [broadcasting, stream.view]);
+    if (stream.view) {
+      document.title = broadcasting
+        ? APP_DISPLAY_NAME
+        : stream.view.hidesEarlier
+          ? gt`Shared chat`
+          : stream.view.title;
+    }
+  }, [broadcasting, gt, stream.view]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
@@ -548,9 +555,22 @@ const hasLiveRun = (projection: OrchestrationV2ThreadProjection) =>
       run.status === "waiting",
   );
 
+/** What a guest on a link that hides earlier turns reads under a message whose turn hasn't begun. */
+function waitingLabel(input: {
+  readonly state: "waiting" | "held" | undefined;
+  readonly isNextOwn: boolean;
+  readonly visibleTurn: boolean;
+}): string | Msg | undefined {
+  if (input.state === undefined) return undefined;
+  if (input.state === "held") return msg("Waiting for the owner to resume the agent.");
+  return input.isNextOwn && !input.visibleTurn
+    ? msg("The agent is finishing something else. Your message is next.")
+    : msg({ context: "message status" })`Waiting`;
+}
+
 /** The owner's timeline, read-only, with the guest's own messages and composer below it. */
 function GuestThread({
-  view: { shareId, title, guestName, expiresAt, messages, model, access },
+  view: { shareId, title, guestName, expiresAt, messages, model, access, hidesEarlier },
   projection,
   awaitingRowIds,
   historyControls,
@@ -580,11 +600,19 @@ function GuestThread({
     >
       <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-2.5">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
-          {title}
+          {hidesEarlier ? <T>Shared chat</T> : title}
         </h1>
         <ExpiryLabel expiresAt={expiresAt} />
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
+        {hidesEarlier ? (
+          <p
+            className={cn(LANE, "shrink-0 pt-4 text-center text-xs text-muted-foreground")}
+            data-matter-guest-hides-earlier=""
+          >
+            <T>You’re joining a chat already under way. Earlier messages are hidden.</T>
+          </p>
+        ) : null}
         <HostImageUrlContext value={hostImageUrl}>
           <ReadOnlyThreadTimeline
             // No ":" so the timeline finds no environment thread behind the key.
@@ -596,8 +624,11 @@ function GuestThread({
             onImageExpand={openExpandedImage}
             onFileOpen={openFile}
             renderHtmlRender={renderHtmlRender}
+            hideEmptyPlaceholder={hidesEarlier === true}
             renderFooter={(items) => {
               const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
+              const queued = hidesEarlier ? queuedGuestMessages(projection) : undefined;
+              const next = unplaced.find((message) => queued?.has(message.id));
               return unplaced.length === 0 ? null : (
                 <ol className="chat-content-lane flex flex-col gap-4 pb-4">
                   {unplaced.map((message) => (
@@ -606,6 +637,11 @@ function GuestThread({
                         shareId={shareId}
                         message={message}
                         viewerName={guestName}
+                        waiting={waitingLabel({
+                          state: queued?.get(message.id),
+                          isNextOwn: message === next && isOwnMessage(message, guestName),
+                          visibleTurn: hasLiveRun(projection),
+                        })}
                       />
                     </li>
                   ))}
@@ -677,15 +713,21 @@ const openExpandedImage = (preview: ExpandedImagePreview) => {
   if (src) openInNewTab(src);
 };
 
+const isOwnMessage = (message: ThreadGuestMessage, viewerName: string | null) =>
+  message.guestName === undefined || message.guestName === viewerName;
+
 /** A guest message the owner has not sent yet, or chose not to send. */
 function UnplacedGuestMessage({
   shareId,
   message,
   viewerName,
+  waiting,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly message: ThreadGuestMessage;
   readonly viewerName: string | null;
+  /** Said in place of "Sent" while its turn waits. */
+  readonly waiting: string | Msg | undefined;
 }) {
   // A dismissed message's files are deleted, so only their names remain.
   const served = message.status !== "dismissed";
@@ -693,7 +735,7 @@ function UnplacedGuestMessage({
   const m = useMessages();
   const url = (attachment: { readonly id: string }) => guestAttachmentUrl(shareId, attachment.id);
   const authorLabel =
-    message.guestName !== undefined && message.guestName !== viewerName
+    message.guestName !== undefined && !isOwnMessage(message, viewerName)
       ? message.guestName
       : gt({ context: "the guest's own messages" })`You`;
   return (
@@ -714,7 +756,12 @@ function UnplacedGuestMessage({
         />
         {message.text ? <span>{message.text}</span> : null}
       </div>
-      <p className="me-1 text-2xs text-muted-foreground">{m(STATUS_LABEL[message.status])}</p>
+      <p
+        className="me-1 text-2xs text-muted-foreground"
+        role={waiting === undefined ? undefined : "status"}
+      >
+        {m(waiting ?? STATUS_LABEL[message.status])}
+      </p>
     </div>
   );
 }

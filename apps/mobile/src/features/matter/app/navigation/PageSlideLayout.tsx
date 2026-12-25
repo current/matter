@@ -19,7 +19,7 @@ export const RAIL_BLEED = 84;
 
 function PageSlideLayout({ children }: { readonly children: ReactElement }) {
   const slide = use(PageContentWidthContext);
-  const edge = slide?.contentEdge;
+  const edge = slide?.anchored ? slide.contentEdge : null;
   const ride = useAnimatedStyle(() => ({
     transform: [{ translateX: edge?.get() ?? 0 }],
   }));
@@ -33,7 +33,7 @@ function PageSlideLayout({ children }: { readonly children: ReactElement }) {
       <Animated.View
         style={[
           styles.fill,
-          slide && (slide.sliding || edge) ? { width: slide.width } : null,
+          slide && (slide.sliding || slide.contentEdge) ? { width: slide.width } : null,
           ride,
         ]}
       >

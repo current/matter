@@ -1,6 +1,7 @@
 import { botIdForThread } from "../matter/bots/connections/botConnectionPolicy.ts";
 import { streamingBotReply } from "../matter/bots/turns/silentReply.ts";
 import { botReply } from "../matter/bots/turns/botReply.ts";
+import { isWakeRunningError } from "../matter/guests/guestWakeGate.ts";
 import { makeAssistantStreamingFilter } from "./assistantStreaming.ts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
@@ -768,6 +769,8 @@ export interface RunExecutionServiceV2StartRootRunInput {
     OrchestrationV2ProviderThread | undefined,
     ProviderAdapter.ProviderAdapterError
   >;
+  /** Puts the run back in the queue when the provider refused it with `wake_running`. */
+  readonly returnToQueue?: Effect.Effect<boolean, unknown>;
   readonly message: ProviderAdapter.ProviderAdapterTurnMessage;
   readonly modelSelection: ModelSelection;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
@@ -2828,7 +2831,11 @@ export const layer: Layer.Layer<
         const { message: _message, ...resumeInput } = turnInput;
         const startTurn =
           input.resume === true
-            ? (input.session.resumeTurn?.({ ...resumeInput, messageId: input.message.messageId }) ??
+            ? (input.session.resumeTurn?.({
+                ...resumeInput,
+                messageId: input.message.messageId,
+                keepsWakesApart: input.message.keepsWakesApart,
+              }) ??
               Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: input.session.driver,
@@ -2884,6 +2891,16 @@ export const layer: Layer.Layer<
               Effect.forkDetach,
             ),
           ),
+          Effect.catchIf(
+            (error) => input.returnToQueue !== undefined && isWakeRunningError(error),
+            (error) =>
+              launches.finish(input.attempt.id, false).pipe(
+                Effect.andThen(Fiber.interrupt(providerEventFiber)),
+                Effect.andThen(input.returnToQueue ?? Effect.succeed(true)),
+                // A Stop at that moment ends the run below instead.
+                Effect.flatMap((returned) => (returned ? Effect.void : Effect.fail(error))),
+              ),
+          ),
           Effect.catchCause((cause) =>
             Effect.logError("orchestration V2 provider turn start failed", {
               runId: input.run.id,
@@ -2898,13 +2915,27 @@ export const layer: Layer.Layer<
                     Ref.get(openRunOwnedSubagents).pipe(
                       Effect.flatMap(
                         Effect.fnUntraced(function* (openSubagents) {
-                          const terminal = makeFailedTerminalEvent(
+                          const failed = makeFailedTerminalEvent(
                             makeProviderFailure({
                               cause: Cause.squash(cause),
                               class: Exit.isFailure(shouldStart) ? "unknown" : "provider_error",
                             }),
                             latestItemOrdinal + 1,
                           );
+                          const terminal: ProviderTerminalEvent =
+                            input.returnToQueue !== undefined &&
+                            isWakeRunningError(Cause.squash(cause))
+                              ? {
+                                  type: "turn.terminal",
+                                  driver: failed.driver,
+                                  providerThreadId: failed.providerThreadId,
+                                  providerTurnId: failed.providerTurnId,
+                                  runOrdinal: failed.runOrdinal,
+                                  status: "interrupted",
+                                  failure: null,
+                                  threadDisposition: "reusable",
+                                }
+                              : failed;
                           return yield* writeFinalRunEvents({
                             run: input.run,
                             rootNode: input.rootNode,

@@ -6,8 +6,10 @@ import { Keyboard, Pressable, StyleSheet, View } from "react-native";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { useEnvironmentScope } from "../../../../state/session";
 import { matterPhoneActions, useMatterPhone } from "../api/matterPhone";
+import { useChatGround } from "../chat/chatColors";
+import { type QueuedCount, QueuedTrace } from "../chat/QueuedPreview";
 import { ComposerFold } from "../composer/ComposerFold";
-import { useComposerQuietInk } from "../composer/ComposerRow";
+import { useFloatingQuietInk } from "../composer/ComposerRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { GlassControl } from "../ui/GlassMaterial";
@@ -26,7 +28,6 @@ import {
 import {
   CallClock,
   CallDisc,
-  CallQuietText,
   callColor,
   describeCallError,
   useStandingWords,
@@ -40,7 +41,7 @@ import {
   type MachineCall,
 } from "./phoneCalls";
 
-const ROW_HEIGHT = 56;
+export const CALL_ROW_HEIGHT = 56;
 const PILL_HEIGHT = 36;
 const END_DISC = 36;
 const REPLY_HEIGHT = 32;
@@ -48,6 +49,17 @@ const REPLY_HEIGHT = 32;
 type Shown =
   | { readonly kind: "here"; readonly entry: MachineCall }
   | { readonly kind: "elsewhere"; readonly entry: MachineCall };
+
+/** What the lane over a composer shows of a live call. */
+export function useLaneCall(
+  thread: { readonly environmentId: string; readonly threadId: string } | null,
+): Shown | null {
+  const calls = useMatterPhone().calls;
+  const here = thread === null ? null : liveCallForThread(calls.values(), thread);
+  if (here !== null) return { kind: "here", entry: here };
+  const elsewhere = liveCallElsewhere(calls.values(), thread);
+  return elsewhere === null ? null : { kind: "elsewhere", entry: elsewhere };
+}
 
 /**
  * The live call, in the lane over a composer. In the chat that placed it, a row with who is being
@@ -57,17 +69,13 @@ type Shown =
  */
 export function LiveCallLane(props: {
   readonly thread: { readonly environmentId: string; readonly threadId: string } | null;
+  /** What the call's row keeps clear at its end for the round arrow. */
+  readonly end?: number;
+  readonly queued?: QueuedCount | null;
 }) {
+  const { queued = null } = props;
   const margin = useLayoutMargin();
-  const calls = useMatterPhone().calls;
-  const here = props.thread === null ? null : liveCallForThread(calls.values(), props.thread);
-  const elsewhere = here === null ? liveCallElsewhere(calls.values(), props.thread) : null;
-  const current: Shown | null =
-    here !== null
-      ? { kind: "here", entry: here }
-      : elsewhere !== null
-        ? { kind: "elsewhere", entry: elsewhere }
-        : null;
+  const current = useLaneCall(props.thread);
   const [shown, setShown] = useState(current);
   if (
     current !== null &&
@@ -81,11 +89,11 @@ export function LiveCallLane(props: {
       {content === null ? null : (
         <View style={[styles.lane, { paddingHorizontal: margin }]} pointerEvents="box-none">
           {content.kind === "here" ? (
-            <View style={styles.fill}>
-              <CallRow entry={content.entry} />
+            <View style={[styles.fill, { marginRight: props.end ?? 0 }]}>
+              <CallRow entry={content.entry} queued={queued} />
             </View>
           ) : (
-            <ReturnToCallPill entry={content.entry} />
+            <ReturnToCallPill entry={content.entry} queued={queued} />
           )}
         </View>
       )}
@@ -93,7 +101,16 @@ export function LiveCallLane(props: {
   );
 }
 
-function CallRow(props: { readonly entry: MachineCall }) {
+interface CallProps {
+  readonly entry: MachineCall;
+  readonly queued: QueuedCount | null;
+}
+
+/** What VoiceOver reads of a call, then of the messages waiting beside it. */
+const withQueued = (label: string, queued: QueuedCount | null) =>
+  queued === null ? label : `${label}, ${queued.spoken}`;
+
+function CallRow(props: CallProps) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const words = useStandingWords();
@@ -104,7 +121,8 @@ function CallRow(props: { readonly entry: MachineCall }) {
   );
   const tintFill = useMatterTintFill();
   const fillInk = useMatterFillInk();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const largeText = useAccessibilityTextSize();
   const [ending, setEnding] = useState(false);
   const standing = callStanding(call);
@@ -140,14 +158,15 @@ function CallRow(props: { readonly entry: MachineCall }) {
     );
   };
   return (
-    <GlassControl radius={ROW_HEIGHT / 2} style={styles.row}>
+    <GlassControl ground={ground} radius={CALL_ROW_HEIGHT / 2} style={styles.row}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={
+        accessibilityLabel={withQueued(
           asking
             ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
-            : gt`Call with ${{ name: call.recipientName }}, ${{ status: spoken }}`
-        }
+            : gt`Call with ${{ name: call.recipientName }}, ${{ status: spoken }}`,
+          props.queued,
+        )}
         accessibilityHint={
           asking ? gt`Opens the call to reply` : gt`Opens the call and its live transcript`
         }
@@ -176,6 +195,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
               maxFontSizeMultiplier={1.4}
               style={{ color: quietInk }}
             />
+            {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
           </View>
           {/* Status in label ink; the call's colour stays on its mark. A question or a problem gets two lines. */}
           <MText
@@ -193,7 +213,7 @@ function CallRow(props: { readonly entry: MachineCall }) {
               asking || (call.error !== null && call.status !== "taken-over") ? (
                 <MText variant="footnote">{`  ${detail}`}</MText>
               ) : (
-                <CallQuietText variant="footnote">{`  ${detail}`}</CallQuietText>
+                <MText variant="footnote" style={{ color: quietInk }}>{`  ${detail}`}</MText>
               )
             ) : null}
           </MText>
@@ -230,11 +250,12 @@ function CallRow(props: { readonly entry: MachineCall }) {
 }
 
 /** Any chat but the call's, and Home: one tap back to the chat the call is in. */
-function ReturnToCallPill(props: { readonly entry: MachineCall }) {
+function ReturnToCallPill(props: CallProps) {
   const gt = useGT();
   const root = useMatterRootNavigation();
   const openChat = useOpenChat();
-  const quietInk = useComposerQuietInk();
+  const quietInk = useFloatingQuietInk();
+  const ground = useChatGround().hex;
   const tint = useMatterTint();
   const words = useStandingWords();
   const { environmentId, call } = props.entry;
@@ -246,11 +267,12 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={
+      accessibilityLabel={withQueued(
         asking
           ? gt`Call with ${{ name: call.recipientName }}. The assistant asks: ${{ question: call.pendingQuestion }}`
-          : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`
-      }
+          : gt`Call with ${{ name: call.recipientName }}, ${{ status }}`,
+        props.queued,
+      )}
       accessibilityHint={asking ? gt`Opens the call to reply` : gt`Opens the chat the call is in`}
       onPress={() => {
         Keyboard.dismiss();
@@ -260,7 +282,7 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
       }}
       style={({ pressed }) => [styles.pillHit, { opacity: pressed ? 0.55 : 1 }]}
     >
-      <GlassControl radius={PILL_HEIGHT / 2} style={styles.pill}>
+      <GlassControl ground={ground} radius={PILL_HEIGHT / 2} style={styles.pill}>
         <MSymbol
           name={asking ? "questionmark.bubble.fill" : "phone.fill"}
           size={asking ? 15 : 13}
@@ -307,6 +329,7 @@ function ReturnToCallPill(props: { readonly entry: MachineCall }) {
             />
           </>
         )}
+        {props.queued === null ? null : <QueuedTrace queued={props.queued} />}
       </GlassControl>
     </Pressable>
   );
@@ -318,7 +341,7 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: ROW_HEIGHT,
+    minHeight: CALL_ROW_HEIGHT,
     paddingLeft: 10,
     // The Hang Up disc sits 10pt in; its 44pt target takes the rest.
     paddingRight: 10 - (MatterSpace.hit - END_DISC) / 2,
@@ -327,7 +350,7 @@ const styles = StyleSheet.create({
   open: {
     flex: 1,
     minWidth: 0,
-    minHeight: ROW_HEIGHT,
+    minHeight: CALL_ROW_HEIGHT,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,

@@ -6,10 +6,16 @@ import {
 import { useGT } from "gt-react-native";
 
 import { useEnvironmentsWithScope } from "../../../../state/session";
-import { useWorkspaceEnvironments } from "../../../../state/workspace";
+import { useFailedShellEnvironments, useWorkspaceEnvironments } from "../../../../state/workspace";
 import { useMatterBots } from "../api/matterBots";
 import { useChatsTimeline } from "../chats/useChatsTimeline";
-import { groupZenChats } from "./zenChats";
+import { groupZenChats, type ZenGroup } from "./zenChats";
+
+/** The machines whose list failed to sync, so no chats of `owner` (or at all) doesn't mean none. */
+export function useZenChatsNotLoaded(owner: ZenGroup["owner"]): ReadonlyArray<EnvironmentId> {
+  const failed = useFailedShellEnvironments();
+  return owner ? failed.filter((id) => id === owner.environmentId) : failed;
+}
 
 export function useZenChats() {
   const gt = useGT();

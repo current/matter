@@ -3,6 +3,7 @@ import type {
   EnvironmentConnectionPhase,
   EnvironmentServerConfig,
 } from "@t3tools/client-runtime/connection";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import {
   isSettingsConfigPending,
@@ -23,7 +24,6 @@ import { preferencesAtom } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 import { environmentProjects } from "../../state/threads.ts";
 import type { NavigationFilter } from "../../ui/NavigationBar.tsx";
-import { toggleSettingsEnvironment } from "./scopedServerSettings.ts";
 
 export interface SettingsTarget {
   readonly environmentId: EnvironmentId;
@@ -79,7 +79,7 @@ export function toggleSettingsScopeEnvironment(
 ): void {
   const current = appAtomRegistry.get(selectedEnvironmentIdsAtom);
   const presentations = appAtomRegistry.get(environmentPresentations.presentationsAtom);
-  const next = toggleSettingsEnvironment(
+  const next = pickMachine(
     current,
     availableTargets,
     environmentId,
@@ -205,7 +205,7 @@ export function useSettingsEnvironmentMenu(): {
         id: `env:${entry.environmentId}`,
         title: entry.label,
         group: envGroup,
-        on: selectedIds === null || selectedIds.has(entry.environmentId),
+        on: selectedIds?.has(entry.environmentId) ?? false,
       });
     }
   }

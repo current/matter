@@ -9,11 +9,13 @@ import {
   withOrchestratorAsks,
   workingDescendantSince,
   workingNativeSubagentKeys,
+  withMachinesAway,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
 import { matterBotFamilyBotId, type ScopedProjectRef, type ThreadId } from "@t3tools/contracts";
+import { machinesAwayAtom } from "../../state/presentation";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useGT, plural, part } from "gt-react";
 import { CheckIcon, ArrowRightIcon, GitBranchIcon, MonitorIcon } from "lucide-react";
@@ -142,9 +144,13 @@ function useProjectRows(project: ScopedProjectRef, nowIso: string) {
         delegatedUnderParent,
       ),
   );
-  const childItems = withNativeSubagentWork(
-    children.map((thread) => toMatterThreadItem(thread, null, nowIso)),
-    workingNativeSubagentKeys(shells),
+  const away = useAtomValue(machinesAwayAtom);
+  const childItems = withMachinesAway(
+    withNativeSubagentWork(
+      children.map((thread) => toMatterThreadItem(thread, null, nowIso)),
+      workingNativeSubagentKeys(shells),
+    ),
+    away,
   );
   const needsParents = new Set(
     attachListedAncestors(
@@ -165,7 +171,10 @@ function useProjectRows(project: ScopedProjectRef, nowIso: string) {
     };
   });
   const working = workingDescendantSince([...listed, ...childItems]);
-  return withOrchestratorAsks(withDescendantWork(listed, working), summaries)
+  return withMachinesAway(
+    withOrchestratorAsks(withDescendantWork(listed, working), summaries),
+    away,
+  )
     .map((item) => ({ ...item, needs: timelineRaisesHand(item, needsParents) }))
     .sort((a, b) => b.activityAt.localeCompare(a.activityAt));
 }

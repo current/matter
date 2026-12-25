@@ -21,7 +21,7 @@ import {
   useDesignWork,
 } from "../api/matterDesign";
 import { useMatterNavigation, useMatterRoute } from "../navigation/matterRoutes";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
@@ -162,7 +162,7 @@ export function CommentSheetScreen() {
           { type: "button", label: gt`Cancel`, onPress: () => navigation.goBack() },
         ],
         unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-          confirmBarItem({
+          ...confirmBarItems({
             title: gt({ context: "header button, post a new design comment" })`Post`,
             enabled: canSend,
             busy: saving,
@@ -185,7 +185,7 @@ export function CommentSheetScreen() {
       unstable_headerRightItems: (): NativeStackHeaderItem[] =>
         trimmed.length > 0
           ? [
-              confirmBarItem({
+              ...confirmBarItems({
                 title:
                   ask && askChat !== null
                     ? gt({

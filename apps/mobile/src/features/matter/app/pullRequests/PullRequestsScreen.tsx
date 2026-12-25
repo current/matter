@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
@@ -72,8 +73,8 @@ export function PullRequestsScreen() {
   const offline = environments.filter(
     (environment) => environment.isEnabled && environment.connectionState !== "connected",
   );
-  const machineLabels = new Map(
-    environments.map((environment) => [environment.environmentId, environment.environmentLabel]),
+  const machineLabels = shortMachineNames(
+    environments.map(({ environmentId, environmentLabel: label }) => ({ environmentId, label })),
   );
   const selectedMachine = serving.some(
     (environment) => environment.environmentId === listControls.environmentId,
@@ -386,7 +387,6 @@ export function PullRequestsScreen() {
   if (entries.length === 0)
     return (
       <MGroupedScreen refreshControl={refreshControl}>
-        <MachineNotes notes={notes} />
         <MEmptyState
           symbol={PullRequestGlyph.pullRequest}
           title={
@@ -422,13 +422,13 @@ export function PullRequestsScreen() {
             />
           ) : null}
         </MEmptyState>
+        <MachineNotes notes={notes} />
       </MGroupedScreen>
     );
 
   return (
     // Off at rest, or the list scrolls when the app comes back (see MGroupedScreen).
     <MGroupedScreen keyboard={typed !== ""} refreshControl={refreshControl}>
-      <MachineNotes notes={notes} />
       {groups.map((group) => (
         <View key={group.id ?? "rows"}>
           {group.id ? (
@@ -460,6 +460,7 @@ export function PullRequestsScreen() {
           />
         </MSection>
       ) : null}
+      <MachineNotes notes={notes} />
     </MGroupedScreen>
   );
 }

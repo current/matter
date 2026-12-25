@@ -2348,6 +2348,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             }
             const info = found.data;
             shell.startedAt = DateTime.makeUnsafe(info.time.started);
+            // One found again can be older than the turn its row joins.
+            if (shell.toolId === id) shell.turn?.startedAt.set(id, shell.startedAt);
             const fromStart = shell.cursor === 0;
             const delta = yield* readShellDelta(id, info.status !== "running");
             shell.running = info.status === "running";
@@ -3537,6 +3539,8 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
             kind: "command",
             label: shell?.command ?? payload.description,
             outcome: reportOutcome(stringField(payload.metadata, "state")),
+            // One found again only joined this turn.
+            runId: shell?.toolId === id ? undefined : (shell?.turn?.input.runId ?? undefined),
           },
         });
         if (id !== undefined && shell === undefined) {

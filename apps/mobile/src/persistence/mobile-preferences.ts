@@ -129,6 +129,8 @@ const isPullRequestListPreferences = Schema.is(PullRequestListPreferences);
 const ThreadProject = Schema.Struct({
   environmentId: Schema.NonEmptyString,
   projectId: Schema.NonEmptyString,
+  /** Chosen by hand in Home's box, so it comes back there on any machine. */
+  picked: Schema.optional(Schema.Literal(true)),
 });
 const isThreadProject = Schema.is(ThreadProject);
 

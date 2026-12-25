@@ -21,6 +21,8 @@ export interface ArchivedThreadSnapshotsState {
   readonly snapshots: ReadonlyArray<ArchivedSnapshotEntry>;
   readonly error: string | null;
   readonly isLoading: boolean;
+  /** The environments whose list is not here, or only as it was before a read that failed. */
+  readonly unanswered: ReadonlyMap<EnvironmentId, "loading" | "failed">;
 }
 
 const ARCHIVED_THREADS_ENVIRONMENT_KEY_SEPARATOR = "\u001f";
@@ -63,12 +65,19 @@ export function createArchivedThreadSnapshotsAtomFamily<E>(options: {
     Atom.make((get): ArchivedThreadSnapshotsState => {
       const snapshots: ArchivedSnapshotEntry[] = [];
       const environments: TagFilteredEnvironment[] = [];
+      const unanswered = new Map<EnvironmentId, "loading" | "failed">();
       let error: string | null = null;
       let isLoading = false;
 
       for (const environmentId of parseArchivedThreadsEnvironmentKey(environmentKey)) {
         const result = get(options.getSnapshotAtom(environmentId));
         isLoading ||= result.waiting;
+        if (result._tag !== "Success") {
+          unanswered.set(
+            environmentId,
+            result._tag === "Failure" && !result.waiting ? "failed" : "loading",
+          );
+        }
 
         const snapshot = AsyncResult.getOrElse(result, () => null);
         if (snapshot !== null) {
@@ -107,7 +116,7 @@ export function createArchivedThreadSnapshotsAtomFamily<E>(options: {
           snapshot.threads.every((thread) => shown(environmentId, thread)),
         )
       ) {
-        return { snapshots, error, isLoading };
+        return { snapshots, error, isLoading, unanswered };
       }
       return {
         snapshots: snapshots.map(({ environmentId, snapshot }) => ({
@@ -119,6 +128,7 @@ export function createArchivedThreadSnapshotsAtomFamily<E>(options: {
         })),
         error,
         isLoading,
+        unanswered,
       };
     }).pipe(Atom.withLabel(`${options.labelPrefix}:${environmentKey}`)),
   );

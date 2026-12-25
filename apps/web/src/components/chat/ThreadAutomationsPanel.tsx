@@ -16,8 +16,10 @@ import {
   reportedScheduledRunStatus,
 } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
@@ -30,6 +32,7 @@ import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 
+import { readEnvironment } from "../../state/environments";
 import { readEnvironmentScope } from "../../state/session";
 import { Switch } from "../ui/switch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -142,7 +145,18 @@ export function ThreadAutomationsPanel(props: {
     setBusyTaskId(task.id);
     const result = await runScheduledTaskOnce(runTaskNow, props.environmentId, task.id);
     setBusyTaskId(null);
-    if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
+    if (result._tag !== "Failure") return;
+    if (isAtomCommandOutcomeUnknown(result)) {
+      // A lost answer is not a failure: the machine may have started it.
+      const machine = readEnvironment(props.environmentId)?.label ?? props.environmentId;
+      toastManager.add(
+        stackedThreadToast({
+          type: "error",
+          title: task.title,
+          description: commandErrorText(machine, result, m),
+        }),
+      );
+    } else {
       reportFailure(gt`Could not run automation`, squashAtomCommandFailure(result));
     }
   };

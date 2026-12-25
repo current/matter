@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
 import { usageProgress } from "@t3tools/client-runtime/state/usage-progress";
 import { type EnvironmentId, type UsageProviderKind } from "@t3tools/contracts";
@@ -51,7 +52,6 @@ import {
 import { buildChartDays, type UsageChartMetric } from "./usageChartData.ts";
 import { UsageDailyChart } from "./UsageDailyChart.tsx";
 import { useProviderColors, useUsageMixColors } from "./usageColors.ts";
-import { toggleUsageEnvironment } from "./usageEnvironmentSelection.ts";
 import { PROVIDER_LABEL, PROVIDER_ORDER } from "./usageProviders.ts";
 import { useListBottomPadding } from "../../ui/bottomInsets.ts";
 import { useSafeArea } from "../../ui/safeArea.ts";
@@ -199,7 +199,7 @@ export function UsageScreen() {
   const showEnvironmentFilter = environments.length > 1 || selectedEnvironmentIds !== null;
   const selectEnvironment = (id: EnvironmentId | null) =>
     setSelectedEnvironmentIds((selected) =>
-      id === null ? null : toggleUsageEnvironment(selected, environments, id),
+      id === null ? null : pickMachine(selected, environments, id),
     );
 
   const environmentFilter = {

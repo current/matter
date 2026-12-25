@@ -7,6 +7,11 @@ import { Alert } from "react-native";
 import { useEnvironmentServerConfig } from "../../../../state/entities";
 import { errorHaptic } from "../ui/haptics";
 import {
+  draftOrchestrates,
+  setDraftOrchestrate,
+  subscribeDraftOrchestrate,
+} from "./draftOrchestrate";
+import {
   setMatterOrchestratorEnabled,
   useMachineOrchestrates,
   useMatterOrchestratorThread,
@@ -65,65 +70,40 @@ export function useThreadOrchestrate(
   };
 }
 
-/**
- * A new chat's Orchestrate is a choice the draft holds until its send names the thread; the send
- * then saves it on the machine before the message goes out ({@link applyDraftOrchestrate}).
- */
-const pendingDrafts = new Set<string>();
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-function setDraftPending(draftKey: string, enabled: boolean) {
-  if (pendingDrafts.has(draftKey) === enabled) return;
-  if (enabled) pendingDrafts.add(draftKey);
-  else pendingDrafts.delete(draftKey);
-  for (const listener of listeners) listener();
-}
-
 export function useDraftOrchestrate(
   draftKey: string | null,
   options: { readonly environmentId: EnvironmentId | null; readonly available: boolean },
 ): ComposerOrchestrate | null {
   const enabled = useSyncExternalStore(
-    subscribe,
-    () => draftKey !== null && pendingDrafts.has(draftKey),
+    subscribeDraftOrchestrate,
+    () => draftKey !== null && draftOrchestrates(draftKey),
   );
   const offered = useOrchestrateOffered(options.environmentId, enabled);
   if (draftKey === null || !options.available || !offered) return null;
   return {
     enabled,
     set: async (next) => {
-      setDraftPending(draftKey, next);
+      setDraftOrchestrate(draftKey, next);
       return true;
     },
   };
 }
 
 /**
- * Turns Orchestrate on for the thread a draft's send is about to create, when the draft asked for
- * it. False when the machine refused, and the message must not go out.
+ * Tells the machine what a draft chose, for the thread its send is about to create. `alreadyOn`
+ * when that machine has it on for that thread. False when the machine refused, and the message must
+ * not go out.
  */
 export function useApplyDraftOrchestrate() {
   const notify = useFailureNotice();
-  return async (draftKey: string, thread: ScopedThreadRef): Promise<boolean> => {
-    if (!pendingDrafts.has(draftKey)) return true;
+  return async (thread: ScopedThreadRef, enabled: boolean, alreadyOn: boolean) => {
+    if (enabled === alreadyOn) return true;
     try {
-      await setMatterOrchestratorEnabled(thread, true);
+      await setMatterOrchestratorEnabled(thread, enabled);
       return true;
     } catch {
-      notify(true);
+      notify(enabled);
       return false;
     }
   };
-}
-
-/** The draft started its thread; the next one starts without Orchestrate, as the mode resets. */
-export function clearDraftOrchestrate(draftKey: string) {
-  setDraftPending(draftKey, false);
 }

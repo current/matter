@@ -34,7 +34,7 @@ export function useHiddenChats() {
     () => Object.values(savedConnectionsById).map((connection) => connection.environmentId),
     [savedConnectionsById],
   );
-  const { snapshots, error, isLoading, refresh } = useArchivedThreadSnapshots(environmentIds);
+  const { snapshots, unanswered, refresh } = useArchivedThreadSnapshots(environmentIds);
   // Ages count from the last read, as the list's own times do between minute ticks.
   const [nowMs, setNowMs] = useState(Date.now);
   const { threads, projectByKey } = useMemo(() => {
@@ -72,9 +72,13 @@ export function useHiddenChats() {
     setNowMs(Date.now());
     refresh();
   });
-  // One machine out of reach shouldn't hide what the others answered.
-  const failed = error !== null && snapshots.length === 0;
-  return { entries, shellByKey, projectByKey, failed, loading: isLoading, refresh: reload };
+  return {
+    entries,
+    shellByKey,
+    projectByKey,
+    unanswered,
+    refresh: reload,
+  };
 }
 
 /** A hidden chat offers Unhide and Delete, where its machine lets this device change chats. */

@@ -1,4 +1,5 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import type { EnvironmentId, UsageProviderKind } from "@t3tools/contracts";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
 import { usageProgress } from "@t3tools/client-runtime/state/usage-progress";
@@ -33,7 +34,6 @@ import { useUsage } from "../../../../state/usage";
 import { UsageAccessCard } from "../../../usage/UsageAccessCard";
 import { usageAxisDayLabel, usageAxisHourLabel } from "../../../usage/usageAxisLabels";
 import { UsageDailyChart } from "../../../usage/UsageDailyChart";
-import { toggleUsageEnvironment } from "../../../usage/usageEnvironmentSelection";
 import {
   PROVIDER_LABEL,
   PROVIDER_ORDER,
@@ -43,6 +43,7 @@ import {
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { MachineNotes, type MachineNote } from "../tasks/MachineNotes";
 import { MachinesAway } from "../tasks/MachinesAway";
+import { noteMenusShut, useFilterGlyph } from "../ui/filterGlyph";
 import { PopUpButton } from "../ui/PopUpButton";
 import { SectionHeader } from "../ui/SectionHeader";
 import { MSkeletonSection } from "../ui/MSkeleton";
@@ -90,26 +91,28 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const usage = useUsage(period.window, machines, hidden, showing && focused);
   const { merged, environments, selectedEnvironments } = usage;
 
-  const toggleMachine = useStableCallback((id: EnvironmentId | null) =>
-    setMachines((picked) =>
-      id === null ? null : toggleUsageEnvironment(picked, environments, id),
-    ),
-  );
-  const toggleProvider = useStableCallback((provider: UsageProviderKind | null) =>
-    setHidden((current) => toggleUsageProvider(current, provider)),
-  );
+  const { glyph, hold } = useFilterGlyph(machines !== null || hidden.size > 0);
+  const toggleMachine = useStableCallback((id: EnvironmentId | null) => {
+    // Picking a machine leaves the menu open.
+    if (id === null) noteMenusShut();
+    else hold();
+    setMachines((picked) => (id === null ? null : pickMachine(picked, environments, id)));
+  });
+  const toggleProvider = useStableCallback((provider: UsageProviderKind | null) => {
+    noteMenusShut();
+    setHidden((current) => toggleUsageProvider(current, provider));
+  });
   // The usage atom answers with new arrays as it streams; the menu changes only with these.
   const machinesKey = JSON.stringify(
     environments.map((environment) => [
       environment.environmentId,
       environment.label,
-      machines === null || machines.has(environment.environmentId),
+      machines?.has(environment.environmentId) ?? false,
     ]),
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the filter is a native bar item, set through the navigator's options
   useLayoutEffect(() => {
     const listed = JSON.parse(machinesKey) as [EnvironmentId, string, boolean][];
-    const filtered = machines !== null || hidden.size > 0;
     const choice = (label: string, on: boolean, onPress: () => void) => ({
       type: "action" as const,
       label,
@@ -124,12 +127,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
               {
                 type: "menu",
                 label: gt`Filter`,
-                icon: {
-                  type: "sfSymbol",
-                  name: filtered
-                    ? "line.3.horizontal.decrease.circle.fill"
-                    : "line.3.horizontal.decrease",
-                },
+                icon: { type: "sfSymbol", name: glyph },
                 menu: {
                   items: [
                     ...(listed.length > 1
@@ -142,9 +140,10 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
                               choice(gt`All Machines`, machines === null, () =>
                                 toggleMachine(null),
                               ),
-                              ...listed.map(([id, label, on]) =>
-                                choice(label, on, () => toggleMachine(id)),
-                              ),
+                              ...listed.map(([id, label, on]) => ({
+                                ...choice(label, on, () => toggleMachine(id)),
+                                keepsMenuPresented: true,
+                              })),
                             ],
                           },
                         ]
@@ -167,7 +166,17 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
               },
             ],
     });
-  }, [navigation, gt, showing, machinesKey, machines, hidden, toggleMachine, toggleProvider]);
+  }, [
+    navigation,
+    gt,
+    showing,
+    glyph,
+    machinesKey,
+    machines,
+    hidden,
+    toggleMachine,
+    toggleProvider,
+  ]);
 
   const refresh = () => {
     if (inFlight.current) return;
@@ -206,7 +215,8 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const reported = selectedEnvironments.some((environment) => environment.summary !== null);
   if (!reported) {
     if (usage.isPending) return page(<MSkeletonSection face={null} rows={4} />);
-    if (selectedEnvironments.every((environment) => !environment.isConnected)) return page(away);
+    // Picked in the filter while another machine is connected, an away one is named in the notes.
+    if (environments.every((environment) => !environment.isConnected)) return page(away);
   }
 
   const mismatched = new Map(
@@ -247,7 +257,6 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
   const shared = { merged, metric, hourly, timeZone: window.timeZone, totals };
   return page(
     <>
-      <MachineNotes notes={notes} />
       <ChartSection
         {...shared}
         slots={slots}
@@ -268,6 +277,7 @@ export function useSpendPage(metric: SpendMetric | null, focused: boolean): Usag
           {gt`Counted once, since these machines share a history folder: ${{ machines: merged.duplicateSources.join(", ") }}.`}
         </Footnote>
       ) : null}
+      <MachineNotes notes={notes} />
     </>,
   );
 }

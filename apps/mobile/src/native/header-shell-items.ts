@@ -1,5 +1,6 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { createContext } from "react";
+import type { SharedValue } from "react-native-reanimated";
 
 export type KeyboardRailItem = Extract<NativeStackHeaderItem, { type: "button" | "menu" }>;
 
@@ -26,11 +27,21 @@ export interface ShellBarItems {
 export const ShellBarItemsContext = createContext<ShellBarItems | null>(null);
 
 /**
- * Room a page's bar keeps empty at its trailing end, so it lays out for the narrower page while
- * the sidebar's width slides: the page then spans the wider width, and a title laid out across it
- * would ride under the Duo's status block, which shares the bar's row upright.
+ * UIKit's gap before the blank item that holds a sliding bar's trailing items still. The bar is that
+ * much wider while it slides, past the window's edge.
  */
-export const BarTrailingReserveContext = createContext(0);
+export const BAR_SLIDE_GAP = 12;
+
+/**
+ * The flat Duo held upright, where the page's whole bar rides the sidebar's edge while the shell's
+ * toggle and the window's trailing edge stay put: the title keeps clear of the toggle only as far
+ * as the edge has yet to pass it, and the trailing items hold still while the bar slides.
+ */
+export const BarSlideContext = createContext<{
+  readonly open: boolean;
+  readonly sliding: boolean;
+  readonly edge: SharedValue<number>;
+} | null>(null);
 
 /**
  * Leading width covered by an anchored sidebar (Duo landscape) while the stack's native bar stays

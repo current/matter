@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-date -- The end is shown in local time, outside an Effect runtime.
-import type { GuestShareDays } from "@t3tools/contracts";
+import type { GuestShareDays, ThreadGuestShare } from "@t3tools/contracts";
 import { type M, msg } from "gt-i18n";
 
 /** How long a new guest link can last; null until the owner stops sharing. */
@@ -49,3 +49,30 @@ export function guestLinkNote(m: M, full: boolean, ends: boolean): string {
     ? m(msg("Anyone with this link can view this thread until it ends or you stop sharing."))
     : m(msg("Anyone with this link can view this thread until you stop sharing."));
 }
+
+export const guestLinkHideEarlierLabel = (m: M): string => m(msg("Hide earlier messages"));
+
+export const guestLinkHideEarlierNote = (m: M): string =>
+  m(
+    msg(
+      "Guests see only what comes after you make the link. The agent still knows everything before it and may mention it.",
+    ),
+  );
+
+/** What the dialog says a guest gets, on a link that hides what came before it. */
+export const guestLinkHideEarlierAbout = (m: M): string =>
+  m(
+    msg(
+      "Anyone with the link sees what comes after it was made, including command output and reasoning. Stop sharing anytime.",
+    ),
+  );
+
+/** Which kind of link is live, beside its access and its end. */
+export const guestLinkKindText = (
+  share: Pick<ThreadGuestShare, "hidesBefore">,
+  m: M,
+): string | null => (share.hidesBefore === undefined ? null : m(msg("Earlier messages hidden")));
+
+/** An older Matter drops the choice and would make a link that shows everything. */
+export const guestLinkHideEarlierRefusal = (host: string) =>
+  msg`${{ host }} needs a newer Matter to hide earlier messages, so no link was made. Update it and try again.`;

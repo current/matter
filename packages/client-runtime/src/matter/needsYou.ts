@@ -11,6 +11,7 @@ import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import {
   matterAttentionChats,
   timelineRaisesHand,
+  withMachinesAway,
   type MatterAttentionChat,
   type MatterThreadItem,
 } from "./timelineFeed.ts";
@@ -101,16 +102,22 @@ export function buildNeedsYou<
     readonly environmentId: EnvironmentId;
     readonly snapshot: Pick<WorkflowRunsSnapshot, "runs" | "questions">;
   }>;
+  /** Machines out of reach: nothing on them can be answered, so nothing there waits yet. */
+  readonly away?: ReadonlySet<EnvironmentId>;
 }): NeedsYouFeed<NeedsYouEntry<Chat, Bot, WaitingBot>> {
   type Entry = NeedsYouEntry<Chat, Bot, WaitingBot>;
+  const reachable = <T extends { readonly environmentId: EnvironmentId }>(
+    entries: ReadonlyArray<T> = [],
+  ) => entries.filter((entry) => !input.away?.has(entry.environmentId));
   const waiting: Entry[] = [];
   const optional: Entry[] = [];
   const sending: Entry[] = [];
   const later: Entry[] = [];
 
-  const chatByKey = new Map(input.chats.map((item) => [item.key, item]));
+  const chats = withMachinesAway(input.chats, input.away ?? new Set());
+  const chatByKey = new Map(chats.map((item) => [item.key, item]));
   const covered = new Set<string>();
-  for (const { environmentId, decisions } of input.decisions ?? []) {
+  for (const { environmentId, decisions } of reachable(input.decisions)) {
     for (const decision of decisions) {
       const root = scopedThreadKey(scopeThreadRef(environmentId, decision.rootThreadId));
       const target = scopedThreadKey(scopeThreadRef(environmentId, decision.targetThreadId));
@@ -138,7 +145,7 @@ export function buildNeedsYou<
     }
   }
 
-  for (const item of input.chats) {
+  for (const item of chats) {
     if (item.botId != null || covered.has(item.key)) continue;
     if (!timelineRaisesHand(item, input.needsChildParents)) continue;
     waiting.push({
@@ -151,7 +158,7 @@ export function buildNeedsYou<
     });
   }
 
-  for (const item of input.bots ?? []) {
+  for (const item of reachable(input.bots)) {
     (item.snoozedUntil === null ? waiting : later).push({
       kind: "bot",
       key: item.id,
@@ -161,7 +168,7 @@ export function buildNeedsYou<
       item,
     });
   }
-  for (const bot of input.waitingBots ?? []) {
+  for (const bot of reachable(input.waitingBots)) {
     waiting.push({
       kind: "waitingBot",
       key: bot.key,
@@ -173,7 +180,7 @@ export function buildNeedsYou<
     });
   }
 
-  for (const { environmentId, snapshot } of input.workflows ?? []) {
+  for (const { environmentId, snapshot } of reachable(input.workflows)) {
     const runs = new Map(snapshot.runs.map((run) => [run.runId, run]));
     for (const question of snapshot.questions) {
       waiting.push({

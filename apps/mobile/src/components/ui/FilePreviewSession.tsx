@@ -31,6 +31,7 @@ import type {
   FilePreviewSource,
   FilePreviewViewerProps,
 } from "./FilePreviewModal.types";
+import { useClosesForLinks } from "../../native/presentedRoutes";
 
 interface FilePreviewSessionOptions {
   /** Opens before every image resolves; the viewer takes later URLs as they arrive. */
@@ -254,6 +255,7 @@ export function FilePreviewSession(props: FilePreviewModalProps & FilePreviewSes
     props.source === null
       ? null
       : { ...props.source, gallery: filePreviewGallery(props.source, group) };
+  useClosesForLinks(props.source !== null, props.onRequestClose);
   usePreviewPresentation(source && filePreviewKey(source), props.onRequestClose);
   // A tap can land after the native viewer closed but before its close reached the caller, which
   // still holds the same item; that tap only opens a new viewer under a new key.

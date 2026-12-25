@@ -1,7 +1,12 @@
 import { mSource } from "gt-i18n";
 import { describe, expect, it } from "vite-plus/test";
 
-import { failureReason, failureRemedy, type RunFailure } from "./failureReason.ts";
+import {
+  failureReason,
+  failureRemedy,
+  launchRefusalText,
+  type RunFailure,
+} from "./failureReason.ts";
 
 const why = (lastError: string | null, more: Partial<RunFailure> = {}) =>
   failureReason({ lastError, ...more }, mSource);
@@ -66,4 +71,17 @@ describe("failureReason", () => {
     expect(why(null)).toBeNull();
     expect(why("Provider turn failed.")).toBeNull();
   });
+});
+
+it("says why a chat was refused without the folder it was for", () => {
+  expect(
+    launchRefusalText(
+      'Base ref "main" does not resolve to a commit in project "Aurora" (/Users/ada/work (old)/aurora).',
+      mSource,
+    ),
+  ).toBe("Can't find the branch main in Aurora. Choose another branch and send again.");
+  expect(launchRefusalText('Branch "fix" already exists in project "Aurora".', mSource)).toBe(
+    'Branch "fix" already exists in project "Aurora".',
+  );
+  expect(launchRefusalText("Could not read it (/srv/aurora).", mSource)).toBe("Could not read it.");
 });

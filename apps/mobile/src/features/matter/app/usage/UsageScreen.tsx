@@ -151,7 +151,6 @@ function useLimitsPage(focused: boolean, showing: boolean): UsagePage {
   });
   return page(
     <>
-      <MachineNotes notes={notes} />
       {empty ? (
         <MEmptyState
           symbol="gauge.with.dots.needle.0percent"
@@ -169,6 +168,7 @@ function useLimitsPage(focused: boolean, showing: boolean): UsagePage {
           ))}
         </MSection>
       ) : null}
+      <MachineNotes notes={notes} />
     </>,
   );
 }

@@ -6,13 +6,22 @@ import {
   type LinkingOptions,
   type NavigationState,
   type PartialState,
+  StackActions,
 } from "@react-navigation/native";
 import * as Linking from "expo-linking";
+import * as Notifications from "expo-notifications";
+import { getMessages, msg } from "gt-react-native";
 
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
+import * as Dialog from "../../../../components/ui/Dialog";
 import { environmentCatalog } from "../../../../connection/catalog";
 import { shouldHandleAppLink } from "../../../../lib/appLinking";
+import {
+  firstNativeLayoutMetrics,
+  NATIVE_METRICS_TIMEOUT_MS,
+} from "../../../../native/native-layout-metrics";
+import { openOverPages } from "../../../../native/presentedRoutes";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { pairingLinksAllowed } from "../../../connection/devAutoConnect";
@@ -165,7 +174,24 @@ export function matterStateFromPath(path: string): LinkState | undefined {
   return state ? withLinkedChatPlacement(withStackRoots(state), chatOpensInPageNow()) : state;
 }
 
-/** Follows a link; one to a chat waits for its rows. */
+const linkHost: Parameters<typeof openOverPages>[0] = {
+  state: () => (matterNavigationRef.isReady() ? matterNavigationRef.getRootState() : undefined),
+  pop: ({ stackKey, source, count }) =>
+    matterNavigationRef.dispatch({ ...StackActions.pop(count), source, target: stackKey }),
+  askToDiscard: (discard) =>
+    void getMessages().then((m) =>
+      Dialog.confirm({
+        title: m(msg("Discard Changes?")),
+        message: m(msg("What you typed will be lost.")),
+        cancelText: m(msg("Keep Editing")),
+        confirmText: m(msg("Discard Changes")),
+        destructive: true,
+        onConfirm: discard,
+      }),
+    ),
+};
+
+/** Follows a link; one to a chat waits for its rows and closes any sheet it would land inside. */
 function followLink(href: string, follow: (href: string) => void): void {
   const [, environmentId, threadId] = /threads\/([^/?#]+)\/([^/?#]+)/.exec(href) ?? [];
   if (!environmentId || !threadId) return follow(href);
@@ -174,10 +200,12 @@ function followLink(href: string, follow: (href: string) => void): void {
       environmentId: decodeURIComponent(environmentId),
       threadId: decodeURIComponent(threadId),
     } as ChatParams,
-    () => follow(href),
+    () => openOverPages(linkHost, () => follow(href)),
   );
 }
 
+/** Links that came before the container could take them. */
+let pendingLinks: { readonly url: string; readonly follow: () => void }[] = [];
 let launchLinkRead = false;
 
 export const matterLinking: LinkingOptions<MatterRootParamList> = {
@@ -195,10 +223,23 @@ export const matterLinking: LinkingOptions<MatterRootParamList> = {
   getInitialURL: async () => {
     if (launchLinkRead || launchedMatterInterface() !== "matter") return null;
     launchLinkRead = true;
-    return Linking.getInitialURL();
+    // App.tsx asked for the tap that launched the app before this, so its link is pending by now.
+    await Notifications.getLastNotificationResponseAsync().catch(() => null);
+    const early = pendingLinks.at(-1)?.url;
+    pendingLinks = [];
+    // `getInitialURL` knows only the link that launched the app, not one that came while it loaded.
+    const url = early ?? Linking.getLinkingURL() ?? (await Linking.getInitialURL());
+    // The closed Duo is known only from these: taken for a phone with a drawer, the chat would open
+    // in Home's place, then push over it once they came.
+    if (url !== null) await firstNativeLayoutMetrics(NATIVE_METRICS_TIMEOUT_MS);
+    return url;
   },
   subscribe: (listener) => {
-    const links = Linking.addEventListener("url", ({ url }) => followLink(url, listener));
+    const follow = (url: string) => followLink(url, listener);
+    const links = Linking.addEventListener("url", ({ url }) => {
+      if (matterNavigationRef.isReady()) follow(url);
+      else pendingLinks.push({ url, follow: () => follow(url) });
+    });
     return () => links.remove();
   },
   getStateFromPath: (path) => {
@@ -209,20 +250,21 @@ export const matterLinking: LinkingOptions<MatterRootParamList> = {
   },
 };
 
-let pendingLinks: string[] = [];
-
 /** Runs links that arrived before the container was ready. */
 export function flushMatterLinks(): void {
   const links = pendingLinks;
   pendingLinks = [];
-  for (const href of links) linkToMatterPath(href);
+  for (const link of links) link.follow();
 }
 
 /** Opens an in-app path (a notification tap, a quick action) in the new app. */
 export function linkToMatterPath(href: string): void {
   settleLastChatRestore();
   if (!matterNavigationRef.isReady()) {
-    pendingLinks.push(href);
+    pendingLinks.push({
+      url: `t3code://${href.replace(/^\//, "")}`,
+      follow: () => linkToMatterPath(href),
+    });
     return;
   }
   followLink(href, () => {

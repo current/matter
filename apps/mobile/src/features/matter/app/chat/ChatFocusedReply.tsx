@@ -35,6 +35,9 @@ import { useMatterTextScale } from "../../kit/useMatterTextScale";
 import { MOBILE_MONO_FONT_FAMILIES } from "../../../../lib/fontFamilies";
 import { useQuietThreadShell } from "../../../../state/entities";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
+import { useNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
+import { RAIL_BLEED } from "../navigation/PageSlideLayout";
+import { PageContentWidthContext } from "../navigation/shellChrome";
 import { GlassControl } from "../ui/GlassMaterial";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { selectionHaptic } from "../ui/haptics";
@@ -78,12 +81,22 @@ export function ChatFocusedReplyBackdrop(props: { readonly threadKey: string }) 
   const reply = useMatterReply(props.threadKey);
   const dark = useColorScheme() === "dark";
   const reduced = useReducedMotion();
+  const bar = useNativeLayoutMetrics()?.verticalBarEdge;
+  const slide = use(PageContentWidthContext);
   if (reply === null) return null;
+  // Under the Duo's side bar to the window's edge, or the blur ends in a line beside the clock.
+  const reach = {
+    left: bar === "left" ? -RAIL_BLEED : 0,
+    right:
+      bar === "right"
+        ? -RAIL_BLEED - (slide?.openPaneWidth == null ? 0 : slide.shellWidth - slide.width)
+        : 0,
+  };
   return (
     <Animated.View
       entering={reduced ? REDUCED_IN : BACKDROP_IN}
       exiting={reduced ? REDUCED_OUT : BACKDROP_OUT}
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, reach]}
     >
       <BlurView
         tint={dark ? "systemChromeMaterialDark" : "systemChromeMaterialLight"}

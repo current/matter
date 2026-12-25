@@ -24,8 +24,10 @@ import {
   SCHEDULED_TASK_SEND_MODES,
 } from "@t3tools/client-runtime/scheduled-task-send-mode";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   isAtomCommandInterrupted,
+  isAtomCommandOutcomeUnknown,
   runAtomCommand,
   atomCommandFailureMessage,
   type AtomCommandResult,
@@ -270,6 +272,11 @@ function EnvironmentTasks(props: { readonly target: SettingsTarget; readonly now
               environmentId,
               input,
             });
+    // A lost answer is not a failure: the machine may have started it.
+    if (action === "run" && outcome._tag === "Failure" && isAtomCommandOutcomeUnknown(outcome)) {
+      void showAlert(task.title, commandErrorText(props.target.label, outcome, mNow));
+      return;
+    }
     alertFailure(
       action === "run"
         ? m(msg("Could not run task"))

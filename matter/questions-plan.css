@@ -283,6 +283,10 @@ html[data-theme-id]
   line-height: 20px;
 }
 
+[data-matter-questions] > [data-matter-height]:first-child [data-matter-qp-question] {
+  margin-top: 0;
+}
+
 [data-matter-qp-question] :is(em, i) {
   font-style: normal;
 }

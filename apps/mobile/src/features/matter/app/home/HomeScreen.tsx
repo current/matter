@@ -41,8 +41,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
-import { appAtomRegistry } from "../../../../state/atom-registry";
-import { environmentThreadShells } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { BotChatInvite } from "../bots/BotChatInvite";
 import { BotTitleHeightContext } from "../chat/ChatHeaderEdge";
@@ -51,7 +49,12 @@ import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
-import { PageChatBarContext, useOpeningChatBar, type CompactChatBar } from "../chat/chatHeader";
+import {
+  PageChatBarContext,
+  useOpeningChatBar,
+  withGuestMarkOf,
+  type CompactChatBar,
+} from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { LiveCallLane } from "../phone/LiveCallLane";
@@ -60,6 +63,10 @@ import {
   clearComposerFocusHandoff,
   handOffComposerFocus,
 } from "../composer/composerFocusHandoff";
+import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
+import { MATTER_HOME_DRAFT_FLOW_KEY, moveTypedAfterSend } from "../composer/carriedDrafts";
+import { holdKeyboard } from "../composer/keyboardHold";
+import { makeOneRowBox, oneRowDown, oneRowRoom } from "../composer/oneRowBox";
 import { MatterChatComposer, type ComposerThreadRef } from "../composer/MatterChatComposer";
 import { createCardStackNavigator } from "../navigation/createCardStackNavigator";
 import { chatKey } from "../navigation/chatPlacement";
@@ -67,11 +74,7 @@ import { useLastChat } from "../navigation/lastChatStore";
 import type { ChatParams } from "../navigation/matterRoutes";
 import { pageOptions } from "../navigation/matterScreenOptions";
 import { useOpenChat } from "../navigation/useOpenChat";
-import {
-  PageContentWidthContext,
-  PageSlideContext,
-  useShellChrome,
-} from "../navigation/shellChrome";
+import { PageSlideContext, useShellChrome } from "../navigation/shellChrome";
 import { DUO_LANDSCAPE_DISCS, tabletopPadOverKeyboard } from "../navigation/shellLayout";
 import { TabletopDeck, useTabletopPad } from "../navigation/TabletopDeck";
 import {
@@ -84,7 +87,6 @@ import { withSteadyClock } from "../ui/steadyClock";
 import { MatterSpace, useChatColumn, useBarReach, useLayoutMargin } from "../ui/tokens";
 import { HomeGreeting } from "./HomeGreeting";
 import { homeComposerRise, homeComposerTabsLift } from "./homeLayout";
-import { shouldHandOffHomeComposerFocus } from "./homeOpening";
 import { BOT_BAR_EDGE_FADE, BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { MMeasured } from "../ui/MMeasured";
 import { MSymbol } from "../ui/MSymbol";
@@ -244,14 +246,19 @@ export function HomeScreen() {
   // would rebuild the native bar a second time on the first moving frames.
   const current = shown === null ? null : chatBar?.key === shown ? chatBar : chatBars.get(shown);
   const compact = current?.compact;
+  // The bar a chat last drew may be from before a guest link began or ended.
+  const drawn =
+    current && opening && chatBar?.key !== shown
+      ? withGuestMarkOf(current.options, opening)
+      : current?.options;
   const bar: NativeStackNavigationOptions =
     shown === null || opening === null || (leave !== null && !leave.fading)
       ? { ...HOME_BAR, contentStyle: { backgroundColor: ground } }
-      : !current
+      : !current || !drawn
         ? { ...opening, contentStyle: { backgroundColor: ground } }
         : compact && compact.count > capacity
-          ? { ...current.options, unstable_headerRightItems: () => compact.items }
-          : current.options;
+          ? { ...drawn, unstable_headerRightItems: () => compact.items }
+          : drawn;
   // The native title centres on the navigation controller. The capsule tracks the visible pane.
   const layout = useShellLayout();
   const title =
@@ -326,7 +333,7 @@ export function HomeScreen() {
           style={[
             styles.menu,
             {
-              top: edge ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
+              top: slide?.anchored ? DUO_LANDSCAPE_DISCS.top : chrome.barTop,
               left: 0,
               width: windowWidth - layout.railWidth,
               alignItems: "center",
@@ -421,22 +428,15 @@ function HomeLayer(props: {
   const chrome = useShellChrome();
   const drawerOffset = chrome.drawer?.offset ?? null;
   const { leaving } = props;
-  // An upright pick mounts the chat wide under Home. Keep Home at its old width until the
-  // rows replace it, even when the fold commits before the navigation action.
-  const page = use(PageContentWidthContext);
-  const pageSlide = use(PageSlideContext);
-  const picking = page?.pickEdge != null;
-  const leavingNow = leaving !== null && !picking;
-  const picked = useRef(false);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- fades the greeting on the UI thread as Home starts leaving, on the steady clock so the chat mounting under it can't make it jump
   useLayoutEffect(() => {
-    if (!leavingNow) greeting.set(1);
+    if (leaving === null) greeting.set(1);
     else if (!reduced) {
       greeting.set(
         withSteadyClock(withTiming(0, { duration: GREETING_LEAVE_MS, easing: HOME_FADE_EASING })),
       );
     }
-  }, [leavingNow, reduced, greeting]);
+  }, [leaving, reduced, greeting]);
   const environmentId = leaving?.environmentId ?? null;
   const threadId = leaving?.threadId ?? null;
   const fade = useEffectEvent(() => props.onFade());
@@ -482,24 +482,15 @@ function HomeLayer(props: {
         cancelFocus = afterComposerFocusHandoff(threadKey, start);
       },
       HOME_LEAVE_LIMIT_MS,
-      picking,
     );
     return () => {
       if (!started) clearComposerFocusHandoff(threadKey);
       cancel();
     };
-  }, [environmentId, threadId, reduced, opacity, drawerOffset, picking]);
+  }, [environmentId, threadId, reduced, opacity, drawerOffset]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the fade on the UI thread once the commit that put up the chat's bar has mounted
   useLayoutEffect(() => {
-    if (!props.fading) {
-      picked.current = false;
-      return;
-    }
-    if (picking) {
-      picked.current = true;
-      return;
-    }
-    if (picked.current && !reduced) return left();
+    if (!props.fading) return;
     let active = true;
     afterCommitMount(() => {
       if (!active) return;
@@ -525,13 +516,8 @@ function HomeLayer(props: {
     return () => {
       active = false;
     };
-  }, [props.fading, opacity, picking, reduced]);
-  // Read the same edge as the page, so the greeting leaves on the first moving frame.
-  const edge = picking ? page.pickEdge : null;
-  const sidebarWidth = chrome.sidebarWidth;
-  const style = useAnimatedStyle(() => ({
-    opacity: !reduced && edge !== null && edge.get() < sidebarWidth - 0.5 ? 0 : opacity.get(),
-  }));
+  }, [props.fading, opacity, reduced]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   return (
     // Home goes at once when it has left: a control's own exit morph would keep its ancestors, the
     // composer's circle among them, drawn over the chat until the morph ends.
@@ -540,15 +526,11 @@ function HomeLayer(props: {
         // Home keeps its touches until it fades: "none" turns off interaction under it, which
         // resigns its field before the chat's can take the keyboard.
         pointerEvents={props.fading ? "none" : "auto"}
-        style={[StyleSheet.absoluteFill, picking ? { width: page.narrowest } : null, style]}
+        style={[StyleSheet.absoluteFill, style]}
       >
-        <PageContentWidthContext value={picking ? null : page}>
-          <PageSlideContext value={picking ? null : pageSlide}>
-            <GlassOpaqueContext value={parentOpaque && !props.fading}>
-              <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
-            </GlassOpaqueContext>
-          </PageSlideContext>
-        </PageContentWidthContext>
+        <GlassOpaqueContext value={parentOpaque && !props.fading}>
+          <HomeGreetingShown value={greeting}>{props.children}</HomeGreetingShown>
+        </GlassOpaqueContext>
       </Animated.View>
     </LayoutAnimationConfig>
   );
@@ -570,15 +552,15 @@ function HomePage() {
   // The outbox already owns the message. Open the chat immediately while the host creates the thread.
   const openQueuedChat = (thread: ComposerThreadRef) => {
     if (!mountedRef.current) return;
-    const hasThreadShell =
-      appAtomRegistry.get(environmentThreadShells.quietThreadShellAtom(thread)) !== null;
-    if (
-      shouldHandOffHomeComposerFocus({
-        keyboardVisible: KeyboardController.isVisible(),
-        hasThreadShell,
-      })
-    ) {
-      handOffComposerFocus(scopedThreadKey(thread.environmentId, thread.threadId));
+    if (KeyboardController.isVisible()) {
+      const threadKey = scopedThreadKey(thread.environmentId, thread.threadId);
+      const homeKey = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY).draftKey;
+      handOffComposerFocus(threadKey);
+      const deliver = (typed: string) => moveTypedAfterSend(homeKey, typed, threadKey);
+      if (!chrome.openChat) {
+        return holdKeyboard({ threadKey, deliver, open: () => openChat(thread) });
+      }
+      afterComposerFocusHandoff(threadKey, () => deliver(""));
     }
     openChat(thread);
   };
@@ -605,6 +587,8 @@ function HomePage() {
   const padStyle = useAnimatedStyle(() => ({
     minHeight: tabletopPadOverKeyboard(pad, -keyboard.height.get()),
   }));
+  const [box] = useState(makeOneRowBox);
+  const onBox = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   const region = useSharedValue(0);
   const block = useSharedValue(0);
   const leaveShown = use(HomeGreetingShown);
@@ -621,12 +605,13 @@ function HomePage() {
   }));
   // The greeting stays centred in the room the keyboard leaves, and fades if it no longer fits.
   const greetingStyle = useAnimatedStyle(() => {
-    const rise = Math.max(
-      0,
+    const lift =
       homeComposerRise(-keyboard.height.get(), keyboard.progress.get(), restPadding, tabsLift) -
-        slack,
-    );
-    const fits = block.get() + GREETING_CLEARANCE * 2 <= region.get() - rise;
+      slack;
+    const rise = Math.max(0, lift - oneRowDown(box));
+    // By where the box comes to rest, or the greeting would dim while the box still closes.
+    const settled = Math.max(0, lift - oneRowRoom(box));
+    const fits = block.get() + GREETING_CLEARANCE * 2 <= region.get() - settled;
     return {
       opacity: (fits ? 1 : interpolate(rise, [0, 80], [1, 0], "clamp")) * (leaveShown?.get() ?? 1),
       transform: [{ translateX: greetingShift.get() }, { translateY: -rise / 2 }],
@@ -680,9 +665,12 @@ function HomePage() {
       >
         <Animated.View pointerEvents="box-none" style={[styles.composerDock, dockFrame, tabsStyle]}>
           {/* Outside the composer's measured height, which a chat's dock opens with. */}
-          <View pointerEvents="box-none" style={[styles.composer, { maxWidth: column }]}>
+          <Animated.View
+            pointerEvents="box-none"
+            style={[styles.composer, { maxWidth: column }, onBox]}
+          >
             <LiveCallLane thread={null} />
-          </View>
+          </Animated.View>
           <MMeasured
             style={[styles.composer, { maxWidth: column }]}
             onSize={(size) => {
@@ -698,6 +686,7 @@ function HomePage() {
                 readOnly={false}
                 hidden={false}
                 grow={pad > 0}
+                box={box}
                 onCardLayout={(height) => {
                   if (pad === 0) primeComposerHeight(height);
                 }}

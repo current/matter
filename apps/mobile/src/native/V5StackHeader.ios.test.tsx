@@ -1,12 +1,13 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { act, createContext } from "react";
+import { act, createContext, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
+import type { SharedValue } from "react-native-reanimated";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BarSlideContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
 } from "./header-shell-items";
@@ -27,6 +28,10 @@ vi.mock("react-native", () => ({
   StyleSheet: { flatten: (style: unknown) => style },
   Text: "Text",
   View: "View",
+}));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: "View" },
+  useAnimatedStyle: (style: () => unknown) => style(),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { dismiss: vi.fn() },
@@ -259,6 +264,47 @@ it("reserves leading title space on inline root headers when the shell supplies 
   }
 });
 
+it("draws an inline title itself only while it carries a mark, and speaks the mark", () => {
+  bridge.ios = undefined;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const titleItem = () => (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
+  const options = {
+    title: "Orchard release",
+    headerLargeTitle: false,
+    unstable_headerRightItems: (): NativeStackHeaderItem[] => [
+      { type: "button", identifier: "more", label: "More", onPress: () => {} },
+    ],
+  };
+  const show = (headerTitleMark?: { element: ReactElement; spoken: string }) =>
+    act(() =>
+      root.render(
+        <BarAvailableWidthContext value={402}>
+          <V5StackHeader canGoBack options={{ ...options, headerTitleMark }} />
+        </BarAvailableWidthContext>,
+      ),
+    );
+
+  try {
+    show();
+    expect(titleItem()).toBeUndefined();
+
+    show({ element: <i />, spoken: "shared with Maya" });
+    const drawn = JSON.stringify(titleItem()?.render(), (key, value) =>
+      key === "_owner" ? undefined : value,
+    );
+    expect(drawn).toContain("Orchard release, shared with Maya");
+    // 402 less margins, Back, More and the 12 UIKit keeps beside each of them.
+    expect(drawn).toContain('"maxWidth":258');
+
+    show();
+    expect(titleItem()).toBeUndefined();
+  } finally {
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("bounds reserved inline titles before trailing controls and Duo status band in portrait and landscape", () => {
   bridge.ios = undefined;
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -297,6 +343,7 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     safeArea: { top: 0, bottom: 20, left: 0, right: 84 },
     reservedRegions: [],
   };
+  const edge = { get: () => 267 } as SharedValue<number>;
   const renderTitleStyle = () =>
     (
       (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem?.render() as {
@@ -346,12 +393,12 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
     );
     expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
 
-    // Portrait opening slide (barTrailingReserve = 290, barAvailableWidth = 379):
-    // synthetic reserve spacer is not double-counted, so maxWidth matches settled open with zero jump.
+    // Opening, the title takes the toggle's room, and the blank item that holds More still is not
+    // counted, so its width is the settled bar's.
     act(() =>
       root.render(
         <ShellBarItemsContext value={{ leading: [], toolbar: [], titleLeadingReserve: 56 }}>
-          <BarTrailingReserveContext value={290}>
+          <BarSlideContext value={{ open: true, sliding: true, edge }}>
             <BarAvailableWidthContext value={379}>
               <V5StackHeader
                 canGoBack={false}
@@ -363,11 +410,11 @@ it("bounds reserved inline titles before trailing controls and Duo status band i
                 }}
               />
             </BarAvailableWidthContext>
-          </BarTrailingReserveContext>
+          </BarSlideContext>
         </ShellBarItemsContext>,
       ),
     );
-    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 56, maxWidth: 155 });
+    expect(renderTitleStyle()).toMatchObject({ paddingLeft: 0, maxWidth: 155 });
 
     // Portrait closed with two trailing actions (Git + More) accounts for both buttons and their gap.
     act(() =>

@@ -19,6 +19,7 @@ import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-wo
 import { vcsEnvironment } from "../../../state/vcs";
 import { useRefreshBranchesOnFocus } from "../use-refresh-branches-on-focus";
 import { SheetActionButton } from "./gitSheetComponents";
+import { useDraftHoldsLinks } from "../../../native/presentedRoutes";
 
 type GitBranchesSheetProps = StaticScreenProps<{
   readonly environmentId: string;
@@ -72,6 +73,7 @@ export function GitBranchesSheet(_props: GitBranchesSheetProps) {
     worktreeBaseBranchOverride ?? currentBranch ?? selectedThread?.branch ?? "main";
   const baseBranch = trimAsciiWhitespace(worktreeBaseBranch);
   const [worktreeBranchName, setWorktreeBranchName] = useState("");
+  useDraftHoldsLinks(newBranchName !== "" || worktreeBranchName !== "");
 
   const isThisCheckout = (branch: (typeof availableBranches)[number]) =>
     branch.current || branch.worktreePath === currentWorktreePath;

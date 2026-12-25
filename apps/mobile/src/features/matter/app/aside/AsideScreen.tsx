@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import {
   groupAsideSessions,
@@ -113,6 +114,7 @@ export function AsideScreen() {
       : machine,
   );
   const several = list.machines.length > 1;
+  const names = shortMachineNames(list.machines);
   const loading = list.machines.length > 0 && list.machines.every((m) => m.sessions === null);
   const count = list.machines.reduce((sum, m) => sum + (m.sessions?.length ?? 0), 0);
   const failed = list.machines.filter((m) => m.error !== null);
@@ -122,7 +124,7 @@ export function AsideScreen() {
       groupAsideSessions(machine.sessions ?? [], reported[index]).map((group) => ({
         ...group,
         environmentId: machine.environmentId,
-        machine: several ? machine.label : null,
+        machine: several ? (names.get(machine.environmentId) ?? null) : null,
       })),
     )
     .sort((left, right) => right.session.updatedAt.localeCompare(left.session.updatedAt));
@@ -198,15 +200,6 @@ export function AsideScreen() {
     }
     return (
       <>
-        <MachineNotes
-          notes={failed.map((machine) => ({
-            key: machine.environmentId,
-            text:
-              machine.sessions === null
-                ? `${machine.label}: ${asideErrorMessage(machine.error, gt)}`
-                : gt`${{ machine: machine.label }} couldn’t refresh. Its chats show as they last were.`,
-          }))}
-        />
         {GROUPS.map((id) => {
           const group = rows.filter((row) => GROUP[row.activity] === id);
           return group.length === 0 ? null : (
@@ -233,6 +226,15 @@ export function AsideScreen() {
             </View>
           );
         })}
+        <MachineNotes
+          notes={failed.map((machine) => ({
+            key: machine.environmentId,
+            text:
+              machine.sessions === null
+                ? `${machine.label}: ${asideErrorMessage(machine.error, gt)}`
+                : gt`${{ machine: machine.label }} couldn’t refresh. Its chats show as they last were.`,
+          }))}
+        />
       </>
     );
   })();

@@ -4,6 +4,7 @@ import type { RefreshControlProps, ScrollView } from "react-native";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { useShellLayout } from "../navigation/useShellLayout";
 
+import { noteMenusShut } from "./filterGlyph";
 import { MatterColors, useUnderBarReach } from "./tokens";
 
 /**
@@ -29,6 +30,9 @@ export function MGroupedScreen({
     <NativeScrollView
       ref={scrollRef}
       scrollsToTop={!suppressScrollToTop}
+      // A form goes back to its start, whose offset is above the content by the bar's height.
+      scrollToOverflowEnabled={scrollRef !== undefined}
+      onTouchStart={noteMenusShut}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={props.keyboard}
       keyboardShouldPersistTaps={props.keyboard ? "handled" : undefined}

@@ -1,7 +1,7 @@
+import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/shared/matterPlanApproval";
 import { mSource, type M, msg } from "gt-i18n";
 
-/** Opens the message an approved plan sends; the agent reads it with the whole plan after it. */
-export const PLAN_IMPLEMENTATION_PROMPT_PREFIX = "PLEASE IMPLEMENT THIS PLAN:\n";
+export { PLAN_IMPLEMENTATION_PROMPT_PREFIX };
 
 /** The plan an approval message carries, or null for any other message. */
 export function approvedPlanMarkdown(text: string): string | null {

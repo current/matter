@@ -1,5 +1,6 @@
 import { useGT } from "gt-react-native";
 import { Modal, ScrollView, StyleSheet, View } from "react-native";
+import { useClosesForLinks } from "../../../../native/presentedRoutes";
 import { MButton } from "../ui/MButton";
 import { MText } from "../ui/MText";
 import { MatterColors } from "../ui/tokens";
@@ -13,6 +14,7 @@ export function BotActionConfirmation(props: {
   onConfirm: () => void;
 }) {
   const gt = useGT();
+  useClosesForLinks(true, props.onCancel);
   return (
     <Modal transparent animationType="fade" onRequestClose={props.onCancel}>
       <View style={styles.scrim}>

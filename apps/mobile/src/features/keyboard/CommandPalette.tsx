@@ -93,6 +93,7 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { useProjectsInSidebarOrder } from "../home/projects-in-sidebar-order";
 import { threadOpens } from "../../state/threadOpens";
+import { useClosesForLinks } from "../../native/presentedRoutes";
 
 const PALETTE_COMMANDS: ReadonlyArray<HardwareKeyboardCommand> = [
   "commandPalette",
@@ -754,6 +755,7 @@ export function CommandPalette(props: {
     }
   }
 
+  useClosesForLinks(visible, () => close());
   return (
     <Modal
       visible={visible}

@@ -11,6 +11,7 @@ import {
   Pressable,
   StyleSheet,
   useColorScheme,
+  useWindowDimensions,
   View,
   type ColorValue,
 } from "react-native";
@@ -20,6 +21,7 @@ import {
   chatMark,
   ChatTitleMarks,
   hasTitleMarks,
+  titleMarkCount,
   useChatRowLabel,
 } from "../chats/ChatRowLine";
 import { ChatSwipe, closeOpenChatRow } from "../chats/ChatRow";
@@ -33,6 +35,7 @@ import { MStateMark, type MatterState } from "../ui/MStateMark";
 import { MSkeletonGroup, MSkeletonRow } from "../ui/MSkeleton";
 import { MSymbol } from "../ui/MSymbol";
 import { MText } from "../ui/MText";
+import { titleFitsBesideTime } from "../ui/textEms";
 import { MachineTroubleBadge } from "../machines/MachineTroubleBadge";
 import { NeedsYouBadge, useNeedsYouText } from "../ui/NeedsYouBadge";
 import {
@@ -93,7 +96,7 @@ const PRESSED = PlatformColor("quaternarySystemFill");
 /** Subtle cool-neutral floating pill fills for Grok-style conversation rows. */
 const CONVERSATION_SELECTED_LIGHT = "rgba(0, 0, 0, 0.06)";
 const CONVERSATION_SELECTED_DARK = "rgba(255, 255, 255, 0.09)";
-const CONVERSATION_SELECTED_LANDSCAPE = "rgba(0, 0, 0, 0.09)";
+const CONVERSATION_SELECTED_BESIDE = "rgba(0, 0, 0, 0.09)";
 export const CONVERSATION_PRESSED = DynamicColorIOS({
   light: "rgba(0, 0, 0, 0.035)",
   dark: "rgba(255, 255, 255, 0.055)",
@@ -104,9 +107,9 @@ export function useSelectionFill() {
 }
 
 /** Subtle floating selection pill fill for spacious conversation rows. */
-export function useConversationSelectionFill(landscape: boolean): string {
+export function useConversationSelectionFill(beside: boolean): string {
   if (useColorScheme() === "dark") return CONVERSATION_SELECTED_DARK;
-  return landscape ? CONVERSATION_SELECTED_LANDSCAPE : CONVERSATION_SELECTED_LIGHT;
+  return beside ? CONVERSATION_SELECTED_BESIDE : CONVERSATION_SELECTED_LIGHT;
 }
 
 /**
@@ -158,7 +161,7 @@ export function SidebarNavRow(props: {
   /** Under the bots, whose Rooms row starts on the content edge. */
   readonly flush?: boolean;
   /** Among the roomy sidebar's rows: the glyph under their faces, the words on their words' edge. */
-  readonly conversation?: "upright" | "landscape" | undefined;
+  readonly conversation?: ConversationPlace | undefined;
   /** A quiet count or a disclosure at the row's end. */
   readonly trailing?: ReactNode;
   readonly trailingLabel?: string | undefined;
@@ -171,7 +174,6 @@ export function SidebarNavRow(props: {
   const selectedFill = useSelectionFill();
   const badgeText = useNeedsYouText(props.badge ?? 0);
   const margin = chatPillMargin(props.edge);
-  const landscape = props.conversation === "landscape";
   return (
     <Pressable
       disabled={props.onPress === undefined}
@@ -192,7 +194,7 @@ export function SidebarNavRow(props: {
         },
         props.flush ? styles.navRowFlush : null,
         props.conversation ? styles.navRowConversation : null,
-        landscape ? landscapeConversationRow : null,
+        props.conversation ? conversationPlaceRow(props.conversation) : null,
       ]}
     >
       {({ pressed }) => (
@@ -210,7 +212,7 @@ export function SidebarNavRow(props: {
               styles.lane,
               {
                 width: props.conversation
-                  ? conversationFace(landscape)
+                  ? conversationFace(props.conversation)
                   : props.flush
                     ? FLUSH_LANE * scale
                     : tileSize(scale),
@@ -458,13 +460,22 @@ export function ProjectMoreRow(props: {
 
 /** A project's icon beside a title or in a list: one drawing of it everywhere. */
 
-/** The flat Duo's landscape rows, on the discs' margins over them. */
-export const landscapeConversationRow = {
-  gap: 14.5,
-  marginHorizontal: 10,
-  paddingLeft: 11.5,
-  paddingRight: 13,
+/** Where the roomy rows stand: a phone's drawer, or the flat Duo's sidebar either way up. */
+export type ConversationPlace = "drawer" | "upright" | "landscape";
+
+/** Upright the sidebar is 40% of the window, so the row gives its margins to the words. */
+const CONVERSATION_PLACES = {
+  drawer: { face: 46, row: null },
+  upright: { face: 40, row: { gap: 11, marginHorizontal: 8, paddingLeft: 8, paddingRight: 12 } },
+  landscape: {
+    face: 45,
+    row: { gap: 14.5, marginHorizontal: 10, paddingLeft: 11.5, paddingRight: 13 },
+  },
 } as const;
+
+export function conversationPlaceRow(place: ConversationPlace) {
+  return CONVERSATION_PLACES[place].row;
+}
 
 export const conversationRow = {
   flexDirection: "row",
@@ -480,8 +491,28 @@ export const conversationRow = {
 } as const;
 
 /** The roomy sidebar's face, whose column its one-line rows centre their glyphs on. */
-export function conversationFace(landscape: boolean): number {
-  return landscape ? 45 : 46;
+export function conversationFace(place: ConversationPlace): number {
+  return CONVERSATION_PLACES[place].face;
+}
+
+/** Upright, larger text leaves a title six letters beside its time, so the time goes under it. */
+export function useConversationStacked(place: ConversationPlace): boolean {
+  const accessibility = useAccessibilityTextSize();
+  const { fontScale } = useWindowDimensions();
+  return accessibility || (place === "upright" && fontScale > 1.2);
+}
+
+/** Where the roomy rows' words start. */
+export function conversationText(place: ConversationPlace): number {
+  const { face, row } = CONVERSATION_PLACES[place];
+  const { gap, marginHorizontal } = row ?? conversationRow;
+  return marginHorizontal + (row?.paddingLeft ?? conversationRow.paddingHorizontal) + face + gap;
+}
+
+/** What a sideways sidebar this wide leaves a row's title and its time. */
+export function landscapeTitleRoom(sidebar: number): number {
+  const { marginHorizontal, paddingRight } = CONVERSATION_PLACES.landscape.row;
+  return sidebar - conversationText("landscape") - paddingRight - marginHorizontal;
 }
 
 /** The roomy sidebar's row, for a chat and a bot alike: Messages' face, a title and one line. */
@@ -490,14 +521,17 @@ export function ConversationContent(props: {
   readonly unread: boolean;
   /** What follows the title's words. */
   readonly marks?: ReactNode;
+  /** Null where line two says it. */
   readonly time: ChatRowTime | null;
   readonly avatar: ReactNode;
   readonly mark: MatterState | null;
   readonly ground: ColorValue;
+  /** The time under the words, and room for a longer title. */
+  readonly stacked: boolean;
   /** Line two. */
   readonly children: ReactNode;
 }) {
-  const stacked = useAccessibilityTextSize();
+  const { stacked } = props;
   const said = useChatRowTimeLabel()(props.time);
   const time = said ? (
     <MText variant="rowTime" numberOfLines={1} style={styles.time}>
@@ -534,8 +568,9 @@ export function ConversationContent(props: {
 
 interface DrawerChatRowProps {
   readonly messenger?: boolean;
-  /** The flat Duo's sidebar held sideways, whose messenger rows stand further apart. */
-  readonly landscape?: boolean;
+  readonly place: ConversationPlace;
+  /** The sideways sidebar's width for a title and its time. */
+  readonly titleRoom?: number | undefined;
   readonly outline?: boolean;
   readonly entry: DrawerChat;
   readonly selected: boolean;
@@ -544,7 +579,10 @@ interface DrawerChatRowProps {
   readonly selecting: boolean;
   /** Absent where the row only opens. Read in the row, so the memo holds across list updates. */
   readonly shell: EnvironmentThreadShell | undefined;
-  readonly actionsFor: (thread: EnvironmentThreadShell, state: ChatRowState) => ChatRowActionSet;
+  readonly actionsFor: (
+    thread: EnvironmentThreadShell,
+    state: ChatRowState,
+  ) => ChatRowActionSet | undefined;
   readonly onAction: (thread: EnvironmentThreadShell, id: string) => void;
   /** Off where a sideways drag moves the sidebar, whose rows keep their actions in the menu. */
   readonly swipes: boolean;
@@ -556,14 +594,32 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
   const scale = useMatterGlyphScale();
   const stacked = useAccessibilityTextSize();
   const selectedFill = useSelectionFill();
-  const landscape = props.landscape === true;
-  const conversationSelectedFill = useConversationSelectionFill(landscape);
-  const ground = useSidebarSurface(landscape).ground;
+  const beside = props.place !== "drawer";
+  const rowStacked = useConversationStacked(props.place);
+  const conversationSelectedFill = useConversationSelectionFill(beside);
+  const ground = useSidebarSurface(beside).ground;
   const [menuOpen, setMenuOpen] = useState(false);
   const gt = useGT();
   const { preview, state, tell } = props.entry;
   const time = useChatRowTimeLabel()(props.entry.time);
   const { item, grouped, nested, lastInGroup } = props.entry;
+  const { fontScale } = useWindowDimensions();
+  // Under about 300pt a title beside its time keeps nine letters, so the time ends line two; in
+  // the wider sideways sidebar only a title that would be cut moves it. A bot's short name leaves
+  // the time its place, and its line keeps its words.
+  const timeUnder =
+    !rowStacked &&
+    (props.place === "upright" ||
+      (props.titleRoom !== undefined &&
+        !titleFitsBesideTime({
+          title: item.title,
+          unread: item.unread,
+          marks: titleMarkCount(item),
+          time,
+          ticks: props.entry.time?.kind === "elapsed",
+          room: props.titleRoom,
+          textScale: fontScale,
+        })));
   const accessibilityLabel = useChatRowLabel(props.entry, {
     place: nested
       ? gt({ context: "a chat row nested under the chat that started it" })`Subagent`
@@ -622,7 +678,7 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
       onPress={() => props.onOpen(props.entry)}
       style={
         props.messenger
-          ? [conversationRow, landscape && landscapeConversationRow]
+          ? [conversationRow, conversationPlaceRow(props.place)]
           : [
               styles.chatRow,
               oneLine ? styles.chatRowOneLine : props.outline ? styles.outlineRow : null,
@@ -706,15 +762,17 @@ function DrawerChatRowView(props: DrawerChatRowProps) {
               title={item.title}
               unread={item.unread}
               marks={hasTitleMarks(item) ? <ChatTitleMarks item={item} /> : null}
-              time={props.entry.time}
-              avatar={<ProjectFace project={props.project} size={conversationFace(landscape)} />}
+              time={timeUnder ? null : props.entry.time}
+              avatar={<ProjectFace project={props.project} size={conversationFace(props.place)} />}
               mark={mark}
               ground={ground}
+              stacked={rowStacked}
             >
               <ChatRowLine
                 entry={props.entry}
                 variant="rowDetail"
-                stacked={stacked}
+                stacked={rowStacked}
+                end={timeUnder ? time : null}
                 projectNamed={grouped || nested}
               />
             </ConversationContent>

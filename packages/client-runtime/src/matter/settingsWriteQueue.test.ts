@@ -7,7 +7,7 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { resolveMobileSettingsTargets, type ScopedSettingsEnvironment } from "./scopedSettings.ts";
-import { createSettingsWriteQueue, settingsTargetsKey } from "./settingsWriteQueue.ts";
+import { createSettingsWriteQueue, settingsWithWrites } from "./settingsWriteQueue.ts";
 
 const first = "first" as EnvironmentId;
 const second = "second" as EnvironmentId;
@@ -32,13 +32,14 @@ function setup() {
     queue,
     sent,
     writes: () => sent.map(({ writes }) => writes),
+    shown: (targets: Change["targets"], index = 0) =>
+      settingsWithWrites(targets, queue.view())[index]?.settings,
     answer: async (index: number, ok = true) => {
       sent[index]!.answer(ok);
       await vi.advanceTimersByTimeAsync(0);
     },
     add: (targets: Change["targets"], change: Change["change"]) =>
       queue.add({
-        key: settingsTargetsKey(targets),
         targets,
         change,
         send: (_, writes) => new Promise((answer) => sent.push({ writes, answer })),
@@ -47,7 +48,7 @@ function setup() {
 }
 
 it("sends each machine its own changes, whichever machine the page shows by then", async () => {
-  const { queue, writes, answer, add } = setup();
+  const { queue, shown, writes, answer, add } = setup();
   const a = resolveMobileSettingsTargets([machine(first)], null);
   const b = resolveMobileSettingsTargets([machine(second)], null);
   add(a, { patch: { claudeSideAnswersEnabled: false } });
@@ -69,35 +70,66 @@ it("sends each machine its own changes, whichever machine the page shows by then
     },
   ]);
   expect(queue.view().pending).toBe(true);
-  expect(queue.view().shown.get(settingsTargetsKey(a))?.[0]?.settings).toMatchObject({
+  expect(shown(a)).toMatchObject({
     claudeSideAnswersEnabled: false,
     enableProviderUpdateChecks: false,
     mattrDelegationBalanceByPace: false,
   });
   await answer(2);
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(queue.view()).toEqual({ shown: new Map(), pending: false });
+  expect(queue.view()).toEqual({ changes: [], pending: false });
 });
 
-it("waits for a change that shares a machine, and drops only what was refused", async () => {
-  const { queue, writes, answer, add } = setup();
-  const one = resolveMobileSettingsTargets([machine(first)], null);
+it("keeps a slow machine from holding up the other one a change was made for", async () => {
+  const { queue, shown, writes, answer, add } = setup();
   const both = resolveMobileSettingsTargets([machine(first), machine(second)], null);
-  add(one, { patch: { claudeSideAnswersEnabled: false } });
-  add(both, { patch: { claudeSideAnswersEnabled: true } });
-  add(one, { patch: { enableProviderUpdateChecks: false } });
-  expect(writes()).toHaveLength(1);
-  await answer(0, false);
-  expect(queue.view().shown.get(settingsTargetsKey(one))?.[0]?.settings).toMatchObject({
+  const one = resolveMobileSettingsTargets([machine(first)], null);
+  add(both, { patch: { claudeSideAnswersEnabled: false } });
+  await answer(0);
+  add(both, { patch: { enableProviderUpdateChecks: false } });
+  expect(writes()).toEqual([
+    [{ environmentId: first, patch: { claudeSideAnswersEnabled: false } }],
+    [{ environmentId: second, patch: { claudeSideAnswersEnabled: false } }],
+    [{ environmentId: first, patch: { enableProviderUpdateChecks: false } }],
+  ]);
+  // The slow machine leaves the page's scope: the other still shows what was tapped.
+  expect(shown(one)).toMatchObject({
+    claudeSideAnswersEnabled: false,
+    enableProviderUpdateChecks: false,
+  });
+  // It then refuses: only its own switch goes back, and its waiting change is still sent.
+  await answer(1, false);
+  expect(shown(both, 0)?.claudeSideAnswersEnabled).toBe(false);
+  expect(shown(both, 1)).toMatchObject({
     claudeSideAnswersEnabled: DEFAULT_SERVER_SETTINGS.claudeSideAnswersEnabled,
     enableProviderUpdateChecks: false,
   });
-  expect(writes()[1]?.map((write) => write.environmentId)).toEqual([first, second]);
-  expect(writes()).toHaveLength(2);
-  await answer(1);
-  expect(writes()[2]).toEqual([
-    { environmentId: first, patch: { enableProviderUpdateChecks: false } },
+  expect(writes()[3]).toEqual([
+    { environmentId: second, patch: { enableProviderUpdateChecks: false } },
   ]);
+  await answer(3, false);
+  expect(shown(both, 1)).toEqual(both[1]?.settings);
+  expect(queue.view().pending).toBe(true);
+});
+
+it("shows what the machine has once a change is refused with another behind it", async () => {
+  const { shown, answer, add } = setup();
+  const before = resolveMobileSettingsTargets([machine(first)], null);
+  const after = resolveMobileSettingsTargets(
+    [machine(first, { claudeSideAnswersEnabled: false })],
+    null,
+  );
+  add(before, { patch: { claudeSideAnswersEnabled: false } });
+  add(before, { patch: { enableProviderUpdateChecks: false } });
+  await answer(0);
+  add(after, { patch: { mattrDelegationBalanceByPace: false } });
+  await vi.advanceTimersByTimeAsync(5_000);
+  await answer(1, false);
+  expect(shown(after)).toMatchObject({
+    claudeSideAnswersEnabled: false,
+    enableProviderUpdateChecks: DEFAULT_SERVER_SETTINGS.enableProviderUpdateChecks,
+    mattrDelegationBalanceByPace: false,
+  });
 });
 
 it("keeps a project's earlier change, which its machine replaces whole", async () => {

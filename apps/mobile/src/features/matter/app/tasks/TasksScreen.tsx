@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
@@ -35,7 +36,7 @@ import { MText } from "../ui/MText";
 import { MatterColors, MatterSpace, useMatterTint, useUnderBarReach } from "../ui/tokens";
 import type { MatterTasksStackParamList } from "./routes";
 import { MachineNotes } from "./MachineNotes";
-import { MachinesAway } from "./MachinesAway";
+import { MachinesAway, useMachinesReach } from "./MachinesAway";
 import { SectionHeader } from "../ui/SectionHeader";
 import { closeOpenTaskRow, TaskRow, type TaskRowAction } from "./TaskRow";
 import { useTasksToday } from "./useTasksToday";
@@ -57,12 +58,13 @@ const TASK_ROW_LAYOUT = LinearTransition.springify()
  */
 export function TasksScreen() {
   const gt = useGT();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
   const m = useMessages();
   const navigation = useMatterNavigation<MatterTasksStackParamList>();
   const openChat = useOpenChat();
   const reduceMotion = useReducedMotion();
   const tasks = useMachineTasks();
+  const reach = useMachinesReach();
   const threads = useThreadShells();
   const projects = useProjects();
   const today = useTasksToday();
@@ -97,11 +99,9 @@ export function TasksScreen() {
     ),
   );
   const several = tasks.sources.length > 1;
+  const machineNames = shortMachineNames(tasks.sources);
   const environmentLabel = (entry: MatterTaskEntry) =>
-    several
-      ? (tasks.sources.find((environment) => environment.environmentId === entry.environmentId)
-          ?.label ?? null)
-      : null;
+    several ? (machineNames.get(entry.environmentId) ?? null) : null;
   const projectsByKey = new Map<string, EnvironmentProject>(
     projects.map((project) => [`${project.environmentId}:${project.id}`, project]),
   );
@@ -201,7 +201,7 @@ export function TasksScreen() {
           const machine = tasks.sources.find(
             (source) => source.environmentId === entry.environmentId,
           )?.label;
-          // The note above the list already says why; a refusal needs no alert to dismiss.
+          // The note under the lists already says why; a refusal needs no alert to dismiss.
           AccessibilityInfo.announceForAccessibility(
             machine
               ? gt`${{ machine }} isn’t connected. Connect to it again to change this task.`
@@ -233,12 +233,14 @@ export function TasksScreen() {
       })),
   ];
 
+  const loadingRows = <MSkeletonSection rows={5} face={{ size: 24, radius: 12 }} />;
   const empty = (() => {
-    if (tasks.connectedCount === 0 && tasks.entries.length === 0 && !tasks.settling) {
+    if (tasks.connectedCount === 0 && tasks.entries.length === 0) {
       return (
         <MachinesAway
           none={gt`Connect one to see your tasks.`}
           offline={gt`It may be asleep. Your tasks are safe there.`}
+          loading={loadingRows}
         />
       );
     }
@@ -253,7 +255,7 @@ export function TasksScreen() {
       );
     }
     if ((!tasks.loaded || tasks.settling) && tasks.entries.length === 0) {
-      return <MSkeletonSection rows={5} face={{ size: 24, radius: 12 }} />;
+      return loadingRows;
     }
     if (tasks.entries.length === 0 && tasks.errors.length > 0) {
       return (
@@ -261,7 +263,14 @@ export function TasksScreen() {
           page
           symbol="exclamationmark.triangle"
           title={gt`Couldn’t Load Tasks`}
-          description={tasks.errors[0]!.message}
+          description={[
+            ...tasks.errors.map(({ environment, message }) =>
+              tasks.errors.length > 1 || reach.note !== null || several
+                ? gt`${{ machine: environment.label }}: ${{ message }}`
+                : message,
+            ),
+            ...(reach.note === null ? [] : [reach.note]),
+          ].join("\n")}
         >
           <MButton variant="tinted" size="small" title={gt`Try Again`} onPress={refresh} />
         </MEmptyState>
@@ -272,9 +281,15 @@ export function TasksScreen() {
         <MEmptyState
           page
           symbol="checklist"
-          title={gt`No Tasks`}
+          title={
+            reach.note === null
+              ? gt`No Tasks`
+              : gt`No Tasks on ${{ machines: reach.connectedNames }}`
+          }
           // The bar's + adds one, as in Reminders; a button here would sit under the tab bar.
-          description={gt`Capture something to do, then hand it to an agent when you’re ready.`}
+          description={
+            reach.note ?? gt`Capture something to do, then hand it to an agent when you’re ready.`
+          }
         />
       );
     }
@@ -286,12 +301,11 @@ export function TasksScreen() {
       contentInsetAdjustmentBehavior="automatic"
       onScrollBeginDrag={closeOpenTaskRow}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      style={[styles.screen, reach.frame]}
-      contentContainerStyle={[styles.content, reach.content]}
+      style={[styles.screen, barReach.frame]}
+      contentContainerStyle={[styles.content, barReach.content]}
     >
       {empty ?? (
         <>
-          <MachineNotes notes={notes} />
           {sections.map((section) => {
             const folded = section.id === "done" && !showDone;
             const rowLayout = reduceMotion ? undefined : TASK_ROW_LAYOUT;
@@ -337,6 +351,9 @@ export function TasksScreen() {
               </Animated.View>
             );
           })}
+          <Animated.View layout={reduceMotion ? undefined : TASK_ROW_LAYOUT}>
+            <MachineNotes notes={notes} />
+          </Animated.View>
         </>
       )}
       <View style={{ height: FLOATING_NAV_CLEARANCE }} />

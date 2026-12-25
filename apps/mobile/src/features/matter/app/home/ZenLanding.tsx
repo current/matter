@@ -1,3 +1,4 @@
+import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
@@ -21,6 +22,7 @@ import { MSymbol } from "../ui/MSymbol";
 import { useLayoutMargin } from "../ui/tokens";
 import { ZenHome } from "../zen/ZenHome";
 import { HeaderDisc } from "./HeaderDisc";
+import { zenComposerAskedAtom } from "./openHomeComposer";
 
 function sessionFor({ environmentId }: MachineBot) {
   const session = appAtomRegistry.get(environmentSession.sessionStateAtom(environmentId));
@@ -35,7 +37,8 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
   const margin = useLayoutMargin();
   const roster = useMatterBots();
   const open = useOpenChat();
-  const [compose, setCompose] = useState(false);
+  const [composing, setCompose] = useState(false);
+  const compose = useAtomValue(zenComposerAskedAtom) || composing;
   // What is shared to Matter opens the composer, once: Back still leads to Recents.
   const arrival = incomingShareArrival(useIncomingShare().pendingShare);
   const [opened, setOpened] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
     active.current = true;
     return () => {
       active.current = false;
+      appAtomRegistry.set(zenComposerAskedAtom, false);
     };
   }, []);
 
@@ -126,7 +130,13 @@ export function ZenLanding({ children }: { readonly children: ReactNode }) {
       <>
         {children}
         <View style={{ position: "absolute", top: chrome.barTop, left: insets.left + margin }}>
-          <HeaderDisc label={gt`Back to Recents`} onPress={() => setCompose(false)}>
+          <HeaderDisc
+            label={gt`Back to Recents`}
+            onPress={() => {
+              appAtomRegistry.set(zenComposerAskedAtom, false);
+              setCompose(false);
+            }}
+          >
             <MSymbol name="chevron.left" color="label" size={19} weight="semibold" />
           </HeaderDisc>
         </View>

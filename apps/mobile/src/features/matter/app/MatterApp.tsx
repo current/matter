@@ -8,13 +8,11 @@ import { useGT } from "gt-react-native";
 import { useLayoutEffect, type ReactNode } from "react";
 
 import { environmentCatalog } from "../../../connection/catalog";
-import {
-  holdLaunchSplashForWelcome,
-  releaseLaunchSplashForWelcome,
-} from "../../../lib/launch-splash";
+import { holdLaunchSplashForWelcome } from "../../../lib/launch-splash";
 import { useMobileNavigationTheme } from "../../../lib/useMobileNavigationTheme";
 import { createV5StackNavigator } from "../../../native/createV5StackNavigator";
 import { notePostureCoverPage } from "../../../native/posture-cover";
+import { openWaitingLink } from "../../../native/presentedRoutes";
 import type { AppScreenOptions } from "../../../native/glass-header-options";
 import { setAgentNotificationPathname } from "../../agent-awareness/notificationNavigation";
 import { settleLaunchSplashHomeRows } from "../../home/home-launch-splash";
@@ -24,6 +22,9 @@ import { asideSheets } from "./aside/routes";
 import { botSheets } from "./bots/routes";
 import { canvasPages } from "./canvas/routes";
 import { CHAT_ROUTES, ChatScreen } from "./chat/ChatScreen";
+import { isComposerFocusHandedOff } from "./composer/composerFocusHandoff";
+import { KeyboardHolder } from "./composer/KeyboardHolder";
+import { releaseKeyboardUnlessShowing } from "./composer/keyboardHold";
 import { OnboardingPairScreen, PairMachineScreen } from "./machines/PairMachineScreen";
 import {
   MATTER_INTERFACE_AVAILABLE,
@@ -38,6 +39,8 @@ import {
   matterPageFromState,
   matterPathnameFromState,
 } from "./navigation/matterLinking";
+import { chatKey, pushedChatShowing } from "./navigation/chatPlacement";
+import { isLaunchOpening, noteLaunchRoute } from "./navigation/launchedChat";
 import { classicThreadRedirect } from "./navigation/classicThreadRoute";
 import type { MatterRootParamList } from "./navigation/matterRoutes";
 import { MatterShell } from "./navigation/MatterShell";
@@ -57,8 +60,7 @@ const Root = createV5StackNavigator<MatterRootParamList>();
 
 function handleReady() {
   settleLaunchSplashHomeRows();
-  // A link can open another page over Welcome, or in its place, which then has nothing to wait for.
-  if (matterNavigationRef.getCurrentRoute()?.name !== "Welcome") releaseLaunchSplashForWelcome();
+  noteLaunchRoute(matterNavigationRef.getCurrentRoute()?.name);
   handleStateChange(matterNavigationRef.getRootState());
   flushMatterLinks();
 }
@@ -66,6 +68,8 @@ function handleReady() {
 function handleStateChange(state: NavigationState | undefined) {
   setAgentNotificationPathname(matterPathnameFromState(state));
   notePostureCoverPage(matterPageFromState(state));
+  openWaitingLink();
+  releaseKeyboardUnlessShowing(chatKey(pushedChatShowing(state?.routes ?? [])));
 }
 
 function handleUnhandledAction(action: NavigationAction) {
@@ -123,10 +127,19 @@ export function MatterApp() {
               <Root.Screen
                 name="Chat"
                 component={ChatScreen}
-                options={{
+                options={({ route }) => ({
                   ...pageOptions("", false),
                   contentStyle: { backgroundColor: ground },
-                }}
+                  // UIKit's push carries the keyboard off with the page that had it, so a chat just
+                  // sent takes New Chat's place at once, its composer where that one was.
+                  animation:
+                    isLaunchOpening() ||
+                    isComposerFocusHandedOff(
+                      `${route.params.environmentId}:${route.params.threadId}`,
+                    )
+                      ? "none"
+                      : "default",
+                })}
               />
               {CHAT_ROUTES.map((route) => (
                 <Root.Screen
@@ -179,6 +192,7 @@ export function MatterApp() {
           />
         </Root.Navigator>
       </RootPageNet>
+      {hasMachines ? <KeyboardHolder /> : null}
     </NavigationContainer>
   );
 }

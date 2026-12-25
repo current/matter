@@ -14,13 +14,15 @@ import { GitBranchesSheet } from "../../../threads/git/GitBranchesSheet";
 import { GitCommitSheet } from "../../../threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "../../../threads/git/GitConfirmSheet";
 import { GitOverviewSheet } from "../../../threads/git/GitOverviewSheet";
-import { ThreadAgentsSheet } from "../../../threads/ThreadAgentsSheet";
 import { ThreadBackgroundWorkSheet } from "../../../threads/ThreadBackgroundWorkSheet";
-import { ThreadGuestShareSheet } from "../../../threads/ThreadGuestShareSheet";
 import { ThreadHandoffSheet } from "../../../threads/ThreadHandoffSheet";
 import { ThreadPullRequestsSheet } from "../../../threads/ThreadPullRequestsSheet";
 import { ThreadQueueSheet } from "../../../threads/ThreadQueueControl";
+import { AgentsSheet } from "../agents/AgentsSheet";
+import { sheetOptions } from "../navigation/matterScreenOptions";
+import { MatterColors } from "../ui/tokens";
 import { ChatMoveSheet } from "./ChatMoveSheet";
+import { GuestShareSheet } from "./GuestShareSheet";
 import { VoiceScreen } from "../voice/VoiceScreen";
 import { voiceModeSupported } from "../voice/voiceModeStore";
 import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettingsSheet";
@@ -29,7 +31,7 @@ import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettin
  * @public MatterApp mounts these beside `Chat`.
  *
  * The sheets and pages a chat opens (git, review, files, attachments, queue, agents, recap…).
- * They are the classic screens, navigated by their classic names from the shared menus and
+ * Most are the classic screens, navigated by their classic names from the shared menus and
  * composer, with the classic presentation. The root stack mounts each one beside `Chat`.
  */
 export const CHAT_ROUTES = [
@@ -63,13 +65,14 @@ export const CHAT_ROUTES = [
   },
   {
     name: "ThreadAgents",
-    component: ThreadAgentsSheet,
-    options: sheetRoute({ detent: 0.5, androidMaxDetent: 0.9 }),
+    component: AgentsSheet,
+    // It names itself; its list is a plain one, as the chats' are.
+    options: { ...sheetOptions(""), contentStyle: { backgroundColor: MatterColors.background } },
   },
   {
     name: "ThreadGuestShare",
-    component: ThreadGuestShareSheet,
-    options: sheetRoute({ detent: 0.5 }),
+    component: GuestShareSheet,
+    options: sheetRoute({ detent: 0.75 }),
   },
   {
     name: "MatterThreadRecap",

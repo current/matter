@@ -15,7 +15,7 @@ import {
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 import { AsyncResult } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 import * as Dialog from "../../../../components/ui/Dialog";
 import { makeTurnCommandMetadata } from "../../../../lib/commandMetadata";
@@ -25,7 +25,7 @@ import {
   isModelSelectionUnavailable,
   resolveSelectableModelSelection,
 } from "../../../../lib/modelOptions";
-import { scopedProjectKey } from "../../../../lib/scopedEntities";
+import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import {
   composerAttachmentUploadBlockReason,
@@ -41,39 +41,52 @@ import {
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../../../state/preferences";
 import { useProjectClone } from "../../../../state/projectClones";
 import { readEnvironmentScope, useEnvironmentScope } from "../../../../state/session";
+import { clearPendingThreadCreationOutcome } from "../../../../state/pending-thread-creation";
 import { enqueueThreadOutboxMessage } from "../../../../state/thread-outbox";
 import { useComposerAttachmentActions } from "../../../../state/use-composer-attachment-actions";
 import {
   clearComposerDraftContent,
   composerContextImportsAtom,
   getComposerDraftSnapshot,
+  markDraftProjectPicked,
+  newTaskComposerDraftsAtom,
   scheduleUnusedComposerAttachmentCleanup,
   useComposerDraft,
 } from "../../../../state/use-composer-drafts";
 import { useRemoteEnvironmentRuntime } from "../../../../state/use-remote-environment-registry";
+import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
 import { useNewTaskFlow } from "../../../threads/new-task-flow-provider";
+import { readNewTaskFlowState } from "../../../threads/new-task-flow-state";
 import {
   deriveMatterMobileInteractionMode,
   resolveMatterMobileModeSend,
 } from "../../composer/matterComposerLogic";
 import {
-  clearDraftOrchestrate,
   useApplyDraftOrchestrate,
   useDraftOrchestrate,
 } from "../orchestrate/useComposerOrchestrate";
+import { draftOrchestrates, setDraftOrchestrate } from "../orchestrate/draftOrchestrate";
+import { useKeyboardShown } from "../ui/useSoftwareKeyboard";
 import { refusedForAgentSetup } from "../../agentSetup";
+import {
+  holdsWords,
+  MATTER_HOME_DRAFT_FLOW_KEY,
+  orchestratesAlready,
+  putBackRefusedChat,
+  sendIds,
+  waitingRefusedChat,
+} from "./carriedDrafts";
 import type { ComposerSendResult, ComposerSource } from "./composerSource";
 import { useDraftShareImport } from "./useDraftShareImport";
 import {
   buildDraftProjectMenuActions,
   chooseHomeDraftProject,
+  draftFollowsMachine,
   draftProjectLabel,
   parseDraftProjectAction,
+  pickedHomeProject,
 } from "./draftComposerLogic";
-
-/** The flow the Home composer's draft lives in; the classic draft routes never use it. */
-export const MATTER_HOME_DRAFT_FLOW_KEY = "matter-home-composer";
 
 const NOT_SENT: ComposerSendResult = { sent: false };
 
@@ -83,6 +96,7 @@ const NOT_SENT: ComposerSendResult = { sent: false };
  * `<NewTaskFlowProvider active flowKey={MATTER_HOME_DRAFT_FLOW_KEY}>`.
  */
 export function useDraftComposerSource(input: {
+  /** The machine an unchosen draft starts on. Nobody filtered by it. */
   readonly environmentId: EnvironmentId | null;
 }): ComposerSource {
   const m = useMessages();
@@ -110,65 +124,74 @@ export function useDraftComposerSource(input: {
   // The remembered project decides the first pick, so wait for the saved preferences.
   const preferencesSettled =
     AsyncResult.isSuccess(preferences) || AsyncResult.isFailure(preferences);
+  const connectedEnvironmentIds = new Set(
+    workspaceEnvironments
+      .filter((environment) => environment.connectionState === "connected")
+      .map((environment) => environment.environmentId),
+  );
+  const savedPreferences = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
   const defaultProject = !preferencesSettled
     ? null
     : chooseHomeDraftProject({
         projects,
         scopes: flow.projectScopes,
         environmentId: input.environmentId,
-        connectedEnvironmentIds: new Set(
-          workspaceEnvironments
-            .filter((environment) => environment.connectionState === "connected")
-            .map((environment) => environment.environmentId),
-        ),
-        preferences: AsyncResult.isSuccess(preferences) ? preferences.value : undefined,
+        connectedEnvironmentIds,
+        preferences: savedPreferences,
         isScratch,
       });
 
-  // Until a project is applied the flow has no draft to type into; a new machine filter on Home
-  // moves a draft that sits on another machine.
-  const appliedEnvironmentRef = useRef<EnvironmentId | null | undefined>(undefined);
+  // Until a project is applied the flow has no draft to type into.
   const { setProject, submitting } = flow;
   const hasDraft = flow.draftKey !== null;
-  const selectedEnvironmentId = selectedProject?.environmentId ?? null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and follows Home's machine filter
+  const nextProject =
+    defaultProject !== null &&
+    !submitting &&
+    (!hasDraft ||
+      draftFollowsMachine({
+        draft,
+        target: defaultProject,
+        targetPicked: pickedHomeProject(projects, savedPreferences) !== null,
+        connectedEnvironmentIds,
+      }))
+      ? defaultProject
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- stamps the flow's draft with its first project once projects load, and moves an untouched one to the project picked before or to a machine that comes online
   useEffect(() => {
-    const filterChanged =
-      appliedEnvironmentRef.current !== undefined &&
-      appliedEnvironmentRef.current !== input.environmentId;
-    const offFilter =
-      filterChanged &&
-      input.environmentId !== null &&
-      selectedEnvironmentId !== input.environmentId;
-    if (hasDraft && !offFilter) {
-      appliedEnvironmentRef.current = input.environmentId;
-      return;
-    }
-    if (submitting) return;
-    if (defaultProject === null) {
-      // A machine with no open project keeps the draft where it is.
-      if (hasDraft) appliedEnvironmentRef.current = input.environmentId;
-      return;
-    }
-    appliedEnvironmentRef.current = input.environmentId;
-    setProject(defaultProject);
-  }, [
-    defaultProject,
-    hasDraft,
-    input.environmentId,
-    selectedEnvironmentId,
-    setProject,
-    submitting,
-  ]);
+    if (nextProject !== null) setProject(nextProject);
+  }, [nextProject, setProject]);
 
-  const rememberProject = (project: EnvironmentProject) => {
+  // Words from a chat its machine refused, now or before the app was closed, come back here.
+  const drafts = useAtomValue(newTaskComposerDraftsAtom);
+  const queued = useThreadOutboxMessages();
+  const keyboardShown = useKeyboardShown();
+  const refusedChat = waitingRefusedChat({
+    drafts,
+    queuedMessageIds: new Set(
+      Object.values(queued).flatMap((messages) => messages.map((message) => message.messageId)),
+    ),
+    environmentIds: new Set(projects.map((project) => project.environmentId)),
+    busy: !hasDraft || submitting || keyboardShown || holdsWords(draft),
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the outbox hands a refused chat's words back at any time, and the saved ones load from disk after launch
+  useEffect(() => {
+    if (refusedChat !== null) putBackRefusedChat(refusedChat);
+  }, [refusedChat]);
+
+  const rememberProject = (project: EnvironmentProject, picked: boolean) => {
     if (isScratch(project)) return;
     const current = appAtomRegistry.get(mobilePreferencesAtom);
     if (!AsyncResult.isSuccess(current)) return;
     const last = current.value.lastThreadProject;
-    if (last?.environmentId === project.environmentId && last.projectId === project.id) return;
+    const same = last?.environmentId === project.environmentId && last.projectId === project.id;
+    // A send from the picked project keeps it picked.
+    if (same && (!picked || last.picked)) return;
     void runAtomCommand(appAtomRegistry, saveMobilePreferences, {
-      lastThreadProject: { environmentId: project.environmentId, projectId: project.id },
+      lastThreadProject: {
+        environmentId: project.environmentId,
+        projectId: project.id,
+        ...(picked ? { picked: true as const } : {}),
+      },
     });
   };
 
@@ -349,35 +372,42 @@ export function useDraftComposerSource(input: {
         states,
       });
     // Home keeps its draft after a send, so every thread it starts needs its own ids.
-    const message = flow.buildPendingTaskMessage(makeTurnCommandMetadata(), {
+    // Words a machine refused keep the ids they had, so a chat it made after all is not made twice.
+    const built = flow.buildPendingTaskMessage(sendIds(snapshot, makeTurnCommandMetadata()), {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
       textOverride: modeSend.text,
       interactionModeOverride: modeSend.interactionMode,
     });
-    if (!message) return NOT_SENT;
+    if (!built) return NOT_SENT;
+    const orchestrates = draftOrchestrates(draftKey);
+    const message = orchestrates ? { ...built, orchestrate: true as const } : built;
     // Orchestrate is saved on the thread's id before the message can start its first turn.
     flow.setSubmitting(true);
-    const orchestrated = await applyDraftOrchestrate(draftKey, {
-      environmentId: message.environmentId,
-      threadId: message.threadId,
-    });
+    const thread = { environmentId: message.environmentId, threadId: message.threadId };
+    const orchestrated = await applyDraftOrchestrate(
+      thread,
+      orchestrates,
+      orchestratesAlready(snapshot, thread),
+    );
     if (!orchestrated) {
       flow.setSubmitting(false);
       return NOT_SENT;
     }
+    clearPendingThreadCreationOutcome(scopedThreadKey(message.environmentId, message.threadId));
     // Persist locally before clearing the draft; server setup runs on the thread.
-    const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
+    const saved = await settlePromise(() => enqueueThreadOutboxMessage(message));
     flow.setSubmitting(false);
-    if (AsyncResult.isFailure(queued)) {
-      const error = squashAtomCommandFailure(queued);
+    if (AsyncResult.isFailure(saved)) {
+      const error = squashAtomCommandFailure(saved);
       Dialog.alert(
         m(msg("Could not queue task")),
         errorDisplayMessage(error, m) ?? m(msg("The task could not be saved to the outbox.")),
       );
       return NOT_SENT;
     }
-    rememberProject(project);
-    clearDraftOrchestrate(draftKey);
+    rememberProject(project, false);
+    // The next chat starts without Orchestrate, as the mode resets.
+    setDraftOrchestrate(draftKey, false);
     // The message owns the draft's content now; a pick still converting would resurrect it.
     abortComposerDraftOperations(draftKey);
     const sentSnapshot = getComposerDraftSnapshot(draftKey);
@@ -390,10 +420,7 @@ export function useDraftComposerSource(input: {
       deferAttachmentCleanup: true,
     });
     scheduleUnusedComposerAttachmentCleanup(sentSnapshot.attachments);
-    return {
-      sent: true,
-      thread: { environmentId: message.environmentId, threadId: message.threadId },
-    };
+    return { sent: true, thread };
   };
 
   const machineLabels = new Map(
@@ -426,7 +453,9 @@ export function useDraftComposerSource(input: {
     );
     if (!project) return false;
     flow.setProject(project);
-    rememberProject(project);
+    const { draftKey } = readNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY);
+    if (draftKey !== null) markDraftProjectPicked(draftKey);
+    rememberProject(project, true);
     return true;
   };
 

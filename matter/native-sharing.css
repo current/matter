@@ -293,7 +293,9 @@ html[data-matter-native] [data-matter-guest-machine] > span {
   font-weight: 400;
   line-height: 18px;
 }
-html[data-matter-native] [data-matter-guest-machine] > [data-slot="select-trigger"] {
+html[data-matter-native]
+  [data-matter-guest-machine]
+  > :is([data-slot="select-trigger"], [data-slot="switch"]) {
   grid-column: 2;
   justify-self: end;
 }
@@ -354,6 +356,14 @@ html[data-matter-native] [data-matter-guest-share] [data-matter-status] {
   overflow: hidden;
   line-height: 20px;
   text-overflow: ellipsis;
+}
+/* A link that hides earlier messages says so too, where the row has the room. */
+@container matter-chat-title (min-width: 700px) {
+  html[data-matter-native]
+    [data-matter-guest-share]
+    [data-matter-status][data-matter-guest-hides-earlier] {
+    max-width: 23rem;
+  }
 }
 /* The title row's breadcrumb only gets what the indicator leaves (its basis is 0), so a narrow row
    caps the pill further (the row is native-threadheader.css's matter-chat-title container). */

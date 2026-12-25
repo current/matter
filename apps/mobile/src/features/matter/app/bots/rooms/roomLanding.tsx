@@ -31,6 +31,7 @@ import { BOT_AVATAR_SIZE, BOT_GUTTER } from "../../chat/bot/BotChatContext";
 import type { BotFrameLanding } from "../../chat/bot/BotMessageFrame";
 import { useChatGround } from "../../chat/chatColors";
 import { MText } from "../../ui/MText";
+import { withSteadyClock } from "../../ui/steadyClock";
 import { MatterBotAvatar } from "../avatar/MatterBotAvatar";
 
 /** A typing row's parts as they were last drawn, from its own top. */
@@ -64,6 +65,8 @@ interface Plan {
   readonly live: boolean;
   /** Replies that land, each with the typing row whose face and name it takes over. */
   readonly landed: ReadonlyMap<string, LiveRowPlace | null>;
+  /** Bots still at work make way for them. */
+  readonly displaces: boolean;
   readonly ghosts: readonly Ghost[];
   /** Nothing takes the place of the rows that left: the face holds a beat before it goes. */
   readonly rest: boolean;
@@ -85,6 +88,7 @@ const STILL: Plan = {
   epoch: 0,
   live: false,
   landed: new Map(),
+  displaces: false,
   ghosts: [],
   rest: false,
   first: null,
@@ -180,6 +184,7 @@ function planOf(
     epoch,
     live: true,
     landed: carries,
+    displaces: live.length > 0,
     ghosts,
     rest: landed.size === 0 && live.length === 0,
     first,
@@ -221,20 +226,25 @@ export const TYPING_IN: EntryExitAnimationFunction = () => {
   };
 };
 
-const REPLY_IN: EntryExitAnimationFunction = () => {
-  "worklet";
-  return {
-    initialValues: { opacity: 0, transform: [{ translateY: BOT_LANDING.risePx }] },
-    animations: {
-      opacity: withDelay(
-        BOT_LANDING.fadeDelayMs,
-        withTiming(1, { ...FADE, duration: BOT_LANDING.fadeMs }),
-        ReduceMotion.Never,
-      ),
-      transform: [{ translateY: withSpring(0, SPRING) }],
-    },
+function replyIn(fadeDelay: number): EntryExitAnimationFunction {
+  return () => {
+    "worklet";
+    return {
+      initialValues: { opacity: 0, transform: [{ translateY: BOT_LANDING.risePx }] },
+      animations: {
+        opacity: withDelay(
+          fadeDelay,
+          withTiming(1, { ...FADE, duration: BOT_LANDING.fadeMs }),
+          ReduceMotion.Never,
+        ),
+        transform: [{ translateY: withSpring(0, SPRING) }],
+      },
+    };
   };
-};
+}
+const REPLY_IN = replyIn(BOT_LANDING.fadeDelayMs);
+/** By then a displaced row's glide is all but done, so it never crosses the reply's words. */
+const REPLY_IN_CLEARED = replyIn(200);
 
 const REPLY_IN_REDUCED: EntryExitAnimationFunction = () => {
   "worklet";
@@ -260,9 +270,10 @@ function faceFrom(typingTop: number, rowTop: number): EntryExitAnimationFunction
 export function replyLanding(
   place: LiveRowPlace | null,
   row: { readonly paddingTop: number; readonly grouped: boolean; readonly drop: number },
+  displaces: boolean,
   reduced: boolean,
 ): BotFrameLanding {
-  const body = reduced ? REPLY_IN_REDUCED : REPLY_IN;
+  const body = reduced ? REPLY_IN_REDUCED : displaces ? REPLY_IN_CLEARED : REPLY_IN;
   const carried = place !== null && !reduced && (place.name === null) === row.grouped;
   if (!carried) return { name: body, face: body, body };
   return {
@@ -353,8 +364,11 @@ export function RoomGhosts(props: {
   );
 }
 
-/** How long after a row or a notice arrives the chat's follow counts as making way for it. */
-const FOLLOW_MS = 400;
+/**
+ * How long after a row or a notice arrives the chat's follow counts as making way for it: past what
+ * a busy phone takes to mount it.
+ */
+const FOLLOW_MS = 1000;
 
 /** A distance rows were moved by at once, which they give back and spring out of. */
 function useGivenBack() {
@@ -374,7 +388,8 @@ function useGivenBack() {
       clock.get() >= 1 ? { x: 0, v: 0 } : botSpringAt(spring.get(), clock.get() * BOT_SPRING_MS);
     spring.set({ x: now.x + by, v: now.v });
     clock.set(0);
-    clock.set(withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear }));
+    const glide = withTiming(1, { ...NEVER, duration: BOT_SPRING_MS, easing: Easing.linear });
+    clock.set(withSteadyClock(glide, undefined, 0, true));
   };
   return { style, give };
 }
@@ -409,7 +424,7 @@ export function useFollowGlide() {
       if (note > 0) inserted.set(0);
       if (Date.now() > until.get()) return;
       give(by);
-      if (note > 0) giveBelow(moved - note);
+      giveBelow(note > 0 ? moved - note : by);
     },
   };
 }

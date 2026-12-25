@@ -12,9 +12,12 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type ReactElement,
+  type ReactNode,
 } from "react";
 import { PlatformColor, StyleSheet, Text, View } from "react-native";
 import { KeyboardController, useKeyboardState } from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle, type SharedValue } from "react-native-reanimated";
 import { useComposerHidesKeyboard } from "../features/matter/app/ui/useSoftwareKeyboard";
 import { isDuoDevice } from "../lib/device-type";
 import { deriveSharedTopBand } from "../lib/reserved-regions";
@@ -25,7 +28,7 @@ import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BarSlideContext,
   ShellBarItemsContext,
   type KeyboardRailItem,
 } from "./header-shell-items";
@@ -45,9 +48,16 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+/** What UIKit keeps free between its own title and the buttons on either side. */
+const BAR_TITLE_GAP = 12;
+/** What a capsule of several buttons takes over the buttons and gaps in it. */
+const BAR_CAPSULE_PADDING = 6;
 // Clearance between adjacent trailing buttons and between trailing controls and Duo's status block.
 const BAR_ITEM_GAP = 8;
 const STATUS_BAND_GAP = 14;
+const NARROW_BAR_INSET = 4;
+/** The bar keeps one height, so its title stops growing there, as UIKit's own does. */
+const TITLE_TEXT_LIMIT = 1.2;
 const BAR_TRAILING_RESERVE_ID = "bar-trailing-reserve";
 const LABEL_COLOR = PlatformColor("label");
 const SECONDARY_LABEL_COLOR = PlatformColor("secondaryLabel");
@@ -91,6 +101,42 @@ export function resolveReservedTitleMaxWidth(
   );
 }
 
+/**
+ * The inline title's words, which slide clear of the shell's fixed toggle as the sidebar opens. As
+ * it closes they take only the room there is by then before the trailing items. Mounted anew for
+ * each way (`key`), so the commit that turns it draws with that way's style, not the last one's.
+ */
+function BesideToggle(props: {
+  readonly reserve: number;
+  readonly open: boolean;
+  /** The words' width once the bar rests. */
+  readonly room: number;
+  readonly edge: SharedValue<number>;
+  readonly children: ReactNode;
+}) {
+  const { reserve, open, room, edge } = props;
+  const kept = open ? 0 : reserve;
+  const slide = useAnimatedStyle(() => ({
+    maxWidth: open ? room : Math.max(0, room - Math.max(0, edge.get() - reserve)),
+    transform: [{ translateX: Math.max(0, reserve - edge.get()) - kept }],
+  }));
+  return <Animated.View style={slide}>{props.children}</Animated.View>;
+}
+
+/** As wide as the bar has slid past the window's edge, so the items before it hold still. */
+function TrailingHold(props: { readonly edge: SharedValue<number> }) {
+  const { edge } = props;
+  const width = useAnimatedStyle(() => ({ width: edge.get() }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={[{ height: 1 }, width]}
+    />
+  );
+}
+
 function measureHeaderItems(items: ReadonlyArray<HeaderItem>) {
   let width = 0;
   let count = 0;
@@ -119,6 +165,8 @@ type Options = ScreenOptions & {
   readonly headerTitleMenu?: StackHeaderMenuIOS;
   readonly unstable_headerSubtitle?: string;
   readonly headerSubtitleStyle?: { color?: string; fontSize?: number; fontFamily?: string };
+  /** Stands after an inline title, which gives way to it. UIKit's own title can't hold one. */
+  readonly headerTitleMark?: { readonly element: ReactElement; readonly spoken: string };
   readonly unstable_headerCenterItems?: () => NativeStackHeaderItem[];
   readonly unstable_headerToolbarItems?: () => ToolbarItem[];
 };
@@ -277,26 +325,19 @@ export function V5StackHeader(props: {
     ],
     "leading",
   );
-  // UIKit lays trailing items out from the far end, so the reserve comes first. It is a blank view:
+  // UIKit lays trailing items out from the far end, so what holds them comes first. It is a blank view:
   // iOS 26 draws a fixed space as the standard gap between glass groups, whatever its width.
-  const reserve = card ? use(BarTrailingReserveContext) : 0;
   const anchoredLeading = card ? use(BarAnchoredLeadingContext) : 0;
+  const barSlide = card ? use(BarSlideContext) : null;
   const barAvailableWidth = card ? use(BarAvailableWidthContext) : null;
   const rawTrailing: NativeStackHeaderItem[] = [
-    ...(reserve > 0
+    ...(barSlide?.sliding
       ? [
           {
             type: "custom" as const,
             identifier: BAR_TRAILING_RESERVE_ID,
             hidesSharedBackground: true,
-            element: (
-              <View
-                pointerEvents="none"
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-                style={{ width: reserve, height: 1 }}
-              />
-            ),
+            element: <TrailingHold edge={barSlide.edge} />,
           },
         ]
       : []),
@@ -460,13 +501,18 @@ export function V5StackHeader(props: {
           ? shellTitleReserve
           : 0
       : 0;
+  const beside = titleLeadingReserve > 0 && !hasVerticalBar ? barSlide : null;
+  // At rest the narrow bar's own margin is less than the page's, whose words the title stands over.
+  const keptLeading = !beside?.open ? titleLeadingReserve : beside.sliding ? 0 : NARROW_BAR_INSET;
+  const besideShell =
+    titleLeadingReserve > 0 ||
+    (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0)));
   const useReservedTitle =
     !isValidElement(titleElement) &&
     !options.headerLargeTitle &&
     typeof title === "string" &&
     title.length > 0 &&
-    (titleLeadingReserve > 0 ||
-      (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0))));
+    (options.headerTitleMark !== undefined || besideShell);
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
   // commit, so a ref callback would refocus on each render; focus once after the header mounts.
@@ -503,32 +549,54 @@ export function V5StackHeader(props: {
     trailingItemCount: trailingMetrics.count,
     sharedTopBand: deriveSharedTopBand(nativeMetrics),
   });
+  // A title that stands in for UIKit's has UIKit's room, or its mark ends behind the buttons.
+  const titleGaps = besideShell
+    ? 0
+    : (hasBackButton || leadingMetrics.count > 0 ? BAR_TITLE_GAP : 0) +
+      (searchButton || trailingMetrics.count > 0 ? BAR_TITLE_GAP : 0) +
+      (trailingMetrics.count > 1 ? BAR_CAPSULE_PADDING : 0);
+  const titleRoom =
+    reservedTitleMaxWidth === undefined
+      ? undefined
+      : Math.max(0, reservedTitleMaxWidth - titleGaps);
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
-  const reservedTitleElement = useReservedTitle ? (
-    <View
+  const mark = options.headerTitleMark;
+  // Where UIKit draws the title without a mark, it takes 15 over a subtitle, in the label's own
+  // ink; so does this one, or the title would change as the mark comes and goes.
+  const titleSize = titleStyle?.fontSize ?? (subtitle && !besideShell ? 15 : 17);
+  const titleText = (
+    <Text
+      accessibilityRole="header"
+      accessibilityLabel={mark ? `${title}, ${mark.spoken}` : undefined}
+      numberOfLines={1}
+      maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
+      ellipsizeMode="tail"
       style={{
-        paddingLeft: titleLeadingReserve,
-        ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
-        justifyContent: "center",
+        ...(mark ? { flexShrink: 1 } : null),
+        fontSize: titleSize,
+        fontWeight: titleStyle?.fontWeight ?? "600",
+        fontFamily: titleStyle?.fontFamily,
+        color: titleStyle?.color ?? (besideShell ? theme.colors.text : undefined) ?? LABEL_COLOR,
       }}
     >
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        ellipsizeMode="tail"
-        style={{
-          fontSize: titleStyle?.fontSize ?? 17,
-          fontWeight: titleStyle?.fontWeight ?? "600",
-          fontFamily: titleStyle?.fontFamily,
-          color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
-        }}
-      >
-        {title}
-      </Text>
+      {title}
+    </Text>
+  );
+  const titleWords = (
+    <>
+      {mark ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {titleText}
+          {mark.element}
+        </View>
+      ) : (
+        titleText
+      )}
       {subtitle ? (
         <Text
           numberOfLines={1}
+          maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
           ellipsizeMode="tail"
           style={{
             fontSize: options.headerSubtitleStyle?.fontSize ?? 12,
@@ -539,6 +607,31 @@ export function V5StackHeader(props: {
           {subtitle}
         </Text>
       ) : null}
+    </>
+  );
+  const reservedTitleElement = useReservedTitle ? (
+    <View
+      style={{
+        paddingLeft: keptLeading,
+        ...(titleRoom !== undefined ? { maxWidth: titleRoom } : null),
+        // UIKit lays the bar out for this width, so it stays put while the words' own changes.
+        width: beside?.sliding ? titleRoom : undefined,
+        justifyContent: "center",
+      }}
+    >
+      {beside && titleRoom !== undefined ? (
+        <BesideToggle
+          key={beside.open ? "open" : "shut"}
+          reserve={titleLeadingReserve}
+          open={beside.open}
+          room={titleRoom - keptLeading}
+          edge={beside.edge}
+        >
+          {titleWords}
+        </BesideToggle>
+      ) : (
+        titleWords
+      )}
     </View>
   ) : null;
   const appearance = {
@@ -559,12 +652,17 @@ export function V5StackHeader(props: {
       <Stack.HeaderConfig
         hidden={options.headerShown === false}
         transparent={options.headerTransparent}
-        title={title}
+        // UIKit names the bar after its own title, which VoiceOver would read beside a marked one.
+        title={mark && useReservedTitle ? "" : title}
         subtitle={reservedTitleElement ? undefined : subtitle}
         backButtonHidden={backHidden}
         ios={{
           titleMenu: options.headerTitleMenu,
-          navigationItemStyle: options.unstable_navigationItemStyle,
+          // A centred title is laid out anew on every frame the bar slides, now centred, now beside
+          // Back; a leading one rides with Back, and stands as a chat's title does.
+          navigationItemStyle:
+            options.unstable_navigationItemStyle ??
+            (barSlide && props.canGoBack ? "editor" : undefined),
           // Opt-ins apply only where the Duo is short: folded, or held landscape. The Duo
           // resolves `automatic` to minimize on scroll, so the tall unfolded display opts out.
           minimizationBehavior: !isDuoDevice(deviceType)
@@ -611,7 +709,8 @@ export function V5StackHeader(props: {
           backButtonDisplayMode: options.headerBackButtonDisplayMode ?? "minimal",
           backButtonMenuEnabled: options.headerBackButtonMenuEnabled ?? true,
           // VoiceOver reads it; the minimal button never draws it.
-          backButtonTitle: options.headerBackTitle || (props.backUntitled ? gt`Back` : undefined),
+          backButtonTitle:
+            options.headerBackTitle || (props.backUntitled ? gt`Back` : mark ? title : undefined),
           standardAppearance: appearance,
           scrollEdgeAppearance: appearance,
         }}

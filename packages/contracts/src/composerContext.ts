@@ -326,6 +326,8 @@ export const GuestMessageAttribution = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
   /** The link the guest used. Only that link's guest may load the message's files. */
   shareId: Schema.optional(GuestShareId),
+  /** The link hides earlier messages, which the agent is told with this one. */
+  hidesEarlier: Schema.optional(Schema.Literal(true)),
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 

@@ -55,6 +55,8 @@ export interface BotModeRoom {
   readonly title: string;
   /** Its members' names, joined for a subtitle. */
   readonly members: string;
+  /** Its machine's name, only while another machine has a room of the same name. */
+  readonly machine: string | null;
 }
 
 export type BotModeTarget =

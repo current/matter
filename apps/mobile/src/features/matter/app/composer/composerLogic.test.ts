@@ -305,7 +305,7 @@ describe("buildPlusMenuActions", () => {
       },
       english,
     );
-    expect(titles(actions)).toEqual(["Photo Library", "Mode", "Compact History"]);
+    expect(titles(actions)).toEqual(["Photo Library", "Mode", "Compact Before Next Send"]);
     expect(actions[1]?.subactions?.[1]).toMatchObject({ subtitle: "286K used", state: "on" });
   });
 });

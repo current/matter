@@ -29,7 +29,10 @@ vi.mock(import("../../state/query"), async (importOriginal) => ({
 }));
 
 import { act, render as renderUi } from "../../../test/render";
+import { toastManager } from "../ui/toast";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
+import * as Cause from "effect/Cause";
+import { AsyncResult } from "effect/reactivity";
 const environmentId = EnvironmentId.make("remote");
 const threadId = ThreadId.make("thread");
 const task = {
@@ -71,4 +74,18 @@ it.each([true, false])("runs scheduled work only with task permission (%s)", asy
   await renderPanel();
   await act(async () => byLabel("Run Daily review now").click());
   expect(state.run).toHaveBeenCalledTimes(allowed ? 1 : 0);
+});
+it("says a run whose connection closed has no answer yet, on the machine's name", async () => {
+  await using fixture = await setup();
+  const add = vi.spyOn(toastManager, "add");
+  state.run.mockResolvedValue(AsyncResult.failure(Cause.interrupt()));
+  await fixture.renderPanel();
+  await act(async () => fixture.byLabel("Run Daily review now").click());
+  expect(add).toHaveBeenCalledWith(
+    expect.objectContaining({
+      title: "Daily review",
+      description: "remote: No answer yet. It may still be working, so check before you try again.",
+    }),
+  );
+  add.mockRestore();
 });

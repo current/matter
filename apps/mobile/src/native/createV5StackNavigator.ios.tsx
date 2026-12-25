@@ -33,6 +33,7 @@ import { NativeScrollEdgeEffectsContext } from "./NativeScrollViewMarker";
 import { V5StackHeader } from "./V5StackHeader.ios";
 import type { AppNativeStackNavigationOptions } from "./StackHeader";
 import { NativeColumnContent } from "./NativeColumnContent.ios";
+import { notePresentedRoute } from "./presentedRoutes";
 import {
   isPresentedRoute,
   nativeStackPopAction,
@@ -211,6 +212,7 @@ export function V5CardStackView(
               activityMode={
                 attached || screens.nativeCompletingPops.has(route.key) ? "attached" : "detached"
               }
+              animatesPush={options.animation !== "none"}
               preventNativeDismiss={
                 preventedRoutes[route.key]?.preventRemove || options.gestureEnabled === false
               }
@@ -325,6 +327,14 @@ export function V5StackView(props: V5StackViewProps) {
     return isPresentedRoute(props.descriptors[route.key]?.options);
   });
   const routes = groups.map((group) => group[0]!);
+  const stackKey = props.state.key;
+  // The first group is the stack's own pages, whatever its first route is shown as.
+  const presentedKey = groups[1]?.[0]?.key;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the link handler outside React which sheets to close before it opens a chat
+  useEffect(() => {
+    notePresentedRoute(stackKey, presentedKey);
+    return () => notePresentedRoute(stackKey, undefined);
+  }, [stackKey, presentedKey]);
   const descriptors = Object.fromEntries(
     groups.map((group) => {
       const first = group[0]!;

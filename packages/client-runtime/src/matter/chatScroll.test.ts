@@ -71,6 +71,15 @@ describe("lifting the sent message", () => {
       step(a, { now: 50, message: { ...message, id: "b", top: 6100 } }, "send").messageId,
     ).toBe("b");
   });
+  it("goes back to the end when the held message leaves for the queue, unless the reader moved", () => {
+    const left = { message: { id: "older", top: 4000, height: 60 }, end: 6000 };
+    expect(step(held, left, "withdrawn")).toMatchObject({ mode: "FOLLOW", top: 5400, room: 0 });
+    const moved = step(held, { top: 5000 }, "input");
+    expect(step(moved, { ...left, top: 5000 }, "withdrawn")).toMatchObject({
+      mode: "FREE",
+      top: 5000,
+    });
+  });
   it("cancels for input and failures, retries only offscreen", () => {
     const a = step(start, {}, "send");
     for (const event of ["failed", "input"] as const) {
@@ -181,6 +190,74 @@ describe("reading and streaming", () => {
       room: 0,
     });
     expect(step(work, { ...folded, steered: false }, "dequeue").mode).toBe("LIFTING");
+    // A photo over the keyboard is taller than the page, and rises from there all the same.
+    const photo = step(work, { ...folded, viewport: 206, end: 6974, now: 0 }, "dequeue");
+    expect(photo).toMatchObject({ mode: "LIFTING", top: work.top });
+  });
+  it("rises once to where it rests when the line it waited on leaves", () => {
+    const line = (left: number) => ({ viewport: 600 - left, leaving: left });
+    const waited = step(work, { kind: "work", viewport: 544, now: 0 }, "queue");
+    const over = step(waited, { kind: "work", viewport: 544, now: 0 });
+    const frame = {
+      kind: "work",
+      working: true,
+      steered: true,
+      message: { ...message, id: "b", top: over.end + 16 },
+      end: over.end + 83,
+      liftMs: 290,
+    } as const;
+    let state = step(over, { ...frame, ...line(56), now: 0 }, "dequeue");
+    const tops = [over.top, state.top];
+    for (const [now, left] of [
+      [0, 56],
+      [40, 45],
+      [80, 24],
+      [160, 9],
+      [290, 3],
+      [340, 1],
+      [400, 0],
+    ] as const) {
+      state = step(state, { ...frame, ...line(left), now });
+      tops.push(state.top);
+    }
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+    expect(tops.slice(-3)).toEqual([1, 1, 1].map(() => frame.end - 600));
+    // With no message to carry, the words come down with the line.
+    expect(step(over, { kind: "work", ...line(20), now: 100 }).top).toBe(over.end - 580);
+  });
+  it("holds still while a send empties the message box, then rises over the room it left", () => {
+    const box = (dock: number, leaving: number) => ({
+      dock,
+      viewport: 700 - dock,
+      leaving,
+      end: 6700,
+    });
+    const typed = step(work, { kind: "work", ...box(210, 0) });
+    const emptied = step(typed, { kind: "work", ...box(182, 56) });
+    expect(emptied.top).toBe(typed.top);
+    const frame = {
+      kind: "work",
+      steered: true,
+      message: { ...message, id: "b", top: emptied.end + 16 },
+      end: emptied.end + 170,
+      liftMs: 290,
+    } as const;
+    let state = step(emptied, { ...box(170, 44), ...frame, now: 0 }, "dequeue");
+    const tops = [typed.top, state.top];
+    for (const [now, left] of [
+      [40, 30],
+      [160, 9],
+      [290, 0],
+    ] as const) {
+      state = step(state, { ...box(126 + left, left), ...frame, now });
+      tops.push(state.top);
+    }
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+    expect(state.top).toBe(frame.end - 574);
+    // The keyboard that closes meanwhile brings the words down with it.
+    expect(step(emptied, { kind: "work", ...box(182, 0), viewport: 800 }).top).toBe(
+      emptied.end - 800,
+    );
   });
   it("moves only enough for cards, then resumes without a dismissal jump", () => {
     const card = step(work, { card: { top: 6600, height: 250 }, end: 7000 });
@@ -236,6 +313,94 @@ describe("reading and streaming", () => {
     expect(step(work, { ...request, viewport: 300 }).pill).toBeNull();
     expect(step(work, { ...request, viewport: 200 }).pill).toBeNull();
     expect(step(work, { ...request, top: 5480 }, "input").pill).toBe("input");
+  });
+  it("shows the end under a short answer as the keyboard comes, while its first line stays", () => {
+    const answered = { ...later, working: true, end: 6240 } as const;
+    const following = step(work, { ...answered, end: 6640, answerTop: 6500 });
+    expect(following).toMatchObject({ mode: "FOLLOW", top: 6040 });
+    const typing = { ...answered, end: 6640, answerTop: 6500, viewport: 180 };
+    expect(step(following, typing)).toMatchObject({ mode: "ANSWER_HOLD", top: 6460, room: 0 });
+    // So does one that lands whole over it, but one that grows past stops at its first lines.
+    const next = { ...typing, end: 6760, answerTop: 6620 };
+    expect(step({ ...following, top: 6460, viewport: 180 }, next).top).toBe(6580);
+    const growing = { ...following, answerTop: 6620, top: 6460, viewport: 180 };
+    expect(step(growing, next).top).toBe(6575);
+    // Too tall for that, it still stops with its first lines in view.
+    const tall = { ...typing, end: 6900 };
+    expect(step(following, tall).top).toBe(6455);
+  });
+  it("brings a reply that starts at the foot of a short page up to its first lines", () => {
+    // The first message of a chat, its steps filling the page the keyboard leaves.
+    const asked = { message: { ...message, top: 20 }, viewport: 193, working: true } as const;
+    const sent = step(initialChatScroll(), { ...asked, end: 80 }, "send");
+    const steps = step(sent, { ...asked, kind: "work", end: 177 });
+    expect(steps).toMatchObject({ mode: "HOLD", top: 0 });
+    const reply = { ...asked, now: 5000, kind: "answer", answerTop: 177 } as const;
+    const lands = step(steps, { ...reply, end: 193 });
+    expect(lands).toMatchObject({ top: 0, room: 0 });
+    const grows = step(lands, { ...reply, end: 240 });
+    expect(grows).toMatchObject({ mode: "FOLLOW", top: 47, pill: null });
+    const past = step(grows, { ...reply, end: 700 });
+    expect(past).toMatchObject({ mode: "ANSWER_HOLD", top: 128.75, pill: "working" });
+    expect(step(past, { ...reply, end: 900 }).top).toBe(128.75);
+    // A page with room for it stays with the message, as does one the reader has moved.
+    const tall = { ...reply, viewport: 441 };
+    const held = step({ ...steps, viewport: 441 }, { ...tall, end: 440 });
+    expect(step(held, { ...tall, end: 700 }).top).toBe(0);
+    const moved = step(lands, { ...reply, end: 193, top: 0 }, "input");
+    expect(step(moved, { ...reply, now: 9000, end: 700 })).toMatchObject({ mode: "FREE", top: 0 });
+  });
+  it("shows a reply that lands whole under a held message to its end, or says there is more", () => {
+    // Closed Duo with the keyboard up: the typing row fits, its four-line reply ends under the field.
+    const page = { viewport: 220, working: true } as const;
+    const typing = { ...page, kind: "work", end: 6140 } as const;
+    const held = step(step(start, { viewport: 220 }, "open"), typing);
+    expect(held).toMatchObject({ mode: "HOLD", top: 5960 });
+    const reply = { ...page, kind: "answer", answerTop: 6080 } as const;
+    expect(step(held, { ...reply, end: 6200 })).toMatchObject({ top: 5980, room: 0, pill: null });
+    // As the run ends with it, too.
+    expect(step(held, { ...reply, end: 6200, working: false }).top).toBe(5980);
+    // It lands while the message still rises.
+    const rising = step(step(start, { viewport: 220 }), { viewport: 220, now: 0 }, "send");
+    const lands = step(rising, { ...reply, end: 6200, now: 300 });
+    expect(lands).toMatchObject({ mode: "FOLLOW", top: 5980 });
+    // One that grew there stays, and so does the page, but never without the pill.
+    const high = { ...reply, answerTop: 6060 } as const;
+    const first = step(held, { ...high, end: 6140 });
+    expect(step(first, { ...high, end: 6200 })).toMatchObject({ top: 5960, pill: "working" });
+    const read = step(held, { ...typing, top: 5900 }, "input");
+    expect(step(read, { ...reply, end: 6200 }).top).toBe(5900);
+  });
+  it("keeps the sent message on a short page while a room's bots work under it", () => {
+    const page = { viewport: 220, working: true } as const;
+    const sent = step(start, { viewport: 220 }, "open");
+    const four = { ...page, kind: "work", typingTop: 6060, end: 6240 } as const;
+    const typing = step(sent, four);
+    expect(typing).toMatchObject({ top: 6000, pill: "working" });
+    // A reply still owed to an older message lands over the other rows, which stay below the page.
+    const reply = { ...page, kind: "answer", answerTop: 6060 } as const;
+    const lands = step(typing, { ...reply, typingTop: 6120, end: 6255 });
+    expect(lands).toMatchObject({ top: 6000, pill: "working" });
+    // One that ends below the page still comes up whole.
+    const next = { ...reply, answerTop: 6120, typingTop: 6260, end: 6350 };
+    expect(step(lands, next).top).toBe(6040);
+    expect(step(typing, four, "latest")).toMatchObject({ top: 6020, pill: null });
+    // Rows that fit under the message bring the page up as far as they need.
+    const fits = { ...four, end: 6200 };
+    expect(step(sent, fits)).toEqual({ ...step(sent, { ...fits, typingTop: undefined }) });
+    expect(step(sent, fits)).toMatchObject({ top: 5980, pill: null });
+  });
+  it("holds the page still as a line or a notice leaves the dock, until rows need the room", () => {
+    const docked = { ...step(start, { dock: 150, viewport: 450 }), explicitFollow: true };
+    expect(docked.top).toBe(5610);
+    const left = step(docked, { dock: 90, viewport: 510 });
+    expect(left).toMatchObject({ mode: "FOLLOW", top: 5610, room: 60, pill: null });
+    expect(step(left, { dock: 116, viewport: 484 }).top).toBe(5610);
+    expect(step(left, { dock: 90, viewport: 510, end: 6100 }).top).toBe(5610);
+    expect(step(left, { dock: 90, viewport: 510, end: 6200 }).top).toBe(5690);
+    // More than left it, or the keyboard, moves the end as ever.
+    expect(step(left, { dock: 180, viewport: 420 }).top).toBe(5640);
+    expect(step(left, { dock: 90, viewport: 800 }).top).toBe(5260);
   });
   it("opens at an unread answer even with a step under it", () => {
     const unread = { kind: "work", working: false, end: 7400, now: 9000 } as const;

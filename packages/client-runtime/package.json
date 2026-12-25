@@ -93,6 +93,14 @@
       "types": "./src/matter/botLanding.ts",
       "default": "./src/matter/botLanding.ts"
     },
+    "./matter/machines-away": {
+      "types": "./src/matter/machinesAway.ts",
+      "default": "./src/matter/machinesAway.ts"
+    },
+    "./matter/machine-scope": {
+      "types": "./src/matter/machineScope.ts",
+      "default": "./src/matter/machineScope.ts"
+    },
     "./matter/read-aloud-voice": {
       "types": "./src/matter/readAloudVoice.ts",
       "default": "./src/matter/readAloudVoice.ts"
@@ -316,6 +324,10 @@
     "./matter/pairing-error": {
       "types": "./src/matter/pairingError.ts",
       "default": "./src/matter/pairingError.ts"
+    },
+    "./matter/command-error": {
+      "types": "./src/matter/commandError.ts",
+      "default": "./src/matter/commandError.ts"
     },
     "./matter/plain-error": {
       "types": "./src/matter/plainError.ts",

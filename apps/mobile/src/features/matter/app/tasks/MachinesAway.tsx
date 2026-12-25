@@ -1,8 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { connectionErrorText } from "@t3tools/client-runtime/connection";
+import type { EnvironmentId } from "@t3tools/contracts";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 
 import { environmentCatalog } from "../../../../connection/catalog";
@@ -25,6 +26,67 @@ export function useNoMachineConnected(): boolean {
 }
 
 /**
+ * Whether an empty list can be believed: `connecting` while a machine is still on its way in, and
+ * `note` names the machines that can't be reached, for the empty state's second line.
+ */
+export function useMachinesReach() {
+  const gt = useGT();
+  const { environments, isReady } = useEnvironments();
+  const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
+  const [graceOver, setGraceOver] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost connection reads as offline only once it lasts
+  useEffect(() => {
+    const timer = setTimeout(() => setGraceOver(true), RECONNECT_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const enabled = environments.filter((environment) => environment.entry.enabled);
+  const arriving = enabled.filter(
+    ({ connection }) =>
+      network !== "offline" &&
+      (connection.phase === "connecting" || (connection.phase === "reconnecting" && !graceOver)),
+  );
+  const away = enabled.filter(
+    (environment) =>
+      environment.connection.phase !== "connected" && !arriving.includes(environment),
+  );
+  const names = away.map((environment) => environment.label).join(", ");
+  const connected = enabled.filter(({ connection }) => connection.phase === "connected");
+  const note =
+    away.length === 0
+      ? null
+      : away.length === 1
+        ? gt`${{ machine: names }} isn’t connected. What it has shows here once it reconnects.`
+        : gt`${{ machines: names }} aren’t connected. What they have shows here once they reconnect.`;
+  /** What a list lacks: the connected machines it failed on, then those away. */
+  const missingLines = (failed: ReadonlySet<EnvironmentId>): ReadonlyArray<string> => {
+    const silent = enabled.filter(
+      ({ connection, environmentId }) =>
+        connection.phase === "connected" && failed.has(environmentId),
+    );
+    const machines = silent.map((environment) => environment.label).join(", ");
+    return [
+      ...(silent.length === 0
+        ? []
+        : silent.length === 1
+          ? [gt`${{ machine: machines }} is connected, but its list didn’t load.`]
+          : [gt`${{ machines }} are connected, but their lists didn’t load.`]),
+      ...(note === null ? [] : [note]),
+    ];
+  };
+  return {
+    connected,
+    /** The connected machines by name: all an empty list can speak for while another is away. */
+    connectedNames: connected.map((environment) => environment.label).join(", "),
+    connecting: !isReady || arriving.length > 0,
+    note,
+    missingLines,
+    /** For a list that didn't load, as an empty state's second line. */
+    missing: (failed: ReadonlySet<EnvironmentId>) =>
+      missingLines(failed).join("\n") || gt`Check that your machines are online, then try again.`,
+  };
+}
+
+/**
  * Stands in for a page none of whose machines can be read, and says why, as the Mac's does: none
  * added, this device offline, turned off here, refused, or out of reach.
  */
@@ -33,33 +95,27 @@ export function MachinesAway(props: {
   readonly none: string;
   /** Under "My Laptop Is Offline": what is safe there, or what comes back with it. */
   readonly offline: string;
+  /** The page's own rows still loading, so a machine connecting and its list arriving look alike. */
+  readonly loading?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
   const root = useMatterRootNavigation();
-  const { environments, isReady } = useEnvironments();
+  const { environments } = useEnvironments();
   const network = useAtomValue(environmentCatalog.networkStatusValueAtom);
   const retry = useRetryEnvironment();
+  const reach = useMachinesReach();
   const enabled = environments.filter((environment) => environment.entry.enabled);
-  const [graceOver, setGraceOver] = useState(false);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: a lost connection reads as offline only once it lasts
-  useEffect(() => {
-    const timer = setTimeout(() => setGraceOver(true), RECONNECT_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, []);
-  const connecting =
-    !isReady ||
-    (network !== "offline" &&
-      enabled.some(
-        ({ connection }) =>
-          connection.phase === "connecting" || (connection.phase === "reconnecting" && !graceOver),
-      ));
+  // A machine that has just connected may still be sending what the page reads.
+  const connecting = reach.connecting || reach.connected.length > 0;
   const only =
     environments.length === 1 ? environments[0]! : enabled.length === 1 ? enabled[0]! : null;
   const phase = only?.connection.phase;
 
   if (connecting)
-    return (
+    return props.loading !== undefined ? (
+      props.loading
+    ) : (
       <View accessible accessibilityLabel={gt`Connecting…`} style={styles.connecting}>
         <ActivityIndicator color={MatterColors.secondaryLabel} />
       </View>
@@ -94,7 +150,9 @@ export function MachinesAway(props: {
                 title: only
                   ? gt`${{ machine: only.label }} Is Offline`
                   : gt`Your Machines Are Offline`,
-                text: props.offline,
+                text: only
+                  ? props.offline
+                  : gt`They may be asleep. What they have shows here once they’re on.`,
                 retry: true,
               };
   return (

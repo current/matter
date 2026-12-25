@@ -18,7 +18,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { startOpeningEnvironmentThread } from "../../../../state/threads";
-import { useWorkspaceConnectionState } from "../../../../state/workspace";
+import {
+  useFailedShellEnvironments,
+  useHasSyncingConnectedEnvironment,
+  useWorkspaceConnectionState,
+} from "../../../../state/workspace";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { PullRequestGlyph } from "../../../pull-requests/pullRequestGlyphs";
 import {
@@ -33,6 +37,7 @@ import { isRegularShell } from "../navigation/regularShell";
 import { useSidebarFolded, type SidebarFoldSource } from "../navigation/sidebarFold";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";
+import { MachinesAway, useMachinesReach } from "../tasks/MachinesAway";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MatterColors, useLayoutMargin, usePageMargins, useUnderBarReach } from "../ui/tokens";
 import { useMatterBots } from "../api/matterBots";
@@ -48,6 +53,7 @@ import {
   ChatsUndoNotice,
   ShowMoreRow,
 } from "./ChatsListParts";
+import { ChatsNotLoaded } from "./ChatsNotLoaded";
 import { useChatRowActions } from "./chatRowActions";
 import { useChatsFilter, useChatsTimeline } from "./useChatsTimeline";
 import { splitNowEntries } from "../barnav/barChats";
@@ -221,12 +227,16 @@ function ChatsList(props: {
 }) {
   const gt = useGT();
   const margins = usePageMargins();
-  const reach = useUnderBarReach();
+  const barReach = useUnderBarReach();
+  const reach = useMachinesReach();
   const filter = useChatsFilter();
   const timeline = useChatsTimeline(filter.scope);
   const { nowMs, projectByKey, empty, shellByKey, archived } = timeline;
 
   const { connectionState } = useWorkspaceConnectionState();
+  const syncing = useHasSyncingConnectedEnvironment();
+  const unsynced = useFailedShellEnvironments();
+  const loading = connectionState === "connecting" || syncing;
   const rowActions = useChatRowActions();
   const bulk = useChatSelection(
     timeline.entries.flatMap((entry) =>
@@ -263,9 +273,9 @@ function ChatsList(props: {
         recycleItems={false}
         keyExtractor={(entry) => entry.key}
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[{ paddingBottom: props.footer }, reach.content]}
+        contentContainerStyle={[{ paddingBottom: props.footer }, barReach.content]}
         onScrollBeginDrag={closeOpenChatRow}
-        style={[styles.fill, reach.frame]}
+        style={[styles.fill, barReach.frame]}
         ListHeaderComponent={
           <>
             {props.header}
@@ -279,20 +289,29 @@ function ChatsList(props: {
                 />
               </RowsOnScreenContext>
             ) : null}
-            {empty && connectionState !== "connecting" ? null : (
-              <ChatsFilterLine filter={filter} margins={margins} />
-            )}
+            {empty && !loading ? null : <ChatsFilterLine filter={filter} margins={margins} />}
           </>
         }
         ListEmptyComponent={
-          empty && connectionState === "connecting" ? (
+          empty && loading ? (
             <ChatRowsLoading margins={margins} />
+          ) : empty && reach.connected.length === 0 ? (
+            <MachinesAway
+              none={gt`Connect a machine to see its chats.`}
+              offline={gt`It may be asleep. Its chats come back when it is on.`}
+              loading={<ChatRowsLoading margins={margins} />}
+            />
+          ) : unsynced.length > 0 &&
+            (empty || unsynced.some((id) => id === filter.environmentId)) ? (
+            <View style={styles.empty}>
+              <ChatsNotLoaded failed={unsynced} />
+            </View>
           ) : empty ? (
             <View style={styles.empty}>
               <MEmptyState
                 symbol="bubble.left.and.bubble.right"
                 title={gt`No Chats Yet`}
-                description={gt`Chats you start on your machines show up here.`}
+                description={reach.note ?? gt`Chats you start on your machines show up here.`}
               />
             </View>
           ) : filter.active ? (

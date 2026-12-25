@@ -36,6 +36,7 @@ const harness = vi.hoisted(() => ({
       setDocument(value: unknown) {
         document = JSON.stringify(value);
       },
+      getDocument: () => document,
       setWriteError(error: Error | null) {
         writeError = error;
       },
@@ -160,12 +161,33 @@ vi.mock("./thread-outbox", async () => {
 import * as Option from "effect/Option";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
-import { pendingThreadCreationOutcomesAtom } from "./pending-thread-creation";
+import {
+  markFailedThreadCreationSeen,
+  pendingThreadCreationOutcomesAtom,
+} from "./pending-thread-creation";
 import { threadComposerErrorsAtom } from "./thread-composer-error";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 import * as composerDrafts from "./use-composer-drafts";
+import { refusedChatShells } from "../features/matter/app/chats/refusedChats";
+import {
+  hasUnseenCompletion,
+  resolveThreadListRowStatus,
+} from "@t3tools/client-runtime/state/thread-status";
 import { recoverFailedThreadDraft } from "./recover-failed-thread-draft";
 import { editingQueuedMessageIdsAtom } from "./use-thread-outbox";
+import {
+  MATTER_HOME_DRAFT_FLOW_KEY,
+  moveTypedAfterSend,
+  orchestratesAlready,
+  putBackRefusedChat,
+  sendIds,
+  waitingRefusedChat,
+} from "../features/matter/app/composer/carriedDrafts";
+import {
+  draftOrchestrates,
+  setDraftOrchestrate,
+} from "../features/matter/app/orchestrate/draftOrchestrate";
+import { updateNewTaskFlowState } from "../features/threads/new-task-flow-state";
 import {
   completeQueuedMessageDelivery,
   prepareQueuedMessageAttachments,
@@ -422,7 +444,7 @@ describe("thread outbox recovery rollback", () => {
         appAtomRegistry.get(pendingThreadCreationOutcomesAtom)[
           `${message.environmentId}:${message.threadId}`
         ],
-      ).toEqual({ kind: "failed", message, reason: "rejected by server" });
+      ).toMatchObject({ kind: "failed", message, reason: "rejected by server" });
     }),
   );
 
@@ -449,6 +471,155 @@ describe("thread outbox recovery rollback", () => {
       );
       expect(remainingMessages()).toEqual([]);
       expect(appAtomRegistry.get(threadComposerErrorsAtom)[draftKey]?.message).toBe("too large");
+    }),
+  );
+});
+
+describe("words written around a new chat's send", () => {
+  const HOME = "new-task:home";
+  const message: QueuedThreadMessage = {
+    ...queuedMessage({ messageId: "refused", text: "Fix the build" }),
+    interactionMode: "plan",
+    creation: {
+      projectId: ProjectId.make("project-1"),
+      workspaceMode: "local",
+      branch: null,
+      worktreePath: null,
+    },
+  };
+  const chatKey = scopedThreadKey(message.environmentId, message.threadId);
+  const fresh = { commandId: "c", messageId: "m", threadId: "t", createdAt: "now" };
+  const words = (text: string) => ({ text, attachments: [] });
+  const draftOf = composerDrafts.getComposerDraftSnapshot;
+  const textOf = (key: string) => draftOf(key).text;
+  const drafts = () => appAtomRegistry.get(composerDrafts.composerDraftsAtom);
+  const waiting = (busy = false, queued: string[] = []) =>
+    waitingRefusedChat({
+      drafts: drafts(),
+      queuedMessageIds: new Set(queued),
+      environmentIds: new Set([message.environmentId]),
+      busy,
+    });
+  const refuse = (refused: QueuedThreadMessage, idTaken = false) =>
+    Effect.gen(function* () {
+      yield* Effect.promise(() => harness.manager.enqueue(refused));
+      expect(yield* restoreRejectedQueuedMessage(refused, "refused", idTaken)).toBe("restored");
+    });
+  const relaunch = () =>
+    appAtomRegistry.set(
+      composerDrafts.composerDraftsAtom,
+      composerDrafts.decodePersistedComposerState(JSON.parse(harness.draftFile.getDocument()))
+        .drafts,
+    );
+
+  beforeEach(() => {
+    updateNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY, { draftKey: HOME, submitting: false });
+    setDraftOrchestrate(HOME, false);
+  });
+
+  it("puts letters typed after Send in front of the new chat's, Home's before the holder's", () => {
+    appAtomRegistry.set(composerDrafts.composerDraftsAtom, {
+      [HOME]: words("an"),
+      [chatKey]: words("e more"),
+    });
+    moveTypedAfterSend(HOME, "d on", chatKey);
+    expect([textOf(chatKey), textOf(HOME)]).toEqual(["and one more", ""]);
+  });
+
+  it.effect("puts a refused chat, whatever was typed since included, in Home's own draft", () =>
+    Effect.gen(function* () {
+      yield* refuse(message);
+      relaunch();
+      composerDrafts.setComposerDraftText(chatKey, "And the tests");
+      composerDrafts.setComposerDraftText(HOME, "Something else");
+
+      putBackRefusedChat(message.messageId);
+      putBackRefusedChat(message.messageId);
+      expect(Object.keys(drafts())).toEqual([HOME]);
+      expect(draftOf(HOME)).toMatchObject({
+        text: "Fix the build\n\nAnd the tests\n\nSomething else",
+        interactionMode: "plan",
+      });
+      expect(sendIds(draftOf(HOME), fresh)).toEqual({
+        ...fresh,
+        threadId: message.threadId,
+        messageId: message.messageId,
+      });
+    }),
+  );
+
+  it.effect("lists a refused chat as failed until it is opened, and for as long as it waits", () =>
+    Effect.gen(function* () {
+      const listed = () =>
+        refusedChatShells({
+          outcomes: appAtomRegistry.get(pendingThreadCreationOutcomesAtom),
+          drafts: drafts(),
+        }).map((shell) => [resolveThreadListRowStatus(shell), hasUnseenCompletion(shell)]);
+      yield* refuse({
+        ...message,
+        modelSelection: { instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.6-sol" },
+      });
+      expect(listed()).toEqual([["failed", true]]);
+      markFailedThreadCreationSeen(chatKey);
+      expect(listed()).toEqual([["ready", false]]);
+      putBackRefusedChat(message.messageId);
+      expect(listed()).toHaveLength(1);
+      composerDrafts.clearComposerDraftContent(HOME);
+      expect(listed()).toEqual([]);
+    }),
+  );
+
+  it.effect("keeps a second refusal apart from what Home is writing by then", () =>
+    Effect.gen(function* () {
+      yield* refuse(message);
+      putBackRefusedChat(message.messageId);
+      composerDrafts.clearComposerDraftContent(HOME, {
+        clearModelSelection: true,
+        clearWorkspaceSelection: true,
+        clearInteractionMode: true,
+      });
+      composerDrafts.setComposerDraftText(HOME, "A new chat");
+      yield* refuse(message);
+
+      expect(draftOf(HOME)).toEqual({ ...words("A new chat"), context: undefined });
+      expect(sendIds(draftOf(HOME), fresh)).toEqual(fresh);
+      expect(waiting()).toBe(message.messageId);
+    }),
+  );
+
+  it.effect("brings a refused chat back once Home is free, unless it is on its way again", () =>
+    Effect.gen(function* () {
+      yield* refuse(message);
+      expect([waiting(true), waiting(false, [message.messageId]), waiting()]).toEqual([
+        null,
+        null,
+        message.messageId,
+      ]);
+      // The end of a send empties Home's box, so it takes nothing in until then.
+      updateNewTaskFlowState(MATTER_HOME_DRAFT_FLOW_KEY, { submitting: true });
+      putBackRefusedChat(message.messageId);
+      expect([textOf(HOME), waiting()]).toEqual(["", message.messageId]);
+    }),
+  );
+
+  it.effect("remembers Orchestrate for the machine that has it on, after a relaunch too", () =>
+    Effect.gen(function* () {
+      yield* refuse({ ...message, orchestrate: true });
+      relaunch();
+      putBackRefusedChat(message.messageId);
+      expect(draftOrchestrates(HOME)).toBe(true);
+      const { environmentId, threadId } = message;
+      expect(orchestratesAlready(draftOf(HOME), { environmentId, threadId })).toBe(true);
+      const elsewhere = { environmentId: EnvironmentId.make("environment-2"), threadId };
+      expect(orchestratesAlready(draftOf(HOME), elsewhere)).toBe(false);
+    }),
+  );
+
+  it.effect("sends under new ids once the machine says the chat's id is taken", () =>
+    Effect.gen(function* () {
+      yield* refuse(message, true);
+      putBackRefusedChat(message.messageId);
+      expect(sendIds(draftOf(HOME), fresh)).toEqual(fresh);
     }),
   );
 });

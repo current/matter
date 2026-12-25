@@ -1,8 +1,8 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { runOnJS, runOnUI } from "react-native-reanimated";
+import Animated, { runOnJS, runOnUI, useAnimatedStyle } from "react-native-reanimated";
 
 import type { ComposerEditorHandle } from "../../../../components/ComposerEditor";
 import { NewTaskFlowProvider } from "../../../threads/new-task-flow-provider";
@@ -12,11 +12,15 @@ import { VoiceChatStage } from "../voice/VoiceChatStage";
 import { useVoiceModeInChat } from "../voice/voiceModeStore";
 import { PlainGlassContext } from "../ui/GlassSurface";
 import { ComposerCard } from "./ComposerCard";
+import { makeOneRowBox, oneRowDown, type OneRowBox } from "./oneRowBox";
 import { DraftContextLine } from "./DraftContextLine";
 import { clearComposerFocusHandoff, isComposerFocusHandedOff } from "./composerFocusHandoff";
+import { releaseKeyboard } from "./keyboardHold";
+import { registerNewChatField } from "./newChatFocus";
 import type { ComposerThreadRef } from "./composerSource";
 import { useComposerController } from "./useComposerController";
-import { MATTER_HOME_DRAFT_FLOW_KEY, useDraftComposerSource } from "./useDraftComposerSource";
+import { MATTER_HOME_DRAFT_FLOW_KEY } from "./carriedDrafts";
+import { useDraftComposerSource } from "./useDraftComposerSource";
 import { useThreadComposerSource } from "./useThreadComposerSource";
 
 export type { ComposerThreadRef } from "./composerSource";
@@ -35,6 +39,8 @@ export interface MatterChatComposerProps {
   readonly grow?: boolean;
   /** The chat's jump button, which Voice Mode draws on its own stage while it runs here. */
   readonly jump?: { readonly pill: ChatScrollState["pill"]; readonly onPress: () => void };
+  /** The box in one row, for a dock that moves with its top. */
+  readonly box?: OneRowBox;
   /** Home's card alone, without the line over it: the height a chat's dock opens with. */
   readonly onCardLayout?: (height: number) => void;
   /** The message is on its way: the thread it went to, which on Home is the new one. */
@@ -83,6 +89,7 @@ function ThreadComposerBody(
 ) {
   const editorRef = useRef<ComposerEditorHandle | null>(null);
   const voice = useVoiceModeInChat(String(props.environmentId), String(props.threadId));
+  const [ownBox] = useState(makeOneRowBox);
   const { source, thread } = props.loaded;
   const { threadKey } = thread;
   // The field takes the keyboard Home's send left up as it joins the window. A focus command
@@ -99,6 +106,11 @@ function ThreadComposerBody(
       })(),
     );
   }, [threadKey]);
+  const { hidden } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the keyboard away when the chat opens on a question, whose field will not take it
+  useLayoutEffect(() => {
+    if (hidden) releaseKeyboard(threadKey);
+  }, [hidden, threadKey]);
   const controller = useComposerController({
     source,
     thread,
@@ -153,6 +165,7 @@ function ThreadComposerBody(
         replyKey={thread.threadKey}
         autoFocus={autoFocus}
         grow={props.grow === true}
+        box={props.box ?? ownBox}
         voice={voice}
         variant={isMatterBotFamilyThread(thread.shell) ? "bot-pill" : "default"}
       />
@@ -170,10 +183,26 @@ function DraftComposerHost(props: MatterChatComposerProps) {
     editorRef,
     onSent: props.onSent ?? (() => undefined),
   });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- New Chat, asked for outside this tree, brings the native keyboard up once this field is in the window
+  useEffect(
+    () =>
+      registerNewChatField(() =>
+        // A page just chosen joins the window a frame after its commit, and UIKit gives the
+        // keyboard only to a field in it.
+        afterCommitMount(() => requestAnimationFrame(() => void editorRef.current?.focus())),
+      ),
+    [],
+  );
+  const [ownBox] = useState(makeOneRowBox);
+  const box = props.box ?? ownBox;
+  const onBox = useAnimatedStyle(() => ({ transform: [{ translateY: oneRowDown(box) }] }));
   return (
     <PlainGlassContext value={false}>
-      <DraftContextLine controller={controller} />
+      <Animated.View pointerEvents="box-none" style={[styles.line, onBox]}>
+        <DraftContextLine controller={controller} />
+      </Animated.View>
       <View
+        pointerEvents="box-none"
         style={props.grow ? styles.grow : undefined}
         onLayout={(event) => props.onCardLayout?.(event.nativeEvent.layout.height)}
       >
@@ -186,10 +215,15 @@ function DraftComposerHost(props: MatterChatComposerProps) {
           replyKey={null}
           autoFocus={false}
           grow={props.grow === true}
+          box={box}
         />
       </View>
     </PlainGlassContext>
   );
 }
 
-const styles = StyleSheet.create({ grow: { flexGrow: 1 } });
+const styles = StyleSheet.create({
+  grow: { flexGrow: 1 },
+  // Over the room the card leaves as it closes to one row.
+  line: { zIndex: 1 },
+});

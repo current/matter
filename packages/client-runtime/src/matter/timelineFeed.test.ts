@@ -14,8 +14,10 @@ import {
   nextAttentionKey,
   timelineRowDensity,
   tellThreadsApart,
+  timelineRaisesHand,
   timelineRowState,
   withDescendantWork,
+  withMachinesAway,
   withOrchestratorAsks,
   workingDescendantSince,
   type MatterThreadItem,
@@ -476,5 +478,44 @@ describe("tellThreadsApart", () => {
     expect(tells.get("local:b")).toEqual({ kind: "started", at: local(3, 10) });
     expect(tells.get("local:c")).toEqual({ kind: "started", at: local(3, 11) });
     expect(tells.has("local:d")).toBe(false);
+  });
+});
+
+describe("a machine out of reach", () => {
+  const away = new Set([EnvironmentId.make("studio")]);
+  const there = (id: string, overrides: Partial<MatterThreadItem>) =>
+    item(id, {
+      ref: { environmentId: EnvironmentId.make("studio"), threadId: ThreadId.make(id) },
+      ...overrides,
+    });
+
+  it("lowers the hands nobody can answer and rests what ran, there only, but shows failures", () => {
+    const items = withMachinesAway(
+      [
+        there("asks", { attention: "needs", needsKind: "approval" }),
+        there("decides", { attention: "running", orchestrator: true, decisions: 2 }),
+        there("runs", {
+          attention: "running",
+          runningSince: local(3, 10, 11),
+          waitsOnBackground: true,
+        }),
+        there("failed", { failed: true, unread: true, attention: "review" }),
+        there("quiet", {}),
+        item("here", { attention: "needs", needsKind: "input" }),
+      ],
+      away,
+    );
+    expect(items.filter((entry) => entry.machineAway).map((entry) => entry.title)).toEqual([
+      "asks",
+      "decides",
+      "runs",
+    ]);
+    expect(items.some((entry) => entry.attention === "running")).toBe(false);
+    expect(
+      items.filter((entry) => timelineRaisesHand(entry, new Set())).map((e) => e.title),
+    ).toEqual(["failed", "here"]);
+    expect(matterAttentionQueue(items, { needsChildParents: new Set(), sort: "updated" })).toEqual(
+      expect.not.arrayContaining(["local:asks", "local:decides"]),
+    );
   });
 });

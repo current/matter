@@ -3,6 +3,7 @@ import {
   isMatterBotTopicThreadId,
   matterBotFamilyBotId,
   matterBotMainThreadId,
+  type EnvironmentId,
   type MatterDecision,
   type ProviderDriverKind,
   type ProviderInstanceId,
@@ -96,6 +97,8 @@ export interface MatterThreadItem {
   readonly orchestrator?: boolean;
   /** Asks its lead marked waiting on the user: decisions that file it under Needs you. */
   readonly decisions?: number;
+  /** It waits on the user or runs, but on a machine out of reach: the row says so in its place. */
+  readonly machineAway?: boolean;
   /** A Claude Cloud session shown as a chat; its `ref` is synthetic and names no thread. */
   readonly cloud?: MatterCloudChatRef | null;
 }
@@ -127,6 +130,32 @@ export function withOrchestratorAsks<T extends MatterThreadItem>(
       ...item,
       orchestrator: true,
       decisions: matterOrchestratorNeedsUser(summary) ? summary.waitingOnUser : 0,
+    };
+  });
+}
+
+/**
+ * On a machine out of reach what waits on the user can't be answered, and nobody can say that a
+ * run goes on, so such a chat neither raises a hand nor works until the machine is back. A failure
+ * still raises one: it only wants reading. Goes last, after every step that sets `attention`.
+ */
+export function withMachinesAway<T extends MatterThreadItem>(
+  items: ReadonlyArray<T>,
+  away: ReadonlySet<EnvironmentId>,
+): ReadonlyArray<T> {
+  if (away.size === 0) return items;
+  return items.map((item) => {
+    if (!away.has(item.ref.environmentId)) return item;
+    const live = item.attention === "needs" || item.attention === "running";
+    if (!live && (item.decisions ?? 0) === 0) return item;
+    return {
+      ...item,
+      attention: live ? (item.unread ? "review" : "idle") : item.attention,
+      needsKind: null,
+      runningSince: null,
+      waitsOnBackground: false,
+      decisions: 0,
+      machineAway: true,
     };
   });
 }

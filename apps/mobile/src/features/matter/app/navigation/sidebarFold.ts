@@ -3,10 +3,7 @@ import { useSyncExternalStore } from "react";
 /** Each posture remembers its own fold: upright starts shut, held as a book it starts pinned. */
 export type SidebarFoldPosture = "upright" | "book";
 
-export type SidebarFoldStart = "tap" | "gesture" | { readonly chat: string };
-
 export interface SidebarFoldMeta {
-  readonly start: SidebarFoldStart;
   /** Non-zero when a UI-thread tap or gesture initiated this fold; 0 when JS initiated it. */
   readonly uiToken: number;
   /** Monotonic version incremented on JS-initiated folds so the UI thread executes each once. */
@@ -20,8 +17,8 @@ export interface SidebarFoldMeta {
 export function createSidebarFolds() {
   const folded: Record<SidebarFoldPosture, boolean> = { upright: true, book: false };
   const meta: Record<SidebarFoldPosture, SidebarFoldMeta> = {
-    upright: { start: "tap", uiToken: 0, jsVersion: 0 },
-    book: { start: "tap", uiToken: 0, jsVersion: 0 },
+    upright: { uiToken: 0, jsVersion: 0 },
+    book: { uiToken: 0, jsVersion: 0 },
   };
   let jsVersion = 0;
   // RN can still send the original row a press when the sidebar pan ends. Each new
@@ -39,16 +36,11 @@ export function createSidebarFolds() {
       return wasDrag;
     },
     meta: (posture: SidebarFoldPosture) => meta[posture],
-    set: (
-      posture: SidebarFoldPosture,
-      next: boolean,
-      start: SidebarFoldStart = "tap",
-      uiToken = 0,
-    ) => {
+    set: (posture: SidebarFoldPosture, next: boolean, uiToken = 0) => {
       if (folded[posture] === next) return;
       folded[posture] = next;
       if (uiToken === 0) jsVersion += 1;
-      meta[posture] = { start, uiToken, jsVersion };
+      meta[posture] = { uiToken, jsVersion };
       for (const listener of listeners) listener();
     },
     subscribe: (listener: () => void) => {
@@ -67,7 +59,7 @@ export interface SidebarFoldSource {
 }
 
 const noSubscribe = () => () => undefined;
-const DEFAULT_META: SidebarFoldMeta = { start: "tap", uiToken: 0, jsVersion: 0 };
+const DEFAULT_META: SidebarFoldMeta = { uiToken: 0, jsVersion: 0 };
 
 /**
  * Whether the pinned sidebar is folded, or what a reader makes of it (`pick` returns a primitive):

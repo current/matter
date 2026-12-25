@@ -21,7 +21,7 @@ import { useComposerQuietInk } from "../composer/ComposerRow";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { MMenuRow, type MChoice } from "../settings/kit/MSettingsRows";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow, useMatterRowText } from "../ui/MList";
@@ -127,7 +127,7 @@ export function NewAsideChatSheet() {
         },
       ],
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: gt({ context: "header button, launches a new Aside chat" })`Start`,
           enabled: canStart,
           busy: starting,

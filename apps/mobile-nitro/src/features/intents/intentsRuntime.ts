@@ -1,4 +1,5 @@
 import { runScheduledTaskOnce } from "../../state/scheduledTaskRun.ts";
+import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { EnvironmentId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -207,7 +208,9 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
       if (expired()) return expiredReply();
       const outcome = await runScheduledTaskOnce(request.environmentId, request.taskId);
       if (outcome._tag === "Failure") {
-        return { ok: false, message: String(squashAtomCommandFailure(outcome)) };
+        const { labels } = appAtomRegistry.get(catalogSourceAtom);
+        const machine = labels.get(request.environmentId) ?? request.environmentId;
+        return { ok: false, message: commandErrorText(machine, outcome, m) };
       }
       return { ok: true, message: m(msg`Started ${{ title: outcome.value.task.title }}.`) };
     }

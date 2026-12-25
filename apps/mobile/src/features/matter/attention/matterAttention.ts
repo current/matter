@@ -8,7 +8,7 @@ import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { needsYouChats } from "@t3tools/client-runtime/matter/needs-you";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
@@ -39,7 +39,7 @@ export function matterNextAttention(
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
 ): MatterNextAttention {
-  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator));
+  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator, undefined));
   const queue = chats.map((chat) => chat.key);
   const nextKey = nextAttentionKey(queue, activeKey);
   const next =
@@ -54,17 +54,21 @@ export function matterNextAttention(
 }
 
 type OrchestratorSummaries = ReadonlyMap<string, MatterOrchestratorRowSummary>;
+/** Machines out of reach: what waits there counts once they are back. */
+type MachinesAway = ReadonlySet<EnvironmentId>;
 
 function itemsOf(
   threads: ReadonlyArray<EnvironmentThreadShell>,
   nowIso: string,
   orchestrator: OrchestratorSummaries | undefined,
+  away: MachinesAway | undefined,
 ) {
   return buildMatterTimelineItems({
     threads,
     projectNameByKey: new Map(),
     nowIso,
     ...(orchestrator === undefined ? {} : { orchestrator }),
+    ...(away === undefined ? {} : { away }),
   });
 }
 
@@ -84,13 +88,14 @@ export function matterAttentionKeys(
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
   inbox: MatterNeedsYouInbox = NO_INBOX,
+  away?: MachinesAway,
 ): ReadonlyArray<string> {
-  const cards = inboxCards(inbox).flatMap((item) =>
+  const cards = inboxCards(inbox, away).flatMap((item) =>
     item.kind === "card"
       ? [scopedThreadKey({ environmentId: item.environmentId, threadId: item.threadId })]
       : [],
   );
-  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator));
+  const chats = matterAttentionChatsOf(itemsOf(threads, nowIso, orchestrator, away));
   return [...new Set([...cards, ...chats.map((chat) => chat.key)])];
 }
 
@@ -116,8 +121,11 @@ const NO_INBOX: MatterNeedsYouInbox = {
   snoozedBots: new Set(),
 };
 
-const inboxCards = (inbox: MatterNeedsYouInbox) =>
-  inbox.items.filter((item) => item.kind !== "signin" && item.snoozedUntil === null);
+const inboxCards = (inbox: MatterNeedsYouInbox, away: MachinesAway | undefined) =>
+  inbox.items.filter(
+    (item) =>
+      item.kind !== "signin" && item.snoozedUntil === null && !away?.has(item.environmentId),
+  );
 
 /**
  * What waits on the user, by the rule the Mac's Needs you page counts with: each waiting chat, and
@@ -129,8 +137,9 @@ export function matterNeedsYouChats(
   nowIso: string,
   orchestrator?: OrchestratorSummaries,
   inbox: MatterNeedsYouInbox = NO_INBOX,
+  away?: MachinesAway,
 ): ReadonlyArray<MatterNeedsYouChat> {
-  const items = itemsOf(threads, nowIso, orchestrator);
+  const items = itemsOf(threads, nowIso, orchestrator, away);
   const chats = needsYouChats(items, parentsWithNeedsDescendant(items)).flatMap(
     ({ key, ref, item, botId }) => {
       const bot = botId === null ? null : botPinKey(ref.environmentId, botId);
@@ -138,7 +147,7 @@ export function matterNeedsYouChats(
       return [{ key, ref, title: item.title, failed: item.failed, botId }];
     },
   );
-  const bots = inboxCards(inbox).map((item) => ({
+  const bots = inboxCards(inbox, away).map((item) => ({
     key: item.id,
     ref: { environmentId: item.environmentId, threadId: item.threadId },
     title:

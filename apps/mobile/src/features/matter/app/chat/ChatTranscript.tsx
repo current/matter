@@ -1,9 +1,10 @@
 import { reflowShare } from "./replyReflow";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import { chatLiftEase, isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
+import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { DEFAULT_BASE_FONT_SIZE } from "../../../../lib/appearancePreferences";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
+import { currentNativeLayoutMetrics } from "../../../../native/native-layout-metrics";
 import { ACCESSIBILITY_FONT_SCALE, BOT_BUBBLE, BotGroupTailContext } from "./bot/BotChatContext";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import {
@@ -13,7 +14,6 @@ import {
   CHAT_SCROLL_VIEW,
   MeasuredRow,
   ScrollRowsContext,
-  SENT_RISE_MS,
   chatScrollKey,
   handedFolds,
   savedAnchor,
@@ -30,7 +30,11 @@ import {
   type ThreadHistoryAutoLoadViewport,
   type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
-import { PROVIDER_DISPLAY_NAMES, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  isDelegatedAppThread,
+  PROVIDER_DISPLAY_NAMES,
+  type ScopedThreadRef,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { Atom } from "effect/reactivity";
 import { useGT, useMessages } from "gt-react-native";
@@ -136,6 +140,7 @@ import {
 } from "./chatHistoryPrefetch";
 import { chatProseStyle, useChatLinkHandlers, useChatMarkdownStyle } from "./chatMarkdown";
 import { MATTER_SPINNER_DELAY_MS, useMatterMotion } from "./chatMotion";
+import { SentRise } from "./SentRise";
 import { chatTopClearance, TITLE_HEIGHT } from "./chatHeaderEdgeMetrics";
 import { useInterfaceFontFamilies } from "../ui/interfaceFontStore";
 import { MATTER_REDUCED_TIMING } from "../ui/motion";
@@ -145,7 +150,7 @@ import {
   RailChatTitle,
   useSideStatusBar,
 } from "./ChatHeaderEdge";
-import { chatOpeningKey, chatPageComplete, chatPageDrawn, chatPageGone } from "./chatOpening";
+import { chatOpeningKey, chatPageDrawn, chatPageGone } from "./chatOpening";
 import { ChatThreadContext } from "./ChatThreadContext";
 import { ChatSelectTextSheet } from "./ChatSelectTextSheet";
 import {
@@ -172,6 +177,8 @@ import {
 } from "./chatTranscriptRows";
 import { useMessageReactions } from "./useMessageReactions";
 import { useMatterNavigationMode } from "../navigation/matterNavigationStore";
+import { putBackRefusedChat } from "../composer/carriedDrafts";
+import { openHomeComposer } from "../home/openHomeComposer";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useHideWorkSetting } from "./hideWorkStore";
 import {
@@ -183,6 +190,8 @@ import { withVoiceEntries } from "../voice/voiceChatEntries";
 import { useVoiceChatEntries } from "../voice/voiceTranscriptStore";
 import { MButton } from "../ui/MButton";
 import { HIDES_KEYBOARD } from "../ui/keyboardGround";
+import { useMachineAway } from "../machines/useMachineAway";
+import { unsentSendsAtom } from "./unsentSends";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MText } from "../ui/MText";
 import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from "../ui/tokens";
@@ -190,6 +199,8 @@ import { useChatColumn, useBarReach, useLayoutMargin, useUnderBarReach } from ".
 const WINDOW_ROWS = 40;
 /** Long enough for an opening chat's rows to measure, so none of them springs into place. */
 const OPENING_MS = 600;
+/** Loads in a row a page that isn't full makes by itself. */
+const FILL_LOADS = 4;
 /** How long after its first page draws a chat's window starts to grow: past the drawer's slide. */
 const GROW_AFTER_MS = 550;
 /** Rows that join the window per step: few, so no step holds UIKit for long. */
@@ -197,6 +208,8 @@ const GROW_ROWS = 4;
 const GROW_RETRY_MS = 150;
 /** The list's children around its rows: the header, then the cards, the status line and kept room. */
 const AROUND_ROWS = 4;
+/** The newest steps a working subagent's own chat keeps open. */
+const SUBAGENT_STEPS = 4;
 const NO_OUTBOX: ReadonlyArray<never> = [];
 const NO_KEYS: ReadonlySet<string> = new Set();
 const NO_ROWS: ReadonlyArray<never> = [];
@@ -324,6 +337,7 @@ export function ChatTranscript({
   readonly onPreview: (source: FilePreviewSource) => void;
   readonly onPill: (pill: ChatScrollState["pill"]) => void;
   readonly onCramped?: (cramped: boolean) => void;
+  readonly onKeyboard?: (inset: number) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -337,25 +351,25 @@ export function ChatTranscript({
   // Beside the bar the column starts or ends on it, a margin wider.
   const barReach = useBarReach();
   const pendingReveal = useRef<string | null>(null);
-  // The page's size until the transcript lays out: the window less the sides the shell keeps clear
-  // (the Duo's vertical bar), so the first page lays its rows out at the width they keep.
+  // The page's size until the transcript lays out: the window less the sides kept clear for the
+  // Duo's vertical bar, by the shell or, for a chat pushed over it, by its page, whose own insets
+  // come later. So the first page lays its rows out at the width they keep.
   const sides = use(ShellSideInsetsContext);
   const [viewport, setViewport] = useState(() => {
     const window = Dimensions.get("window");
+    const { left, right } = currentNativeLayoutMetrics()?.safeArea ?? sides;
     return {
-      width: Math.round(window.width - sides.left - sides.right),
+      width: Math.round(window.width - left - right),
       height: Math.round(window.height),
     };
   });
   // On the flat Duo the list keeps the whole page's width, so nothing clips a row while the
-  // sidebar slides. In landscape its rows take the pane's width as the slide starts; upright they
-  // keep the page's, and the page slides off.
+  // sidebar slides, and its rows take the pane's width as the slide starts.
   const pageSlide = use(PageContentWidthContext);
   const readingWidth = pageSlide?.openPaneWidth == null ? null : pageSlide.shellWidth;
   const paned = pageSlide?.contentEdge != null;
   const lead = readingWidth === null ? barReach.left + barReach.right : 0;
-  const pageWidth = (paned ? null : readingWidth) ?? pageSlide?.width ?? null;
-  const picking = pageSlide?.pickEdge != null;
+  const pageWidth = pageSlide?.width ?? null;
   // The list stands on the page's bottom at a height no page reaches, its top clipped: a page that
   // grows or shrinks (the device folding or turning) moves only the clip, so the end stays put in
   // the frame that changes it, and rows above it take the change.
@@ -363,6 +377,7 @@ export function ChatTranscript({
   const above = listHeight - viewport.height;
   const width = pageWidth ?? viewport.width;
   const measuredWidth = useRef(viewport.width);
+  const laidOut = useRef(false);
   const measures = pageWidth === null;
   // The page can keep its size as the shell stops naming its width (half-open upright), so no
   // layout event follows to say what it measures.
@@ -405,6 +420,7 @@ export function ChatTranscript({
   );
   const status =
     source === null ? threadStatus : source.gone ? "deleted" : source.loading ? "empty" : "live";
+  const away = useMachineAway(source === null ? thread.environmentId : null);
   const history = useAtomValue(
     source === null && detailRef !== null
       ? environmentThreadDetails.historyAtom(detailRef)
@@ -436,9 +452,12 @@ export function ChatTranscript({
     projectedMessages: undefined,
   });
   // A message for the running turn stays over the composer until the server's own row takes over:
-  // drawn as sent meanwhile, it would lift the chat to a place the next update moves.
+  // drawn as sent meanwhile, it would lift the chat to a place the next update moves. One sent while
+  // its machine was away has no such update to come, so it is a bubble from the start.
+  const unsent = useAtomValue(unsentSendsAtom);
   const waits = (message: QueuedThreadMessage) =>
     isQueuedChatSend(working, message.dispatchMode) &&
+    !unsent.has(message.messageId) &&
     !entries.some(
       ({ item }) => item.type === "user_message" && item.messageId === message.messageId,
     );
@@ -500,6 +519,8 @@ export function ChatTranscript({
       working,
       holdsSteps,
       hideWork,
+      // A subagent's chat opens on its work: its brief is all it has to say until it reports.
+      openTail: shell !== null && isDelegatedAppThread(shell.source) ? SUBAGENT_STEPS : 0,
       queued,
       artifactThreadId: props.chatArtifacts && !source ? thread.threadId : null,
       bot: botChat === null ? null : botChat.direct ? DIRECT_ROWS : BOT_ROWS,
@@ -508,10 +529,13 @@ export function ChatTranscript({
   const [shownRows, setShownRows] = useState(built.rows);
   const rows = reuseChatRows(shownRows, built.rows);
   if (rows !== shownRows) setShownRows(rows);
+  // Rows that come with the first sync were in the chat before it opened, so they open with it.
+  const [synced, setSynced] = useState(false);
+  if (!synced && (status === "live" || status === "deleted")) setSynced(true);
   const [arrival, setArrival] = useState({ rows, hidden: built.hidden, arrived: NO_KEYS });
   if (arrival.rows !== rows) {
     // oxlint-disable-next-line react/purity -- Reads the clock only in the render-phase adjustment that runs when the rows change, to tell a sync from live rows.
-    const now = Date.now();
+    const now = synced ? Date.now() : Number.MAX_SAFE_INTEGER;
     setArrival({
       rows,
       hidden: built.hidden,
@@ -824,6 +848,9 @@ export function ChatTranscript({
     reportFailure: false,
   });
   const hasEarlier = firstIndex > 0 || history.hasMoreHistory;
+  // Its room stays once the first message has joined, so nothing under it moves then.
+  const [hadEarlier, setHadEarlier] = useState(hasEarlier);
+  if (hasEarlier && !hadEarlier) setHadEarlier(true);
   const showEarlier = () => {
     if (firstIndex > 0) {
       setFirstKey(rows[Math.max(0, firstIndex - WINDOW_ROWS)]!.key);
@@ -868,16 +895,9 @@ export function ChatTranscript({
       })(),
     );
   }, [drawable, drawn, drawnKey]);
-  const completed = useRef<string | null>(null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells the upright Duo sidebar its slide can start: this commit holds the rows, not the spinner
-  useLayoutEffect(() => {
-    if (!drawable || loading || holdsRows || completed.current === drawnKey) return;
-    completed.current = drawnKey;
-    chatPageComplete(drawnKey);
-  }, [drawable, loading, holdsRows, drawnKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timers from the first page, or from held rows joining: once the opened chat has measured its heights spring, and once the drawer's slide is past the window grows
   useEffect(() => {
-    if (!drawn || holdsRows || picking) return;
+    if (!drawn || holdsRows) return;
     const settle = setTimeout(() => {
       end.settled.set(true);
       setOpened(true);
@@ -887,7 +907,7 @@ export function ChatTranscript({
       clearTimeout(settle);
       clearTimeout(grow);
     };
-  }, [drawn, holdsRows, picking, end]);
+  }, [drawn, holdsRows, end]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an opening drawer waits only on a chat that shows
   useEffect(() => () => chatPageGone(drawnKey), [drawnKey]);
   const scrollRef = useAnimatedRef<Animated.ScrollView>();
@@ -1051,6 +1071,7 @@ export function ChatTranscript({
   const footer = source ? !!source.cards : pendingIds.size > 0;
   // Separate names: one object holding refs beside plain values reads as a ref to React Compiler.
   const {
+    pageLeft,
     jump: jumpScroll,
     nativeAnchor,
     heldRow,
@@ -1064,11 +1085,15 @@ export function ChatTranscript({
     head: headRef,
     marker: markerRef,
     spacer: spacerRef,
+    headroom: headroomRef,
+    headroomStyle,
     roomStyle,
+    dockStyle,
   } = useChatScroll({
     key: scrollKey,
     rows: metadata,
     ready: !holdsRows && !loading,
+    synced,
     active: focused && active,
     working,
     selected: selecting !== null,
@@ -1083,6 +1108,7 @@ export function ChatTranscript({
     scrollRef,
     momentum,
     anchored: true,
+    earlier: hasEarlier,
     rewraps: paned,
     folds,
     column: laidWidth,
@@ -1090,8 +1116,11 @@ export function ChatTranscript({
       const row = rows.find((shown) => shown.key === key);
       return row?.kind === "assistant" ? reflowShare(row.item.text, share, from, to, scale) : share;
     },
+    // The bot stage's slide holds the very line itself.
+    holdsLine: stage === null,
     onPill: props.onPill,
     onCramped: props.onCramped,
+    onKeyboard: props.onKeyboard,
     onHistory: (event, begin) => {
       "worklet";
       if (!canPrefetch || end.relayoutTail.get() > 0) return;
@@ -1211,10 +1240,56 @@ export function ChatTranscript({
     }
   }, [activeRequestFocus, focusRequestIndex, focusIsPendingFooter, opened]);
   const keptStyle = useAnimatedStyle(() => ({ height: end.kept.get() }));
-  const composerStyle = useAnimatedStyle(() => ({ height: contentInsetEndAdjustment.get() }));
+
+  // A page its rows don't fill takes older ones by itself, one load at a time as each is laid out,
+  // until they do, also when it is the rows that shrink. Past `FILL_LOADS` in a row, or after a failure, the button asks for the rest.
+  const [fills, setFills] = useState(0);
+  const canFill =
+    visible &&
+    drawn &&
+    source === null &&
+    detailRef !== null &&
+    jumpTo === null &&
+    rows.length > 0 &&
+    (status === "live" || firstIndex > 0) &&
+    hasEarlier &&
+    history.error === null &&
+    !history.loading;
+  const fill = useStableCallback((boundary: string | null) => {
+    if (!canFill || boundary !== leading || fills >= FILL_LOADS) return;
+    setFills(fills + 1);
+    showEarlier();
+  });
+  const fillsPage = canFill && fills < FILL_LOADS;
+  const mountedFrom = useSharedValue<string | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- waits until UIKit has mounted the rows, since only native layout knows whether they fill the page
+  useLayoutEffect(() => {
+    if (!fillsPage) return;
+    afterCommitMount(() =>
+      runOnUI(() => {
+        "worklet";
+        requestAnimationFrame(() => mountedFrom.set(leading));
+      })(),
+    );
+  }, [fillsPage, leading, mountedFrom]);
+  useAnimatedReaction(
+    () => {
+      if (!fillsPage || mountedFrom.get() !== leading || pageLeft.get() <= 0) return false;
+      const start = measure(headRef);
+      const over = measure(headroomRef);
+      const last = measure(markerRef);
+      if (!start || !over || !last) return false;
+      const page = viewport.height - topClearance - contentInsetEndAdjustment.get();
+      return last.pageY - start.pageY - over.height < page;
+    },
+    (short, before) => {
+      if (short && before !== true) runOnJS(fill)(leading);
+    },
+  );
 
   // The window grows a step once UIKit has mounted the last one, so no step shares a frame with
-  // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go.
+  // another; a reader scrolling meanwhile keeps the frames, and it grows once they let go. So does
+  // the drawer while any of it shows, and the Duo's sidebar as it folds.
   const floorIndex = Math.max(0, rows.length - WINDOW_ROWS);
   const grows = growing && visible && firstIndex > floorIndex;
   const [growStep, setGrowStep] = useState(0);
@@ -1223,14 +1298,20 @@ export function ChatTranscript({
     setGrownStep(growStep);
     if (grows) setFirstKey(rows[Math.max(floorIndex, firstIndex - GROW_ROWS)]!.key);
   }
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces the window's growth by UIKit's mounts and the reader's scrolling, both on the UI thread
+  const drawerReveal = chrome?.drawer?.reveal ?? null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- paces the window's growth by UIKit's mounts, the reader's scrolling and the drawer, all outside React
   useLayoutEffect(() => {
     if (!grows) return;
     let live = true;
     const next = grownStep + 1;
+    let stopWaiting: (() => void) | undefined;
     const step = () => {
+      stopWaiting?.();
+      stopWaiting = undefined;
       if (!live) return;
-      if (end.dragging.get() || momentum.get()) setTimeout(step, GROW_RETRY_MS);
+      if (drawerReveal?.get()) stopWaiting = drawerReveal.subscribe(step);
+      else if (end.dragging.get() || momentum.get() || isRelaying(end))
+        setTimeout(step, GROW_RETRY_MS);
       else setGrowStep(next);
     };
     afterCommitMount(() =>
@@ -1241,12 +1322,16 @@ export function ChatTranscript({
     );
     return () => {
       live = false;
+      stopWaiting?.();
     };
-  }, [grows, grownStep, end, momentum]);
+  }, [grows, grownStep, end, momentum, drawerReveal]);
 
   const handleLayout = (event: LayoutChangeEvent) => {
+    // A page pushed over the shell lays out once at the window's width before its own insets come.
+    const early = !laidOut.current && event.nativeEvent.layout.width > measuredWidth.current + 1;
+    laidOut.current = true;
     const next = {
-      width: Math.round(event.nativeEvent.layout.width),
+      width: early ? measuredWidth.current : Math.round(event.nativeEvent.layout.width),
       height: Math.round(event.nativeEvent.layout.height),
     };
     measuredWidth.current = next.width;
@@ -1290,12 +1375,16 @@ export function ChatTranscript({
     [liveFactsKey],
   );
   const { reduced } = useMatterMotion();
+  // Older rows can bring the newest message too, above what is on the page: that one never rises.
+  const [sent, setSent] = useState(metadata.user);
+  if (metadata.user !== sent && metadata.user !== null && arrival.arrived.has(metadata.user))
+    setSent(metadata.user);
   const rises = (row: ChatRow) => !reduced && (row.kind === "pending" || row.kind === "user");
 
   const historyHeader =
-    hasEarlier || history.error !== null ? (
+    hadEarlier || history.error !== null ? (
       <View style={styles.history}>
-        {hasEarlier ? (
+        {history.error !== null || (hasEarlier && !history.loading && fills >= FILL_LOADS) ? (
           <MButton
             title={gt`Load Earlier Messages`}
             variant="tinted"
@@ -1303,6 +1392,8 @@ export function ChatTranscript({
             loading={history.loading}
             onPress={showEarlier}
           />
+        ) : history.loading ? (
+          <ActivityIndicator accessibilityLabel={gt`Loading`} />
         ) : null}
         {history.error !== null ? (
           <MText variant="footnote" color="secondaryLabel" align="center">
@@ -1332,7 +1423,7 @@ export function ChatTranscript({
                       rowAt: (key) => shown.findIndex((item) => item.row.key === key) + 1,
                       reply: heldReply,
                       folds,
-                      sent: metadata.user,
+                      sent,
                     }}
                   >
                     <View {...HIDES_KEYBOARD} style={styles.flex} onLayout={handleLayout}>
@@ -1380,6 +1471,11 @@ export function ChatTranscript({
                           scrollEventThrottle={8}
                         >
                           <View ref={headRef} collapsable={false}>
+                            <Animated.View
+                              ref={headroomRef}
+                              collapsable={false}
+                              style={headroomStyle}
+                            />
                             <ChatRowPage paned={paned} inset={margin}>
                               <ChatSlideRow>{historyHeader}</ChatSlideRow>
                             </ChatRowPage>
@@ -1413,7 +1509,10 @@ export function ChatTranscript({
                                 }}
                               >
                                 <MeasuredRow id={row.key}>
-                                  <SentRise rises={arrival.arrived.has(row.key) && rises(row)}>
+                                  <SentRise
+                                    rises={arrival.arrived.has(row.key) && rises(row)}
+                                    fromEnd={end.fromEnd}
+                                  >
                                     <ChatRowView row={row} />
                                   </SentRise>
                                 </MeasuredRow>
@@ -1472,14 +1571,14 @@ export function ChatTranscript({
                             collapsable={false}
                             style={roomStyle}
                           />
-                          <Animated.View collapsable={false} style={composerStyle} />
+                          <Animated.View collapsable={false} style={dockStyle} />
                           <Animated.View collapsable={false} style={relayoutTailStyle} />
                         </KeyboardChatScrollView>
                       </Animated.View>
                       {rows.length === 0 || holdsRows ? (
                         // Over the list, not inside it: an end-aligned list would sink it under the composer.
                         <View
-                          pointerEvents="none"
+                          pointerEvents={failedCreation === null ? "none" : "box-none"}
                           style={[
                             styles.empty,
                             {
@@ -1488,14 +1587,35 @@ export function ChatTranscript({
                             },
                           ]}
                         >
-                          {loading || holdsRows ? (
-                            <OpeningSpinner />
+                          {loading && away !== null ? (
+                            // Nothing more comes until the machine is back; the notice says why.
+                            <FadesInLate>
+                              <MEmptyState
+                                symbol="bubble.left.and.bubble.right"
+                                title={gt`Chat Not Loaded`}
+                                description={gt`This device hasn’t saved this chat. It shows here once ${{ machine: away.name }} is back.`}
+                              />
+                            </FadesInLate>
+                          ) : loading || holdsRows ? (
+                            <FadesInLate>
+                              <ActivityIndicator />
+                            </FadesInLate>
                           ) : failedCreation !== null ? (
                             <MEmptyState
                               symbol="exclamationmark.triangle"
-                              title={gt`Could not start task`}
+                              title={gt`Couldn’t Start the Chat`}
                               description={failedCreation.reason}
-                            />
+                            >
+                              <MButton
+                                title={gt`Put Back in Message`}
+                                variant="tinted"
+                                size="small"
+                                onPress={() => {
+                                  putBackRefusedChat(failedCreation.message.messageId);
+                                  openHomeComposer(zen);
+                                }}
+                              />
+                            </MEmptyState>
                           ) : zen && status !== "deleted" ? null : (
                             <MEmptyState
                               symbol={
@@ -1535,40 +1655,8 @@ export function ChatTranscript({
 /** Taller than any page: the list's height, whatever the window does. */
 const LIST_HEIGHT = 1400;
 
-/**
- * A sent message rises from the composer, as in Messages. Below a full page the list's scroll does
- * it: the row joins behind the composer and the lift carries it. On a page with room to spare it
- * lands higher, so it starts that far down.
- */
-function SentRise(props: { readonly rises: boolean; readonly children: ReactNode }) {
-  const end = use(ChatEndContext);
-  const entering = () => {
-    "worklet";
-    const room = end === null ? 0 : Math.max(0, -end.fromEnd.get());
-    return {
-      initialValues: { transform: [{ translateY: room }] },
-      animations: {
-        transform: [
-          {
-            translateY: withTiming(0, {
-              duration: SENT_RISE_MS,
-              easing: chatLiftEase,
-              reduceMotion: ReduceMotion.Never,
-            }),
-          },
-        ],
-      },
-    };
-  };
-  return (
-    <Animated.View collapsable={false} {...(props.rises ? { entering } : {})}>
-      {props.children}
-    </Animated.View>
-  );
-}
-
-/** A quick load shows no spinner; a slower one fades it in. */
-function OpeningSpinner() {
+/** A quick load shows nothing in place of its rows; a slower one fades this in. */
+function FadesInLate(props: { readonly children: ReactNode }) {
   const opacity = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the spinner's delayed fade runs on the UI thread
   useEffect(() => {
@@ -1577,11 +1665,7 @@ function OpeningSpinner() {
     );
   }, [opacity]);
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  return (
-    <Animated.View style={style}>
-      <ActivityIndicator />
-    </Animated.View>
-  );
+  return <Animated.View style={style}>{props.children}</Animated.View>;
 }
 
 /**
@@ -1592,7 +1676,14 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   clip: { overflow: "hidden" },
   list: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  history: { alignItems: "center", gap: 6, paddingTop: 12, paddingBottom: 4 },
+  history: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    minHeight: 44,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
   empty: { position: "absolute", left: 0, right: 0, justifyContent: "center" },
   content: { flexGrow: 1 },
   endMarker: { height: 0 },

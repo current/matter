@@ -2,7 +2,7 @@ import { DatePicker } from "@expo/ui/swift-ui";
 import { datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useLocale, useMessages } from "gt-react-native";
-import { createContext, use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
+import { use, useEffect, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   StyleSheet,
   TextInput,
@@ -21,6 +21,7 @@ import {
 import type { useVoiceInputController } from "../../../../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../../../../voice-input/voiceInputPresentation";
 import { AccessibleMenuView } from "../../ui/AccessibleMenuView";
+import { FormErrorReveal } from "../../ui/formErrorReveal";
 import { selectionHaptic } from "../../ui/haptics";
 import { MSymbol } from "../../ui/MSymbol";
 import { MNativeControl } from "../../ui/MNativeControl";
@@ -349,27 +350,13 @@ export function RepeatRow(props: {
   );
 }
 
-/** Where a refused save shows on the form: an error line, or the field it is about. */
-export interface FormErrorPlace {
-  /** The line or row to bring into view. */
-  readonly view: ComponentRef<typeof View>;
-  /** A field's own control, where VoiceOver lands. An error line has none. */
-  readonly control?: ComponentRef<typeof TextInput>;
-  /** The field prints its error itself, so no footer line belongs to it. */
-  readonly ownsError?: boolean;
-}
-
-/**
- * A form's failed saves: `attempt` counts them, and every field and footer showing an error
- * then hands itself to `found`, so the form can bring the first one into view.
- */
-export const FormErrorReveal = createContext<{
-  readonly attempt: number;
-  readonly found: (place: FormErrorPlace) => void;
-} | null>(null);
-
 /** A section footer that can carry an error line under its explanation. */
-export function Footer(props: { readonly children?: ReactNode; readonly error?: string | null }) {
+export function Footer(props: {
+  readonly children?: ReactNode;
+  readonly error?: string | null;
+  /** Shown for a moment in the room the footer keeps, so the rows below stay where they are. */
+  readonly instead?: string | null;
+}) {
   const reveal = use(FormErrorReveal);
   const line = useRef<ComponentRef<typeof View>>(null);
   const attempt = reveal?.attempt ?? 0;
@@ -382,18 +369,28 @@ export function Footer(props: { readonly children?: ReactNode; readonly error?: 
   if (!props.children && !props.error) return null;
   return (
     <View style={styles.footer}>
-      {props.error ? (
-        // One element, so VoiceOver focus sent here (an error about no one field) lands on it.
-        <View ref={line} collapsable={false} accessible accessibilityRole="alert">
-          <MText variant="footnote" color="errorInk">
-            {props.error}
+      <View
+        style={[styles.footerLines, props.instead ? styles.keptRoom : null]}
+        accessibilityElementsHidden={Boolean(props.instead)}
+      >
+        {props.error ? (
+          // One element, so VoiceOver focus sent here (an error about no one field) lands on it.
+          <View ref={line} collapsable={false} accessible accessibilityRole="alert">
+            <MText variant="footnote" color="errorInk">
+              {props.error}
+            </MText>
+          </View>
+        ) : null}
+        {props.children ? (
+          // Guidance on when a routine runs decides what gets saved: it reads at 4.5:1.
+          <MText variant="footnote" color="secondaryInk">
+            {props.children}
           </MText>
-        </View>
-      ) : null}
-      {props.children ? (
-        // Guidance on when a routine runs decides what gets saved: it reads at 4.5:1.
-        <MText variant="footnote" color="secondaryInk">
-          {props.children}
+        ) : null}
+      </View>
+      {props.instead ? (
+        <MText variant="footnote" color="secondaryInk" style={styles.instead}>
+          {props.instead}
         </MText>
       ) : null}
     </View>
@@ -446,5 +443,8 @@ const styles = StyleSheet.create({
     maxWidth: "60%",
   },
   valueText: { flexShrink: 1, textAlign: "right" },
-  footer: { paddingHorizontal: 16, paddingTop: 7, gap: 4 },
+  footer: { paddingHorizontal: 16, paddingTop: 7 },
+  footerLines: { gap: 4 },
+  keptRoom: { opacity: 0 },
+  instead: { position: "absolute", top: 7, left: 16, right: 16 },
 });

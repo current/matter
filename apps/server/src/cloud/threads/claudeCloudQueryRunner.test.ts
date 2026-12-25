@@ -16,6 +16,7 @@ import { withInlineContext } from "../../orchestration-v2/ContextHandoffDelivery
 import { CONTINUE_PROMPT } from "../../orchestration-v2/restartContinuePrompt.ts";
 import { ClaudeCloudError } from "../ClaudeCloudService.ts";
 import { withoutMatterAdditions } from "../claudeCloudTranscript.ts";
+import { withBlindGuestNote } from "../../matter/guests/guestAgentText.ts";
 import { makeClaudeCloudQueryRunner } from "./claudeCloudQueryRunner.ts";
 import {
   type ClaudeCloudEvent,
@@ -830,6 +831,10 @@ layer(NodeCrypto.layerSecureRandom)("claudeCloudQueryRunner", (it) => {
       expect(launched[0]).toMatch(/^Fix the login page\n/);
       expect(launched[0]).toContain(history);
       expect(withoutMatterAdditions(launched[0]!)).toBe("Fix the login page");
+      const guest = { context: { guest: { hidesEarlier: true as const } } };
+      expect(withoutMatterAdditions(withBlindGuestNote(guest, launched[0]!))).toBe(
+        "Fix the login page",
+      );
       yield* query.close;
     }),
   );

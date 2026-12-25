@@ -161,4 +161,21 @@ describe("buildNeedsYou", () => {
     expect(keys(read([snoozed]).later)).toEqual(["studio/decision:later"]);
     expect(keys(read([snoozed, decision("new", "ask")]).waiting)).toEqual(["studio/decision:new"]);
   });
+
+  it("leaves out everything on a machine out of reach, except a failure to read", () => {
+    const feed = buildNeedsYou({
+      chats: [
+        chat("asks", 8),
+        chat("failed", 7, { attention: "review", needsKind: null, failed: true, unread: true }),
+      ],
+      needsChildParents: new Set(),
+      waitingBots: [{ key: "studio/bot:rex", environmentId }],
+      decisions: [{ environmentId, decisions: [decision("d", "asks")] }],
+      workflows: [
+        { environmentId, snapshot: { runs: [run("r", { status: "paused" })], questions: [] } },
+      ],
+      away: new Set([environmentId]),
+    });
+    expect(feed.waiting.map((entry) => entry.key)).toEqual(["studio:failed"]);
+  });
 });

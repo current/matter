@@ -48,7 +48,7 @@ import { matterBotsActions, useMatterBots } from "../api/matterBots";
 import { useMatterNavigation } from "../navigation/matterRoutes";
 import { useOpenChat } from "../navigation/useOpenChat";
 import { TaskMenuRow } from "../tasks/TaskMenuRow";
-import { confirmBarItem } from "../ui/confirmBarItem";
+import { confirmBarItems } from "../ui/confirmBarItem";
 import { errorHaptic, successHaptic } from "../ui/haptics";
 import { MEmptyState } from "../ui/MEmptyState";
 import { MRow, MSection, MSwitchRow } from "../ui/MList";
@@ -377,7 +377,7 @@ function NewBotForm({
   useLayoutEffect(() => {
     navigation.setOptions({
       unstable_headerRightItems: (): NativeStackHeaderItem[] => [
-        confirmBarItem({
+        ...confirmBarItems({
           title: created ? gt`Open Chat` : gt({ context: "header button, save a new bot" })`Add`,
           enabled: canAdd,
           busy: saving,

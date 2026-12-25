@@ -1,6 +1,10 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useDecisionIndex } from "../../decisions/decisionHosts";
-import { matterBotChat, withInboxDecisions } from "@t3tools/client-runtime/matter/timeline-feed";
+import {
+  matterBotChat,
+  withInboxDecisions,
+  withMachinesAway,
+} from "@t3tools/client-runtime/matter/timeline-feed";
 import { cloudChatThreadId } from "@t3tools/client-runtime/matter/cloud-chats";
 import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
@@ -46,6 +50,7 @@ import {
   useMatterLaunchingThreads,
 } from "../../../lib/matterLaunchingThreads.matter";
 import { useEnvironmentProviders, usePrimaryEnvironmentId } from "../../../state/environments";
+import { machinesAwayAtom } from "../../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../../state/server";
 import { readEnvironmentScope } from "../../../state/session";
 import { threadEnvironment } from "../../../state/threads";
@@ -203,6 +208,7 @@ function useSidebarItems(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
       driverByInstance.set(`${environmentId}:${provider.instanceId}`, provider.driver);
     }
   }
+  const away = useAtomValue(machinesAwayAtom);
   const toItem = (thread: (typeof threads)[number]) => {
     const key = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
     const launch = launchingByKey.get(key);
@@ -241,22 +247,28 @@ function useSidebarItems(excludedEnvironmentIds: ReadonlySet<EnvironmentId>) {
   const workingSince = workingDescendantSince([...listedItems, ...childItems]);
   // An Orchestrate lead's pending decision needs you too, even while it keeps working.
   const items = shareItems(
-    withInboxDecisions(
-      [
-        ...withOrchestratorAsks(
-          withDescendantWork(listedItems, workingSince),
-          orchestratorSummaries,
-        ),
-        // Cloud sessions with no thread yet; opening one makes it a thread like the rest.
-        ...cloudChatItems.filter((item) => !excludedEnvironmentIds.has(item.ref.environmentId)),
-      ],
-      index,
+    withMachinesAway(
+      withInboxDecisions(
+        [
+          ...withOrchestratorAsks(
+            withDescendantWork(listedItems, workingSince),
+            orchestratorSummaries,
+          ),
+          // Cloud sessions with no thread yet; opening one makes it a thread like the rest.
+          ...cloudChatItems.filter((item) => !excludedEnvironmentIds.has(item.ref.environmentId)),
+        ],
+        index,
+      ),
+      away,
     ),
   );
   const children = shareChildren(
-    withInboxDecisions(
-      withOrchestratorAsks(withDescendantWork(childItems, workingSince), orchestratorSummaries),
-      index,
+    withMachinesAway(
+      withInboxDecisions(
+        withOrchestratorAsks(withDescendantWork(childItems, workingSince), orchestratorSummaries),
+        index,
+      ),
+      away,
     ),
   );
 

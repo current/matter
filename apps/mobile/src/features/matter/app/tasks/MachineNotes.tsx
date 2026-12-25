@@ -11,8 +11,8 @@ export interface MachineNote {
 }
 
 /**
- * What a list can't vouch for (a machine offline, unable to answer, or too old), above the
- * list, the same way on Tasks, Pull Requests and Usage.
+ * What a list can't vouch for (a machine offline, unable to answer, or too old). It goes under the
+ * list, so a machine that drops out or comes back never moves the rows.
  */
 export function MachineNotes(props: { readonly notes: ReadonlyArray<MachineNote> }) {
   const gt = useGT();

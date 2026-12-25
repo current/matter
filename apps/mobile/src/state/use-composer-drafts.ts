@@ -11,13 +11,16 @@ import {
   COMPOSER_CONTEXT_MAX_RECORDS,
   ForwardCompatibleArray,
   ForwardCompatibleOptional,
+  MessageId as MessageIdSchema,
   OrchestrationMessageContext,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   ProjectId as ProjectIdSchema,
   ProviderInteractionMode as ProviderInteractionModeSchema,
   ProviderOptionSelection as ProviderOptionSelectionSchema,
   RuntimeMode as RuntimeModeSchema,
+  ThreadId as ThreadIdSchema,
   type EnvironmentId,
+  type MessageId,
   type ModelSelection,
   type ProjectId,
   type ProviderInteractionMode,
@@ -526,6 +529,21 @@ export interface ComposerDraftProject {
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly createdAt: string;
+  /** The person chose this project, so the draft never moves off it by itself. */
+  readonly picked?: true;
+  /** The new chat this draft's words were refused for. Sending them again keeps its ids. */
+  readonly failed?: FailedChatStamp;
+}
+
+export interface FailedChatStamp {
+  /** The machine that refused it; the draft's own project may move to another. */
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+  readonly messageId: MessageId;
+  /** That machine has Orchestrate on for the chat. */
+  readonly orchestrate?: true;
+  /** The machine already has a chat under that id, so the next send needs new ones. */
+  readonly idTaken?: true;
 }
 
 export interface ComposerDraftContent {
@@ -578,6 +596,16 @@ const ComposerDraftProjectSchema = Schema.Struct({
   environmentId: EnvironmentIdSchema,
   projectId: ProjectIdSchema,
   createdAt: Schema.String,
+  picked: Schema.optional(Schema.Literal(true)),
+  failed: Schema.optional(
+    Schema.Struct({
+      environmentId: EnvironmentIdSchema,
+      threadId: ThreadIdSchema,
+      messageId: MessageIdSchema,
+      orchestrate: Schema.optional(Schema.Literal(true)),
+      idTaken: Schema.optional(Schema.Literal(true)),
+    }),
+  ),
 });
 
 // Recovery can exceed send limits; keep payloads reloadable and let send guards request trimming.
@@ -1997,6 +2025,27 @@ export function moveComposerDraftContent(from: string, to: string): void {
   });
 }
 
+/**
+ * Joins drafts, in order, into `to`; the first one's settings win. All in one update, so a letter
+ * typed or a file added in any of them is kept, on screen and on disk.
+ */
+export function joinComposerDrafts(keys: ReadonlyArray<string>, to: string): void {
+  const held = keys.filter((key, index) => {
+    const draft = getComposerDraftSnapshot(key);
+    return index === 0 || draft.text.length > 0 || draft.attachments.length > 0;
+  });
+  if (held.length === 1 && held[0] === to) return;
+  for (const key of new Set([...held, to])) markComposerDraftReset(key);
+  updateComposerDrafts((current) => {
+    const next = { ...current };
+    for (const key of held) delete next[key];
+    const joined = held.map((key) => normalizeDraft(current[key])).reduce(mergeSavedComposerDraft);
+    return { ...next, [to]: joined };
+  });
+  const { text } = getComposerDraftSnapshot(to);
+  rememberComposerDraftSelection(to, text, { start: text.length, end: text.length });
+}
+
 export function clearComposerDraftContentState(
   current: Record<string, ComposerDraft>,
   draftKey: string,
@@ -2332,6 +2381,17 @@ export function createNewTaskDraft(project: {
   return draftKey;
 }
 
+export function markDraftProjectPicked(draftKey: string): void {
+  updateComposerDrafts((current) => {
+    const draft = current[draftKey];
+    if (draft?.project === undefined || draft.project.picked) return current;
+    return {
+      ...current,
+      [draftKey]: { ...draft, project: { ...draft.project, picked: true } },
+    };
+  });
+}
+
 /** The branch a new worktree starts from, when the draft chose one. */
 export function newWorktreeBase(selection: ComposerDraftWorkspaceSelection | undefined) {
   return selection?.mode === "worktree" &&
@@ -2390,6 +2450,7 @@ export function retargetNewTaskDraft(
           environmentId: project.environmentId,
           projectId: project.projectId,
           createdAt: stamp?.createdAt ?? new Date().toISOString(),
+          ...(stamp?.failed === undefined ? {} : { failed: stamp.failed }),
         },
       },
     };

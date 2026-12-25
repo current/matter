@@ -15,8 +15,11 @@ import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { matterBotRoomsActions, type MachineRoom } from "../api/matterBotRooms";
 import { RoomRow, type RoomRowAction } from "../bots/rooms/RoomRow";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";
+import { CREW_FACE } from "../bots/CrewRowContent";
+import { MachinesAway } from "../tasks/MachinesAway";
 import { MButton } from "../ui/MButton";
 import { MRow, MSection } from "../ui/MList";
+import { MSkeletonSection } from "../ui/MSkeleton";
 import { MatterColors, useLayoutMargin } from "../ui/tokens";
 import { BotModeEmptyState, BotModeTitle } from "./BotModeCrew";
 import { BOT_BAR_RESERVED } from "./botModeLayout";
@@ -30,7 +33,7 @@ export function BotModeRooms(props: {
 }) {
   const gt = useGT();
   const { context } = props;
-  const { roster, machines, online, writable, bots, hosts, rooms } = context;
+  const { roster, machines, labels, online, writable, bots, hosts, rooms } = context;
   const root = useMatterRootNavigation();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
@@ -77,20 +80,46 @@ export function BotModeRooms(props: {
   };
 
   const groups = roomGroups(rooms.rooms);
+  const loadingRows = (
+    <MSkeletonSection rows={3} face={{ size: CREW_FACE, radius: CREW_FACE / 2 }} />
+  );
   const body =
-    machines.length === 0 ? (
+    context.empty === "away" ? (
+      <MachinesAway
+        none={gt`Connect a machine to see its rooms.`}
+        offline={gt`It may be asleep. Its rooms come back when it is on.`}
+        loading={loadingRows}
+      />
+    ) : context.empty === "loading" ||
+      (hosts.some((id) => online.has(id)) && !rooms.loaded && groups.length === 0) ? (
+      loadingRows
+    ) : context.empty === "failed" ? (
+      <BotModeEmptyState
+        underHeader={props.header !== undefined}
+        symbol="exclamationmark.triangle"
+        title={gt`Couldn’t Load Bots`}
+      >
+        <MButton
+          size="small"
+          variant="tinted"
+          title={gt`Try Again`}
+          loading={context.refreshing}
+          onPress={context.refresh}
+        />
+      </BotModeEmptyState>
+    ) : context.empty === "unavailable" ? (
       <BotModeEmptyState
         underHeader={props.header !== undefined}
         symbol="person.2"
         title={gt`No Bots Available`}
-        description={gt`Connect to a machine with Matter Bots turned on.`}
+        description={context.reach.note ?? gt`Connect to a machine with Matter Bots turned on.`}
       />
     ) : groups.length === 0 && rooms.archived.length === 0 ? (
       <BotModeEmptyState
         underHeader={props.header !== undefined}
         symbol="bubble.left.and.bubble.right"
         title={gt`No Rooms`}
-        description={about}
+        description={context.reach.note ?? about}
       >
         {canRoom ? (
           <MButton size="small" variant="tinted" title={gt`New Room`} onPress={newRoom} />
@@ -111,13 +140,7 @@ export function BotModeRooms(props: {
                 );
                 return match ? [match.bot] : [];
               })}
-              machine={
-                several
-                  ? (roster.machines.find(
-                      (machine) => machine.environmentId === entry.environmentId,
-                    )?.label ?? null)
-                  : null
-              }
+              machine={several ? (labels.get(entry.environmentId) ?? null) : null}
               nowMs={nowMs}
               onAction={onRoomAction}
             />

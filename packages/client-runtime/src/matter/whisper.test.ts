@@ -13,6 +13,7 @@ import {
   deriveMatterWhisperSegments,
   matterCommandTitle,
   matterWhisperAgentMarks,
+  matterWhisperTurnClock,
   oldestMatterWhisperStart,
   type MatterWhisperSubagent,
 } from "./whisper.ts";
@@ -171,6 +172,21 @@ describe("deriveMatterWhisperSegments", () => {
         subagent("c"),
       ]),
     ).toBe(2);
+  });
+});
+
+describe("matterWhisperTurnClock", () => {
+  it("counts from the turn, and from an older agent only once that turn is over", () => {
+    const agents = [{ startedAtMs: Date.parse("2026-01-01T10:30:00.000Z") }];
+    const early = "2026-01-01T09:00:00.000Z";
+    const late = "2026-01-01T11:00:00.000Z";
+    expect(matterWhisperTurnClock({ startedAt: early, over: false }, agents)).toBe(early);
+    expect(matterWhisperTurnClock({ startedAt: early, over: true }, agents)).toBe(early);
+    expect(matterWhisperTurnClock({ startedAt: late, over: false }, agents)).toBe(late);
+    expect(matterWhisperTurnClock({ startedAt: late, over: true }, agents)).toBe(
+      "2026-01-01T10:30:00.000Z",
+    );
+    expect(matterWhisperTurnClock({ startedAt: null, over: true }, [])).toBeNull();
   });
 });
 

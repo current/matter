@@ -1,4 +1,3 @@
-import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import {
   StyleSheet,
@@ -6,7 +5,6 @@ import {
   useWindowDimensions,
   View,
   type ColorValue,
-  type ViewProps,
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
@@ -47,12 +45,11 @@ import {
   useSidebarFoldMeta,
   type SidebarFoldSource,
 } from "../navigation/sidebarFold";
-import { afterCommitMount } from "../chat/ChatMotionHeight";
-import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS } from "../chat/chatOpening";
 import {
   BarAnchoredLeadingContext,
   BarAvailableWidthContext,
-  BarTrailingReserveContext,
+  BAR_SLIDE_GAP,
+  BarSlideContext,
 } from "../../../../native/header-shell-items";
 import { useShellPalette, useSidebarSurface } from "../navigation/shellPalette";
 import { GlassOpaqueContext } from "../ui/GlassSurface";
@@ -69,52 +66,6 @@ import {
   drawerSettlesOpen,
 } from "./drawerMotion";
 import { useDrawerRevealed, type DrawerMotion, type useDrawerMotion } from "./useDrawerMotion";
-
-const nativeSidebarControls = requireOptionalNativeModule<{
-  readonly ViewPrototypes?: { readonly T3NativeControls_SidebarTransition?: unknown };
-  readonly prepareSidebarTransition?: () => Promise<void>;
-}>("T3NativeControls");
-
-const SidebarTransition = nativeSidebarControls?.ViewPrototypes?.T3NativeControls_SidebarTransition
-  ? requireNativeView<ViewProps>("T3NativeControls", "SidebarTransition")
-  : null;
-
-/**
- * Captures the current window frame on the main thread before a sidebar fold triggers React/Fabric
- * relayout, so `SidebarPreviousFrame` mounts with the exact unshifted pre-tap frame.
- */
-export function prepareSidebarTransition(): void {
-  void nativeSidebarControls?.prepareSidebarTransition?.();
-}
-
-function SidebarPreviousFrame({
-  edge,
-  from,
-  stageToken,
-  token,
-}: {
-  readonly edge: SharedValue<number>;
-  readonly from: number;
-  readonly stageToken: SharedValue<number>;
-  readonly token: number;
-}) {
-  const style = useAnimatedStyle(() => ({
-    opacity:
-      (token === 0 ? stageToken.get() > 0 : stageToken.get() === token) &&
-      Math.abs(edge.get() - from) < 0.01
-        ? 1
-        : 0,
-  }));
-  return SidebarTransition ? (
-    <Animated.View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      style={[StyleSheet.absoluteFill, { zIndex: 3 }, style]}
-    >
-      <SidebarTransition style={styles.fill} />
-    </Animated.View>
-  ) : null;
-}
 
 const dismissKeyboard = () => void KeyboardController.dismiss();
 /** How far in from the leading edge a section's page starts its drag. */
@@ -140,12 +91,12 @@ export interface DrawerSplit {
    * speed to the fold's spring. Pinned, none.
    */
   readonly motion: DrawerMotion | null;
+  /** The sidebar is the Duo's own, flat or half-open, on its cooler ground. */
+  readonly pushes: boolean;
   /** Where on the shut page a drag opens it, as the phone's drawer: open, the whole page closes it. */
   readonly drags: "page" | "edge" | "none";
   /** The page's toggle where the page rests, in the page: a second tap there while it slides turns it back. */
   readonly toggle: { readonly left: number; readonly top: number };
-  /** Whether the focused tab has pushed a child route whose native bar owns `< Back`. */
-  readonly hasBack?: boolean;
   /** Hides the fixed toggle while closed so native `< Back` or search chrome stays unobstructed. */
   readonly hideToggle?: boolean;
   /** A chat's own Back (a subagent's) stands where the toggle rests, so it counts as the page's. */
@@ -191,7 +142,7 @@ export function PushRevealDrawer(props: {
    */
   readonly overlay: ReactNode | null;
   /** Opens or shuts the flat Duo sidebar: the same function every render, as the drags are made once. */
-  readonly requestFold: (open: boolean, start: "tap" | "gesture", uiToken?: number) => void;
+  readonly requestFold: (open: boolean, uiToken?: number) => void;
   readonly noteSidebarDrag: (dragged: boolean) => void;
 }) {
   const { offset, width, reducedMotion, close } = props.motion;
@@ -307,10 +258,8 @@ export function PushRevealDrawer(props: {
     target,
     shell: shellWidth,
     fold,
-    widest: target,
     narrowest: target,
     moving: false,
-    from: null as number | null,
     // Counts the slides, so each mounts the probe that starts it (below).
     slide: 0,
     // Whether the page's width is known in render: since the sidebar last folded or unfolded in
@@ -334,33 +283,25 @@ export function PushRevealDrawer(props: {
       target,
       shell: shellWidth,
       fold,
-      widest: moving ? Math.max(held.widest, held.target) : target,
       narrowest: moving ? Math.min(held.narrowest, held.target) : target,
       moving,
-      from: moving && !held.moving ? held.target : null,
       slide: moving ? held.slide + 1 : held.slide,
       known: inPlace,
     });
   }
   const known = held.known;
-  const widest = Math.max(held.widest, target);
   const narrowest = Math.min(held.narrowest, target);
   const moving = held.moving;
   const splitMotion = split?.motion ?? null;
   const dragsOn = splitMotion !== null && splitting;
-  // A transform on the stack detaches UIKit's right bar. Keep its full frame even
-  // at rest: rebasing the transform after the stack shrinks takes a second frame.
+  // Sideways a transform on the stack detaches UIKit's right bar, so it keeps its full frame even at
+  // rest and its content rides the edge (`PageSlideLayout`): rebasing the transform after the stack
+  // shrinks takes a second frame. Upright, with no such bar, the stack rides the edge itself, and
+  // its own bar (Back, the title, More) with it.
   const anchored = dragsOn && props.rail !== null;
-  const rewraps = useDerivedValue(() => anchored);
-  // A shut that a chat taking Home's place asked for waits for that chat's rows before it slides.
   const foldMeta = useSidebarFoldMeta(split?.folds ?? null);
-  const foldStart = foldMeta.start;
   const foldUiToken = foldMeta.uiToken;
   const foldJsVersion = foldMeta.jsVersion;
-  const waitOn = typeof foldStart === "object" ? foldStart.chat : null;
-  const waits = moving && waitOn !== null && folded;
-  const hasSidebarTransition = SidebarTransition !== null;
-  const stage = hasSidebarTransition && moving && dragsOn && waits && held.from !== null;
   const shut = useDerivedValue(() => folded);
   const openAt = useDerivedValue(() => split?.sidebar ?? 0);
   const splitDragFrom = split?.drags ?? "none";
@@ -373,18 +314,15 @@ export function PushRevealDrawer(props: {
     const settledAt = makeMutable(Number.NaN);
     const uiToken = makeMutable(0);
     const startedToken = makeMutable(0);
-    const stageToken = makeMutable(0);
     const lastJsVersion = makeMutable(0);
-    // A slide that waits for the chat taking Home's place to draw its rows.
+    // A tap's slide, which waits for the commit that rewraps the chat.
     const pending = makeMutable(Number.NaN);
     const pendingToken = makeMutable(0);
     const commitClock = makeMutable(0);
     const requested = makeMutable(false);
     const start = makeMutable(0);
     const settle = (at: number) =>
-      setHeld((now) =>
-        now.target === at ? { ...now, widest: at, narrowest: at, moving: false } : now,
-      );
+      setHeld((now) => (now.target === at ? { ...now, narrowest: at, moving: false } : now));
     const requestFold = props.requestFold;
     const noteSidebarDrag = props.noteSidebarDrag;
     const slideTo = (to: number, velocity: number) => {
@@ -394,7 +332,6 @@ export function PushRevealDrawer(props: {
       settledAt.set(Number.NaN);
       pending.set(Number.NaN);
       pendingToken.set(0);
-      stageToken.set(0);
       // A fold turned back on its way keeps its momentum.
       edge.set(
         withSteadyClock(
@@ -423,8 +360,7 @@ export function PushRevealDrawer(props: {
       pending.set(Number.NaN);
       pendingToken.set(0);
       if (reduced.get()) {
-        stageToken.set(0);
-        if (rewraps.get() && settledAt.get() === edge.get()) {
+        if (settledAt.get() === edge.get()) {
           // The commit that rewraps the chat puts the edge there with it (`placeAt`).
           pending.set(to);
           pendingToken.set(token);
@@ -434,11 +370,11 @@ export function PushRevealDrawer(props: {
           cancelAnimation(edge);
           edge.set(to);
         }
-        runOnJS(requestFold)(nextOpen, "tap", token);
+        runOnJS(requestFold)(nextOpen, token);
         return;
       }
-      if (rewraps.get() && settledAt.get() === edge.get()) {
-        // Beside the rail the chat rewraps to the width the slide ends at, so a slide from rest
+      if (settledAt.get() === edge.get()) {
+        // The chat rewraps to the width the slide ends at, so a slide from rest
         // starts with the commit that rewraps it (`startSlide`), or without a late one.
         if (edge.get() !== to) {
           pending.set(to);
@@ -457,20 +393,14 @@ export function PushRevealDrawer(props: {
             ),
           );
         }
-        runOnJS(requestFold)(nextOpen, "gesture", token);
+        runOnJS(requestFold)(nextOpen, token);
         return;
       }
       // Start on release, before JS commits the fold, including on a reversal.
       slideTo(to, 0);
-      runOnJS(requestFold)(nextOpen, "gesture", token);
+      runOnJS(requestFold)(nextOpen, token);
     };
-    const startSlide = (
-      to: number,
-      wait: boolean,
-      stage = false,
-      commitUiToken = 0,
-      commitJsVersion = 0,
-    ) => {
+    const startSlide = (to: number, commitUiToken = 0, commitJsVersion = 0) => {
       "worklet";
       if (dragging.get()) return;
       if (commitUiToken > 0) {
@@ -499,25 +429,7 @@ export function PushRevealDrawer(props: {
       const token = uiToken.get() + 1;
       uiToken.set(token);
       startedToken.set(token);
-      if (wait) {
-        heading.set(to);
-        stageToken.set(stage ? token : 0);
-        pending.set(to);
-        pendingToken.set(token);
-        return;
-      }
       slideTo(to, 0);
-    };
-    /** The chat the slide waited for has drawn its rows, and UIKit has mounted them. */
-    const release = (to: number) => {
-      "worklet";
-      // Let UIKit finish the row and bar mounts before the first spring tick.
-      requestAnimationFrame(() => {
-        if (pending.get() !== to || pendingToken.get() !== uiToken.get()) return;
-        pending.set(Number.NaN);
-        pendingToken.set(0);
-        slideTo(to, 0);
-      });
     };
     const placeAt = (
       to: number,
@@ -531,7 +443,6 @@ export function PushRevealDrawer(props: {
       if (posture) {
         dragging.set(false);
         uiToken.set(uiToken.get() + 1);
-        stageToken.set(0);
       } else if (commitUiToken > 0 && uiToken.get() !== commitUiToken) {
         // Ignore stale commits superseded by a newer UI-thread tap or drag.
         return;
@@ -551,7 +462,6 @@ export function PushRevealDrawer(props: {
       settledAt.set(to);
       pending.set(Number.NaN);
       pendingToken.set(0);
-      stageToken.set(0);
       cancelAnimation(edge);
       edge.set(to);
     };
@@ -565,19 +475,18 @@ export function PushRevealDrawer(props: {
       if (changed) uiToken.set(token);
       dragging.set(false);
       if (reduced.get()) {
-        stageToken.set(0);
         heading.set(to);
         settledAt.set(to);
         edge.set(withTiming(to, DRAWER_REDUCED_TIMING));
       } else {
         slideTo(to, velocity);
       }
-      if (changed) runOnJS(requestFold)(open, "gesture", token);
+      if (changed) runOnJS(requestFold)(open, token);
     };
     // On the flat Duo the page's edge follows a drag 1:1. The fold is asked for as it starts, so the page
     // rewraps while the finger moves, and asked back if the release settles the other way. Every
     // way a drag ends (release, cancel, a detector going away) lets go of the edge.
-    const pan = (on: "page" | "strip" | "sidebar") =>
+    const pan = (on: "page" | "sidebar") =>
       Gesture.Pan()
         .activeOffsetX(on === "sidebar" ? -12 : [-10, 10])
         .failOffsetY([-14, 14])
@@ -604,11 +513,10 @@ export function PushRevealDrawer(props: {
           settledAt.set(Number.NaN);
           pending.set(Number.NaN);
           pendingToken.set(0);
-          stageToken.set(0);
           start.set(edge.get() - event.translationX);
           const open = event.translationX > 0;
           requested.set(open);
-          runOnJS(requestFold)(open, "gesture", token);
+          runOnJS(requestFold)(open, token);
           runOnJS(dismissKeyboard)();
         })
         .onUpdate((event) => {
@@ -641,24 +549,12 @@ export function PushRevealDrawer(props: {
         runOnJS(tapHaptic)();
         toggleTo(!currentlyOpen);
       });
-    const tapClose = Gesture.Tap()
-      .maxDuration(500)
-      .onEnd(() => {
-        if (dragging.get()) return;
-        if (heading.get() === 0 && settledAt.get() === 0) return;
-        toggleTo(false);
-      });
     return {
       startSlide,
-      release,
       placeAt,
       dragging,
-      heading,
-      settledAt,
-      stageToken,
       toggleTap,
       pan,
-      strip: Gesture.Exclusive(pan("strip"), tapClose),
     };
   });
   // Gesture Handler copies a replacement pan's callbacks onto the previously attached pan.
@@ -681,21 +577,10 @@ export function PushRevealDrawer(props: {
     // the fallback, which a busy JS thread holds back past that mount.
     runOnUI(() => {
       "worklet";
-      if (slide) startSlide(target, waits, stage, foldUiToken, foldJsVersion);
+      if (slide) startSlide(target, foldUiToken, foldJsVersion);
       else placeAt(target, settled, posture, foldUiToken, foldJsVersion);
     })();
-  }, [slider, target, moving, reducedMotion, known, waits, stage, foldUiToken, foldJsVersion]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a slide that waits for the chat taking Home's place starts on the UI thread once UIKit has mounted its rows
-  useEffect(() => {
-    if (!waits || waitOn === null) return;
-    const to = target;
-    return afterChatPageDrawn(
-      waitOn,
-      () => afterCommitMount(() => runOnUI(slider.release)(to)),
-      CHAT_DRAW_LIMIT_MS,
-      true,
-    );
-  }, [slider, waits, waitOn, target]);
+  }, [slider, target, moving, reducedMotion, known, foldUiToken, foldJsVersion]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a drag whose detector goes away (the page pinned, the posture changed) lets go of the edge on the UI thread
   useLayoutEffect(() => {
     if (!dragsOn) return;
@@ -715,29 +600,12 @@ export function PushRevealDrawer(props: {
   const startSlideOnMount = () => {
     "worklet";
     if (reducedMotion) slider.placeAt(slideTarget, true, false, foldUiToken, foldJsVersion);
-    else slider.startSlide(slideTarget, waits, stage, foldUiToken, foldJsVersion);
+    else slider.startSlide(slideTarget, foldUiToken, foldJsVersion);
     return {
       initialValues: { opacity: 0 },
       animations: { opacity: withTiming(0, { duration: 0 }) },
     };
   };
-  // Upright the strip of page the sidebar pushed aside is too narrow to use, so it closes it: placed
-  // wherever the edge stands aside or a drag holds it, so the detector a drag starts on stays for the whole drag (a fold
-  // asked for as it starts would otherwise unmount it under the finger), and off the page at rest.
-  const { dragging, stageToken } = slider;
-  const stripLive = () => {
-    "worklet";
-    return dragging.get() || edge.get() > 0.5;
-  };
-  const stripStyle = useAnimatedStyle(() => {
-    const live = stripLive();
-    const x = live ? edge.get() : shellWidth + under;
-    return {
-      width: live ? Math.max(0, shellWidth - x) : 0,
-      transform: [{ translateX: x }],
-    };
-  });
-
   // How far the sidebar has come in since the shell split (0 → 1). A shell that starts split
   // starts with it in.
   const sidebarIn = useSharedValue(splitting ? 1 : 0);
@@ -791,7 +659,7 @@ export function PushRevealDrawer(props: {
     };
   });
   const pushStack = dragsOn && !anchored;
-  const sidebarGround = useSidebarSurface(dragsOn && anchored).ground;
+  const sidebarGround = useSidebarSurface(split?.pushes === true).ground;
   const pageLeft = splitting ? (dragsOn ? 0 : narrowest) : -before;
   const pageStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: pushStack ? edge.get() : slides ? offset.get() : 0 }],
@@ -800,9 +668,10 @@ export function PushRevealDrawer(props: {
   // Beside the sidebar the page's screens keep the width the narrowest sidebar leaves them while
   // the edge slides, so they only move: the Duo's bar keeps the page's items only while nothing
   // clips, covers or falls short of its edge, and a width changing every frame lays every row out.
-  const stackWidth = shellWidth - (anchored ? 0 : narrowest) - pageFold + under;
+  const barPane = shellWidth - (anchored ? 0 : narrowest) - pageFold + under;
+  const stackWidth = barPane + (pushStack && moving ? BAR_SLIDE_GAP : 0);
   const visible = useDerivedValue(() => shellWidth - edge.get() - pageFold);
-  const contentEdge = anchored ? edge : null;
+  const contentEdge = dragsOn ? edge : null;
   const pageContent =
     splitting && (held.known || dragsOn)
       ? {
@@ -810,20 +679,23 @@ export function PushRevealDrawer(props: {
           shellWidth: shellWidth - pageFold,
           openPaneWidth: dragsOn ? Math.max(0, shellWidth - split.sidebar - pageFold) : null,
           sliding: moving,
-          narrowest: shellWidth - widest - pageFold,
           visible,
           contentEdge,
-          pickEdge: waits ? edge : null,
+          anchored,
         }
       : null;
   const pinned = pageContent !== null;
   const pageSlide = useMemo(
-    () => (pinned ? { visible, contentEdge } : null),
-    [pinned, visible, contentEdge],
+    () => (pinned ? { visible, contentEdge, anchored } : null),
+    [pinned, visible, contentEdge, anchored],
+  );
+  const barSlide = useMemo(
+    () => (pushStack ? { open: !folded, sliding: moving, edge } : null),
+    [pushStack, folded, moving, edge],
   );
   const barTrailingReserve = pageContent?.sliding && props.rail === null ? target - narrowest : 0;
   const barAvailableWidth =
-    splitting && shellWidth > 0 ? Math.max(0, stackWidth - barTrailingReserve - under) : null;
+    splitting && shellWidth > 0 ? Math.max(0, barPane - barTrailingReserve - under) : null;
   // The sidebar over the page slides in from the leading edge, or fades in under Reduce Motion.
   // Shut, it waits off screen past the leading bar and its own shadow, never at no opacity: glass
   // under a view that sat at no opacity never draws, even mounted again.
@@ -856,12 +728,17 @@ export function PushRevealDrawer(props: {
   // Each request to lay out again is numbered, so one landing in the batch that ends the last still
   // runs: a flag set again in that batch would never change, and its hold would stay.
   const [placed, setPlaced] = useState({ traits, stale: 0, laid: 0 });
-  // A turn or a fold can leave them on the last pose's safe area too (the Duo's bar on its other
-  // side): UIKit doesn't always tell them when it moves the bar. So once a new pose has kept still
-  // a moment, the page lays out again the same way.
-  const pose = [window.width, window.height, props.rail?.side, props.rail?.width, shellWidth].join(
-    " ",
-  );
+  // UIKit doesn't always tell the page's screens of a turn or a fold (the Duo's bar on its other side,
+  // the clock over the bar beside a sidebar that comes back as it opens flat). So once a new pose has
+  // kept still a moment, the page lays out again the same way.
+  const pose = [
+    window.width,
+    window.height,
+    props.rail?.side,
+    props.rail?.width,
+    shellWidth,
+    splitting,
+  ].join(" ");
   const [settledPose, setSettledPose] = useState(pose);
   // Under the settled posture cover UIKit has finished, so the pose need not keep still long.
   const nativeMetrics = useNativeLayoutMetrics();
@@ -919,11 +796,6 @@ export function PushRevealDrawer(props: {
   const cover = slides && props.rail?.side === "right" ? props.rail : null;
 
   const drawerHidden = overlaying ? revealed : splitting ? dragsOn && folded : !revealed;
-  // In landscape the page beside the open sidebar is a whole column, which keeps its own touches.
-  const stripCloses = pushStack && splitMotion !== null;
-  const splitStrip = stripCloses && !folded;
-  const pageCovered = revealed || splitStrip;
-
   // Every view between the window and a chat's text counts against the 64 levels XCTest reads
   // before it loses the window, so the page is one view: it clips its own content, its shadow lies
   // beside it, and the close strip lies over it. The root paints nothing, so it stays flat.
@@ -983,8 +855,8 @@ export function PushRevealDrawer(props: {
             },
             pageStyle,
           ]}
-          accessibilityElementsHidden={pageCovered}
-          importantForAccessibility={pageCovered ? "no-hide-descendants" : "auto"}
+          accessibilityElementsHidden={revealed}
+          importantForAccessibility={revealed ? "no-hide-descendants" : "auto"}
         >
           {/* Beside the vertical bar the page must reach the window's edge by layout. */}
           <View
@@ -997,13 +869,13 @@ export function PushRevealDrawer(props: {
                     its trailing items ride in with the page's edge. Beside a vertical bar UIKit
                     folds the bar's empty item row into it, and an item added mid-slide brings
                     that row back, a bar's height off the transcript's end. */}
-                  <BarTrailingReserveContext value={barTrailingReserve}>
+                  <BarSlideContext value={barSlide}>
                     <BarAnchoredLeadingContext value={anchored ? target : 0}>
                       <BarAvailableWidthContext value={barAvailableWidth}>
                         {props.children}
                       </BarAvailableWidthContext>
                     </BarAnchoredLeadingContext>
-                  </BarTrailingReserveContext>
+                  </BarSlideContext>
                 </PageContentWidthContext>
               </PageSlideContext>
             </NativeColumnSlidingContext>
@@ -1073,27 +945,6 @@ export function PushRevealDrawer(props: {
           />
         </GestureDetector>
       ) : null}
-      {stripCloses && splitMotion ? (
-        // The pushed-aside strip closes the sidebar on drag or tap while leaving the toggle and
-        // the page's `< Back` unobstructed on the first tap.
-        <GestureDetector gesture={slider.strip}>
-          <Animated.View
-            style={[
-              styles.splitStrip,
-              {
-                top: split?.hasBack || chatBack ? split.toggle.top + MatterSpace.hit + 8 : 0,
-              },
-              stripStyle,
-            ]}
-            accessible={splitStrip}
-            accessibilityElementsHidden={!splitStrip}
-            importantForAccessibility={splitStrip ? "auto" : "no-hide-descendants"}
-            accessibilityRole="button"
-            accessibilityLabel={props.closeLabel}
-            onAccessibilityTap={splitMotion.close}
-          />
-        </GestureDetector>
-      ) : null}
       {splitMotion && split && !(folded && (split.hideToggle || chatBack)) ? (
         dragsOn ? (
           <GestureDetector gesture={slider.toggleTap}>
@@ -1109,15 +960,6 @@ export function PushRevealDrawer(props: {
             <MenuDisc drawer={splitMotion} shown sidebar />
           </View>
         )
-      ) : null}
-      {stage && held.from !== null ? (
-        <SidebarPreviousFrame
-          key={`previous-${held.slide}`}
-          edge={edge}
-          from={held.from}
-          stageToken={stageToken}
-          token={foldUiToken}
-        />
       ) : null}
       {splitting && moving ? (
         <Animated.View
@@ -1168,7 +1010,6 @@ const styles = StyleSheet.create({
   continuous: { borderCurve: "continuous" },
   rim: { borderWidth: StyleSheet.hairlineWidth },
   strip: { position: "absolute", top: 0, bottom: 0, right: 0 },
-  splitStrip: { position: "absolute", top: 0, bottom: 0, left: 0 },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: "black" },
   overlay: { borderRightWidth: StyleSheet.hairlineWidth },
   railCover: { position: "absolute", top: 0, bottom: 0 },

@@ -8,12 +8,13 @@ import { StackActions } from "@react-navigation/native";
 import { nextAttentionKey } from "@t3tools/client-runtime/matter/timeline-feed";
 import { parseScopedThreadKey } from "@t3tools/client-runtime/environment";
 import { matterNavigationRef } from "../app/navigation/matterLinking";
+import { listedThreadShellsAtom } from "../app/chats/refusedChats";
 import { matterBotInboxAtom } from "../app/api/matterBotInbox";
 import { waitingBotComputers } from "../app/api/matterBots";
+import { machinesAwayAtom } from "../app/machines/machinesAwayAtom";
 import { matterOrchestratorSummariesAtom } from "../app/orchestrate/orchestratorStore";
 import { mSource as m } from "gt-react-native";
 import { appAtomRegistry } from "../../../state/atom-registry";
-import { steadyNavigationThreadShellsAtom } from "../../../state/threads";
 import type { GitActionProgress } from "../../../state/use-vcs-action-state";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { useSelectWorkspaceDetail } from "../../layout/workspace/useSelectWorkspaceDetail";
@@ -39,10 +40,11 @@ let lastKeys = NO_KEYS;
  */
 const matterAttentionKeysAtom = Atom.make((get) => {
   const keys = matterAttentionKeys(
-    get(steadyNavigationThreadShellsAtom),
+    get(listedThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
     get(matterBotInboxAtom),
+    get(machinesAwayAtom),
   );
   if (!sameKeys(keys, lastKeys)) lastKeys = keys;
   return lastKeys;
@@ -59,20 +61,21 @@ let lastChats: ReadonlyArray<MatterNeedsYouChat> = [];
 /** Keeps its identity while the waiting chats are unchanged, like the queue's keys. */
 const matterNeedsYouChatsAtom = Atom.make((get) => {
   const chats = matterNeedsYouChats(
-    get(steadyNavigationThreadShellsAtom),
+    get(listedThreadShellsAtom),
     new Date().toISOString(),
     get(matterOrchestratorSummariesAtom),
     get(matterBotInboxAtom),
+    get(machinesAwayAtom),
   );
   if (!sameChats(chats, lastChats)) lastChats = chats;
   return lastChats;
 });
-const botSignInCountAtom = Atom.make(
-  (get) =>
-    get(matterBotInboxAtom).items.filter(
-      (item) => item.kind === "signin" && item.snoozedUntil === null,
-    ).length,
-);
+const botSignInCountAtom = Atom.make((get) => {
+  const away = get(machinesAwayAtom);
+  return get(matterBotInboxAtom).items.filter(
+    (item) => item.kind === "signin" && item.snoozedUntil === null && !away.has(item.environmentId),
+  ).length;
+});
 /** A number, so the badges re-render only when the count changes, not on every streamed token. */
 const matterNeedsYouCountAtom = Atom.make(
   (get) => get(matterNeedsYouChatsAtom).length + get(botSignInCountAtom),
@@ -120,11 +123,14 @@ export function jumpToMatterAttention(activeRef: ScopedThreadRef | null) {
   const ready = matterNavigationRef.isReady();
   const route = ready ? matterNavigationRef.getCurrentRoute() : null;
   const computerOpen = route?.name === "BotComputer";
+  const away = appAtomRegistry.get(machinesAwayAtom);
   const computers = new Map(
-    (ready ? waitingBotComputers() : []).map(
-      ({ environmentId, bot }) =>
-        [JSON.stringify([environmentId, bot.id]), { environmentId, botId: bot.id }] as const,
-    ),
+    (ready ? waitingBotComputers() : [])
+      .filter(({ environmentId }) => !away.has(environmentId))
+      .map(
+        ({ environmentId, bot }) =>
+          [JSON.stringify([environmentId, bot.id]), { environmentId, botId: bot.id }] as const,
+      ),
   );
   const params = route?.params;
   const active =

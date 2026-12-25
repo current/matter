@@ -42,6 +42,7 @@ import {
 import { cardActNotice, CardNotice } from "./botCardParts";
 import { formatFileSize, pickCardFiles } from "./cardFiles";
 import { CardSendRules, DraftAttachments, useSendRules } from "./DraftCards";
+import { useDraftHoldsLinks } from "../../../../../../native/presentedRoutes";
 
 type Gt = ReturnType<typeof useGT>;
 
@@ -141,6 +142,7 @@ function Editor({
   const body = useRef<ComponentRef<typeof TextInput>>(null);
   const actions = matterBotCardActions(card);
   const changed = keyOf(fields) !== keyOf(fieldsOf(base));
+  useDraftHoldsLinks(changed);
   const problem = emailDraftProblem(payload.from, fields);
   const blocker = problem
     ? problemText(problem, gt)
