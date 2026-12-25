@@ -1,3 +1,7 @@
+import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+
+import { textEms } from "../ui/textEms";
+
 /** What the line over New Chat's card says: whole, shortened to `width`, or left out. */
 export interface DraftContextPieces {
   readonly machine: { readonly text: string; readonly width: number } | null;
@@ -14,31 +18,9 @@ const FOOTNOTE = 13;
 /** Fewer letters than this say nothing, so the piece goes instead. */
 const SHORTEST = "· Abcdef…";
 
-// Geist's advance widths in ems, rounded up, so words estimated to fit do.
-function charWidth(char: string): number {
-  if (/[\s.,:;'’|iIjl·]/u.test(char)) return 0.3;
-  if (/[frt()\-/]/u.test(char)) return 0.42;
-  if (/[mwMW@—…]/u.test(char)) return 0.9;
-  if (/[A-Z0-9_&%+#]/u.test(char)) return 0.68;
-  return char.charCodeAt(0) < 0x250 ? 0.59 : 1;
-}
-
 /** A footnote's width at `textScale`, on the wide side. */
 export function draftContextTextWidth(text: string, textScale: number): number {
-  let ems = 0;
-  for (const char of text) ems += charWidth(char);
-  return Math.ceil(ems * FOOTNOTE * textScale);
-}
-
-const MAC = "(?:MacBook|iMac|Mac)\\b";
-const OWNER_FIRST = /^.{1,40}?(?:['’]s|s['’])\s+(?=\S)/u;
-const OWNER_LAST = new RegExp(`^(${MAC}.*?)\\s+(?:de|von|van|di|do|da)\\s+\\S.*$`, "u");
-const HOST_NAME = new RegExp(`^[\\p{L}]+s-(?=${MAC})`, "u");
-
-/** macOS names a computer after its owner, whom nobody needs named on their own phone. */
-export function machineWithoutOwner(name: string): string {
-  if (HOST_NAME.test(name)) return name.replace(HOST_NAME, "").replaceAll("-", " ");
-  return name.replace(OWNER_FIRST, "").replace(OWNER_LAST, "$1");
+  return Math.ceil(textEms(text) * FOOTNOTE * textScale);
 }
 
 /**
@@ -51,8 +33,8 @@ export function draftContextMachine(input: {
 }): string | null {
   const { machine, others } = input;
   if (!machine || !others.some((other) => other.hasProject)) return null;
-  const short = machineWithoutOwner(machine);
-  return others.some((other) => machineWithoutOwner(other.name) === short) ? machine : short;
+  const short = shortHostLabel(machine);
+  return others.some((other) => shortHostLabel(other.name) === short) ? machine : short;
 }
 
 /**

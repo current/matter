@@ -1,5 +1,4 @@
 import {
-  roomMachineLabels,
   roomArchiveKind,
   roomGroups,
   roomNeedsDiscussionArchive,
@@ -8,7 +7,7 @@ import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useAtomValue } from "@effect/atom-react";
 import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
 import { botDigests, NO_BOT_DIGEST } from "@t3tools/client-runtime/matter/bot-digest";
-import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   botNamesakes,
   botPinKey,
@@ -101,7 +100,7 @@ export function BotsScreen() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = roomMachineLabels(machines);
+  const labels = shortMachineNames(machines);
   const online = new Set(
     machines
       .filter(
@@ -276,13 +275,12 @@ export function BotsScreen() {
   const duplicates = botNamesakes(
     bots.map(({ environmentId, bot }) => ({ environmentId, botId: bot.id, name: bot.name })),
   );
-  const shortLabels = new Set([...labels.values()].map(shortHostLabel));
   const term = query.trim().toLocaleLowerCase();
   const ranked = bots
     .filter(
       ({ bot, machineLabel, environmentId }) =>
         !term ||
-        [bot.name, `@${bot.handle}`, labels.get(environmentId) ?? machineLabel].some((text) =>
+        [bot.name, `@${bot.handle}`, machineLabel, labels.get(environmentId) ?? ""].some((text) =>
           text.toLocaleLowerCase().includes(term),
         ),
     )
@@ -401,7 +399,6 @@ export function BotsScreen() {
               callsOn={callHosts.has(entry.environmentId)}
               entry={entry}
               namesake={duplicates.has(key)}
-              compactMachine={shortLabels.size === labels.size}
               activity={activity}
               quiet={quiet && activity === "working"}
               digest={digests.get(key) ?? NO_BOT_DIGEST}

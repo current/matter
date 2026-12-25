@@ -1,5 +1,5 @@
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
-import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
+import { machineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
@@ -43,31 +43,6 @@ function normalized(text: string) {
   return text.trim().normalize().toLowerCase();
 }
 
-function hostNames(labels: ReadonlyMap<EnvironmentId, string>) {
-  const hosts = [...labels];
-  return new Map(
-    hosts.map(([id, label]) => {
-      const others = hosts.filter(([other]) => other !== id);
-      const duplicates = others.filter(([, name]) => normalized(name) === normalized(label));
-      const short = shortHostLabel(label);
-      const needsOwner = others.some(
-        ([, name]) =>
-          normalized(shortHostLabel(name)) === normalized(short) &&
-          normalized(name) !== normalized(label),
-      );
-      let length = id.length > 8 ? 4 : id.length;
-      while (
-        length < id.length &&
-        duplicates.some(([other]) => other.startsWith(id.slice(0, length)))
-      )
-        length++;
-      const suffix = duplicates.length ? " · " + id.slice(0, length) : "";
-      const fullSuffix = duplicates.length ? " · " + id.slice(0, Math.max(length, 8)) : "";
-      return [id, { full: label + fullSuffix, short: (needsOwner ? label : short) + suffix }];
-    }),
-  );
-}
-
 export function groupZenChats(input: {
   readonly items: readonly MatterThreadItem[];
   readonly shellByKey: ReadonlyMap<string, EnvironmentThreadShell>;
@@ -86,7 +61,7 @@ export function groupZenChats(input: {
       bot.archivedAt === null &&
       bot.mainThreadId === matterBotMainThreadId(bot.id),
   );
-  const hosts = hostNames(labels);
+  const hosts = machineNames(labels);
   const names = new Map<string, MachineBot[]>();
   for (const owner of bots) {
     const key = normalized(owner.bot.name);

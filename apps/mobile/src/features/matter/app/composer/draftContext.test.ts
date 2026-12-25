@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  draftContextMachine,
-  draftContextTextWidth,
-  fitDraftContext,
-  machineWithoutOwner,
-} from "./draftContext";
+import { draftContextMachine, draftContextTextWidth, fitDraftContext } from "./draftContext";
 
 /** The closed Duo's page less its margins. */
 const CLOSED_DUO = 362;
@@ -40,20 +35,6 @@ describe("New Chat's line", () => {
     expect(draftContextMachine({ machine, others: [studio] })).toBe("MacBook Pro");
     const twin = { name: "Sam's MacBook Pro", hasProject: true };
     expect(draftContextMachine({ machine, others: [twin] })).toBe(machine);
-  });
-
-  it("knows the ways macOS writes the owner", () => {
-    for (const name of [
-      "Alexandra's MacBook Pro",
-      "Mary Ann’s MacBook Pro",
-      "Chris’ MacBook Pro",
-      "MacBook Pro de Alexandra",
-      "MacBook Pro von Alexandra",
-      "Alexandras-MacBook-Pro",
-    ])
-      expect(machineWithoutOwner(name)).toBe("MacBook Pro");
-    expect(machineWithoutOwner("Studio")).toBe("Studio");
-    expect(machineWithoutOwner("Build de prod")).toBe("Build de prod");
   });
 
   it("says everything whole on the closed Duo with ordinary names", () => {

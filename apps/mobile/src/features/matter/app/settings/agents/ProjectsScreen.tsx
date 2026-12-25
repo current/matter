@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { ProjectGroup } from "@t3tools/client-runtime/state/project-grouping";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import { useGT } from "gt-react-native";
@@ -19,9 +20,7 @@ export function ProjectsScreen() {
   const navigation = useMatterNavigation<MatterSettingsStackParamList>();
   const { projectGroups, availableTargets } = useSettingsEnvironmentFilter();
   const serverConfigs = useServerConfigs();
-  const machineLabels = new Map(
-    availableTargets.map((target) => [target.environmentId, target.label]),
-  );
+  const machineLabels = shortMachineNames(availableTargets);
   const groups = projectGroups.filter((group) =>
     group.members.some((member) => machineLabels.has(member.project.environmentId)),
   );

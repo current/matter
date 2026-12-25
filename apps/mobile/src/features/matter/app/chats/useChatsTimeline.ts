@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import {
   emptyTimelineSettledSection,
@@ -265,7 +266,12 @@ export function useChatsTimeline(
   const environments = useWorkspaceEnvironments();
   const machineNames = useMemo(
     () =>
-      new Map(environments.map((entry) => [entry.environmentId as string, entry.environmentLabel])),
+      shortMachineNames(
+        environments.map((entry) => ({
+          environmentId: entry.environmentId as string,
+          label: entry.environmentLabel,
+        })),
+      ),
     [environments],
   );
   const sources = useMemo((): ChatRowSources => {

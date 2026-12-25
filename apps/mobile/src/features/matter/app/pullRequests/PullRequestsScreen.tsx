@@ -1,3 +1,4 @@
+import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { StackActions } from "@react-navigation/native";
@@ -72,8 +73,8 @@ export function PullRequestsScreen() {
   const offline = environments.filter(
     (environment) => environment.isEnabled && environment.connectionState !== "connected",
   );
-  const machineLabels = new Map(
-    environments.map((environment) => [environment.environmentId, environment.environmentLabel]),
+  const machineLabels = shortMachineNames(
+    environments.map(({ environmentId, environmentLabel: label }) => ({ environmentId, label })),
   );
   const selectedMachine = serving.some(
     (environment) => environment.environmentId === listControls.environmentId,
