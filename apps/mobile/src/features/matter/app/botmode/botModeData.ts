@@ -143,6 +143,7 @@ export function buildBotModeData(input: BotModeInput): BotModeData {
     shellByKey: input.shellByKey,
     bots: input.bots,
     labels: input.labels,
+    online: new Set(input.labels.keys()),
     writable: input.writable,
     main: input.text.main,
     chats: input.text.chats,

@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
@@ -10,6 +9,7 @@ import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { useColorScheme } from "react-native";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import { useThreadShells } from "../../../../state/entities";
 import { environmentServerConfigsAtom } from "../../../../state/server";
 import { useEnvironmentsWithScope } from "../../../../state/session";
@@ -64,7 +64,8 @@ export function useBotModeContext() {
     ({ environmentId: id }) =>
       available.has(id) && (available.get(id) !== "connected" || readable.has(id)),
   );
-  const labels = shortMachineNames(machines);
+  const labels = useMachineNames();
+  const listed = new Set(machines.map((machine) => machine.environmentId));
   const online = new Set(
     machines
       .filter(
@@ -79,7 +80,7 @@ export function useBotModeContext() {
       return phase === "available" || phase === "connecting";
     }),
   );
-  const bots = roster.bots.filter((entry) => labels.has(entry.environmentId));
+  const bots = roster.bots.filter((entry) => listed.has(entry.environmentId));
   const hosts = [...new Set(bots.map((entry) => entry.environmentId))];
   const rooms = useMatterBotRooms(hosts);
   const { items, shellByKey } = useChatsTimeline(undefined, { pageArchived: false });

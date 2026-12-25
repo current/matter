@@ -47,17 +47,19 @@ export function groupZenChats(input: {
   readonly items: readonly MatterThreadItem[];
   readonly shellByKey: ReadonlyMap<string, EnvironmentThreadShell>;
   readonly bots: readonly MachineBot[];
+  /** Every machine this device knows: a name is told apart from all of them. */
   readonly labels: ReadonlyMap<EnvironmentId, string>;
+  readonly online: ReadonlySet<EnvironmentId>;
   readonly writable: ReadonlySet<EnvironmentId>;
   readonly main: string;
   readonly chats: string;
   readonly untitled: string;
   readonly canStartChat: boolean;
 }) {
-  const { labels, shellByKey } = input;
+  const { labels, online, shellByKey } = input;
   const bots = input.bots.filter(
     ({ bot, environmentId }) =>
-      labels.has(environmentId) &&
+      online.has(environmentId) &&
       bot.archivedAt === null &&
       bot.mainThreadId === matterBotMainThreadId(bot.id),
   );
@@ -117,7 +119,7 @@ export function groupZenChats(input: {
     const shell = shellByKey.get(item.key);
     if (
       !shell ||
-      !labels.has(environmentId) ||
+      !online.has(environmentId) ||
       item.settled ||
       item.parentKey !== null ||
       shell.archivedAt !== null ||
