@@ -48,6 +48,10 @@ import {
 // UIKit's bar margins, and the width of a glass bar button.
 const BAR_MARGINS = 32;
 const BAR_BUTTON_WIDTH = 44;
+/** What UIKit keeps free between its own title and the buttons on either side. */
+const BAR_TITLE_GAP = 12;
+/** What a capsule of several buttons takes over the buttons and gaps in it. */
+const BAR_CAPSULE_PADDING = 6;
 // Clearance between adjacent trailing buttons and between trailing controls and Duo's status block.
 const BAR_ITEM_GAP = 8;
 const STATUS_BAND_GAP = 14;
@@ -545,6 +549,16 @@ export function V5StackHeader(props: {
     trailingItemCount: trailingMetrics.count,
     sharedTopBand: deriveSharedTopBand(nativeMetrics),
   });
+  // A title that stands in for UIKit's has UIKit's room, or its mark ends behind the buttons.
+  const titleGaps = besideShell
+    ? 0
+    : (hasBackButton || leadingMetrics.count > 0 ? BAR_TITLE_GAP : 0) +
+      (searchButton || trailingMetrics.count > 0 ? BAR_TITLE_GAP : 0) +
+      (trailingMetrics.count > 1 ? BAR_CAPSULE_PADDING : 0);
+  const titleRoom =
+    reservedTitleMaxWidth === undefined
+      ? undefined
+      : Math.max(0, reservedTitleMaxWidth - titleGaps);
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
   const mark = options.headerTitleMark;
@@ -599,18 +613,18 @@ export function V5StackHeader(props: {
     <View
       style={{
         paddingLeft: keptLeading,
-        ...(reservedTitleMaxWidth !== undefined ? { maxWidth: reservedTitleMaxWidth } : null),
+        ...(titleRoom !== undefined ? { maxWidth: titleRoom } : null),
         // UIKit lays the bar out for this width, so it stays put while the words' own changes.
-        width: beside?.sliding ? reservedTitleMaxWidth : undefined,
+        width: beside?.sliding ? titleRoom : undefined,
         justifyContent: "center",
       }}
     >
-      {beside && reservedTitleMaxWidth !== undefined ? (
+      {beside && titleRoom !== undefined ? (
         <BesideToggle
           key={beside.open ? "open" : "shut"}
           reserve={titleLeadingReserve}
           open={beside.open}
-          room={reservedTitleMaxWidth - keptLeading}
+          room={titleRoom - keptLeading}
           edge={beside.edge}
         >
           {titleWords}

@@ -269,9 +269,21 @@ it("draws an inline title itself only while it carries a mark, and speaks the ma
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const root = createRoot(document.createElement("div"));
   const titleItem = () => (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
-  const options = { title: "Orchard release", headerLargeTitle: false };
+  const options = {
+    title: "Orchard release",
+    headerLargeTitle: false,
+    unstable_headerRightItems: (): NativeStackHeaderItem[] => [
+      { type: "button", identifier: "more", label: "More", onPress: () => {} },
+    ],
+  };
   const show = (headerTitleMark?: { element: ReactElement; spoken: string }) =>
-    act(() => root.render(<V5StackHeader canGoBack options={{ ...options, headerTitleMark }} />));
+    act(() =>
+      root.render(
+        <BarAvailableWidthContext value={402}>
+          <V5StackHeader canGoBack options={{ ...options, headerTitleMark }} />
+        </BarAvailableWidthContext>,
+      ),
+    );
 
   try {
     show();
@@ -282,6 +294,8 @@ it("draws an inline title itself only while it carries a mark, and speaks the ma
       key === "_owner" ? undefined : value,
     );
     expect(drawn).toContain("Orchard release, shared with Maya");
+    // 402 less margins, Back, More and the 12 UIKit keeps beside each of them.
+    expect(drawn).toContain('"maxWidth":258');
 
     show();
     expect(titleItem()).toBeUndefined();
