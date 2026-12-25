@@ -5228,7 +5228,7 @@
   "fdf333d770d205eb": "Failed to fork this response.",
   "9c6f5ea8d239c0b5": "The fork was created, but its thread data did not reach this client. Reconnect and try opening it from the sidebar.",
   "073385b60f0e5c2c": "Usage limits are unavailable for this provider",
-  "099c82aaca3f8fc4": "Continue in your browser. If it shows an error, close this window and sign in again.",
+  "fd56fccc8c201be8": "Continue in your browser. If it shows an error, close this dialog and sign in again.",
   "4640f697bfdc6447": "approvals",
   "cba84391fe8c5d31": "input requests",
   "ff97ee611373f57a": "completions",

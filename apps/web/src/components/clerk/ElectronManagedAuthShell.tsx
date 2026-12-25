@@ -1,11 +1,11 @@
 import { passkeys } from "@clerk/electron/passkeys";
 import { ClerkProvider } from "@clerk/electron/react";
 import { clerkUIScriptUrl } from "@clerk/react/internal";
-import { useMessages } from "gt-react";
+import { msg, useMessages } from "gt-react";
 import type { ReactNode } from "react";
 
 import { ManagedRelayAuthProvider } from "../../cloud/managedAuth";
-import { clerkAppearance } from "./clerkAppearance";
+import { withBrowserWait } from "./clerkAppearance";
 import { clerkLocalization } from "./clerkLocalization.matter";
 import { preloadClerkScript } from "./preloadClerkScript";
 
@@ -18,11 +18,18 @@ export default function ElectronManagedAuthShell({
   readonly publishableKey: string;
   readonly children: ReactNode;
 }) {
+  const m = useMessages();
   preloadClerkScript(clerkUIScriptUrl({ publishableKey }));
   return (
     <ClerkProvider
-      localization={clerkLocalization(useMessages())}
-      appearance={clerkAppearance}
+      localization={clerkLocalization(m)}
+      appearance={withBrowserWait(
+        m(
+          msg(
+            "Continue in your browser. If it shows an error, close this dialog and sign in again.",
+          ),
+        ),
+      )}
       publishableKey={publishableKey}
       passkeys={passkeys}
     >
