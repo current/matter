@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
@@ -31,6 +31,7 @@ import {
 } from "../../../../native/native-layout-metrics";
 import { holdPostureCover, settledUnderPostureCover } from "../../../../native/posture-cover";
 import { MenuDisc } from "../home/MenuDisc";
+import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { usePageBack } from "../navigation/pageBackStore";
 import { PageSlideContext, PageContentWidthContext } from "../navigation/shellChrome";
@@ -789,6 +790,16 @@ export function PushRevealDrawer(props: {
   const drawerInsets = useMemo(() => ({ ...insets, right: fold }), [insets, fold]);
   const overlayInsets = { ...insets, right: 0 };
   const cover = slides && props.rail?.side === "right" ? props.rail : null;
+  // React Native raises the drawer past the page (tabletop opened flat) by taking the page out and
+  // putting it back, and UIKit drops the keyboard with it.
+  const wasUnder = useRef(slides);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- gives the page's field the keyboard back once UIKit has the page again
+  useLayoutEffect(() => {
+    if (wasUnder.current && !slides && KeyboardController.isVisible()) {
+      afterCommitMount(() => KeyboardController.setFocusTo("current"));
+    }
+    wasUnder.current = slides;
+  }, [slides]);
 
   const drawerHidden = overlaying ? revealed : splitting ? dragsOn && folded : !revealed;
   // Every view between the window and a chat's text counts against the 64 levels XCTest reads
@@ -814,7 +825,8 @@ export function PushRevealDrawer(props: {
       ) : null}
       <GestureDetector gesture={gestures.sidebar}>
         <Animated.View
-          style={[styles.drawer, { width: paneWidth, zIndex: dragsOn ? 1 : 0 }, drawerStyle]}
+          // Under the page only where the page slides off it (see `wasUnder`).
+          style={[styles.drawer, { width: paneWidth, zIndex: slides ? 0 : 1 }, drawerStyle]}
           accessibilityElementsHidden={drawerHidden}
           importantForAccessibility={drawerHidden ? "no-hide-descendants" : "auto"}
           onAccessibilityEscape={splitting || overlaying ? undefined : close}
