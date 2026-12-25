@@ -493,10 +493,10 @@ export function useChatScroll(options: {
     () => ({ height: (ready ? dockRoom.get() : null) ?? composer.get() }),
     [ready],
   );
-  const { user, answer, kind, queued, steered } = rows;
+  const { user, answer, kind, queued, steered, said } = rows;
   // Read by the UI thread as they commit. A busy JS thread can leave its reactions on an older
   // render's values for hundreds of milliseconds, in which the chat would follow past an answer.
-  const facts = useSharedValue({ user, answer, kind, queued, steered });
+  const facts = useSharedValue({ user, answer, kind, queued, steered, said });
   /**
    * What the rows give back for a scroll UIKit hasn't taken yet, or only in part: it stops at the
    * end of the rows it has mounted. Given before the offset moves, the page would drop by it for a
@@ -536,7 +536,7 @@ export function useChatScroll(options: {
       (!active && state.get().viewport > 0 && pending.get() !== "finish")
     )
       return;
-    const { user, answer, kind, queued, steered } = facts.get();
+    const { user, answer, kind, queued, steered, said } = facts.get();
     const list = measure(scrollRef);
     const start = measure(head);
     const last = measure(marker);
@@ -733,6 +733,7 @@ export function useChatScroll(options: {
       answerTop: box(answer)?.top,
       kind,
       steered,
+      said,
       working,
       selected,
       enabled,
@@ -981,10 +982,10 @@ export function useChatScroll(options: {
   }, [key, mounted, state, anchor, place, committedAt]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- send committed row identities and native layout events to the UI thread
   useLayoutEffect(() => {
-    const { user, answer, kind, queued, steered } = rows;
+    const { user, answer, kind, queued, steered, said } = rows;
     runOnUI(() => {
       "worklet";
-      facts.set({ user, answer, kind, queued, steered });
+      facts.set({ user, answer, kind, queued, steered, said });
       end.reply.set(kind === "work" ? null : answer);
     })();
     if (!ready || !loaded) return;

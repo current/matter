@@ -1054,7 +1054,13 @@ export function ChatTranscript({
       ),
     );
   };
-  const metadata = transcriptScrollRows(rows, queuedKeys, !!built.live);
+  const said = voiceEntries.messages.findLast((message) => message.spoken || message.lost);
+  const metadata = transcriptScrollRows(
+    rows,
+    queuedKeys,
+    !!built.live,
+    said ? `msg:${said.rowId}` : null,
+  );
   const spacing = sentSpacing(
     rows.findLast((row) => row.key === metadata.user),
     botChat !== null,

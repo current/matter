@@ -84,6 +84,8 @@ export interface VoiceUnsentWords {
   readonly id: string;
   readonly text: string;
   readonly at: number;
+  /** Listening stopped before the sentence was over. */
+  readonly cut?: true | undefined;
 }
 
 /** What the session holds now. */
@@ -112,11 +114,15 @@ const LANDING_MS = 2_000;
 
 const EMPTY: ReadonlyArray<VoiceThreadMessage> = [];
 
-/** A cut reply or lost words end where they stopped, with a note saying so. */
-export function voiceCutText(text: string, note: string): string {
+/** Words that broke off mid-sentence, the only ones an ellipsis ends. */
+function cutWords(text: string): string {
   const words = text.trim();
-  const shown = /[.!?]$/u.test(words) ? words : `${words.replace(/[\s,;:…]+$/u, "")}…`;
-  return `${shown}\n\n${note}`;
+  return /[.!?]$/u.test(words) ? words : `${words.replace(/[\s,;:…]+$/u, "")}…`;
+}
+
+/** A reply you cut off ends where it stopped, with a note saying so. */
+export function voiceCutText(text: string, note: string): string {
+  return `${cutWords(text)}\n\n${note}`;
 }
 
 export type VoiceTranscriptStore = ReturnType<typeof createVoiceTranscriptStore>;
@@ -250,7 +256,7 @@ export function createVoiceTranscriptStore() {
           id: `voice:lost:${hearing.rowId}`,
           rowId: hearing.rowId,
           role: "user",
-          text: hearing.text,
+          text: cutWords(hearing.text),
           at: hearing.at,
           lost: true,
         });
@@ -270,7 +276,7 @@ export function createVoiceTranscriptStore() {
             id: words.id,
             rowId: row?.rowId ?? (grown?.text === words.text ? grown.rowId : words.id),
             role: "user",
-            text: words.text,
+            text: words.cut ? cutWords(words.text) : words.text,
             at: DateTime.formatIso(DateTime.makeUnsafe(words.at)),
             lost: true,
           });

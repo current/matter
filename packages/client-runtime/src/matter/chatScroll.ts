@@ -55,6 +55,8 @@ export type ChatScrollFrame = {
   kind?: "work" | "answer" | "prose" | undefined;
   /** The message joined the running turn, so its work goes on below it and nothing starts over. */
   steered?: boolean | undefined;
+  /** The message is the reader's own spoken words, which a waiting card keeps from being sent. */
+  said?: boolean | undefined;
   working?: boolean | undefined;
   selected?: boolean | undefined;
   needsInput?: boolean | undefined;
@@ -98,6 +100,8 @@ export type ChatScrollState = {
   room: number;
   pill: "input" | "new" | "working" | "latest" | null;
   messageId: string | null;
+  /** The spoken words that came into view over a waiting card, and stay there while it waits. */
+  saidId: string | null;
   end: number;
   /** The end the page follows: short of `end` while rows of bots at work wait below the page. */
   reach: number;
@@ -135,6 +139,7 @@ export function initialChatScroll(): ChatScrollState {
     room: 0,
     pill: null,
     messageId: null,
+    saidId: null,
     end: 0,
     reach: 0,
     viewport: 0,
@@ -330,13 +335,17 @@ export function chatScroll(
   }
   const own = event === "send" || event === "retry" || event === "open" || event === "dequeue";
   const remote = event === "remote";
+  // Words just said come into view even under a card, whose buttons may leave the page for them:
+  // the card alone can have kept the end off it, and the reader didn't scroll away.
+  const says = remote && !!frame.said && !!frame.card && !frame.typing && previous.mode !== "FREE";
+  if (says && message) state.saidId = message.id;
   const wasAtEnd = first || previous.reach - previous.viewport - previous.top <= tuning.bottom;
   if (event === "dequeue") state.queued = "none";
   if (
     (remote &&
       (previous.mode === "FREE" ||
-        !wasAtEnd ||
-        (message && message.top > frame.top + viewport + tuning.remote))) ||
+        (!wasAtEnd && !says) ||
+        (!says && message && message.top > frame.top + viewport + tuning.remote))) ||
     (event === "dequeue" && (frame.queuedIds ? moved : previous.queued === "moved"))
   ) {
     state.mode = "FREE";
@@ -357,7 +366,7 @@ export function chatScroll(
     state.explicitFollow = false;
     state.unread = false;
     state.kind = frame.kind;
-    if (frame.enabled === false && !wasAtEnd) {
+    if (frame.enabled === false && !wasAtEnd && !says) {
       state.mode = "FREE";
       state.unread = true;
       return present(state, frame);
@@ -366,6 +375,7 @@ export function chatScroll(
     state.quietUntil = 0;
     // Steered into a turn whose end is followed, or never brought to the top, it stops at the end.
     const follows =
+      says ||
       state.explicitFollow ||
       (event === "dequeue" && frame.steered === true && state.mode === "FOLLOW");
     const target = follows ? settled : rest;
@@ -396,7 +406,13 @@ export function chatScroll(
       follows,
     };
   }
-  if (state.mode === "LIFTING" && frame.card) {
+  const shows =
+    !!frame.card &&
+    !frame.typing &&
+    message !== undefined &&
+    message.id === state.saidId &&
+    message.top > frame.card.top;
+  if (state.mode === "LIFTING" && frame.card && !shows) {
     state.mode = "HOLD";
     state.top = frame.top;
   }
@@ -498,6 +514,7 @@ export function chatScroll(
     // The status line under a card belongs with it: covered, it would lift the page once answered.
     if (frame.end - card.top - card.height <= tuning.underCard)
       state.top = Math.max(state.top, Math.min(card.top, bottom));
+    if (shows) state.top = Math.max(state.top, bottom);
     return present(state, frame);
   }
   if (previous.cardVisible) return present(state, frame);

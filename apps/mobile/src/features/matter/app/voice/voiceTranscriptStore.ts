@@ -36,7 +36,7 @@ function entriesOf(
   notes: VoiceNotes,
 ): ReadonlyArray<Entry> {
   if (messages.length === 0) return NO_ENTRIES;
-  const sameNotes = keptNotes?.cut === notes.cut && keptNotes.lost === notes.lost;
+  const sameNotes = keptNotes?.cut === notes.cut;
   if (!sameNotes) kept.clear();
   keptNotes = notes;
   const cached = sameNotes ? lists.get(messages) : undefined;
@@ -95,9 +95,6 @@ export function useVoiceChatEntries(thread: ScopedThreadRef | null): VoiceChatWo
   if (threadId === null || messages.length === 0) return NOTHING_SAID;
   const entries = entriesOf(threadId, messages, {
     cut: gt({ context: "marks a spoken reply the user cut off" })`Interrupted`,
-    lost: gt({
-      context: "marks spoken words Voice Mode stopped before sending",
-    })`Not sent`,
   });
   return { messages, entries };
 }

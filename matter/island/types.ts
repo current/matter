@@ -195,6 +195,8 @@ export interface IslandVoiceAssistantTurn {
   readonly relayed?: true | undefined;
   /** Words a bot's Talk kept from the bot while a request waited: shown as Not sent, never saved. */
   readonly unsent?: true | undefined;
+  /** Unsent words that broke off as listening stopped, mid-sentence. */
+  readonly cut?: true | undefined;
   /** The native runtime's own number for this turn. */
   readonly nativeTurn?: number | undefined;
 }

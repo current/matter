@@ -16,8 +16,6 @@ type Entry = OrchestrationV2ProjectedTurnItem;
 export interface VoiceNotes {
   /** Under a reply you cut off. */
   readonly cut: string;
-  /** Under words Voice Mode stopped before sending. */
-  readonly lost: string;
 }
 
 /** A voice message as the turn item a chat's own messages are, so its transcript draws it as one. */
@@ -39,17 +37,14 @@ export function voiceChatEntry(
     nativeItemRef: null,
     parentItemId: null,
     ordinal: 0,
-    status: "completed",
+    // The chat marks a message that failed as Not sent, under its bubble.
+    status: message.lost ? "failed" : "completed",
     title: null,
     startedAt: at,
     completedAt: at,
     updatedAt: at,
     messageId: MessageId.make(message.rowId),
-    text: message.cut
-      ? voiceCutText(message.text, `*${notes.cut}*`)
-      : message.lost
-        ? voiceCutText(message.text, notes.lost)
-        : message.text,
+    text: message.cut ? voiceCutText(message.text, `*${notes.cut}*`) : message.text,
   } as const;
   return {
     position: 0,

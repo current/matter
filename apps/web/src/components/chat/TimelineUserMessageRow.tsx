@@ -801,7 +801,7 @@ export function FoldedMessageHeader(props: {
 
 function UserMessageProjectedStatus({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const gt = useGT();
-  const status = row.projectedItem?.item.status;
+  const status = row.message.unsent ? "failed" : row.projectedItem?.item.status;
   if (
     status === undefined ||
     status === "completed" ||

@@ -101,7 +101,8 @@ describe("what Voice Mode adds to a chat", () => {
     store.update({ ...quiet, unsent, failed: true });
     expect(store.messages("chat")).toMatchObject([
       { rowId: live!.rowId, text: "Ship it", lost: true },
-      { text: "And on Windows", lost: true },
+      // Only this one broke off mid-sentence.
+      { text: "And on Windows…", lost: true },
     ]);
     // Words already on their way may have arrived, so an error doesn't call them unsent.
     store.update({ ...quiet, unsent, sending: words("u3", "Try again") });
