@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
@@ -58,6 +60,7 @@ import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ResourceCleanupService from "../orchestration-v2/ResourceCleanupService.ts";
 import { encodeThreadHistoryCursor } from "../orchestration-v2/threadHistoryPaging.ts";
@@ -153,6 +156,7 @@ const layerAnalytics = Layer.succeed(
 const makeLayerTest = (getHostname: Effect.Effect<string | null> = Effect.succeed("env.t3.test")) =>
   GuestShareService.layer.pipe(
     Layer.provide(layerThreadManagement),
+    Layer.provideMerge(ProjectStore.layer.pipe(Layer.provide(layerDatabase))),
     Layer.provideMerge(
       CommandOutputHub.layer.pipe(
         Layer.provideMerge(layerOrchestration.pipe(Layer.provide(layerCleanup))),
@@ -687,6 +691,59 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
     for (const request of refused) {
       assert.isTrue(Exit.isFailure(yield* Effect.exit(request)));
     }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("never sends a guest the project's folder or the owner's home, on any kind of link", () =>
+  Effect.gen(function* () {
+    const { orchestrator, guestShares } = yield* shareThread;
+    const sql = yield* SqlClient.SqlClient;
+    const project = "/srv/ledger";
+    yield* sql`INSERT INTO projection_projects (project_id, title, workspace_root, scripts_json, created_at, updated_at) VALUES (${"project:guest-share-service"}, ${"Ledger"}, ${project}, ${"[]"}, ${"2026-01-01T00:00:00.000Z"}, ${"2026-01-01T00:00:00.000Z"})`;
+    const home = NodeOS.homedir();
+    const text = `Read ${project}/a.ts and ${home}/notes.md`;
+    const input = { file_path: `${project}/a.ts`, other: `${home}/notes.md` };
+    const read = yield* writeItem("item:read", {
+      type: "dynamic_tool",
+      status: "completed",
+      toolName: "Read",
+      input,
+      output: text,
+    });
+    const command = yield* writeItem("item:paths-command", {
+      type: "command_execution",
+      status: "completed",
+      input: `cat ${project}/a.ts`,
+      output: `${text}\n`,
+    });
+    const { url } = yield* guestShares.create({ threadId, access: "full", hideEarlier: true });
+    const { token: hiding } = yield* guestShares.redeem({
+      credential: url.slice(url.indexOf("#") + 1),
+      name: "Sam",
+    });
+    const events = yield* guestShares.stream(hiding);
+    const { thread } = yield* orchestrator.getThreadRecords(threadId, []);
+    yield* guestShares.submit(hiding, { shareId: thread.guestShare!.id, text }, []);
+    const live = JSON.stringify(Array.from(yield* Stream.runCollect(Stream.take(events, 4))));
+    assert.include(live, "a.ts and ~/notes.md");
+    assert.notInclude(live, project);
+    assert.notInclude(live, home);
+    const { url: open } = yield* guestShares.create({ threadId });
+    const { token: session } = yield* guestShares.redeem({
+      credential: open.slice(open.indexOf("#") + 1),
+      name: "Sam",
+    });
+    const sent = [
+      ...(yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 2))),
+      yield* guestShares.item(session, read),
+      ...(yield* Stream.runCollect(yield* guestShares.commandOutput(session, command))),
+    ];
+    assert.notInclude(JSON.stringify(sent), project);
+    assert.notInclude(JSON.stringify(sent), home);
+    assert.deepInclude((yield* guestShares.item(session, read)).item, {
+      input: { file_path: "a.ts", other: "~/notes.md" },
+      output: "Read a.ts and ~/notes.md",
+    });
   }).pipe(Effect.provide(layerTest)),
 );
 

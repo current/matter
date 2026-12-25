@@ -456,6 +456,8 @@ function hostFileSource(
 export function classifyMarkdownImageSource(
   value: string | null | undefined,
   workspaceRoot?: string | null,
+  /** The host itself finds a path relative to its project or home folder. */
+  keepRelative = false,
 ): MarkdownImageSource {
   if (value === null || value === undefined) return { _tag: "Blocked" };
 
@@ -473,6 +475,9 @@ export function classifyMarkdownImageSource(
   if (path.length === 0) return { _tag: "Blocked" };
   if (path.startsWith("/") || isWindowsAbsolutePath(path)) {
     return hostFileSource(path, workspaceRoot);
+  }
+  if (keepRelative && !URI_SCHEME_PATTERN.test(path)) {
+    return { _tag: "WorkspaceFile", path, relative: true };
   }
   if (URI_SCHEME_PATTERN.test(path) || path.startsWith("~/") || path.startsWith("~\\")) {
     return { _tag: "Blocked" };

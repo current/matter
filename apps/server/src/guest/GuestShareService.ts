@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+
 import {
   type ChatAttachment,
   ChatAttachmentId,
@@ -62,6 +64,7 @@ import * as CommandOutputHub from "../orchestration-v2/CommandOutputHub.ts";
 import { CommandPolicyCapabilityUnsupportedError } from "../orchestration-v2/CommandPolicy.ts";
 import { GUEST_FAILURE } from "../orchestration-v2/GuestShareDecider.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
+import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import {
   buildBoundedThreadProjection,
@@ -87,6 +90,7 @@ import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
 import { makeBlindGuestView } from "../matter/guests/blindGuestView.ts";
+import { type GuestPaths, makeGuestPaths } from "../matter/guests/guestPaths.ts";
 import { guestShareView, guestThreadModel } from "./guestView.ts";
 import {
   classifyGuestUploads,
@@ -94,7 +98,7 @@ import {
   guestHostImageType,
   type GuestUpload,
   matchesImageSignature,
-  repliesShowImage,
+  replyImagePath,
 } from "./guestAttachments.ts";
 
 const SIGNING_SECRET_NAME = "guest-share-signing-key";
@@ -323,6 +327,39 @@ const make = Effect.gen(function* () {
   const analytics = yield* AnalyticsService.AnalyticsService;
   const documents = yield* DocumentText.DocumentText;
   const signer = yield* PayloadSigner.make(SIGNING_SECRET_NAME);
+  const projects = yield* ProjectStore.ProjectStoreV2;
+
+  const guestPaths = new Map<string, GuestPaths>();
+  /** Every read of the thread goes through these before it reaches a guest. */
+  const pathsFor = Effect.fn("GuestShareService.pathsFor")(function* (
+    thread: Pick<OrchestrationV2AppThread, "projectId" | "worktreePath">,
+  ) {
+    const project = yield* projects
+      .get(thread.projectId, { includeDeleted: true })
+      .pipe(Effect.mapError(() => unavailable));
+    const roots = [
+      ...(thread.worktreePath === null ? [] : [thread.worktreePath]),
+      ...Option.match(project, { onNone: () => [], onSome: (row) => [row.workspaceRoot] }),
+    ];
+    const key = roots.join("\u0000");
+    const known = guestPaths.get(key);
+    if (known !== undefined) return known;
+    // A tool can print the path behind a link, as macOS does for /tmp.
+    const withRealPaths = (paths: ReadonlyArray<string>) =>
+      Effect.forEach(paths, (path) =>
+        fileSystem.realPath(path).pipe(
+          Effect.map((real) => [path, real]),
+          Effect.orElseSucceed(() => [path]),
+        ),
+      ).pipe(Effect.map((found) => found.flat()));
+    const paths = makeGuestPaths({
+      roots: yield* withRealPaths(roots),
+      homes: yield* withRealPaths([NodeOS.homedir(), NodeOS.userInfo().homedir]),
+    });
+    if (guestPaths.size >= SHARED_THREAD_REPLIES_LIMIT) guestPaths.clear();
+    guestPaths.set(key, paths);
+    return paths;
+  });
   /** A truncated HMAC keeps invite links short. 128 bits is still far beyond guessing range. */
   const inviteSignature = (shareId: string) =>
     signer.sign(`guest-invite:${shareId}`).pipe(
@@ -868,6 +905,7 @@ const make = Effect.gen(function* () {
         pruneOffWindowMessages,
       })
       .pipe(Effect.mapError(() => inactive));
+    let paths = yield* pathsFor(snapshot.projection.thread).pipe(Effect.mapError(() => inactive));
     // The share can end between authorize and this read; the live tail starts after it.
     if (
       snapshot.projection.thread.guestShare?.id !== share.id ||
@@ -879,13 +917,16 @@ const make = Effect.gen(function* () {
     // Read once; a provider configured mid-share shows after the guest reconnects.
     const providers = yield* providerRegistry.getProviders;
     const viewOf = (current: OrchestrationV2AppThread) =>
-      guestShareView(current, guestThreadModel(current.modelSelection, providers), visitorName);
+      paths.record(
+        guestShareView(current, guestThreadModel(current.modelSelection, providers), visitorName),
+      );
     const initialView = viewOf(snapshot.projection.thread);
     if (initialView === null) return yield* inactive;
     const shown =
       blind === null
         ? snapshot.projection
         : yield* blind.projection(snapshot.projection).pipe(Effect.mapError(() => inactive));
+    const guestShown = paths.record(shown);
     observe?.("guestWindow", shown.visibleTurnItems);
 
     const ended: GuestStreamEvent = { type: "ended" };
@@ -901,6 +942,22 @@ const make = Effect.gen(function* () {
           (item): item is Extract<OrchestrationV2ThreadStreamItem, { readonly kind: "event" }> =>
             item.kind === "event",
         ),
+        // The thread can move to a worktree or another project while a guest watches. By batch,
+        // since text deltas are fused within one.
+        Stream.mapArrayEffect((items) =>
+          Effect.forEach(
+            items,
+            (item) => {
+              const updated = endsShare(item.event) ? null : threadOf(item.event);
+              return updated === null
+                ? Effect.void
+                : Effect.map(pathsFor(updated), (current) => {
+                    paths = current;
+                  });
+            },
+            { discard: true },
+          ).pipe(Effect.as(items)),
+        ),
         blind === null
           ? identity
           : Stream.filterMapEffect((item) =>
@@ -914,9 +971,10 @@ const make = Effect.gen(function* () {
         Stream.map((item) => {
           if (endsShare(item.event)) return item;
           if (item.event.type === "turn-item.updated") rememberSent(share.id, [item.event.payload]);
-          return item.event.type === "turn-item.updated"
-            ? { ...item, event: { ...item.event, payload: guestTurnItem(item.event.payload) } }
-            : item;
+          const event = paths.record(item.event);
+          return event.type === "turn-item.updated"
+            ? { ...item, event: { ...event, payload: guestTurnItem(event.payload) } }
+            : { ...item, event };
         }),
         // A failed read closes the response without `ended`: the browser reconnects, and
         // `authorize` decides whether the link still works.
@@ -931,9 +989,9 @@ const make = Effect.gen(function* () {
     const bounded = buildBoundedThreadProjection({
       snapshotSequence: snapshot.snapshotSequence,
       projection: projectThreadProjectionForWire({
-        ...shown,
-        turnItems: shown.turnItems.map(guestTurnItem),
-        visibleTurnItems: shown.visibleTurnItems.map(guestTurnItemRow),
+        ...guestShown,
+        turnItems: guestShown.turnItems.map(guestTurnItem),
+        visibleTurnItems: guestShown.visibleTurnItems.map(guestTurnItemRow),
       }),
       pruneOffWindowMessages,
     });
@@ -1019,10 +1077,11 @@ const make = Effect.gen(function* () {
         Effect.sync(() => {
           const record = sentRecord(share.id);
           record.openStreams += 1;
-          // Register before `dedupeBodies` blanks matching assistant reply text on the wire.
+          // The replies as the agent wrote them: their paths find the images on this host.
+          const sent = new Set(bounded.projection.visibleTurnItems.map((row) => row.item.id));
           rememberSent(
             share.id,
-            bounded.projection.visibleTurnItems.map((row) => row.item),
+            shown.visibleTurnItems.flatMap((row) => (sent.has(row.item.id) ? [row.item] : [])),
           );
           return record;
         }),
@@ -1073,11 +1132,12 @@ const make = Effect.gen(function* () {
   });
 
   const item = Effect.fn("GuestShareService.item")(function* (session: string, itemId: string) {
-    const { item, blind } = yield* threadItem(session, itemId);
+    const { thread, item, blind } = yield* threadItem(session, itemId);
+    const paths = yield* pathsFor(thread);
     if (isToolOutputExpired(item)) return yield* unavailable;
     const shown =
       blind === null ? item : yield* blind.detail(item).pipe(Effect.mapError(() => unavailable));
-    const detail = projectTurnItemForDetail(guestTurnItem(shown));
+    const detail = projectTurnItemForDetail(guestTurnItem(paths.record(shown)));
     observe?.("guestDetail", [detail]);
     return { item: detail };
   });
@@ -1092,12 +1152,13 @@ const make = Effect.gen(function* () {
       blind === null ? orchestrator.getThreadHistoryPage(thread.id, cursor) : blind.history(cursor)
     ).pipe(Effect.mapError(() => unavailable));
     if (page === null) return yield* unavailable;
+    const paths = yield* pathsFor(thread);
     rememberSent(
       share.id,
       page.items.map((row) => row.item),
     );
     observe?.("guestHistory", page.items);
-    const stripped = { ...page, items: page.items.map(guestTurnItemRow) };
+    const stripped = { ...page, items: paths.record(page.items).map(guestTurnItemRow) };
     return options?.compactItemBodies === true ? compactHistoryPageForWire(stripped) : stripped;
   });
 
@@ -1107,6 +1168,7 @@ const make = Effect.gen(function* () {
   ) {
     const { thread, share, item } = yield* threadItem(session, itemId);
     if (item.type !== "command_execution") return yield* unavailable;
+    const paths = yield* pathsFor(thread);
     const afterSequence = yield* orchestrator
       .getThreadEventSequence(thread.id)
       .pipe(Effect.mapError(() => unavailable));
@@ -1129,6 +1191,9 @@ const make = Effect.gen(function* () {
           );
     return commandOutputs.subscribe({ threadId: item.threadId, itemId: item.id }).pipe(
       Stream.map((frame) => (frame.savedOutputPath ? { ...frame, savedOutputPath: null } : frame)),
+      Stream.map(paths.output()),
+      // A frame can hold only the start of a path, which waits for the rest.
+      Stream.filter((frame) => frame.kind === "replace" || frame.text !== ""),
       // A lost hub stream ends the output; the row reloads it when reopened.
       Stream.catchCause(() => Stream.empty),
       Stream.interruptWhen(Effect.raceAll([shareEnded, untilExpiry, untilRevoked(session)])),
@@ -1173,25 +1238,26 @@ const make = Effect.gen(function* () {
     return exists ? { path, attachment: found } : yield* unavailable;
   });
 
-  const media = Effect.fn("GuestShareService.media")(function* (session: string, path: string) {
-    const { share } = yield* authorize(session, "session");
-    const mimeType = guestHostImageType(path);
-    if (mimeType === null) return yield* unavailable;
+  const media = Effect.fn("GuestShareService.media")(function* (
+    session: string,
+    shownPath: string,
+  ) {
+    const { thread, share } = yield* authorize(session, "session");
+    const paths = yield* pathsFor(thread);
     const sent = [...(sentImageReplies.get(share.id)?.replies.values() ?? [])];
     if (sent.length === 0) return yield* unavailable;
     const { chatMarkdownImageSources } = yield* Effect.promise(
       () => import("@t3tools/shared/markdownPipeline"),
     );
     // Each sent reply is parsed once, on the first request that needs it.
-    if (
-      !repliesShowImage(
-        path,
-        sent,
-        (reply) => (reply.sources ??= chatMarkdownImageSources(reply.text)),
-      )
-    ) {
-      return yield* unavailable;
-    }
+    const path = replyImagePath(
+      shownPath,
+      sent,
+      (reply) => (reply.sources ??= chatMarkdownImageSources(reply.text)),
+      paths.text,
+    );
+    const mimeType = path === null ? null : guestHostImageType(path);
+    if (path === null || mimeType === null) return yield* unavailable;
     // The bytes must be the image the name says, as for a guest's own upload.
     const header = yield* fileSystem.open(path, { flag: "r" }).pipe(
       Effect.flatMap((file) => file.readAlloc(GUEST_UPLOAD_HEADER_BYTES)),
