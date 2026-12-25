@@ -500,14 +500,15 @@ export function V5StackHeader(props: {
   const beside = titleLeadingReserve > 0 && !hasVerticalBar ? barSlide : null;
   // At rest the narrow bar's own margin is less than the page's, whose words the title stands over.
   const keptLeading = !beside?.open ? titleLeadingReserve : beside.sliding ? 0 : NARROW_BAR_INSET;
+  const besideShell =
+    titleLeadingReserve > 0 ||
+    (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0)));
   const useReservedTitle =
     !isValidElement(titleElement) &&
     !options.headerLargeTitle &&
     typeof title === "string" &&
     title.length > 0 &&
-    (options.headerTitleMark !== undefined ||
-      titleLeadingReserve > 0 ||
-      (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0))));
+    (options.headerTitleMark !== undefined || besideShell);
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
   // commit, so a ref callback would refocus on each render; focus once after the header mounts.
@@ -547,6 +548,9 @@ export function V5StackHeader(props: {
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
   const mark = options.headerTitleMark;
+  // Where UIKit draws the title without a mark, it takes 15 over a subtitle, in the label's own
+  // ink; so does this one, or the title would change as the mark comes and goes.
+  const titleSize = titleStyle?.fontSize ?? (subtitle && !besideShell ? 15 : 17);
   const titleText = (
     <Text
       accessibilityRole="header"
@@ -556,10 +560,10 @@ export function V5StackHeader(props: {
       ellipsizeMode="tail"
       style={{
         ...(mark ? { flexShrink: 1 } : null),
-        fontSize: titleStyle?.fontSize ?? 17,
+        fontSize: titleSize,
         fontWeight: titleStyle?.fontWeight ?? "600",
         fontFamily: titleStyle?.fontFamily,
-        color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
+        color: titleStyle?.color ?? (besideShell ? theme.colors.text : undefined) ?? LABEL_COLOR,
       }}
     >
       {title}

@@ -11,12 +11,18 @@ import {
   type ThreadGuestShareSheetProps,
 } from "../../../threads/ThreadGuestShareSheet";
 import { MRow, MSection } from "../ui/MList";
-import { MatterSpace } from "../ui/tokens";
+import { MatterColors, MatterSpace } from "../ui/tokens";
 import { shortGuestName } from "./guestName";
 
 /** The guest link sheet, led by who the chat is shared with now and the way to end that. */
 export function GuestShareSheet(props: ThreadGuestShareSheetProps) {
-  return <ThreadGuestShareSheet {...props} lead={<SharedWith {...props.route.params} />} />;
+  return (
+    <ThreadGuestShareSheet
+      {...props}
+      ground={MatterColors.groupedBackground}
+      lead={<SharedWith {...props.route.params} />}
+    />
+  );
 }
 
 const NAMES_SHOWN = 5;

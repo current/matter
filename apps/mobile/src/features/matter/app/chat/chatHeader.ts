@@ -461,7 +461,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
               id: "guest-share",
               title: guests?.title ?? gt`Share with a Guest`,
               subtitle: guests?.detail,
-              icon: guests?.spoken ? "person.2.fill" : "person.badge.plus",
+              icon: guests?.spoken ? "person.2" : "person.badge.plus",
               onPress: () => classic.navigate("ThreadGuestShare", target),
             },
           ]

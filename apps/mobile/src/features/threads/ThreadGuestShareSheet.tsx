@@ -28,7 +28,7 @@ import {
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import { type ReactNode, useMemo, useState } from "react";
-import { Platform, ScrollView, Share, View } from "react-native";
+import { Platform, ScrollView, Share, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppBar } from "../../components/ui/AppBar";
@@ -68,9 +68,11 @@ export type ThreadGuestShareSheetProps = StaticScreenProps<GuestShareTarget>;
 export function ThreadGuestShareSheet({
   route,
   lead,
+  ground,
 }: ThreadGuestShareSheetProps & {
   /** Stands over the form for a new link, but not over a link just made. */
   readonly lead?: ReactNode;
+  readonly ground?: ColorValue;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -375,7 +377,11 @@ export function ThreadGuestShareSheet({
 
   if (Platform.OS === "ios") {
     return (
-      <View collapsable={false} className="flex-1 bg-sheet">
+      <View
+        collapsable={false}
+        className="flex-1 bg-sheet"
+        style={ground === undefined ? undefined : { backgroundColor: ground }}
+      >
         <SheetHeader
           presentation="native"
           title={m(TITLE)}
