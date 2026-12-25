@@ -6960,6 +6960,7 @@
   "e4cc0c9d2dab4b7a": "Dieses Projekt hat noch keine gespeicherten Skripte",
   "ff14af278ec777a8": ["Nachricht von ", ["guestName"], " verwerfen"],
   "8f08cbfce09b2162": ["Nachricht von ", ["guestName"], " senden"],
+  "4583ffe4ea12fd1e": "Gastlinks sind aus. Aktiviere sie unter Einstellungen → Erweitert → Labs auf dem Rechner, auf dem dieser Thread läuft.",
   "fc276e57fc0e5c99": "Link konnte nicht geteilt werden",
   "3e1fb0fa426dd629": "Kopiere ihn stattdessen.",
   "f174b5d3c91658f9": "Der Thread zieht mit seiner Unterhaltung und seinem Code um, einschließlich nicht gepushter Commits und nicht committeter Änderungen. Diese Kopie wird schreibgeschützt.",

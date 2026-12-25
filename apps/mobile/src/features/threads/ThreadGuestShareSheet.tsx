@@ -21,13 +21,15 @@ import {
   type EnvironmentId,
   GUEST_SHARE_DEFAULT_DAYS,
   type GuestShareAccess,
+  GuestShareCreateError,
   type GuestShareDays,
   type ThreadGuestShare,
   type ThreadId,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
-import { type ReactNode, useMemo, useState } from "react";
+import * as Schema from "effect/Schema";
+import { type ComponentType, type ReactNode, useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View, type ColorValue } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -61,14 +63,23 @@ type CreateState =
   | { readonly status: "created"; readonly url: string; readonly share: ThreadGuestShare }
   | { readonly status: "failed"; readonly message: string };
 
+const isGuestShareCreateError = Schema.is(GuestShareCreateError);
+
 type GuestShareTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
 export type ThreadGuestShareSheetProps = StaticScreenProps<GuestShareTarget>;
+
+export interface GuestLinkLastsPickerProps {
+  readonly title: string;
+  readonly value: GuestShareDays | null;
+  readonly onSelect: (days: GuestShareDays | null) => void;
+}
 
 export function ThreadGuestShareSheet({
   route,
   lead,
   ground,
+  LastsPicker,
 }: ThreadGuestShareSheetProps & {
   /**
    * Stands over the form for a new link, but not over a link just made. With a live link it says
@@ -76,7 +87,13 @@ export function ThreadGuestShareSheet({
    */
   readonly lead?: ReactNode;
   readonly ground?: ColorValue;
+  /**
+   * Draws the choice of how long the link lasts. With it the button is pinned at the sheet's foot,
+   * so it shows at every height, and nothing repeats over it what the form has said.
+   */
+  readonly LastsPicker?: ComponentType<GuestLinkLastsPickerProps>;
 }) {
+  const pinned = LastsPicker !== undefined;
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -151,7 +168,11 @@ export function ThreadGuestShareSheet({
     const error = squashAtomCommandFailure(result);
     setState({
       status: "failed",
-      message: errorDisplayMessage(error, m) ?? gt`Could not create a guest link.`,
+      message:
+        isGuestShareCreateError(error) && error.reason === "disabled"
+          ? // The switch is in the machine's own Settings. This app has none.
+            gt`Guest links are off. Turn them on in Settings → Advanced → Labs on the machine that runs this thread.`
+          : (errorDisplayMessage(error, m) ?? gt`Could not create a guest link.`),
     });
   };
 
@@ -190,13 +211,65 @@ export function ThreadGuestShareSheet({
       ? state
       : null;
 
+  // Over the button only while there is something to say, so a pinned foot is the button alone.
+  const hasStatus = !threadLoaded || hasPendingMessages || state.status === "failed";
+  const createForm = (
+    <>
+      <View className={pinned && !hasStatus ? "hidden" : "gap-1.5"}>
+        {!threadLoaded ? (
+          <Text className="text-sm text-foreground-muted">
+            {threadDeleted
+              ? gt`This thread was deleted.`
+              : threadLoadError !== null
+                ? threadErrorText(threadLoadError, m)
+                : gt`Checking for an active link…`}
+          </Text>
+        ) : activeShare !== null && lead === undefined ? (
+          <Text className="text-sm text-foreground">
+            <T>A shared link is active. A new link ends the current one.</T>
+          </Text>
+        ) : pinned ? null : (
+          <Text className="text-sm text-foreground">
+            {guestLinkNote(m, access === "full", lasts !== null)}
+          </Text>
+        )}
+        {hasPendingMessages ? (
+          <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
+        ) : null}
+        {state.status === "failed" ? (
+          <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
+            {state.message}
+          </Text>
+        ) : null}
+      </View>
+      <Button
+        label={
+          creating
+            ? gt`Creating link…`
+            : state.status === "failed"
+              ? gt`Try again`
+              : activeShare !== null
+                ? gt`Create new link`
+                : gt`Create link`
+        }
+        tone="primary"
+        fullWidth
+        loading={creating}
+        disabled={!canCreate || !threadLoaded || hasPendingMessages}
+        onPress={() => void create()}
+      />
+    </>
+  );
+
+  const footer = pinned && createdLink === null;
+  const footRoom = Math.max(insets.bottom, 16) + 8;
   const content = (
     <ScrollView
       nestedScrollEnabled
       className="flex-1"
       contentInsetAdjustmentBehavior={Platform.OS === "ios" ? "automatic" : "never"}
       contentContainerClassName="gap-5 px-5 pt-4"
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) + 8 }}
+      contentContainerStyle={{ paddingBottom: footer ? 20 : footRoom }}
     >
       {createdLink !== null ? (
         <>
@@ -316,65 +389,33 @@ export function ThreadGuestShareSheet({
           </View>
           <View className="flex-row items-center gap-3 px-1">
             <Text className="min-w-0 flex-1 text-sm text-foreground">{lastsTitle}</Text>
-            <Button
-              label={guestLinkLastsLabel(lasts, m)}
-              tone="secondary"
-              disabled={creating}
-              accessibilityLabel={`${lastsTitle}, ${guestLinkLastsLabel(lasts, m)}`}
-              onPress={() =>
-                void Dialog.choose(
-                  lastsTitle,
-                  GUEST_LINK_LASTS.map((days) => ({
-                    text: guestLinkLastsLabel(days, m),
-                    onPress: () => setLasts(days),
-                  })),
-                )
-              }
-            />
-          </View>
-          <View className="gap-1.5">
-            {!threadLoaded ? (
-              <Text className="text-sm text-foreground-muted">
-                {threadDeleted
-                  ? gt`This thread was deleted.`
-                  : threadLoadError !== null
-                    ? threadErrorText(threadLoadError, m)
-                    : gt`Checking for an active link…`}
-              </Text>
-            ) : activeShare !== null && lead === undefined ? (
-              <Text className="text-sm text-foreground">
-                <T>A shared link is active. A new link ends the current one.</T>
-              </Text>
+            {LastsPicker ? (
+              <LastsPicker
+                title={lastsTitle}
+                value={lasts}
+                onSelect={(days) => {
+                  if (!creating) setLasts(days);
+                }}
+              />
             ) : (
-              <Text className="text-sm text-foreground">
-                {guestLinkNote(m, access === "full", lasts !== null)}
-              </Text>
+              <Button
+                label={guestLinkLastsLabel(lasts, m)}
+                tone="secondary"
+                disabled={creating}
+                accessibilityLabel={`${lastsTitle}, ${guestLinkLastsLabel(lasts, m)}`}
+                onPress={() =>
+                  void Dialog.choose(
+                    lastsTitle,
+                    GUEST_LINK_LASTS.map((days) => ({
+                      text: guestLinkLastsLabel(days, m),
+                      onPress: () => setLasts(days),
+                    })),
+                  )
+                }
+              />
             )}
-            {hasPendingMessages ? (
-              <Text className="text-sm text-foreground-muted">{m(PENDING_MESSAGES_NOTICE)}</Text>
-            ) : null}
-            {state.status === "failed" ? (
-              <Text accessibilityRole="alert" className="text-sm text-danger-foreground">
-                {state.message}
-              </Text>
-            ) : null}
           </View>
-          <Button
-            label={
-              creating
-                ? gt`Creating link…`
-                : state.status === "failed"
-                  ? gt`Try again`
-                  : activeShare !== null
-                    ? gt`Create new link`
-                    : gt`Create link`
-            }
-            tone="primary"
-            fullWidth
-            loading={creating}
-            disabled={!canCreate || !threadLoaded || hasPendingMessages}
-            onPress={() => void create()}
-          />
+          {pinned ? null : createForm}
         </>
       )}
     </ScrollView>
@@ -394,6 +435,14 @@ export function ThreadGuestShareSheet({
           dismissDisabled={creating}
         />
         {content}
+        {footer ? (
+          <View
+            className="gap-2 border-t border-border px-5 pt-3"
+            style={{ paddingBottom: footRoom }}
+          >
+            {createForm}
+          </View>
+        ) : null}
       </View>
     );
   }

@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useNativeLayoutMetrics } from "../../../../../native/native-layout-metrics";
+import { useClosesForLinks } from "../../../../../native/presentedRoutes";
 import { NativeScrollView } from "../../../../../native/NativeScrollViewMarker";
 import { selectionHaptic } from "../../ui/haptics";
 import { MRow, MSection } from "../../ui/MList";
@@ -149,6 +150,7 @@ export function RoomSheet(props: {
   const margin = useLayoutMargin();
   const layout = useNativeLayoutMetrics();
   const [width, setWidth] = useState<number>();
+  useClosesForLinks(props.visible, props.onClose);
   // A page sheet can be narrower than the window and extend under the Duo's bar.
   const gutter = width && layout ? Math.max(0, (layout.width - width) / 2) : 0;
   const paddingLeft =

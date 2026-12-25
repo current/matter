@@ -15,6 +15,7 @@ import { isAppActive, useAppActive } from "../../../../lib/appState";
 import { useDeadlinePassed } from "../../../../lib/clock";
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useStableCallback } from "../../../../lib/useStableCallback";
+import { useClosesForLinks } from "../../../../native/presentedRoutes";
 import { NativeScrollView } from "../../../../native/NativeScrollViewMarker";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { useQuietThreadShell } from "../../../../state/entities";
@@ -282,6 +283,7 @@ export function ChatPdfQuote({
       </Pressable>
     );
   };
+  useClosesForLinks(identity !== null && sheet !== null, close);
   return (
     <>
       {renderFile(identity ? () => open(identity) : undefined)}

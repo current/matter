@@ -115,6 +115,23 @@ export const CHAT_WORDING: Readonly<Record<string, OwnWording>> = {
       zh: "创建新链接前，请先发送或关闭聊天中待处理的访客消息。",
     },
   },
+  "Guest links are off. Turn them on in Settings → Advanced → Labs on the machine that runs this thread.":
+    {
+      en: "Guest links are off. Turn them on in Settings → Advanced → Labs on the machine that runs this chat.",
+      translations: {
+        de: "Gastlinks sind aus. Aktiviere sie unter Einstellungen → Erweitert → Labs auf dem Rechner, auf dem dieser Chat läuft.",
+        es: "Los enlaces de invitado están desactivados. Actívalos en Ajustes → Avanzado → Experimentos en la máquina que ejecuta este chat.",
+        fr: "Les liens invités sont désactivés. Activez-les dans Paramètres → Avancé → Labs sur la machine qui exécute ce chat.",
+        ja: "ゲストリンクはオフです。このチャットを実行しているマシンの設定 → 詳細設定 → 試験的機能でオンにしてください。",
+        ko: "게스트 링크가 꺼져 있습니다. 이 채팅을 실행하는 머신의 설정 → 고급 → 실험 기능에서 켜세요.",
+        pl: "Linki dla gości są wyłączone. Włącz je w Ustawieniach → Zaawansowane → Laboratorium na komputerze, na którym działa ten czat.",
+        "pt-BR":
+          "Os links de convidado estão desativados. Ative-os em Configurações → Avançado → Labs na máquina que executa este chat.",
+        ru: "Гостевые ссылки отключены. Включите их в разделе «Настройки → Дополнительно → Эксперименты» на компьютере, где работает этот чат.",
+        sv: "Gästlänkar är avstängda. Slå på dem i Inställningar → Avancerat → Labs på datorn som kör den här chatten.",
+        zh: "访客链接已关闭。请在运行此聊天的机器上，前往“设置 → 高级 → 实验功能”开启。",
+      },
+    },
   "Anyone with the link sees the thread as you do, including command output and reasoning. Stop sharing anytime.":
     {
       en: "Anyone with the link sees the chat as you do, including command output and reasoning. Stop sharing anytime.",

@@ -72,7 +72,7 @@ export const CHAT_ROUTES = [
   {
     name: "ThreadGuestShare",
     component: GuestShareSheet,
-    options: sheetRoute({ detent: 0.5 }),
+    options: sheetRoute({ detent: 0.75 }),
   },
   {
     name: "MatterThreadRecap",
