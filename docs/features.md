@@ -36,7 +36,7 @@ The Needs you page gathers everything waiting on you, from every connected machi
 
 - `Cmd+Shift+U` jumps to the next chat waiting on you, then to finished chats you haven't opened.
 - Agent questions arrive as lettered options. Press a letter or number to pick one, or type your own answer.
-- When worktrees no chat has used for a week hold more than 5 GB, the sidebar says so. The list shows each one's size, branch, last use, and uncommitted or unpushed work. Nothing is picked for you.
+- When worktrees no chat has used for a week hold more than 5 GB, the sidebar says so. The list puts the ones with no uncommitted files first, with one button to pick them all. Before it deletes the others, Matter can keep their uncommitted files on a new branch, or open a chat that asks an agent what is worth keeping. Branches and commits always stay, and nothing is picked for you.
 - The status bar under the page shows the open chat's machine, branch and context, plus each provider's usage.
 - The decision inbox is optional (Settings → Threads, on desktop and web). It adds decisions to the Needs you page, with their screenshots, diffs, plans and drafts. It can also look for choices in new replies, and gives you five seconds to undo an answer to one of those.
 

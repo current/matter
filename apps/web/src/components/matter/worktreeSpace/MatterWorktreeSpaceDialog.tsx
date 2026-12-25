@@ -1,19 +1,27 @@
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   uncommittedFilesIn,
-  worktreeSpaceBytes,
+  worktreeCanBeDeleted,
+  worktreeFreesText,
+  worktreeGroups,
+  worktreeHolds,
+  worktreeLossText,
+  worktreeRemoveProblem,
+  worktreeReviewChat,
 } from "@t3tools/client-runtime/matter/worktree-space";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import {
   type EnvironmentId,
   MATTER_WORKTREE_UNUSED_DAYS,
   type MatterUnusedWorktree,
-  type MatterWorktreeRemoveErrorCode,
 } from "@t3tools/contracts";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { useState } from "react";
+import { Fragment, useId, useState, type ReactNode } from "react";
 
+import { useNewThreadHandler } from "../../../hooks/useHandleNewThread";
 import { formatBytes } from "../../../lib/formatBytes";
 import { useOpenAfterMount } from "../../../lib/matterOnDemand";
+import { Alert, AlertDescription, AlertTitle } from "../../ui/alert";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -36,6 +44,13 @@ import {
 } from "../../ui/dialog";
 import { readWorktreeSpace, removeWorktree, useWorktreeSpace } from "./matterWorktreeSpaceStore";
 
+interface Outcome {
+  readonly deleted: number;
+  readonly freed: string;
+  readonly kept: ReadonlyArray<{ readonly branch: string; readonly projectTitle: string }>;
+  readonly problems: ReadonlyMap<string, string>;
+}
+
 /** Lists one machine's unused worktrees with nothing picked, and deletes the ones the person picks. */
 export function MatterWorktreeSpaceDialog({
   environmentId,
@@ -48,31 +63,82 @@ export function MatterWorktreeSpaceDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const [closing, setClosing] = useState(false);
   const open = useOpenAfterMount(!closing);
   const [report] = useWorktreeSpace([environmentId]);
   const worktrees = report?.worktrees ?? [];
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [confirming, setConfirming] = useState(false);
+  const [keepFiles, setKeepFiles] = useState(true);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [kept, setKept] = useState<ReadonlyMap<string, MatterWorktreeRemoveErrorCode>>(new Map());
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const openNewThread = useNewThreadHandler();
   const chosen = worktrees.filter((worktree) => picked.has(worktree.path));
-  const lost = uncommittedFilesIn(chosen);
+  const uncommitted = uncommittedFilesIn(chosen);
+  const canKeep = report?.keepsFiles === true && uncommitted > 0;
+  const { clean, holding } = worktreeGroups(worktrees);
+  const cleanPaths = clean.filter(worktreeCanBeDeleted).map((worktree) => worktree.path);
+  const cleanPicked = cleanPaths.length > 0 && cleanPaths.every((path) => picked.has(path));
+  const review = worktreeReviewChat(holding);
+
+  const pick = (paths: ReadonlyArray<string>, checked: boolean) =>
+    setPicked((current) => {
+      const next = new Set(current);
+      for (const path of paths) {
+        if (checked) next.add(path);
+        else next.delete(path);
+      }
+      return next;
+    });
 
   const deleteChosen = async () => {
     setConfirming(false);
     if (report === undefined) return;
-    const problems = new Map<string, MatterWorktreeRemoveErrorCode>();
+    const problems = new Map<string, string>();
+    const kept: Array<Outcome["kept"][number]> = [];
+    const deleted: Array<MatterUnusedWorktree> = [];
     for (const worktree of chosen) {
       setDeleting(worktree.path);
-      const problem = await removeWorktree(report.config, worktree);
-      if (problem !== null) problems.set(worktree.path, problem);
+      const answer = await removeWorktree(report.config, worktree, canKeep && keepFiles);
+      if (answer.problem === null) deleted.push(worktree);
+      else problems.set(worktree.path, answer.problem);
+      if (answer.keptBranch !== null)
+        kept.push({ branch: answer.keptBranch, projectTitle: worktree.projectTitle });
     }
     await readWorktreeSpace(environmentId, report.config);
-    setKept(problems);
+    setOutcome({
+      deleted: deleted.length,
+      freed: worktreeFreesText(deleted, report, m),
+      kept,
+      problems,
+    });
     setPicked(new Set());
     setDeleting(null);
   };
+
+  const askAgent = async () => {
+    if (review === null) return;
+    // In the project's own checkout: a chat that only looks needs no worktree of its own.
+    await openNewThread(scopeProjectRef(environmentId, review.projectId), {
+      prompt: review.prompt,
+      envMode: "local",
+    });
+    setClosing(true);
+  };
+
+  const rows = (group: ReadonlyArray<MatterUnusedWorktree>) =>
+    group.map((worktree) => (
+      <WorktreeRow
+        key={worktree.path}
+        worktree={worktree}
+        checked={picked.has(worktree.path)}
+        disabled={deleting !== null}
+        deleting={deleting === worktree.path}
+        problem={outcome?.problems.get(worktree.path) ?? null}
+        onCheckedChange={(checked) => pick([worktree.path], checked)}
+      />
+    ));
 
   return (
     <Dialog
@@ -89,38 +155,57 @@ export function MatterWorktreeSpaceDialog({
           <DialogTitle>{gt`Unused worktrees`}</DialogTitle>
           <DialogDescription>
             {machine === null
-              ? gt`No chat has used these for ${{ days: MATTER_WORKTREE_UNUSED_DAYS }} days. Pick the ones to delete.`
-              : gt`No chat on ${{ machine }} has used these for ${{ days: MATTER_WORKTREE_UNUSED_DAYS }} days. Pick the ones to delete.`}
+              ? gt`No chat has used these for ${{ days: MATTER_WORKTREE_UNUSED_DAYS }} days. Deleting one removes its folder. Its branch and commits stay.`
+              : gt`No chat on ${{ machine }} has used these for ${{ days: MATTER_WORKTREE_UNUSED_DAYS }} days. Deleting one removes its folder. Its branch and commits stay.`}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
-          {worktrees.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{gt`No unused worktrees.`}</p>
-          ) : (
-            <div
-              data-mns-list=""
-              className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25"
-            >
-              {worktrees.map((worktree) => (
-                <WorktreeRow
-                  key={worktree.path}
-                  worktree={worktree}
-                  checked={picked.has(worktree.path)}
-                  disabled={deleting !== null}
-                  deleting={deleting === worktree.path}
-                  problem={kept.get(worktree.path) ?? null}
-                  onCheckedChange={(checked) =>
-                    setPicked((current) => {
-                      const next = new Set(current);
-                      if (checked) next.add(worktree.path);
-                      else next.delete(worktree.path);
-                      return next;
-                    })
-                  }
-                />
-              ))}
-            </div>
-          )}
+          <div className="space-y-4">
+            {outcome !== null && outcome.deleted > 0 ? <OutcomeNote outcome={outcome} /> : null}
+            {worktrees.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{gt`No unused worktrees.`}</p>
+            ) : null}
+            {clean.length > 0 ? (
+              <WorktreeGroup
+                title={gt`No uncommitted files`}
+                size={worktreeFreesText(clean, report, m)}
+                action={
+                  cleanPaths.length > 0 ? (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={deleting !== null}
+                      onClick={() => pick(cleanPaths, !cleanPicked)}
+                    >
+                      {cleanPicked ? gt`Select none` : gt`Select all`}
+                    </Button>
+                  ) : null
+                }
+              >
+                {rows(clean)}
+              </WorktreeGroup>
+            ) : null}
+            {holding.length > 0 ? (
+              <WorktreeGroup
+                title={gt`With uncommitted files`}
+                size={worktreeFreesText(holding, report, m)}
+                action={
+                  review !== null ? (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      disabled={deleting !== null}
+                      onClick={() => void askAgent()}
+                    >
+                      {gt`Ask an agent`}
+                    </Button>
+                  ) : null
+                }
+              >
+                {rows(holding)}
+              </WorktreeGroup>
+            ) : null}
+          </div>
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button variant="outline" disabled={deleting !== null} onClick={() => setClosing(true)}>
@@ -130,13 +215,16 @@ export function MatterWorktreeSpaceDialog({
             <Button
               variant="destructive"
               disabled={chosen.length === 0 || deleting !== null}
-              onClick={() => setConfirming(true)}
+              onClick={() => {
+                setKeepFiles(true);
+                setConfirming(true);
+              }}
             >
               {deleting !== null
                 ? gt`Deleting…`
                 : chosen.length === 0
                   ? gt`Delete`
-                  : gt`Delete ${{ count: chosen.length }} (${{ size: formatBytes(worktreeSpaceBytes(chosen)) }})`}
+                  : gt`Delete ${{ count: chosen.length }} (${{ size: worktreeFreesText(chosen, report, m) }})`}
             </Button>
           ) : null}
         </DialogFooter>
@@ -153,16 +241,31 @@ export function MatterWorktreeSpaceDialog({
                 )}`}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {lost > 0
-                  ? gt`${plural(
-                      { count: lost },
-                      {
-                        one: part`${{ count: lost }} uncommitted file is deleted for good, and so are files Git ignores, such as .env. Branches and commits stay.`,
-                        other: part`${{ count: lost }} uncommitted files are deleted for good, and so are files Git ignores, such as .env. Branches and commits stay.`,
-                      },
-                    )}`
-                  : gt`Files Git ignores, such as .env, are deleted for good. Branches and commits stay.`}
+                {worktreeLossText(canKeep && keepFiles ? 0 : uncommitted, m)}
               </AlertDialogDescription>
+              {canKeep ? (
+                <label className="mt-2 flex cursor-pointer items-start gap-3">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={keepFiles}
+                    onCheckedChange={(checked) => setKeepFiles(checked === true)}
+                  />
+                  <span className="min-w-0 text-left">
+                    <span className="block text-sm font-medium text-foreground">
+                      {gt`${plural(
+                        { count: uncommitted },
+                        {
+                          one: part`Keep ${{ count: uncommitted }} uncommitted file`,
+                          other: part`Keep ${{ count: uncommitted }} uncommitted files`,
+                        },
+                      )}`}
+                    </span>
+                    <span className="block text-xs text-muted-foreground">
+                      {gt`Saved on a new branch for each worktree. A new chat can start from it.`}
+                    </span>
+                  </span>
+                </label>
+              ) : null}
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogClose render={<Button variant="outline" />}>
@@ -179,6 +282,72 @@ export function MatterWorktreeSpaceDialog({
   );
 }
 
+/** Says what went, and where the files that were kept are now. */
+function OutcomeNote({ outcome }: { readonly outcome: Outcome }) {
+  const gt = useGT();
+  const { deleted, freed, kept } = outcome;
+  return (
+    <Alert role="status" variant="success">
+      <AlertTitle>
+        {gt`${plural(
+          { count: deleted },
+          {
+            one: part`Deleted ${{ count: deleted }} worktree (${{ size: freed }})`,
+            other: part`Deleted ${{ count: deleted }} worktrees (${{ size: freed }})`,
+          },
+        )}`}
+      </AlertTitle>
+      {kept.length > 0 ? (
+        <AlertDescription>
+          <div>
+            <p>{gt`Their uncommitted files are on these branches:`}</p>
+            <ul className="select-text">
+              {kept.map(({ branch, projectTitle }) => (
+                <li key={`${projectTitle} ${branch}`} className="wrap-anywhere">
+                  <code className="text-foreground">{branch}</code>
+                  {" · "}
+                  {projectTitle}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </AlertDescription>
+      ) : null}
+    </Alert>
+  );
+}
+
+function WorktreeGroup({
+  title,
+  size,
+  action,
+  children,
+}: {
+  readonly title: string;
+  readonly size: string;
+  readonly action: ReactNode;
+  readonly children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section aria-labelledby={titleId}>
+      <div className="mb-1.5 flex min-h-7 items-center justify-between gap-3">
+        <h3 id={titleId} className="text-sm font-medium text-foreground">
+          {title}
+          <span className="ml-2 font-normal text-muted-foreground tabular-nums">{size}</span>
+        </h3>
+        {action}
+      </div>
+      <div
+        data-mns-list=""
+        className="divide-y divide-border/60 rounded-lg border border-input bg-muted/25"
+      >
+        {children}
+      </div>
+    </section>
+  );
+}
+
 function WorktreeRow({
   worktree,
   checked,
@@ -191,40 +360,14 @@ function WorktreeRow({
   readonly checked: boolean;
   readonly disabled: boolean;
   readonly deleting: boolean;
-  readonly problem: MatterWorktreeRemoveErrorCode | null;
+  readonly problem: string | null;
   readonly onCheckedChange: (checked: boolean) => void;
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { branch, uncommittedFiles, unpushedCommits } = worktree;
-  const where = branch ?? gt`No branch`;
-  const holds = [
-    uncommittedFiles > 0
-      ? gt`${plural(
-          { count: uncommittedFiles },
-          {
-            one: part`${{ count: uncommittedFiles }} uncommitted file`,
-            other: part`${{ count: uncommittedFiles }} uncommitted files`,
-          },
-        )}`
-      : null,
-    unpushedCommits > 0
-      ? gt`${plural(
-          { count: unpushedCommits },
-          {
-            one: part`${{ count: unpushedCommits }} unpushed commit`,
-            other: part`${{ count: unpushedCommits }} unpushed commits`,
-          },
-        )}`
-      : null,
-  ].filter((entry) => entry !== null);
-  const problems: Record<MatterWorktreeRemoveErrorCode, string> = {
-    not_found: gt`Not deleted: it is no longer where it was.`,
-    in_use: gt`Not deleted: a chat or terminal uses it again.`,
-    changed: gt`Not deleted: it holds newer work than was shown here.`,
-    holds_more: gt`Not deleted: it holds a repository or commits that would be lost.`,
-    failed: gt`Couldn't delete it. Try again.`,
-  };
+  const where = worktree.branch ?? gt`No branch`;
+  const { lost, names, stays } = worktreeHolds(worktree, m);
+  const rest = [names, stays].filter((text) => text !== null);
   return (
     <label
       data-mns-list-row=""
@@ -233,7 +376,7 @@ function WorktreeRow({
       <Checkbox
         className="mt-0.5"
         checked={checked}
-        disabled={disabled}
+        disabled={disabled || !worktreeCanBeDeleted(worktree)}
         onCheckedChange={(next) => onCheckedChange(next === true)}
       />
       <span className="min-w-0 flex-1 text-xs">
@@ -247,18 +390,20 @@ function WorktreeRow({
           {" · "}
           {gt`Used ${{ when: formatRelativeTimeLabel(worktree.lastUsedAt, m) }}`}
         </span>
-        <span
-          className={
-            holds.length > 0
-              ? "block leading-snug text-warning-foreground"
-              : "block leading-snug text-muted-foreground"
-          }
-        >
-          {holds.length > 0 ? holds.join(" · ") : gt`No uncommitted or unpushed work`}
-        </span>
+        {lost !== null || stays !== null ? (
+          <span className="block leading-snug text-muted-foreground">
+            {lost !== null ? <span className="text-warning-foreground">{lost}</span> : null}
+            {rest.map((text, index) => (
+              <Fragment key={text}>
+                {lost !== null || index > 0 ? " · " : null}
+                <span className="inline-block">{text}</span>
+              </Fragment>
+            ))}
+          </span>
+        ) : null}
         {problem !== null ? (
           <span role="alert" className="block leading-snug text-destructive-foreground">
-            {problems[problem]}
+            {worktreeRemoveProblem(problem, m)}
           </span>
         ) : null}
       </span>

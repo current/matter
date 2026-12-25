@@ -1,9 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import { worktreeRemoveProblem } from "@t3tools/client-runtime/matter/worktree-space";
+import {
+  type WorktreeRemoveAnswer,
+  worktreeRemoveAnswer,
+  worktreeRemovePath,
+} from "@t3tools/client-runtime/matter/worktree-space";
 import type {
   EnvironmentId,
   MatterUnusedWorktree,
-  MatterWorktreeRemoveErrorCode,
   MatterWorktreeSpaceResponse,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -54,16 +57,22 @@ export async function readWorktreeSpace(environmentId: EnvironmentId, config: Ma
 /** Deletes one worktree the person picked, or says why the machine kept it. */
 export async function removeWorktree(
   config: MatterApiConfig,
-  { path, uncommittedFiles, unpushedCommits }: MatterUnusedWorktree,
-): Promise<MatterWorktreeRemoveErrorCode | null> {
+  worktree: MatterUnusedWorktree,
+  keepFiles: boolean,
+): Promise<WorktreeRemoveAnswer> {
+  const { path, uncommittedFiles, unpushedCommits } = worktree;
   try {
-    await matterApiRequest(config, `${PATH}/remove`, {
-      method: "POST",
-      body: { path, uncommittedFiles, unpushedCommits },
-    });
-    return null;
+    const answer = await matterApiRequest<unknown>(
+      config,
+      worktreeRemovePath(worktree, keepFiles),
+      {
+        method: "POST",
+        body: { path, uncommittedFiles, unpushedCommits },
+      },
+    );
+    return worktreeRemoveAnswer(true, answer);
   } catch (error) {
-    return worktreeRemoveProblem(isMatterApiError(error) ? error.code : null);
+    return worktreeRemoveAnswer(false, isMatterApiError(error) ? error.body : null);
   }
 }
 

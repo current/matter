@@ -1,8 +1,9 @@
 import {
   MATTER_WORKTREE_UNUSED_DAYS,
   MatterUnusedWorktree,
-  type MatterWorktreeRemoveErrorCode,
+  MatterWorktreeRemoveErrorCode,
   type MatterWorktreeRemoveRequest,
+  type MatterWorktreeRemoveResponse,
   type MatterWorktreeSpaceResponse,
   type OrchestrationV2ThreadShell,
   ProviderSessionId,
@@ -41,6 +42,7 @@ import * as TaskFolders from "../../workspace/TaskFolders.ts";
 import { withWorkspaceLease } from "../../workspace/workspaceLease.ts";
 import { isFilesystemRoot, managedWorktreesDirectories } from "../../worktreesDirectory.ts";
 import * as StateFile from "../stateFile.ts";
+import * as KeepWorktreeFiles from "./keepWorktreeFiles.ts";
 
 const DAY_MS = 86_400_000;
 const UNUSED_MS = MATTER_WORKTREE_UNUSED_DAYS * DAY_MS;
@@ -67,10 +69,15 @@ const encodeStored = Schema.encodeEffect(fromJsonStringPretty(StoredFile));
 
 export class WorktreeRemoveError extends Schema.TaggedError<WorktreeRemoveError>()(
   "WorktreeRemoveError",
-  { reason: Schema.Literals(["not_found", "in_use", "changed", "holds_more", "failed"]) },
+  {
+    reason: MatterWorktreeRemoveErrorCode,
+    /** Set when the files were saved here and the folder then could not be deleted. */
+    keptBranch: Schema.NullOr(Schema.String),
+  },
 ) {}
 const isRemoveError = Schema.is(WorktreeRemoveError);
-const refuse = (reason: MatterWorktreeRemoveErrorCode) => new WorktreeRemoveError({ reason });
+const refuse = (reason: MatterWorktreeRemoveErrorCode, keptBranch: string | null = null) =>
+  new WorktreeRemoveError({ reason, keptBranch });
 
 /** What unused worktrees hold, measured in the background about once a day. */
 export class WorktreeSpace extends Context.Service<
@@ -79,7 +86,9 @@ export class WorktreeSpace extends Context.Service<
     readonly list: Effect.Effect<MatterWorktreeSpaceResponse>;
     readonly remove: (
       request: MatterWorktreeRemoveRequest,
-    ) => Effect.Effect<void, WorktreeRemoveError>;
+      /** Saves uncommitted files on a new branch first, and deletes nothing when that fails. */
+      options: { readonly keepFiles: boolean },
+    ) => Effect.Effect<MatterWorktreeRemoveResponse, WorktreeRemoveError>;
     /** Measures now. The schedule calls this; nothing a client can reach does. */
     readonly measure: Effect.Effect<void>;
   }
@@ -104,6 +113,7 @@ const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const isWindows = yield* HostProcess.isWindows;
+  const sharesBlocks = (yield* HostProcess.Platform) === "darwin";
 
   const file = yield* StateFile.make<StoredFile>({
     filePath: path.join(config.stateDir, "matter-worktree-space.json"),
@@ -111,6 +121,7 @@ const make = Effect.gen(function* () {
     decode: decodeStored,
   });
   const lock = yield* Semaphore.make(1);
+  const keep = yield* KeepWorktreeFiles.make;
 
   const pathKey = (target: string) => (isWindows ? target.toLowerCase() : target);
   const within = (root: string, target: string) => {
@@ -165,6 +176,7 @@ const make = Effect.gen(function* () {
 
   const localWork = Effect.fnUntraced(function* (
     worktreePath: string,
+    branch: string | null,
     readProjectHead: ReturnType<typeof headOf>,
   ) {
     const status = yield* git.execute({
@@ -193,13 +205,18 @@ const make = Effect.gen(function* () {
         "HEAD",
         "--not",
         "--remotes",
+        // On no branch, only commits no other branch has would go with the folder.
+        ...(branch === null ? ["--branches"] : []),
         ...Option.match(projectHead, { onNone: () => [], onSome: (head) => [head.commitSha] }),
       ],
       raisesOomScore: true,
     });
+    const entries = status.stdout.split("\0").filter(Boolean);
     return {
-      uncommittedFiles: status.stdout.split("\0").filter(Boolean).length,
+      uncommittedFiles: entries.length,
+      uncommittedPaths: entries.slice(0, 2).map((entry) => entry.slice(3)),
       unpushedCommits: Number.parseInt(unpushed.stdout.trim(), 10),
+      stagedApart: status.stdoutTruncated || entries.some((entry) => /^[^ ?][^ ?] /.test(entry)),
     };
   });
 
@@ -299,7 +316,11 @@ const make = Effect.gen(function* () {
           now - Date.parse(known.sizedAt) < KEEP_SIZE_MS;
         const head = (projectHead ??= yield* headOf(repositoryPath));
         const result = yield* Effect.gen(function* () {
-          const work = yield* localWork(worktreePath, Effect.succeed(head));
+          const { stagedApart: _stagedApart, ...work } = yield* localWork(
+            worktreePath,
+            candidate.branch,
+            Effect.succeed(head),
+          );
           const bytes = keepsSize
             ? known.bytes
             : (yield* cleanup.measureWorktree(worktreePath)).bytes;
@@ -361,11 +382,25 @@ const make = Effect.gen(function* () {
         ),
       { concurrency: 4 },
     );
+    const projects = new Map(
+      yield* projectStore.listShells().pipe(
+        Effect.flatMap(
+          Effect.forEach((project) =>
+            realPath(project.workspaceRoot).pipe(Effect.map((root) => [root, project.id] as const)),
+          ),
+        ),
+        Effect.orElseSucceed(() => []),
+      ),
+    );
     return {
       measuredAt: stored.measuredAt,
+      keepsFiles: true,
+      sharesBlocks,
       worktrees: current.map(
-        ({ threadIds: _threadIds, repositoryPath: _repository, sizedAt: _sizedAt, ...worktree }) =>
-          worktree,
+        ({ threadIds: _threadIds, repositoryPath, sizedAt: _sizedAt, ...worktree }) => {
+          const projectId = projects.get(repositoryPath);
+          return { ...worktree, ...(projectId === undefined ? {} : { projectId }) };
+        },
       ),
     };
   });
@@ -402,14 +437,22 @@ const make = Effect.gen(function* () {
     return false;
   });
 
+  const updateStored = (update: (worktrees: StoredFile["worktrees"]) => StoredFile["worktrees"]) =>
+    lock.withPermit(
+      file.read.pipe(
+        Effect.flatMap((current) => save({ ...current, worktrees: update(current.worktrees) })),
+        Effect.ignore,
+      ),
+    );
+
   const remove = Effect.fn("WorktreeSpace.remove")(
-    function* (request: MatterWorktreeRemoveRequest) {
+    function* (request: MatterWorktreeRemoveRequest, options: { readonly keepFiles: boolean }) {
       const stored = (yield* file.read).worktrees.find(
         (worktree) => worktree.path === request.path,
       );
       if (stored === undefined) return yield* refuse("not_found");
       const { path: worktreePath, repositoryPath } = stored;
-      yield* withWorkspaceLease(
+      const keptBranch = yield* withWorkspaceLease(
         worktreePath,
         Effect.gen(function* () {
           // Checked again from Git and the disk: a day can have passed since it was listed.
@@ -436,42 +479,69 @@ const make = Effect.gen(function* () {
           )
             return yield* refuse("holds_more");
           // Last, since the walk above takes time and this is what the person agreed to lose.
-          const work = yield* localWork(worktreePath, headOf(repositoryPath));
+          const work = yield* localWork(worktreePath, linked.branch, headOf(repositoryPath));
           if (
             work.uncommittedFiles > request.uncommittedFiles ||
             work.unpushedCommits > request.unpushedCommits
-          )
+          ) {
+            // The list then shows what it holds now, so the person can choose again.
+            const { stagedApart: _stagedApart, ...holds } = work;
+            yield* updateStored((worktrees) =>
+              worktrees.map((worktree) =>
+                worktree.path === worktreePath
+                  ? { ...worktree, branch: linked.branch, ...holds }
+                  : worktree,
+              ),
+            );
             return yield* refuse("changed");
+          }
           // A branch keeps its commits without the folder. Commits on no branch would go with it.
           if (linked.branch === null && work.unpushedCommits > 0)
             return yield* refuse("holds_more");
-          if (yield* inUse(worktreePath)) return yield* refuse("in_use");
-          yield* git.removeWorktree({
+          const deleteFolder = git.removeWorktree({
             cwd: repositoryPath,
             path: worktreePath,
             force: work.uncommittedFiles > 0,
           });
+          if (!options.keepFiles || work.uncommittedFiles === 0) {
+            if (yield* inUse(worktreePath)) return yield* refuse("in_use");
+            yield* deleteFolder;
+            return null;
+          }
+          const kept = yield* keep.save({
+            worktreePath,
+            branch: linked.branch,
+            stagedApart: work.stagedApart,
+          });
+          yield* Effect.gen(function* () {
+            if (yield* inUse(worktreePath)) return yield* refuse("in_use");
+            // Last, so nothing written while the files were being saved is lost.
+            yield* keep.verify(worktreePath, kept);
+          }).pipe(Effect.onError(() => keep.forget(worktreePath, kept)));
+          // From here the branch stays whatever happens: it may be all that is left.
+          yield* deleteFolder.pipe(
+            Effect.tapError((error) => Effect.logWarning("Could not delete a worktree", { error })),
+            Effect.mapError(() => refuse("failed", kept.branch)),
+          );
+          return kept.branch;
         }),
       );
       yield* gitManager.invalidateStatus(repositoryPath);
-      yield* lock.withPermit(
-        file.read.pipe(
-          Effect.flatMap((current) =>
-            save({
-              ...current,
-              worktrees: current.worktrees.filter((worktree) => worktree.path !== worktreePath),
-            }),
-          ),
-          Effect.ignore,
-        ),
+      yield* updateStored((worktrees) =>
+        worktrees.filter((worktree) => worktree.path !== worktreePath),
       );
+      return { removed: true as const, keptBranch };
     },
     Effect.tapError((error) =>
       isRemoveError(error)
         ? Effect.void
         : Effect.logWarning("Could not delete a worktree", { error }),
     ),
-    Effect.mapError((error) => (isRemoveError(error) ? error : refuse("failed"))),
+    Effect.mapError((error) =>
+      isRemoveError(error)
+        ? error
+        : refuse(KeepWorktreeFiles.isKeepFilesError(error) ? error.reason : "failed"),
+    ),
   );
 
   /** Daily, and only while the machine has memory to spare. */

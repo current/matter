@@ -8648,6 +8648,7 @@
   "b250777f2d378641": "Przeglądanie plików",
   "0bfeef42f0e305cf": "Instalowanie zależności",
   "3607eee60d0829fb": "Tryb głosowy utracił połączenie.",
+  "48dce406cdd83453": ["do ", ["size"]],
   "f9edfd8c34bd0c48": [["size"], " B"],
   "15ecf7229f8d57d7": "Założenia projektu",
   "1fd6ce070ab16765": "Określ cel, uzgodnij zakres i wyznacz osoby odpowiedzialne za kamienie milowe.",
@@ -12361,6 +12362,22 @@
   "bf1b7615c645278b": "Matter mierzy je mniej więcej raz dziennie. Nic nie zostanie usunięte, dopóki tego nie wybierzesz.",
   "82f0c232fb61a81a": "Jeszcze nie zmierzono",
   "c8d56bf73b67a658": [["count", "plural", { "one": ["Usunąć ", ["count"], " worktree?"], "few": ["Usunąć ", ["count"], " worktree?"], "many": ["Usunąć ", ["count"], " worktree?"], "other": ["Usunąć ", ["count"], " worktree?"] }]],
+  "7f5f238cc954997f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " niezacommitowany plik można zachować na nowej gałęzi, od której może zacząć nowy czat. Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają."],
+        "few": [["count"], " niezacommitowane pliki można zachować na nowej gałęzi dla każdego worktree, od której może zacząć nowy czat. Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają."],
+        "many": [["count"], " niezacommitowanych plików można zachować na nowej gałęzi dla każdego worktree, od której może zacząć nowy czat. Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają."],
+        "other": [["count"], " niezacommitowanego pliku można zachować na nowej gałęzi dla każdego worktree, od której może zacząć nowy czat. Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają."]
+      }
+    ]
+  ],
+  "25edd71b2bab25da": "Zachowaj pliki i usuń",
+  "59e99a75dbd3e5a4": "Usuń też pliki",
+  "19305ab6725ad7b2": "Zachowane niezacommitowane pliki",
+  "272ac1b92e503ebd": "Pliki są na tych nowych gałęziach. Nowy czat może zacząć od jednej z nich.",
   "56847af572f38385": [
     [
       "count",
@@ -12375,20 +12392,39 @@
   ],
   "54f97bcf645cd487": "Pliki ignorowane przez Git, na przykład .env, zostaną trwale usunięte. Gałęzie i commity zostają.",
   "951fae0a531b1582": "Brak nieużywanych worktree",
-  "647b5820a42c5ffb": ["Żaden czat nie używał ich od ", ["days"], " dni. Wybierz, które usunąć."],
+  "f1424007b52b9b62": ["Bez niezacommitowanych plików · ", ["size"]],
+  "6f6f6ffba1cb0cf4": ["Żaden czat nie używał ich od ", ["days"], " dni. Usunięcie kasuje tylko folder. Gałąź i commity zostają."],
+  "81d892e072ccbb56": "Odznacz wszystko",
+  "c60b549531f26e39": "Zaznacz wszystko",
+  "edc364194c25005d": ["Z niezacommitowanymi plikami · ", ["size"]],
+  "4b1fb132a7d30949": "„Zapytaj agenta” otwiera nowy czat z wiadomością gotową do wysłania. Pyta, czym są te pliki i które warto zachować, i prosi, by niczego nie zmieniać.",
+  "fceaf0e5d86e7bc4": "Zapytaj agenta",
   "eb2609d3b0a99d85": ["Usuń ", ["count"], " (", ["size"], ")"],
   "223b42d96bbfbadd": "Brak gałęzi",
   "f90ab3275e5ea0c5": [["count", "plural", { "one": [["count"], " niezacommitowany plik"], "few": [["count"], " niezacommitowane pliki"], "many": [["count"], " niezacommitowanych plików"], "other": [["count"], " niezacommitowanego pliku"] }]],
-  "a8e9a69d5ad965b9": [["count", "plural", { "one": [["count"], " niewypchnięty commit"], "few": [["count"], " niewypchnięte commity"], "many": [["count"], " niewypchniętych commitów"], "other": [["count"], " niewypchniętego commita"] }]],
+  "1e8379cde2639b4d": [["count", "plural", { "one": [["count"], " commit zostaje na gałęzi"], "few": [["count"], " commity zostają na gałęzi"], "many": [["count"], " commitów zostaje na gałęzi"], "other": [["count"], " commita zostaje na gałęzi"] }]],
+  "e3c74fb4a16c8e6d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Nie można usunąć: ", ["count"], " commit nie jest na żadnej gałęzi"],
+        "few": ["Nie można usunąć: ", ["count"], " commity nie są na żadnej gałęzi"],
+        "many": ["Nie można usunąć: ", ["count"], " commitów nie jest na żadnej gałęzi"],
+        "other": ["Nie można usunąć: ", ["count"], " commita nie jest na żadnej gałęzi"]
+      }
+    ]
+  ],
   "dd2ebe2c154b5fab": "Nie usunięto: nie ma go już w tym miejscu.",
   "179de86237bc98bd": "Nie usunięto: czat lub terminal znowu go używa.",
   "e1538aca49e75171": "Nie usunięto: zawiera nowszą pracę, niż tu pokazano.",
   "4c161798b4b5ee15": "Nie usunięto: zawiera repozytorium lub commity, które by przepadły.",
+  "fa89447cd4c71cc8": "Nie usunięto: scalanie lub rebase nie jest tu dokończone, więc plików nie da się zachować.",
+  "b30549327047550f": "Nie usunięto: nie udało się zachować wszystkich niezacommitowanych plików.",
   "c1159ac2dc02f935": "Nie udało się usunąć. Spróbuj ponownie.",
   "f27201be340972ae": "Rozmiar nieznany",
   "4dc89379abb84a3f": ["Użyto: ", ["when"]],
   "bda401d12132bf32": "Czat usunięty",
-  "a34a45ee3e0c0d30": "Brak niezacommitowanej i niewypchniętej pracy",
   "c6d2448e0e73d9d9": ["Połącz ponownie w sekcji Ustawienia → Komputery na ", ["via"], ", aby czytać stąd jego wątki."],
   "af2fefa039bb5e2d": ["Powiąż go ponownie w Ustawieniach ", ["via"], " → Komputery, używając nowego kodu parowania."],
   "2650a22e2cce2b8d": "Każdy, kto używa go do dyktowania, czytania na głos lub trybu głosowego, straci dostęp.",

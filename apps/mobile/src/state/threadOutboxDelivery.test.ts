@@ -179,6 +179,7 @@ import {
   MATTER_HOME_DRAFT_FLOW_KEY,
   moveTypedAfterSend,
   orchestratesAlready,
+  prepareHomeDraft,
   putBackRefusedChat,
   sendIds,
   waitingRefusedChat,
@@ -547,6 +548,20 @@ describe("words written around a new chat's send", () => {
       });
     }),
   );
+
+  it("puts a prepared message in front of what Home's draft holds, once", () => {
+    composerDrafts.setComposerDraftText(HOME, "Something else");
+    const project = {
+      environmentId: EnvironmentId.make("environment-2"),
+      projectId: ProjectId.make("project-2"),
+    };
+    prepareHomeDraft(project, "Look at these");
+    prepareHomeDraft(project, "Look at these");
+    expect(draftOf(HOME)).toMatchObject({
+      text: "Look at these\n\nSomething else",
+      project: { ...project, picked: true },
+    });
+  });
 
   it.effect("lists a refused chat as failed until it is opened, and for as long as it waits", () =>
     Effect.gen(function* () {

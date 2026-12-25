@@ -8,6 +8,7 @@ import {
   ThreadId,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -118,6 +119,7 @@ const fixture = Effect.gen(function* () {
   );
   return {
     fs,
+    repo,
     run,
     threads,
     addWorktree,
@@ -128,7 +130,7 @@ const fixture = Effect.gen(function* () {
 it.live("lists quiet worktrees with the work they hold, and deletes only what was shown", () =>
   Effect.gen(function* () {
     const { fs, run, threads, addWorktree, space } = yield* fixture;
-    expect(yield* space.list).toEqual({ measuredAt: null, worktrees: [] });
+    expect(yield* space.list).toMatchObject({ measuredAt: null, worktrees: [] });
     const quiet = yield* addWorktree("quiet", 20);
     yield* addWorktree("recent", 2);
     const commit = Effect.gen(function* () {
@@ -148,29 +150,230 @@ it.live("lists quiet worktrees with the work they hold, and deletes only what wa
         threadTitle: "Chat quiet",
         bytes: 4096,
         uncommittedFiles: 1,
+        uncommittedPaths: ["new.txt"],
         unpushedCommits: 1,
       }),
     ]);
     const shown = { path: quiet, uncommittedFiles: 1, unpushedCommits: 1 };
 
     yield* fs.writeFileString(`${quiet}/later.txt`, "written after the review\n");
-    expect(yield* Effect.flip(space.remove(shown))).toMatchObject({ reason: "changed" });
+    expect(yield* Effect.flip(space.remove(shown, { keepFiles: false }))).toMatchObject({
+      reason: "changed",
+    });
+    expect((yield* space.list).worktrees[0]).toMatchObject({ uncommittedFiles: 2 });
     yield* fs.remove(`${quiet}/later.txt`);
 
     const thread = threads.get("quiet")!;
     threads.set("quiet", { ...thread, latestUserMessageAt: yield* DateTime.now });
     expect((yield* space.list).worktrees).toEqual([]);
-    expect(yield* Effect.flip(space.remove(shown))).toMatchObject({ reason: "in_use" });
+    expect(yield* Effect.flip(space.remove(shown, { keepFiles: false }))).toMatchObject({
+      reason: "in_use",
+    });
     threads.set("quiet", thread);
 
     yield* run(quiet, "checkout", "--detach");
-    expect(yield* Effect.flip(space.remove(shown))).toMatchObject({ reason: "holds_more" });
+    yield* run(quiet, "commit", "--allow-empty", "-m", "on no branch");
+    expect(yield* Effect.flip(space.remove(shown, { keepFiles: false }))).toMatchObject({
+      reason: "holds_more",
+    });
     yield* run(quiet, "checkout", "quiet");
     expect(yield* fs.exists(`${quiet}/new.txt`)).toBe(true);
 
-    yield* space.remove(shown);
+    yield* space.remove(shown, { keepFiles: false });
     expect(yield* fs.exists(quiet)).toBe(false);
     expect((yield* space.list).worktrees).toEqual([]);
-    expect(yield* Effect.flip(space.remove(shown))).toMatchObject({ reason: "not_found" });
+    expect(yield* Effect.flip(space.remove(shown, { keepFiles: false }))).toMatchObject({
+      reason: "not_found",
+    });
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+/** A quiet worktree on `name`, and what a person would send to delete it as it stands. */
+const holding = Effect.fnUntraced(function* <E>(
+  { addWorktree, space }: Effect.Success<typeof fixture>,
+  name: string,
+  fill: (path: string) => Effect.Effect<void, E>,
+) {
+  const path = yield* addWorktree(name, 20);
+  yield* fill(path);
+  yield* space.measure;
+  const shown = (yield* space.list).worktrees.find((worktree) => worktree.path === path)!;
+  return { path, remove: space.remove(shown, { keepFiles: true }) };
+});
+
+it.live("keeps every uncommitted file, with its mode, on a new branch before deleting", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, repo } = setup;
+    const read = (...args: string[]) => run(repo, ...args).pipe(Effect.map(({ stdout }) => stdout));
+    for (const name of ["edited.txt", "gone.txt", "staged.txt", "twice.txt", "tool.sh"])
+      yield* fs.writeFileString(`${repo}/${name}`, `${name}\n`);
+    yield* fs.writeFileString(`${repo}/.gitignore`, ".env\n");
+    yield* run(repo, "add", ".");
+    yield* run(repo, "commit", "-m", "files");
+    // Neither an identity, a signing key nor a hook may get in the way.
+    yield* run(repo, "config", "user.name", "");
+    yield* run(repo, "config", "commit.gpgSign", "true");
+    yield* fs.writeFileString(`${repo}/.git/hooks/reference-transaction`, "#!/bin/sh\nexit 1\n");
+
+    const { path, remove } = yield* holding(setup, "work", (at) =>
+      Effect.gen(function* () {
+        yield* fs.writeFileString(`${at}/edited.txt`, "edited\n");
+        yield* fs.remove(`${at}/gone.txt`);
+        yield* fs.writeFileString(`${at}/staged.txt`, "staged\n");
+        yield* fs.writeFileString(`${at}/twice.txt`, "first\n");
+        yield* run(at, "add", "staged.txt", "twice.txt");
+        yield* fs.writeFileString(`${at}/twice.txt`, "second\n");
+        yield* fs.chmod(`${at}/tool.sh`, 0o755);
+        yield* fs.makeDirectory(`${at}/new folder/deep`, { recursive: true });
+        yield* fs.writeFileString(`${at}/new folder/deep/ünï "quoted".txt`, "untracked\n");
+        yield* fs.writeFile(`${at}/binary.bin`, new Uint8Array([0, 255, 13, 10, 0]));
+        yield* fs.symlink("edited.txt", `${at}/link`);
+        yield* fs.writeFileString(`${at}/.env`, "SECRET=1\n");
+      }),
+    );
+    yield* fs.chmod(`${repo}/.git/hooks/reference-transaction`, 0o755);
+    const branchBefore = yield* read("rev-parse", "work");
+
+    expect(yield* remove).toEqual({ removed: true, keptBranch: "work-kept" });
+    expect(yield* fs.exists(path)).toBe(false);
+    expect(yield* read("rev-parse", "work")).toBe(branchBefore);
+    // The version of twice.txt that was only staged sits in a commit of its own underneath.
+    expect(yield* read("rev-parse", "work-kept~2")).toBe(branchBefore);
+    expect(yield* read("show", "work-kept~1:twice.txt")).toBe("first\n");
+
+    const tree = (yield* read("ls-tree", "-r", "-z", "work-kept")).split("\0").filter(Boolean);
+    expect(tree.map((entry) => `${entry.slice(0, 6)} ${entry.split("\t")[1]}`)).toEqual([
+      "100644 .gitignore",
+      "100644 binary.bin",
+      "100644 edited.txt",
+      "120000 link",
+      '100644 new folder/deep/ünï "quoted".txt',
+      "100644 staged.txt",
+      "100755 tool.sh",
+      "100644 tracked.txt",
+      "100644 twice.txt",
+    ]);
+    const saved = `${repo}-saved`;
+    yield* Effect.addFinalizer(() => fs.remove(saved, { recursive: true }).pipe(Effect.ignore));
+    yield* fs.remove(`${repo}/.git/hooks/reference-transaction`);
+    yield* run(repo, "worktree", "add", saved, "work-kept");
+    const contents = yield* Effect.forEach(
+      ["edited.txt", "staged.txt", "twice.txt", 'new folder/deep/ünï "quoted".txt', "link"],
+      (name) => fs.readFileString(`${saved}/${name}`),
+    );
+    expect(contents).toEqual(["edited\n", "staged\n", "second\n", "untracked\n", "edited\n"]);
+    expect([...(yield* fs.readFile(`${saved}/binary.bin`))]).toEqual([0, 255, 13, 10, 0]);
+    expect(yield* fs.readLink(`${saved}/link`)).toBe("edited.txt");
+
+    // A second worktree of that name finds the branch taken, and one commit is enough for it.
+    yield* run(repo, "branch", "other-kept");
+    const other = yield* holding(setup, "other", (at) =>
+      fs.writeFileString(`${at}/tracked.txt`, "changed\n"),
+    );
+    expect(yield* other.remove).toEqual({ removed: true, keptBranch: "other-kept-2" });
+    expect(yield* read("rev-parse", "other-kept-2~1")).toBe(yield* read("rev-parse", "other"));
+  }).pipe(
+    Effect.scoped,
+    // The test setup's Git config ignores file modes and signing, which this is about.
+    Effect.provideService(HostProcess.Environment, { ...process.env, GIT_CONFIG_COUNT: "0" }),
+    Effect.provide(testLayer),
+  ),
+);
+
+it.live("keeps the files a sparse checkout leaves out", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, repo } = setup;
+    yield* fs.makeDirectory(`${repo}/in`);
+    yield* fs.makeDirectory(`${repo}/out`);
+    yield* fs.writeFileString(`${repo}/in/a.txt`, "a\n");
+    yield* fs.writeFileString(`${repo}/out/b.txt`, "b\n");
+    yield* run(repo, "add", ".");
+    yield* run(repo, "commit", "-m", "folders");
+    const { path, remove } = yield* holding(setup, "sparse", (at) =>
+      Effect.gen(function* () {
+        yield* run(at, "sparse-checkout", "set", "in");
+        yield* fs.writeFileString(`${at}/in/a.txt`, "changed\n");
+        yield* fs.makeDirectory(`${at}/out`, { recursive: true });
+        yield* fs.writeFileString(`${at}/out/new.txt`, "outside the cone\n");
+      }),
+    );
+    expect(yield* fs.exists(`${path}/out/b.txt`)).toBe(false);
+    yield* remove;
+    expect((yield* run(repo, "ls-tree", "-r", "--name-only", "sparse-kept")).stdout).toBe(
+      "in/a.txt\nout/b.txt\nout/new.txt\ntracked.txt\n",
+    );
+  }).pipe(Effect.scoped, Effect.provide(testLayer)),
+);
+
+it.live("deletes and changes nothing when the files can't all be kept", () =>
+  Effect.gen(function* () {
+    const setup = yield* fixture;
+    const { fs, run, repo } = setup;
+    const refuses = Effect.fnUntraced(function* <E>(
+      name: string,
+      reason: string,
+      fill: (path: string) => Effect.Effect<void, E>,
+    ) {
+      const { path, remove } = yield* holding(setup, name, fill);
+      const index = (yield* run(path, "rev-parse", "--git-path", "index")).stdout.trim();
+      const state = Effect.all([
+        fs.readFile(index),
+        run(path, "status", "--porcelain", "--untracked-files=no").pipe(
+          Effect.map(({ stdout }) => stdout),
+        ),
+        fs.readFileString(`${path}/tracked.txt`),
+        run(repo, "for-each-ref").pipe(Effect.map(({ stdout }) => stdout)),
+      ]);
+      const before = yield* state;
+      expect(yield* Effect.flip(remove)).toMatchObject({ reason, keptBranch: null });
+      expect(yield* state).toEqual(before);
+      return path;
+    });
+    const edit = (path: string) => fs.writeFileString(`${path}/tracked.txt`, "changed\n");
+
+    // A filter that fails, as Git LFS does when it is not installed.
+    yield* run(repo, "config", "filter.broken.clean", "false");
+    yield* run(repo, "config", "filter.broken.required", "true");
+    yield* refuses("filter", "not_kept", (path) =>
+      Effect.gen(function* () {
+        yield* edit(path);
+        yield* fs.writeFileString(`${path}/.gitattributes`, "big.bin filter=broken\n");
+        yield* fs.writeFileString(`${path}/big.bin`, "data\n");
+      }),
+    );
+
+    // A filter that writes a file stands in for work that arrives while the files are saved.
+    yield* run(repo, "config", "filter.late.clean", "echo late > late.txt; cat");
+    const late = yield* refuses("late", "not_kept", (path) =>
+      Effect.gen(function* () {
+        yield* edit(path);
+        yield* fs.writeFileString(`${path}/.gitattributes`, "in.bin filter=late\n");
+        yield* fs.writeFileString(`${path}/in.bin`, "data\n");
+      }),
+    );
+    expect(yield* fs.readFileString(`${late}/late.txt`)).toBe("late\n");
+
+    // An edit Git was told not to look at.
+    yield* refuses("hidden", "not_kept", (path) =>
+      Effect.gen(function* () {
+        yield* run(path, "update-index", "--assume-unchanged", "tracked.txt");
+        yield* edit(path);
+        yield* fs.writeFileString(`${path}/new.txt`, "new\n");
+      }),
+    );
+
+    yield* run(repo, "checkout", "-b", "theirs");
+    yield* fs.writeFileString(`${repo}/tracked.txt`, "theirs\n");
+    yield* run(repo, "commit", "-am", "theirs");
+    yield* run(repo, "checkout", "main");
+    yield* refuses("merge", "unfinished", (path) =>
+      Effect.gen(function* () {
+        yield* edit(path);
+        yield* run(path, "commit", "-am", "ours");
+        yield* run(path, "merge", "theirs").pipe(Effect.ignore);
+      }),
+    );
   }).pipe(Effect.scoped, Effect.provide(testLayer)),
 );

@@ -170,6 +170,8 @@ export function MCheckRow(props: {
 export function MChecklistRow(props: {
   readonly title: string;
   readonly subtitle?: string | null;
+  /** What picking this row puts at risk, in the ink of something that needs you. */
+  readonly caution?: string | null;
   readonly leading?: ReactNode;
   readonly checked: boolean;
   readonly disabled?: boolean;
@@ -195,6 +197,11 @@ export function MChecklistRow(props: {
         {props.subtitle ? (
           <MText variant="footnote" color="secondaryLabel">
             {props.subtitle}
+          </MText>
+        ) : null}
+        {props.caution ? (
+          <MText variant="footnote" color="needsInk">
+            {props.caution}
           </MText>
         ) : null}
       </View>
