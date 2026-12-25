@@ -60,6 +60,9 @@ const encodeOutputFrame = Schema.encodeEffect(
 const encodeItem = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2GetTurnItemResult));
 const encodeHistoryPage = Schema.encodeEffect(Schema.toCodecJson(OrchestrationV2ThreadHistoryPage));
 
+// Named, so the page hears it and can tell a quiet chat from a dead line.
+const GUEST_BEAT = { every: Duration.seconds(5), frame: "event: beat\ndata: 1\n\n" };
+
 const errorResponse = (error: GuestShareAccessError) =>
   HttpServerResponse.json(
     { reason: error.reason, message: error.message },
@@ -265,7 +268,7 @@ const streamRoute = HttpRouter.add(
         pruneOffWindowMessages,
       })
       .pipe(
-        Effect.map((events) => eventStreamResponse(events, encodeStreamEvent)),
+        Effect.map((events) => eventStreamResponse(events, encodeStreamEvent, GUEST_BEAT)),
         Effect.catchTags({ GuestShareAccessError: errorResponse }),
       );
   }),

@@ -56,7 +56,7 @@ import { ReadOnlyThreadTimeline } from "../chat/ReadOnlyThreadTimeline";
 import { OwnerMessageAuthorContext } from "../chat/TimelineRowParts";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { getDisplayModelName, getTriggerDisplayModelName } from "../chat/providerIconUtils";
-import type { TimelineRow } from "../chat/timelineRowContext";
+import { TimelineReconnectingCtx, type TimelineRow } from "../chat/timelineRowContext";
 import { GuestHtmlRender } from "./GuestHtmlRender";
 import { GuestPendingRequests } from "./GuestPendingRequests";
 import { Button } from "../ui/button";
@@ -76,6 +76,15 @@ import {
   queuedGuestMessages,
   unplacedGuestMessages,
 } from "./guestStream.logic";
+import {
+  checkGuestSession,
+  connectGuestStream,
+  type GuestConnection,
+  guestFetch,
+  isGuestLinkEnded,
+  readGuestError,
+  waitBeforeGuestRetry,
+} from "./guestConnection";
 import { guestTurnItemSource } from "./guestTurnItemSource";
 
 interface GuestEntry {
@@ -152,12 +161,6 @@ function takeGuestEntry(): GuestEntry {
   return capturedEntry;
 }
 
-const decodeErrorBody = Schema.decodeUnknownOption(
-  Schema.Struct({
-    message: Schema.String,
-    reason: Schema.optional(Schema.String),
-  }),
-);
 const decodeHistoryPage = Schema.decodeUnknownOption(
   Schema.toCodecJson(OrchestrationV2ThreadHistoryPage),
 );
@@ -173,20 +176,22 @@ async function fetchGuestHistoryPage(
     const response = await fetch(
       `${GUEST_HISTORY_ROUTE}?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&cursor=${encodeURIComponent(cursor)}&compactIds=1&compactItemBodies=1`,
     );
+    if (!response.ok) return (await readGuestError(response))?.message ?? failed;
     const json: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      return Option.match(decodeErrorBody(json), {
-        onNone: () => failed,
-        onSome: ({ message }) => message,
-      });
-    }
     return Option.getOrElse(decodeHistoryPage(json), () => failed);
   } catch {
     return m(msg("Could not reach the server."));
   }
 }
 
-/** Resolves to null on success, or to a message the guest can read. */
+/** Why a guest's request failed, in words they can read. */
+interface GuestFailure {
+  readonly message: string;
+  /** Nobody on the owner's computer answered, so it says nothing about the link. */
+  readonly unreachable: boolean;
+}
+
+/** Resolves to null on success. */
 async function postGuest(
   path: "redeem" | `${"messages" | "stop" | "respond"}?${string}`,
   body:
@@ -194,8 +199,9 @@ async function postGuest(
     | typeof GuestStopRequest.Encoded
     | typeof GuestRespondRequest.Encoded
     | FormData,
-): Promise<string | null> {
+): Promise<GuestFailure | null> {
   const m = await getMessages();
+  const unreachable = { message: m(msg("Could not reach the server.")), unreachable: true };
   try {
     const response = await fetch(
       `${GUEST_ROUTE_PREFIX}/${path}`,
@@ -208,13 +214,11 @@ async function postGuest(
           },
     );
     if (response.ok) return null;
-    const json: unknown = await response.json().catch(() => null);
-    return Option.match(decodeErrorBody(json), {
-      onNone: () => m(msg("Something went wrong. Try again.")),
-      onSome: ({ message }) => message,
-    });
+    // The tunnel answers for a computer that is away with a page of its own.
+    const error = await readGuestError(response);
+    return error === null ? unreachable : { message: error.message, unreachable: false };
   } catch {
-    return (await getMessages())(msg("Could not reach the server."));
+    return unreachable;
   }
 }
 
@@ -231,10 +235,30 @@ const STATUS_LABEL: Record<ThreadGuestMessageStatus, string | Msg> = {
 /** Same column as the owner's timeline, so both views wrap text at the same width. */
 const LANE = "chat-content-lane px-4";
 
-type GuestAccess = "checking" | "session" | "name" | "none";
+type GuestAccess = "checking" | "away" | "session" | "name" | "none";
+
+/** Uses this browser's session or the invite, or says why the page can't go in yet. */
+async function resolveGuestAccess(shareId: string, credential: string): Promise<GuestAccess> {
+  if ((await checkGuestSession(shareId)) === "open") return "session";
+  try {
+    const response = await guestFetch("redeem", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ credential }),
+    });
+    if (response.ok) return "session";
+    const reason = (await readGuestError(response))?.reason;
+    if (reason === "name_required") return "name";
+    return isGuestLinkEnded(reason) ? "none" : "away";
+  } catch {
+    return "away";
+  }
+}
 
 export function GuestPage() {
   const gt = useGT();
+  // The pages with no chat on them follow a switch between light and dark too.
+  useTheme();
   const [{ credential, shareId }] = useState(takeGuestEntry);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- sets default document.title before a thread title loads
   useEffect(() => {
@@ -248,47 +272,20 @@ export function GuestPage() {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- checks existing session or auto-redeems view-only invite and ignores result after cleanup
   useEffect(() => {
     if (shareId === null || credential === null) return;
-    let live = true;
-    const resolveAccess = async (): Promise<GuestAccess> => {
-      try {
-        const sessionResponse = await fetch(
-          `${GUEST_ROUTE_PREFIX}/session?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}`,
-        );
-        if (sessionResponse.ok) {
-          capturedEntry = { credential: null, shareId };
-          return "session";
-        }
-      } catch {
-        return "name";
-      }
-      try {
-        const redeemResponse = await fetch(`${GUEST_ROUTE_PREFIX}/redeem`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ credential }),
-        });
-        if (redeemResponse.ok) {
-          capturedEntry = { credential: null, shareId };
-          return "session";
-        }
-        const json: unknown = await redeemResponse.json().catch(() => null);
-        const reason = Option.match(decodeErrorBody(json), {
-          onNone: () => undefined,
-          onSome: (parsed) => parsed.reason,
-        });
-        if (reason === "name_required") return "name";
-        if (reason === "invalid" || reason === "inactive") return "none";
-        return "name";
-      } catch {
-        return "name";
+    const left = new AbortController();
+    const enter = async () => {
+      for (let attempt = 0; ; attempt++) {
+        const next = await resolveGuestAccess(shareId, credential);
+        if (left.signal.aborted) return;
+        if (next === "session") capturedEntry = { credential: null, shareId };
+        setAccess(next);
+        if (next !== "away") return;
+        await waitBeforeGuestRetry(attempt, left.signal);
+        if (left.signal.aborted) return;
       }
     };
-    void resolveAccess().then((next) => {
-      if (live) setAccess(next);
-    });
-    return () => {
-      live = false;
-    };
+    void enter();
+    return () => left.abort();
   }, [credential, shareId]);
   // Pasting another guest link into this tab changes only the hash, which does not reload the
   // page; reload so the new invite is read instead of the one already captured.
@@ -308,6 +305,8 @@ export function GuestPage() {
     >
       {access === "checking" ? (
         <Notice title={gt`Connecting...`} />
+      ) : access === "away" ? (
+        <AwayNotice />
       ) : access === "name" && credential !== null ? (
         <NameForm
           credential={credential}
@@ -337,9 +336,13 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   }));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- persists the awaiting row ids to sessionStorage so a reload keeps them
   useEffect(() => writeAwaitingRowIds(stream.awaitingRowIds), [stream.awaitingRowIds]);
-  // EventSource closes for good only on a non-200 response, which the guest routes send for a
-  // missing, invalid, or ended session. Network drops reconnect on their own.
-  const [rejected, setRejected] = useState(false);
+  // `opens` counts the times the chat arrived, so what went wrong before the last one is over.
+  const [link, setLink] = useState<{
+    readonly state: "opening" | "live" | "lost" | "ended";
+    readonly opens: number;
+  }>({ state: "opening", opens: 0 });
+  const connectionRef = useRef<GuestConnection | null>(null);
+  const recheck = useStableCallback(() => connectionRef.current?.recheck());
   // A minute early, so a guest whose clock runs behind still reads why the server ended it.
   const expiresAt = stream.view?.expiresAt ?? null;
   const expired = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt) - 60_000);
@@ -410,29 +413,32 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
-    const source = new EventSource(
-      `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
-    );
-    source.addEventListener("message", (message) => {
-      const event = parseGuestStreamEvent(message.data);
-      if (event === null) return;
-      if (event.type === "thread" && event.item.kind === "snapshot") {
-        snapshotGenRef.current += 1;
-        setHistoryLoad(null);
-      }
-      dispatch(event);
-      if (event.type === "ended") source.close();
+    const connection = connectGuestStream({
+      shareId,
+      url: `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
+      onMessage: (data) => {
+        const event = parseGuestStreamEvent(data);
+        if (event === null) return "opening";
+        const snapshot = event.type === "thread" && event.item.kind === "snapshot";
+        if (snapshot) {
+          snapshotGenRef.current += 1;
+          setHistoryLoad(null);
+        }
+        dispatch(event);
+        return event.type === "ended" ? "ended" : snapshot ? "live" : "opening";
+      },
+      onState: (state) =>
+        setLink(({ opens }) => ({ state, opens: state === "live" ? opens + 1 : opens })),
     });
-    source.addEventListener("error", () => {
-      if (source.readyState === EventSource.CLOSED) setRejected(true);
-    });
+    connectionRef.current = connection;
     return () => {
       snapshotGenRef.current += 1;
-      source.close();
+      connectionRef.current = null;
+      connection.close();
     };
   }, [shareId]);
 
-  if (stream.ended || (rejected && stream.view !== null)) {
+  if (stream.ended || (link.state === "ended" && stream.view !== null)) {
     return (
       <Notice
         title={gt`This link has ended`}
@@ -445,17 +451,21 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
     );
   }
   if (stream.view !== null) {
-    if (stream.projection === null) return <Notice title={gt`Connecting...`} />;
+    if (stream.projection === null) {
+      return link.state === "lost" ? <AwayNotice /> : <Notice title={gt`Connecting...`} />;
+    }
     return (
       <GuestThread
         view={stream.view}
         projection={stream.projection}
         awaitingRowIds={stream.awaitingRowIds}
         historyControls={historyControls}
+        link={{ lost: link.state === "lost", opens: link.opens, recheck }}
       />
     );
   }
-  if (!rejected) return <Notice title={gt`Connecting...`} />;
+  if (link.state === "lost") return <AwayNotice />;
+  if (link.state !== "ended") return <Notice title={gt`Connecting...`} />;
   return (
     <Notice
       title={gt`This link has ended or is not valid`}
@@ -464,13 +474,41 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   );
 }
 
-function Notice({ title, detail }: { readonly title: string; readonly detail?: string }) {
+/** How the page stands with the owner's computer. */
+interface GuestLink {
+  readonly lost: boolean;
+  /** Goes up each time the chat arrives again. */
+  readonly opens: number;
+  readonly recheck: () => void;
+}
+
+/** Nothing to show yet and nobody answers; the page keeps trying behind it. */
+function AwayNotice() {
+  const gt = useGT();
+  return (
+    <Notice
+      glyph="computer"
+      title={gt`The owner’s computer can’t be reached right now`}
+      detail={gt`This page keeps trying and opens the chat when it’s back.`}
+    />
+  );
+}
+
+function Notice({
+  title,
+  detail,
+  glyph = "linkOff",
+}: {
+  readonly title: string;
+  readonly detail?: string;
+  readonly glyph?: "linkOff" | "computer";
+}) {
   return (
     <main
       className="m-auto flex max-w-sm flex-col gap-1 p-6 text-center"
       data-matter-content-unavailable={detail ? "" : undefined}
     >
-      {detail ? <MatterContentUnavailableGlyph kind="linkOff" /> : null}
+      {detail ? <MatterContentUnavailableGlyph kind={glyph} /> : null}
       <p className="text-sm font-medium" data-slot="empty-title">
         {title}
       </p>
@@ -505,7 +543,7 @@ function NameForm({
       writeSavedGuestName(trimmed);
       onJoined();
     } else {
-      setError(failure);
+      setError(failure.message);
     }
   };
   return (
@@ -574,11 +612,13 @@ function GuestThread({
   projection,
   awaitingRowIds,
   historyControls,
+  link,
 }: {
   readonly view: GuestShareView;
   readonly projection: OrchestrationV2ThreadProjection;
   readonly awaitingRowIds: GuestStreamState["awaitingRowIds"];
   readonly historyControls: MessagesTimelineHistoryControls | undefined;
+  readonly link: GuestLink;
 }) {
   const gt = useGT();
   // Files load through the guest route.
@@ -602,7 +642,13 @@ function GuestThread({
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium" dir={textDirection(title)}>
           {hidesEarlier ? <T>Shared chat</T> : title}
         </h1>
-        <ExpiryLabel expiresAt={expiresAt} />
+        {link.lost ? (
+          <span role="status" className="shrink-0 text-xs text-warning-foreground">
+            <T>Reconnecting…</T>
+          </span>
+        ) : (
+          <ExpiryLabel expiresAt={expiresAt} />
+        )}
       </header>
       <main className="flex min-h-0 flex-1 flex-col">
         {hidesEarlier ? (
@@ -613,76 +659,84 @@ function GuestThread({
             <T>You’re joining a chat already under way. Earlier messages are hidden.</T>
           </p>
         ) : null}
-        <HostImageUrlContext value={hostImageUrl}>
-          <ReadOnlyThreadTimeline
-            // No ":" so the timeline finds no environment thread behind the key.
-            threadKey={`guest-${shareId}`}
-            projection={projection}
-            historyControls={historyControls}
-            turnItemSource={turnItemSource}
-            attachmentUrls={attachmentUrls}
-            onImageExpand={openExpandedImage}
-            onFileOpen={openFile}
-            renderHtmlRender={renderHtmlRender}
-            hideEmptyPlaceholder={hidesEarlier === true}
-            renderFooter={(items) => {
-              const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
-              const queued = hidesEarlier ? queuedGuestMessages(projection) : undefined;
-              const next = unplaced.find((message) => queued?.has(message.id));
-              return unplaced.length === 0 ? null : (
-                <ol className="chat-content-lane flex flex-col gap-4 pb-4">
-                  {unplaced.map((message) => (
-                    <li key={message.id}>
-                      <UnplacedGuestMessage
-                        shareId={shareId}
-                        message={message}
-                        viewerName={guestName}
-                        waiting={waitingLabel({
-                          state: queued?.get(message.id),
-                          isNextOwn: message === next && isOwnMessage(message, guestName),
-                          visibleTurn: hasLiveRun(projection),
-                        })}
-                      />
-                    </li>
-                  ))}
-                </ol>
-              );
-            }}
-          >
-            {({ scroll }) => (
-              <div
-                className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}
-                data-matter-guest-composer=""
-              >
-                {access === "full" ? (
-                  <GuestPendingRequests
-                    projection={projection}
-                    respond={(body) =>
-                      postGuest(guestPath("respond", shareId), { shareId, ...body })
-                    }
-                  />
-                ) : null}
-                {access === "view" ? (
-                  <p
-                    className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
-                    data-matter-guest-view-only=""
-                  >
-                    <T>You have view-only access to this thread.</T>
-                  </p>
-                ) : (
-                  <GuestComposer
-                    guestName={guestName}
-                    shareId={shareId}
-                    model={model}
-                    access={access}
-                    running={hasLiveRun(projection)}
-                    scroll={scroll}
-                  />
-                )}
-              </div>
-            )}
-          </ReadOnlyThreadTimeline>
-        </HostImageUrlContext>
+        <TimelineReconnectingCtx value={link.lost}>
+          <HostImageUrlContext value={hostImageUrl}>
+            <ReadOnlyThreadTimeline
+              // No ":" so the timeline finds no environment thread behind the key.
+              threadKey={`guest-${shareId}`}
+              projection={projection}
+              historyControls={historyControls}
+              turnItemSource={turnItemSource}
+              attachmentUrls={attachmentUrls}
+              onImageExpand={openExpandedImage}
+              onFileOpen={openFile}
+              renderHtmlRender={renderHtmlRender}
+              hideEmptyPlaceholder={hidesEarlier === true}
+              renderFooter={(items) => {
+                const unplaced = unplacedGuestMessages(messages, items, awaitingRowIds);
+                const queued = hidesEarlier ? queuedGuestMessages(projection) : undefined;
+                const next = unplaced.find((message) => queued?.has(message.id));
+                return unplaced.length === 0 ? null : (
+                  <ol className="chat-content-lane flex flex-col gap-4 pb-4">
+                    {unplaced.map((message) => (
+                      <li key={message.id}>
+                        <UnplacedGuestMessage
+                          shareId={shareId}
+                          message={message}
+                          viewerName={guestName}
+                          waiting={waitingLabel({
+                            state: queued?.get(message.id),
+                            isNextOwn: message === next && isOwnMessage(message, guestName),
+                            visibleTurn: hasLiveRun(projection),
+                          })}
+                        />
+                      </li>
+                    ))}
+                  </ol>
+                );
+              }}
+            >
+              {({ scroll }) => (
+                <div
+                  className={cn(LANE, "flex shrink-0 flex-col gap-2 pb-4")}
+                  data-matter-guest-composer=""
+                >
+                  {access === "full" ? (
+                    <GuestPendingRequests
+                      projection={projection}
+                      respond={async (body) => {
+                        const failure = await postGuest(guestPath("respond", shareId), {
+                          shareId,
+                          ...body,
+                        });
+                        if (failure?.unreachable) link.recheck();
+                        return failure?.message ?? null;
+                      }}
+                    />
+                  ) : null}
+                  {access === "view" ? (
+                    <p
+                      className="rounded-2xl border border-border px-4 py-3 text-center text-xs text-muted-foreground"
+                      data-matter-guest-view-only=""
+                    >
+                      <T>You have view-only access to this thread.</T>
+                    </p>
+                  ) : (
+                    <GuestComposer
+                      guestName={guestName}
+                      shareId={shareId}
+                      model={model}
+                      access={access}
+                      running={hasLiveRun(projection)}
+                      scroll={scroll}
+                      link={link}
+                    />
+                  )}
+                </div>
+              )}
+            </ReadOnlyThreadTimeline>
+          </HostImageUrlContext>
+        </TimelineReconnectingCtx>
       </main>
     </OwnerMessageAuthorContext>
   );
@@ -820,6 +874,7 @@ function GuestComposer({
   access,
   running,
   scroll,
+  link,
 }: {
   readonly shareId: GuestShareView["shareId"];
   readonly model: GuestThreadModel;
@@ -828,6 +883,7 @@ function GuestComposer({
   readonly running: boolean;
   readonly guestName: GuestShareView["guestName"];
   readonly scroll: ChatScrollView;
+  readonly link: GuestLink;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -835,7 +891,23 @@ function GuestComposer({
   const [text, setText] = useState("");
   const [files, setFiles] = useState<ReadonlyArray<StagedFile>>([]);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  // `until` is the arrival of the chat that settles it: a lost connection is over once it's back.
+  const [problem, setProblem] = useState<{
+    readonly message: string;
+    readonly until: number | null;
+  } | null>(null);
+  const error = problem?.until === null || link.opens < (problem?.until ?? 0) ? problem : null;
+  const setError = (message: string | null) =>
+    setProblem(message === null ? null : { message, until: null });
+  const report = (failure: GuestFailure | null) => {
+    setProblem(
+      failure && {
+        message: failure.message,
+        until: failure.unreachable ? link.opens + 1 : null,
+      },
+    );
+    if (failure?.unreachable) link.recheck();
+  };
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nextFileKey = useRef(0);
   const textEdits = useRef(0);
@@ -855,7 +927,7 @@ function GuestComposer({
   };
   const send = async () => {
     const trimmed = text.trim();
-    if ((trimmed === "" && files.length === 0) || sending) return;
+    if ((trimmed === "" && files.length === 0) || sending || link.lost) return;
     setSending(true);
     const sentFiles = files;
     const sentTextEdit = textEdits.current;
@@ -867,7 +939,7 @@ function GuestComposer({
       guestName && scroll.expectGuest(guestName, trimmed, access !== "full" || running);
     const failure = await postGuest(guestPath("messages", shareId), form);
     setSending(false);
-    setError(failure);
+    report(failure);
     // Keep anything typed or attached while the request was in flight.
     if (failure === null) {
       if (textEdits.current === sentTextEdit) setText("");
@@ -877,7 +949,7 @@ function GuestComposer({
   const [stopping, setStopping] = useState(false);
   const stop = async () => {
     setStopping(true);
-    setError(await postGuest(guestPath("stop", shareId), { shareId }));
+    report(await postGuest(guestPath("stop", shareId), { shareId }));
     setStopping(false);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -990,9 +1062,13 @@ function GuestComposer({
           <ComposerControlIcon icon={PaperclipIcon} />
         </ComposerControl>
         <GuestModelLabel model={model} />
-        {error !== null ? (
+        {link.lost ? (
+          <p className="min-w-0 flex-1 text-xs text-warning-foreground">
+            <T>The owner’s computer can’t be reached. What you typed stays here.</T>
+          </p>
+        ) : error ? (
           <p role="alert" className="min-w-0 flex-1 text-xs text-destructive">
-            {error}
+            {error.message}
           </p>
         ) : (
           <p className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
@@ -1006,7 +1082,7 @@ function GuestComposer({
         {access === "full" && running ? (
           <ComposerControl
             aria-label={gt({ context: "verb, stops the agent's turn" })`Stop`}
-            disabled={stopping}
+            disabled={stopping || link.lost}
             onClick={() => void stop()}
           >
             <ComposerControlIcon icon={SquareIcon} />
@@ -1015,7 +1091,7 @@ function GuestComposer({
         <button
           type="submit"
           aria-label={gt({ context: "verb, sends the message" })`Send`}
-          disabled={sending || (text.trim() === "" && files.length === 0)}
+          disabled={sending || link.lost || (text.trim() === "" && files.length === 0)}
           className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full bg-message-action text-message-action-foreground shadow-xs hover:bg-message-action-hover focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-64"
         >
           <ArrowUpIcon aria-hidden className="size-4" />

@@ -484,6 +484,44 @@ describe("GuestPage", () => {
     await expect.element(screen.getByRole("button", { name: /stop/i })).not.toBeInTheDocument();
   });
 
+  it("keeps the chat and the draft while the tunnel answers for a computer that is away", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    let session = () => new Response("<h1>Error 1033</h1>", { status: 530 });
+    using _fetch = vi.spyOn(window, "fetch").mockImplementation(async () => session());
+    const sources: Array<EventTarget & { readyState?: number }> = [];
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(opening([run("run-1", 1, "running")], items), sources) as never,
+      );
+    const container = document.createElement("div");
+    container.style.cssText = "height: 900px; width: 900px; display: flex; flex-direction: column;";
+    await using screen = await render(<GuestPage />, { container });
+    const field = screen.getByRole("textbox", { name: "Message" });
+    await userEvent.type(field, "Half a thought");
+
+    await act(async () => {
+      Object.assign(sources[0]!, { readyState: 2 });
+      sources[0]!.dispatchEvent(new Event("error"));
+    });
+    await expect.element(screen.getByRole("status").getByText("Reconnecting…")).toBeVisible();
+    await expect.element(field).toHaveValue("Half a thought");
+    expect(screen.getByText("Working for").query()).toBeNull();
+
+    session = () => new Response(null, { status: 204 });
+    window.dispatchEvent(new Event("online"));
+    await expect.poll(() => sources.length).toBe(2);
+    await expect
+      .element(screen.getByRole("status").getByText("Reconnecting…"))
+      .not.toBeInTheDocument();
+    await expect.element(field).toHaveValue("Half a thought");
+
+    // Only the owner's own server ends the link.
+    session = () => Response.json({ reason: "inactive", message: "Ended" }, { status: 403 });
+    await act(async () => sources[1]!.dispatchEvent(new Event("error")));
+    await expect.element(screen.getByText("This link has ended"), { timeout: 5_000 }).toBeVisible();
+  });
+
   it("prompts for name on full-access links and remembers it in localStorage", async () => {
     localStorage.removeItem("mattr:guest-name:v1");
     using _page = visit("/guest#share-full.sig456");
