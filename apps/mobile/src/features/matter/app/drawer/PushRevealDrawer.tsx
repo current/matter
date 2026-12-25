@@ -1,11 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import {
-  StyleSheet,
-  useColorScheme,
-  useWindowDimensions,
-  View,
-  type ColorValue,
-} from "react-native";
+import { StyleSheet, useColorScheme, View, type ColorValue } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   KeyboardController,
@@ -66,6 +60,7 @@ import {
   drawerSettlesOpen,
 } from "./drawerMotion";
 import { useDrawerRevealed, type DrawerMotion, type useDrawerMotion } from "./useDrawerMotion";
+import { useShellWindow } from "../navigation/useShellWindow";
 
 const dismissKeyboard = () => void KeyboardController.dismiss();
 /** How far in from the leading edge a section's page starts its drag. */
@@ -723,7 +718,7 @@ export function PushRevealDrawer(props: {
   // A trait change (light or dark, text size) lays the page out where it lies. Aside, its screens
   // take the safe area of the edge it slid over (the Duo's rail) and keep it once back, so in place
   // the page lays out again: a hairline shorter for a frame.
-  const window = useWindowDimensions();
+  const window = useShellWindow();
   const traits = `${scheme}/${window.fontScale}`;
   // Each request to lay out again is numbered, so one landing in the batch that ends the last still
   // runs: a flag set again in that batch would never change, and its hold would stay.

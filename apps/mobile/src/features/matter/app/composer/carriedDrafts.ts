@@ -44,6 +44,14 @@ export function moveTypedAfterSend(homeKey: string | null, held: string, threadK
   if (homeKey !== null && typed !== "") clearComposerDraftContent(homeKey);
 }
 
+/** Letters typed while a chat's box moves to its other pane go on the end of the chat's own draft. */
+export function addTypedToDraft(typed: string, threadKey: string) {
+  if (typed === "") return;
+  const text = getComposerDraftSnapshot(threadKey).text + typed;
+  setComposerDraftText(threadKey, text);
+  rememberComposerDraftSelection(threadKey, text, { start: text.length, end: text.length });
+}
+
 /**
  * The refused chat whose words Home should take back now: the newest one that is not on its way
  * again. None while Home is `busy` (its box holds words, a send is being saved or the keyboard is

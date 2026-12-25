@@ -1,6 +1,6 @@
 import { useGT } from "gt-react-native";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { StyleSheet, useWindowDimensions, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import {
   SafeAreaFrameContext,
   SafeAreaInsetsContext,
@@ -61,6 +61,7 @@ import {
 } from "./matterScreenOptions";
 import { pageSlideLayout } from "./PageSlideLayout";
 import { ShellSideInsetsContext } from "./shellChrome";
+import { useShellWindow } from "./useShellWindow";
 
 const Shell = createMatterShellNavigator<MatterShellParamList>();
 const ChatsStack = createV5StackNavigator<ChatsStackParamList>();
@@ -211,7 +212,7 @@ export function MatterShell() {
   const mode = useMatterNavigationMode();
   const home = useHomeNavigation();
   const needsYou = useMatterNeedsYouCount();
-  const wide = isRegularShell(useWindowDimensions());
+  const wide = isRegularShell(useShellWindow());
   const layout = useShellLayout();
   const tabletop = useTabletopDeck() > 0;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- native cover: only the shell lifts it, so only the shell turns it on

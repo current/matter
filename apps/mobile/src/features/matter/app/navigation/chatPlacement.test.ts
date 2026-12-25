@@ -7,8 +7,14 @@ const requireFromNative = NodeModule.createRequire(
 );
 vi.mock("@react-navigation/native", () => requireFromNative("@react-navigation/core"));
 
-const { chatKey, chatOpensInPage, openChatAction, pushedChatShowing, withLinkedChatPlacement } =
-  await import("./chatPlacement");
+const {
+  chatKey,
+  chatOpensInPage,
+  chatShowing,
+  openChatAction,
+  pushedChatShowing,
+  withLinkedChatPlacement,
+} = await import("./chatPlacement");
 
 const chat = { environmentId: "env-1", threadId: "thread-1" };
 
@@ -144,5 +150,18 @@ describe("unfolding the Duo", () => {
       pushedChatShowing([main, { name: "Chat", params: chat }, { name: "BotRoom" }]),
     ).toBeNull();
     expect(pushedChatShowing([main])).toBeNull();
+  });
+
+  it("follows a chat between its panes, so the keyboard held for it isn't let go", () => {
+    const shell = (selected?: object) => ({
+      name: "Main",
+      state: { index: 0, routes: [{ name: "HomeTab", params: { selected } }] },
+    });
+    const state = (...routes: ReadonlyArray<object>) =>
+      ({ index: routes.length - 1, routes }) as never;
+    expect(chatShowing(state(shell(), { name: "Chat", params: chat }))).toEqual(chat);
+    expect(chatShowing(state(shell(chat)))).toEqual(chat);
+    expect(chatShowing(state(shell(chat), { name: "BotRoom" }))).toBeNull();
+    expect(chatShowing(state(shell()))).toBeNull();
   });
 });

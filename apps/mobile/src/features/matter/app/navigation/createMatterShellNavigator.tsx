@@ -26,7 +26,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { StyleSheet, useColorScheme, useWindowDimensions, View } from "react-native";
+import { StyleSheet, useColorScheme, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   withTiming,
@@ -40,13 +40,16 @@ import { Screen, ScreenContainer, Tabs } from "react-native-screens";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { ShellBarItemsContext } from "../../../../native/header-shell-items";
-import { notePostureCoverKeepable } from "../../../../native/posture-cover";
+import { holdPostureCover, notePostureCoverKeepable } from "../../../../native/posture-cover";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
 import { withNativeGlassHeaderItem } from "../../../layout/native-glass-header-items";
 import { prepareChatRelayout } from "../chat/ChatMotionHeight";
 import { useChatGround } from "../chat/chatColors";
 import { afterChatPageDrawn, CHAT_DRAW_LIMIT_MS, chatOpeningKey } from "../chat/chatOpening";
 import { handOverChatPlace } from "../chat/useChatScroll";
+import { addTypedToDraft } from "../composer/carriedDrafts";
+import { handOffComposerFocus } from "../composer/composerFocusHandoff";
+import { holdKeyboard } from "../composer/keyboardHold";
 import { openNewChat } from "../composer/newChatFocus";
 import { DuoActionRail } from "../drawer/SidebarRail";
 import { PushRevealDrawer } from "../drawer/PushRevealDrawer";
@@ -66,7 +69,7 @@ import { tapHaptic } from "../ui/haptics";
 import { duoComposeIcon } from "./duoRailIcons";
 import { HiddenPageHold } from "./HiddenPageHold";
 import { MatterBottomNav } from "./MatterBottomNav";
-import { chatOpensInPage, pushedChatShowing } from "./chatPlacement";
+import { chatKey, chatOpensInPage, pushedChatShowing } from "./chatPlacement";
 import { useMatterRootNavigation, type ChatParams } from "./matterRoutes";
 import {
   PageHomeContext,
@@ -80,6 +83,26 @@ import { useShellPalette } from "./shellPalette";
 import { BOT_BAR_RESERVED } from "../botmode/botModeLayout";
 import { useRestoreLastChat } from "./useRestoreLastChat";
 import { useShellLayout, useTabletopDeck } from "./useShellLayout";
+import { useShellWindow } from "./useShellWindow";
+
+/**
+ * Moves a chat to its other pane as the Duo folds or unfolds. The keyboard stays up, as in Messages:
+ * the unseen field has it from the box that goes until the one that comes takes it.
+ */
+function keepTyping(chat: ChatParams, move: () => void) {
+  const threadKey = chatKey(chat);
+  if (threadKey === null || !KeyboardController.isVisible()) return move();
+  const release = holdPostureCover();
+  handOffComposerFocus(threadKey);
+  holdKeyboard({
+    threadKey,
+    deliver: (typed) => addTypedToDraft(typed, threadKey),
+    open: () => {
+      move();
+      release();
+    },
+  });
+}
 
 function FadingMenuDisc({
   drawer,
@@ -224,7 +247,7 @@ function MatterShellNavigator({
   const needsYouText = useNeedsYouText(needsYou);
   const root = useMatterRootNavigation();
   const palette = useShellPalette();
-  const window = useWindowDimensions();
+  const window = useShellWindow();
   const insets = useSafeAreaInsets();
   const margin = useLayoutMargin();
   const layout = useShellLayout();
@@ -472,15 +495,19 @@ function MatterShellNavigator({
     const now = navigation.getState();
     const showsHome = now.routes[now.index]?.name === "HomeTab";
     const homePage = homeNav && now.routes.some((route) => route.name === HOME_PAGE);
-    if (homePage && showsHome)
-      navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
     // Another section shows, or a page over the shell (a room, a sheet): it stays, and Home keeps its
     // chat for when the sidebar is back. The native stack takes no page under the one that shows.
     const waits = homePage && (!showsHome || root.getState().routes.length > 1);
     handOverChatPlace(chat, "page", waits ? "page" : "pushed");
     if (waits) return;
-    setHomeChat(undefined);
-    if (showsHome) navigation.navigate("Chat", chat);
+    const move = () => {
+      if (homePage && showsHome)
+        navigation.dispatch({ ...TabActions.jumpTo(HOME_PAGE), target: now.key });
+      setHomeChat(undefined);
+      if (showsHome) navigation.navigate("Chat", chat);
+    };
+    if (showsHome) keepTyping(chat, move);
+    else move();
   });
   // Under the Home navigation a chat started from New Chat (or moved over the shell from Home's
   // place) closes back to the home page: once the chat covers the shell, the shell shows Chats.
@@ -529,11 +556,13 @@ function MatterShellNavigator({
     const showing = pushedChatShowing(root.getState().routes);
     if (showing === null) return;
     handOverChatPlace(showing, "pushed", "page");
-    navigation.dispatch({
-      ...TabActions.jumpTo("HomeTab", { selected: showing }),
-      target: state.key,
+    keepTyping(showing, () => {
+      navigation.dispatch({
+        ...TabActions.jumpTo("HomeTab", { selected: showing }),
+        target: state.key,
+      });
+      root.dispatch(StackActions.popToTop());
     });
-    root.dispatch(StackActions.popToTop());
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the root stack reports when a page left open over a chat through the unfold has closed: that chat then takes its place beside the sidebar
   useEffect(() => {
