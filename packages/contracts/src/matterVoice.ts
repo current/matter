@@ -87,6 +87,18 @@ export type MatterVoiceLibraryPage = typeof MatterVoiceLibraryPage.Type;
 
 /** Words said in a chat, for that chat's agent. */
 export const MATTER_VOICE_CHAT_PATH = "/api/mattr/voice-assistant/chat-message";
+/**
+ * A spoken message's id ends in the turn it was said in, so the client that heard the words knows
+ * the chat's own message for them without comparing text.
+ */
+export const matterVoiceActionId = (id: string, turnId: number) => `${id}:turn-${turnId}`;
+
+/** The turn a spoken message was said in; undefined on one from an older machine. */
+export function matterVoiceMessageTurn(messageId: string): number | undefined {
+  const turn = /:turn-(\d+)$/.exec(messageId)?.[1];
+  return turn === undefined ? undefined : Number(turn);
+}
+
 export const MatterVoiceChatRequest = Schema.Struct({
   threadId: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(512)),
   text: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(32_000)),

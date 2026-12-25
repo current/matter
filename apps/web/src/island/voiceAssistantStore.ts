@@ -111,8 +111,13 @@ export interface VoiceAssistantStoreState extends IslandVoiceAssistantState {
   readonly paused: boolean;
   /** The microphone is opening: no words are heard yet, so the session shows Connecting. */
   readonly voiceRoute?: "live" | "takeTurns" | "clip" | null;
-  /** Words on their way to a bot, shown in its chat until its computer has them. */
-  readonly sendingWords?: string | null;
+  /** Words on their way into the chat, by the id their turn gets here, until its machine has them. */
+  readonly sendingWords?: {
+    readonly id: string;
+    readonly text: string;
+    /** The turn the chat's own message for them names. */
+    readonly turn?: number;
+  } | null;
   readonly connecting: boolean;
   /** No speech-to-text works here (no Deepgram key, no on-device or server speech). */
   readonly voiceInputMissing: boolean;
@@ -609,8 +614,8 @@ async function sayOwedTalkLine(): Promise<void> {
 }
 
 /** Words that reached nobody: they stay in the chat, marked Not sent, on this device only. */
-function keepUnsentWords(text: string): void {
-  appendTurn({ role: "user", text, unsent: true });
+function keepUnsentWords(text: string, id?: string): void {
+  appendTurn({ role: "user", text, unsent: true }, id);
   emit({ liveTranscript: "" });
 }
 
@@ -740,9 +745,12 @@ function isMicPermissionError(error: unknown): boolean {
   );
 }
 
-function appendTurn(turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">): string {
+function appendTurn(
+  turn: Omit<IslandVoiceAssistantTurn, "id" | "timestamp">,
+  id = nextTurnId(),
+): string {
   const entry: IslandVoiceAssistantTurn = {
-    id: nextTurnId(),
+    id,
     timestamp: Date.now(),
     ...turn,
     text: turn.role === "user" ? turn.text : withoutSpeechTags(turn.text),
@@ -1772,7 +1780,7 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
         const settled = event.status === "listening" && nativeRuntimePhase === "thinking";
         nativeRuntimePhase = event.status;
         emit({
-          ...(settled ? { sendingWords: null } : {}),
+          ...(settled && state.sendingWords?.turn !== undefined ? { sendingWords: null } : {}),
           handsFreeActive: true,
           connecting: event.status === "connecting",
           ...(event.status !== "connecting" && state.notice === "reconnecting"
@@ -1825,8 +1833,12 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           runLocalCommand(command);
           return;
         }
-        appendTurn({ role: "user", text: event.text, ...(inChat ? { relayed: true } : {}) });
-        if (inChat) emit({ sendingWords: event.text });
+        const id = appendTurn({
+          role: "user",
+          text: event.text,
+          ...(inChat ? { relayed: true } : {}),
+        });
+        if (inChat) emit({ sendingWords: { id, text: event.text }, liveTranscript: "" });
         nativeReplyTurnId = null;
         // A finished turn is being answered: show Thinking now rather than a Listening blip
         // before the runtime says so, and go back if it never does (a turn the rules dropped).
@@ -1836,12 +1848,14 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           interrupted: false,
           ...(answering ? { phase: "thinking" } : {}),
         });
-        if (answering) {
+        if (answering || inChat) {
           if (turnSettleTimer !== null) clearTimeout(turnSettleTimer);
           turnSettleTimer = setTimeout(() => {
             turnSettleTimer = null;
             if (nativeRuntimePhase === "listening" && state.phase === "thinking")
-              emit({ phase: "listening", sendingWords: null });
+              emit({ phase: "listening" });
+            if (state.sendingWords?.id === id && state.sendingWords.turn === undefined)
+              emit({ sendingWords: null });
           }, 1500);
         }
       } else {
@@ -1855,6 +1869,9 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           recentTurns: state.recentTurns.map((turn) =>
             turn === said ? { ...turn, nativeTurn: event.turnId } : turn,
           ),
+          ...(said.id === state.sendingWords?.id
+            ? { sendingWords: { ...state.sendingWords, turn: event.turnId } }
+            : {}),
         });
       return;
     }
@@ -1865,7 +1882,8 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
       emit({ micBlocked: event.permission !== "granted" });
       return;
     case "reply": {
-      if (state.sendingWords) emit({ sendingWords: null });
+      // An earlier turn's reply says nothing of words the runtime has yet to take up.
+      if (state.sendingWords?.turn !== undefined) emit({ sendingWords: null });
       if (nativeReplyTurnId === null) {
         appendTurn({
           role: "assistant",
@@ -1921,7 +1939,9 @@ function applyNativeVoiceEvent(event: VoiceBridgeEvent): void {
           state.recentTurns.findLast((turn) => turn.nativeTurn === event.unsentTurn) ??
           newestUnnumberedTurn();
         emit({
-          ...(said?.text === state.sendingWords ? { sendingWords: null } : {}),
+          ...(said !== undefined && said.id === state.sendingWords?.id
+            ? { sendingWords: null }
+            : {}),
           recentTurns: state.recentTurns.map((turn) =>
             turn === said ? { ...turn, unsent: true } : turn,
           ),
@@ -3097,10 +3117,11 @@ async function submitRelayedUtterance(
 ): Promise<VoiceAssistantTurnResponse | null> {
   setRelayNotice(null);
   const enteredThinking = state.phase !== "thinking";
+  const words = nextTurnId();
   emit({
     phase: "thinking",
     liveTranscript: "",
-    sendingWords: utterance,
+    sendingWords: { id: words, text: utterance, turn: turnId },
     statusLabel: null,
     error: null,
     relayStatus: "working",
@@ -3117,6 +3138,7 @@ async function submitRelayedUtterance(
   try {
     sent = await relay.send(utterance, {
       signal: controller.signal,
+      turnId,
       onSection: (text) => {
         if (!isCurrent() || session !== talkSession || state.speaking || userSpeaking) return;
         const settings = getIslandSettings().voiceAssistant;
@@ -3144,13 +3166,13 @@ async function submitRelayedUtterance(
   } catch (error) {
     relayJobs.delete(controller);
     if (controller.signal.aborted || talkSession !== session) return null;
-    keepUnsentWords(utterance);
+    keepUnsentWords(utterance, words);
     if (!isCurrent()) return null;
     emit({ relayStatus: null });
     turnFailed(matterErrorText(error, m(msg("The message wasn't sent."))));
     return null;
   } finally {
-    if (state.sendingWords === utterance) emit({ sendingWords: null });
+    if (state.sendingWords?.id === words) emit({ sendingWords: null });
     if (turnId === activeTurnCounter) activeTurnRunning = false;
   }
   if ("said" in sent) {
@@ -3158,8 +3180,8 @@ async function submitRelayedUtterance(
     if (talkSession !== session) return null;
     const said = sent.said.unsent
       ? null
-      : appendTurn({ role: "user", text: utterance, relayed: true });
-    if (said === null) keepUnsentWords(utterance);
+      : appendTurn({ role: "user", text: utterance, relayed: true }, words);
+    if (said === null) keepUnsentWords(utterance, words);
     if (!isCurrent()) return null;
     emit({ relayStatus: null });
     activeTurnRunning = true;
@@ -3193,7 +3215,7 @@ async function submitRelayedUtterance(
     // later is not news. Words said since don't lose these: they stay while Talk does. A Talk
     // ended meanwhile, even one opened again on the same bot, hears nothing of it.
     if (talkSession !== session) return null;
-    keepUnsentWords(utterance);
+    keepUnsentWords(utterance, words);
     if (isCurrent()) emit({ relayStatus: null, phase: idlePhaseForMode() });
     const refused = sent.refused;
     if (refused.kind === "unreachable") {
@@ -3218,7 +3240,7 @@ async function submitRelayedUtterance(
     controller.abort();
     return null;
   }
-  appendTurn({ role: "user", text: utterance, relayed: true });
+  appendTurn({ role: "user", text: utterance, relayed: true }, words);
   // Sent: the turn is over, and the wait runs on beside whatever is said next.
   relayJobs.set(controller, early ?? "working");
   relayWatch = controller;

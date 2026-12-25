@@ -107,7 +107,10 @@ export interface VoiceRuntimeState {
   readonly replyTurnId: number | null;
   /** The server's turn that reply came from: a line it speaks on its own starts a new one. */
   readonly replyServerTurn: number | null;
-  /** A final transcript arrived; show Thinking until the runtime says so (or 1.5 s pass). */
+  /**
+   * A final transcript arrived; show Thinking until the runtime takes it up (or 1.5 s pass). What
+   * it still says about an earlier turn doesn't end that.
+   */
   readonly answering: boolean;
   readonly interrupted: boolean;
   readonly pendingLaunch: boolean;
@@ -634,9 +637,8 @@ export function reduceVoiceRuntime(
         activeTurnId: event.turnId,
         activeGenerationId: event.generationId ?? event.turnId,
         ...(event.outcome ? { lastTurnOutcome: event.outcome } : {}),
-        ...(event.state === "thinking" || event.state === "speaking" ? { answering: false } : {}),
+        answering: state.answering && event.state !== "thinking" && !!newestUnnumbered(state),
         ...(event.state === "speaking" ? { interrupted: false, lastActivityAt: nowMs } : {}),
-        ...(event.state === "done" || event.state === "cancelled" ? { answering: false } : {}),
       };
     }
     case "status":
@@ -678,7 +680,10 @@ export function reduceVoiceRuntime(
         ...(event.status === "speaking"
           ? { interrupted: false, idleWarning: false, lastActivityAt: nowMs }
           : {}),
-        ...(event.status === "thinking" || event.status === "speaking" ? { answering: false } : {}),
+        answering:
+          state.answering &&
+          event.status !== "thinking" &&
+          (event.status !== "speaking" || !!newestUnnumbered(state)),
         micBlocked: false,
       };
     case "transcript": {
@@ -701,7 +706,7 @@ export function reduceVoiceRuntime(
         lastUserText: text || state.lastUserText,
         replyTurnId: null,
         interrupted: false,
-        answering: state.status === "listening",
+        answering: state.status !== "idle" && state.status !== "connecting",
         lastActivityAt: nowMs,
       };
     }
@@ -918,10 +923,10 @@ export function voiceRuntimeSessionInput(state: VoiceRuntimeState) {
 }
 
 /** Your finished words until the host has dealt with them: it speaks once they are in the chat. */
-export function voiceSendingText(state: VoiceRuntimeState): string {
+export function voiceSendingTurn(state: VoiceRuntimeState): VoiceRuntimeTurn | null {
   const last = state.turns.at(-1);
   const waiting = state.answering || state.status === "thinking";
-  return waiting && state.error === null && last?.role === "user" && !last.unsent ? last.text : "";
+  return waiting && state.error === null && last?.role === "user" && !last.unsent ? last : null;
 }
 
 /** Which of Voice Mode's keys a machine has. */

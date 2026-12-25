@@ -89,6 +89,8 @@ export interface VoiceThreadRelay {
     text: string,
     options: {
       readonly signal: AbortSignal;
+      /** The turn these words are, which the chat's message for them names. */
+      readonly turnId?: number;
       readonly onSection?: (text: string) => void;
       /** An answer to these words given while the run they joined goes on (a Quick answer). */
       readonly onQuickAnswer?: (text: string) => void;

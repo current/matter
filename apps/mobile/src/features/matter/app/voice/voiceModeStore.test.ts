@@ -1,7 +1,7 @@
 import {
   VOICE_IDLE_END_MS,
   selectVisibleVoiceWorkItems,
-  voiceSendingText,
+  voiceSendingTurn,
   type VoiceRuntimeEvent,
   type VoiceRuntimeWorkItem,
 } from "@t3tools/client-runtime/matter/voice-runtime";
@@ -530,10 +530,10 @@ describe("voiceModeController regression suite", () => {
     await flushMicrotasks();
     h.emit({ type: "status", status: "listening", mode: "handsfree" });
     said("Look at the tests.");
-    expect(voiceSendingText(h.controller.getSnapshot().runtime)).toBe("Look at the tests.");
+    expect(voiceSendingTurn(h.controller.getSnapshot().runtime)?.text).toBe("Look at the tests.");
     h.emit({ type: "reply", text: "[softly] On it.", turnId: 1 });
     expect(h.controller.getSnapshot().runtime.lastReply).toBe("On it.");
-    expect(voiceSendingText(h.controller.getSnapshot().runtime)).toBe("");
+    expect(voiceSendingTurn(h.controller.getSnapshot().runtime)).toBeNull();
     said("Ship it.");
     h.emit({ type: "turn", turnId: 2, state: "thinking" });
     said("And the docs.");

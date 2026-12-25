@@ -15,7 +15,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { connectedEnvironmentIdsAtom } from "../../../../state/presentation";
 import { readableConnection } from "../api/matterHttp";
-import { voiceChatEntry, type VoiceNotes } from "./voiceChatEntries";
+import { voiceChatEntry, type VoiceChatWords, type VoiceNotes } from "./voiceChatEntries";
 import { readVoiceTranscript } from "./voiceRuntimeApi";
 
 /** What Voice Mode adds to each chat, heard on this device or read from its machine. */
@@ -70,8 +70,10 @@ const readableAtom = Atom.family((environmentId: EnvironmentId | null) =>
   ),
 );
 
+const NOTHING_SAID: VoiceChatWords = { messages: NO_MESSAGES, entries: NO_ENTRIES };
+
 /** What Voice Mode adds to a chat beside its own messages, as entries of its transcript. */
-export function useVoiceChatEntries(thread: ScopedThreadRef | null): ReadonlyArray<Entry> {
+export function useVoiceChatEntries(thread: ScopedThreadRef | null): VoiceChatWords {
   const gt = useGT();
   const threadId = thread?.threadId ?? null;
   const environmentId = thread?.environmentId ?? null;
@@ -90,12 +92,12 @@ export function useVoiceChatEntries(thread: ScopedThreadRef | null): ReadonlyArr
   const messages = useSyncExternalStore(voiceTranscript.subscribe, () =>
     threadId === null ? NO_MESSAGES : voiceTranscript.messages(threadId),
   );
-  return threadId === null
-    ? NO_ENTRIES
-    : entriesOf(threadId, messages, {
-        cut: gt({ context: "marks a spoken reply the user cut off" })`Interrupted`,
-        lost: gt({
-          context: "marks spoken words Voice Mode stopped before sending",
-        })`Not sent`,
-      });
+  if (threadId === null || messages.length === 0) return NOTHING_SAID;
+  const entries = entriesOf(threadId, messages, {
+    cut: gt({ context: "marks a spoken reply the user cut off" })`Interrupted`,
+    lost: gt({
+      context: "marks spoken words Voice Mode stopped before sending",
+    })`Not sent`,
+  });
+  return { messages, entries };
 }

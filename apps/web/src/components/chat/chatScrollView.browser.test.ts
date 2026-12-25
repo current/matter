@@ -54,7 +54,7 @@ function mountChat(start: ReadonlyArray<readonly [string, Kind, number]>, key = 
     id,
     kind,
     messageId: kind === "user" ? id : undefined,
-    speaking: id === "speaking",
+    speaking: id.startsWith("speaking"),
   });
   const chat = {
     view,
@@ -82,6 +82,17 @@ function mountChat(start: ReadonlyArray<readonly [string, Kind, number]>, key = 
     remove: (...ids: string[]) => {
       for (const id of ids) elements.get(id)?.remove();
       chat.set({ rows: model.rows.filter((candidate) => !ids.includes(candidate.id)) });
+    },
+    /** One row gives its place to another in one update. */
+    swap: (id: string, next: string) => {
+      const element = elements.get(id)!;
+      element.dataset.timelineRowId = next;
+      elements.set(next, element);
+      chat.set({
+        rows: model.rows.map((candidate) =>
+          candidate.id === id ? row([next, candidate.kind as Kind, 0]) : candidate,
+        ),
+      });
     },
     grow: (id: string, height: number) => {
       elements.get(id)!.style.height = `${height}px`;
@@ -491,6 +502,24 @@ describe("reading", () => {
     chat.append(["speaking", "user", 60]);
     await atRest(chat);
     expect(chat.scroller.scrollTop).toBe(top);
+  });
+
+  it("holds still as the chat's own messages take over two sentences", async () => {
+    using chat = mountChat(history);
+    await frames();
+    chat.append(["speaking", "user", 60]);
+    await atRest(chat);
+    chat.append(["speaking-2", "user", 60]);
+    await atRest(chat);
+    const y = chat.y("speaking-2");
+    for (const [said, own] of [
+      ["speaking", "first"],
+      ["speaking-2", "second"],
+    ] as const) {
+      chat.swap(said, own);
+      await atRest(chat);
+      expect(chat.y("speaking-2")).toBeCloseTo(y, 0);
+    }
   });
 
   it("follows a nearby remote message only from the end", async () => {

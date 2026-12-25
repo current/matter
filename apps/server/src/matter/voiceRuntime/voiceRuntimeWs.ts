@@ -7,7 +7,7 @@ import {
   MatterGlobalVoiceActionResult,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, matterVoiceActionId } from "@t3tools/contracts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -534,7 +534,7 @@ export function makeVoiceRuntimeRoute(
                         target: { kind: "general" },
                         sessionId: lease.key.sessionId,
                         turnId,
-                        actionId: taskId,
+                        actionId: matterVoiceActionId(taskId, turnId),
                         deadlineMs: Math.floor(performance.timeOrigin + performance.now() + 5000),
                         destination: {
                           threadId: start.activeThreadId,

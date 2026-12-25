@@ -1,16 +1,25 @@
 import {
   createVoiceTranscriptStore,
+  landedVoiceRows,
   voiceCutText,
   VOICE_TRANSCRIPT_PATH,
   type VoiceThreadMessage,
   type VoiceTranscriptMessage,
 } from "@t3tools/client-runtime/matter/voice-transcript";
-import { type EnvironmentId, MessageId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  ThreadId,
+  type OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts";
+import { getUserQueuedThreadRuns } from "@t3tools/client-runtime/state/thread-workflows";
 import { useGT } from "gt-react";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiFetch } from "../addons/matterApi";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { readPreparedConnection } from "../state/session";
+import { environmentThreadDetails } from "../state/threads";
 import type { ChatMessage } from "../types";
 import { asMatterApiConfig, buildVoiceApiConfig } from "./voiceApiConfig";
 import {
@@ -24,6 +33,9 @@ const EMPTY: ReadonlyArray<ChatMessage> = [];
 
 const loaded = new Set<string>();
 const store = createVoiceTranscriptStore();
+
+const userMessageIds = (rows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>) =>
+  rows.flatMap(({ item }) => (item.type === "user_message" ? [item.messageId] : []));
 
 async function request(environmentId: string, path: string): Promise<Response> {
   const prepared = readPreparedConnection(environmentId as EnvironmentId);
@@ -39,7 +51,21 @@ function mirrorSession() {
   store.update({
     threadId: state.scopedThread?.threadId ?? null,
     liveText: state.liveTranscript,
-    sendingText: state.sendingWords ?? "",
+    userMessageIds: () => {
+      const ref = state.scopedThread;
+      if (!ref) return [];
+      return userMessageIds(
+        appAtomRegistry.get(
+          environmentThreadDetails.visibleTurnItemsAtom({
+            environmentId: EnvironmentId.make(ref.environmentId),
+            threadId: ThreadId.make(ref.threadId),
+          }),
+        ),
+      );
+    },
+    sending: state.sendingWords
+      ? { ...state.sendingWords, id: `voice:${state.sendingWords.id}` }
+      : null,
     unsent: state.recentTurns.flatMap((turn) =>
       turn.unsent ? [{ id: `voice:${turn.id}`, text: turn.text, at: turn.timestamp }] : [],
     ),
@@ -104,10 +130,16 @@ function toChatMessages(threadId: string, notes: Notes): ReadonlyArray<ChatMessa
   return view;
 }
 
-/** What Voice Mode adds to the chat, as timeline messages; older sessions' turns load on first use. */
+/**
+ * What Voice Mode adds to the chat, as timeline messages; older sessions' turns load on first use.
+ * Spoken words are left out from the render whose `serverRows` hold the chat's own message for them,
+ * or whose `projection` has it queued, where the queue shows it.
+ */
 export function useVoiceThreadMessages(
   environmentId: string,
   threadId: string | null,
+  serverRows: ReadonlyArray<OrchestrationV2ProjectedTurnItem>,
+  projection: Parameters<typeof getUserQueuedThreadRuns>[0] | null,
 ): ReadonlyArray<ChatMessage> {
   const gt = useGT();
   const cut = gt({ context: "marks a spoken reply the user cut off" })`Interrupted`;
@@ -116,9 +148,17 @@ export function useVoiceThreadMessages(
   useEffect(() => {
     if (threadId !== null) void load(environmentId, threadId);
   }, [environmentId, threadId]);
-  return useSyncExternalStore(
+  const messages = useSyncExternalStore(
     subscribe,
     () => (threadId === null ? EMPTY : toChatMessages(threadId, { cut, lost })),
     () => EMPTY,
   );
+  if (threadId === null || messages.length === 0) return EMPTY;
+  const landed = landedVoiceRows(store.messages(threadId), [
+    ...userMessageIds(serverRows),
+    ...(projection ? getUserQueuedThreadRuns(projection).map((run) => run.userMessageId) : []),
+  ]);
+  if (landed.size === 0) return messages;
+  const shown = messages.filter((message) => !landed.has(message.id));
+  return shown.length === 0 ? EMPTY : shown;
 }
