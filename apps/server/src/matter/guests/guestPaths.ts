@@ -21,10 +21,16 @@ export interface GuestPaths {
   ) => F;
 }
 
-const SEPARATOR = String.raw`(?:(?:\\{0,4}/)+|%2F)`;
-const WINDOWS_SEPARATOR = String.raw`(?:[\\/]+|%5C|%2F)`;
+// A separator as JSON, a URL or HTML can write it. A path starts at the first slash of a run or at
+// any one separator, never at a run cut short, so a long run is read once instead of from each slash.
+const ENCODED_SLASH = String.raw`%(?:25)*2F|&(?:#(?:47|x2F)|sol);`;
+const SEPARATOR = String.raw`(?:\\*/|\\+u002F|${ENCODED_SLASH})+`;
+const FIRST_SEPARATOR = String.raw`(?:(?<!/)/{2,}|\\{0,4}/|\\{1,4}u002F|${ENCODED_SLASH})`;
+const ENCODED_BACKSLASH = String.raw`\\u00(?:5C|2F)|%(?:25)*5C|&(?:#(?:92|x5C)|bsol);`;
+const WINDOWS_SEPARATOR = String.raw`(?:${ENCODED_BACKSLASH}|[\\/]|${ENCODED_SLASH})+`;
+const FIRST_WINDOWS_SEPARATOR = String.raw`(?:(?<![\\/])[\\/]{2,}|${ENCODED_BACKSLASH}|[\\/]|${ENCODED_SLASH})`;
 /** A character sent as an escape can itself be cut off. */
-const CUT_OFF = String.raw`(?:%[\da-f]?|\\+(?:u[\da-f]{0,3})?)?$`;
+const CUT_OFF = String.raw`(?:%[\da-f]?|\\+(?:u[\da-f]{0,3})?|&(?:#(?:x?[\da-f]{0,2})?|[a-z]{0,4})?)?$`;
 /** Text that is about to grow. The rest of a record is complete as it arrives. */
 const GROWING_FIELDS = new Set(["text", "markdown", "output"]);
 
@@ -48,6 +54,7 @@ function characterPattern(character: string): string {
 function pathTokens(path: string): ReadonlyArray<string> {
   const windows = isWindowsAbsolutePath(path);
   const separator = windows ? WINDOWS_SEPARATOR : SEPARATOR;
+  const first = windows ? FIRST_WINDOWS_SEPARATOR : FIRST_SEPARATOR;
   const drive = windows ? /^([a-z]):/i.exec(path)?.[1] : undefined;
   const rest = drive === undefined ? path : path.slice(2);
   return [
@@ -56,7 +63,11 @@ function pathTokens(path: string): ReadonlyArray<string> {
     ...rest
       .split(windows ? /([\\/]+)/ : /(\/+)/)
       .flatMap((part, index) =>
-        part === "" ? [] : index % 2 === 1 ? [separator] : Array.from(part, characterPattern),
+        part === ""
+          ? []
+          : index % 2 === 0
+            ? Array.from(part, characterPattern)
+            : [index === 1 && drive === undefined ? first : separator],
       ),
   ];
 }
@@ -70,8 +81,9 @@ interface HiddenPath {
   readonly after: string;
 }
 
-// `/backup/srv/app` is not `/srv/app`, but `-I/srv/app` is.
-const STARTS_HERE = String.raw`(?:(?<![\p{L}\p{N}_.~-])|(?<=(?<![^\s"'])-[a-z]))`;
+// `src/app` is not `/app`. The letter before a path can also be a flag's (`-I/app`), or end an
+// escape (`\n`, `%3D`), a colour code (`\x1b[90m`) or a scheme (`/@fs/app`, `vscode://file/app`).
+const STARTS_HERE = String.raw`(?:(?<![\p{L}\p{N}_.~-])|(?<=(?<![^\s"'])-[a-z]|\\[nrtbfv]|\[[\d;:]*[mK]|%[\da-f]{2}|/@fs|://file))`;
 const NOT_LONGER = String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_])`;
 
 function hiddenForms(shown: "." | "~", input: string): ReadonlyArray<HiddenPath> {
@@ -79,9 +91,10 @@ function hiddenForms(shown: "." | "~", input: string): ReadonlyArray<HiddenPath>
   // The root of a disk is no one's folder.
   if (path === "" || /^[a-z]:$/i.test(path)) return [];
   const separator = isWindowsAbsolutePath(path) ? WINDOWS_SEPARATOR : SEPARATOR;
+  // Two names in a row are the owner's wherever they show, whatever stands before them: a leak is
+  // worse than a longer path that reads oddly. One name, as in `/app`, is common in other paths.
+  const anywhere = path.split(/[\\/]+/).filter(Boolean).length > 1;
   // macOS stores names decomposed, and a tool can print either form.
-  // A home folder has to go wherever it shows, as in a container's `/host/home/ada`.
-  const anywhere = shown === "~" && path.split(/[\\/]/).length > 2;
   const spellings = [...new Set([path, path.normalize("NFC"), path.normalize("NFD")])];
   return [
     ...spellings.map((spelling) => ({
@@ -98,7 +111,7 @@ function hiddenForms(shown: "." | "~", input: string): ReadonlyArray<HiddenPath>
       path,
       tokens: Array.from(path.replace(/[^a-z0-9]/gi, "-"), (character) => RegExp.escape(character)),
       separator: "/",
-      before: anywhere ? "" : "(?<=/)",
+      before: anywhere ? (shown === "~" ? "" : STARTS_HERE) : "(?<=/)",
       after: String.raw`(?![\p{L}\p{N}])`,
     },
   ];
@@ -108,11 +121,10 @@ export function makeGuestPaths(input: {
   readonly roots: Iterable<string>;
   readonly homes: Iterable<string>;
 }): GuestPaths {
-  const homes = [...new Set(input.homes)];
   // The longest path wins, so a project in the home folder reads as the project.
   const hidden = [
     ...[...new Set(input.roots)].flatMap((path) => hiddenForms(".", path)),
-    ...homes.flatMap((path) => hiddenForms("~", path)),
+    ...[...new Set(input.homes)].flatMap((path) => hiddenForms("~", path)),
   ].toSorted((a, b) => b.path.length - a.path.length);
   if (hidden.length === 0) {
     return { text: (text) => text, record: (value) => value, output: () => (frame) => frame };
@@ -149,7 +161,7 @@ export function makeGuestPaths(input: {
     );
   // A record is sent whole again once its path is known, so a lone `/` can show until then.
   const cutOffRecord = cutOffAfter(2);
-  const cutOffOutput = cutOffAfter(1);
+  const cutOffOutput = cutOffAfter(0);
   const longest = Math.max(...hidden.map(({ tokens }) => tokens.length)) * 6;
   /** Where text that is still arriving ends in the start of a hidden path. */
   const settledLength = (value: string, cutOff: RegExp) => {
@@ -163,13 +175,13 @@ export function makeGuestPaths(input: {
       ? value.length
       : value.length - tail.length + start;
   };
-  /** Output that kept only its end can start inside the home folder's name. */
+  /** Output that kept only its end can start inside a hidden path. */
   const withoutCutHead = (value: string) => {
-    for (const home of homes) {
-      for (let index = 1; index < home.length; index += 1) {
-        const end = home.slice(index);
+    for (const { shown, path } of hidden) {
+      for (let index = 1; index < path.length; index += 1) {
+        const end = path.slice(index);
         if (value.startsWith(end) && /^[\\/]/.test(value.slice(end.length))) {
-          return `~${value.slice(end.length)}`;
+          return `${shown}${value.slice(end.length)}`;
         }
       }
     }
