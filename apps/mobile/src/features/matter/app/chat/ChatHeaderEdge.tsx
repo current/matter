@@ -13,6 +13,7 @@ import {
 } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useChatGround } from "./chatColors";
+import { GuestMark, useChatGuests } from "./chatGuests";
 import {
   chatHeaderEdgeFallbackGradient,
   chatHeaderTitleVeil,
@@ -74,6 +75,7 @@ export function RailChatTitle(props: {
 }) {
   const { thread } = props;
   const shell = useQuietThreadShell(thread);
+  const guests = useChatGuests(thread);
   const project = useProject(
     shell?.projectId == null
       ? null
@@ -109,7 +111,7 @@ export function RailChatTitle(props: {
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={shell.title}
+          accessibilityLabel={[shell.title, guests?.spoken].filter(Boolean).join(", ")}
           hitSlop={4}
           style={
             split && slide?.openPaneWidth != null
@@ -142,6 +144,7 @@ export function RailChatTitle(props: {
               >
                 {shell.title}
               </MText>
+              {guests?.spoken ? <GuestMark /> : null}
               {centred ? null : (
                 <MSymbol name="chevron.right" size={10} weight="semibold" color="secondaryInk" />
               )}

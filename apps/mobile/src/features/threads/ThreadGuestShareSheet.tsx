@@ -27,7 +27,7 @@ import {
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { Platform, ScrollView, Share, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -63,7 +63,15 @@ type CreateState =
 
 type GuestShareTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 
-export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTarget>) {
+export type ThreadGuestShareSheetProps = StaticScreenProps<GuestShareTarget>;
+
+export function ThreadGuestShareSheet({
+  route,
+  lead,
+}: ThreadGuestShareSheetProps & {
+  /** Stands over the form for a new link, but not over a link just made. */
+  readonly lead?: ReactNode;
+}) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
@@ -235,6 +243,7 @@ export function ThreadGuestShareSheet({ route }: StaticScreenProps<GuestShareTar
         </>
       ) : (
         <>
+          {lead}
           <View className="flex-row gap-3">
             <View className="size-10 items-center justify-center rounded-full border border-border bg-card">
               <SymbolView

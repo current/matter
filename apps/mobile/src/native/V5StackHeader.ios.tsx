@@ -12,6 +12,7 @@ import {
   useLayoutEffect,
   useRef,
   useSyncExternalStore,
+  type ReactElement,
   type ReactNode,
 } from "react";
 import { PlatformColor, StyleSheet, Text, View } from "react-native";
@@ -160,6 +161,8 @@ type Options = ScreenOptions & {
   readonly headerTitleMenu?: StackHeaderMenuIOS;
   readonly unstable_headerSubtitle?: string;
   readonly headerSubtitleStyle?: { color?: string; fontSize?: number; fontFamily?: string };
+  /** Stands after an inline title, which gives way to it. UIKit's own title can't hold one. */
+  readonly headerTitleMark?: { readonly element: ReactElement; readonly spoken: string };
   readonly unstable_headerCenterItems?: () => NativeStackHeaderItem[];
   readonly unstable_headerToolbarItems?: () => ToolbarItem[];
 };
@@ -502,7 +505,8 @@ export function V5StackHeader(props: {
     !options.headerLargeTitle &&
     typeof title === "string" &&
     title.length > 0 &&
-    (titleLeadingReserve > 0 ||
+    (options.headerTitleMark !== undefined ||
+      titleLeadingReserve > 0 ||
       (shellTitleReserve > 0 && (hasVerticalBar || (!props.canGoBack && leading.length > 0))));
   const autofocusRef = searchOptions?.ref ?? searchRef;
   // iOS ignores the native autoFocus prop, and SearchBar's imperative handle changes every
@@ -542,22 +546,35 @@ export function V5StackHeader(props: {
   });
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);
   const headerStyle = StyleSheet.flatten(options.headerStyle);
+  const mark = options.headerTitleMark;
+  const titleText = (
+    <Text
+      accessibilityRole="header"
+      accessibilityLabel={mark ? `${title}, ${mark.spoken}` : undefined}
+      numberOfLines={1}
+      maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
+      ellipsizeMode="tail"
+      style={{
+        ...(mark ? { flexShrink: 1 } : null),
+        fontSize: titleStyle?.fontSize ?? 17,
+        fontWeight: titleStyle?.fontWeight ?? "600",
+        fontFamily: titleStyle?.fontFamily,
+        color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
+      }}
+    >
+      {title}
+    </Text>
+  );
   const titleWords = (
     <>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        maxFontSizeMultiplier={TITLE_TEXT_LIMIT}
-        ellipsizeMode="tail"
-        style={{
-          fontSize: titleStyle?.fontSize ?? 17,
-          fontWeight: titleStyle?.fontWeight ?? "600",
-          fontFamily: titleStyle?.fontFamily,
-          color: titleStyle?.color ?? theme.colors.text ?? LABEL_COLOR,
-        }}
-      >
-        {title}
-      </Text>
+      {mark ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          {titleText}
+          {mark.element}
+        </View>
+      ) : (
+        titleText
+      )}
       {subtitle ? (
         <Text
           numberOfLines={1}

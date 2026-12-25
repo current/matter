@@ -1,5 +1,5 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { act, createContext } from "react";
+import { act, createContext, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { SharedValue } from "react-native-reanimated";
 import type { StackHeaderConfigProps } from "react-native-screens";
@@ -259,6 +259,33 @@ it("reserves leading title space on inline root headers when the shell supplies 
     ).toBe(56);
   } finally {
     bridge.verticalBarEdge = "none";
+    act(() => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it("draws an inline title itself only while it carries a mark, and speaks the mark", () => {
+  bridge.ios = undefined;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const root = createRoot(document.createElement("div"));
+  const titleItem = () => (bridge.ios as StackHeaderConfigProps["ios"])?.titleItem;
+  const options = { title: "Orchard release", headerLargeTitle: false };
+  const show = (headerTitleMark?: { element: ReactElement; spoken: string }) =>
+    act(() => root.render(<V5StackHeader canGoBack options={{ ...options, headerTitleMark }} />));
+
+  try {
+    show();
+    expect(titleItem()).toBeUndefined();
+
+    show({ element: <i />, spoken: "shared with Maya" });
+    const drawn = JSON.stringify(titleItem()?.render(), (key, value) =>
+      key === "_owner" ? undefined : value,
+    );
+    expect(drawn).toContain("Orchard release, shared with Maya");
+
+    show();
+    expect(titleItem()).toBeUndefined();
+  } finally {
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }

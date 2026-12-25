@@ -49,7 +49,12 @@ import { useChatGround } from "../chat/chatColors";
 import { primeComposerHeight } from "../chat/ChatComposerDock";
 import { afterCommitMount } from "../chat/ChatMotionHeight";
 import { PageChat } from "../chat/ChatScreen";
-import { PageChatBarContext, useOpeningChatBar, type CompactChatBar } from "../chat/chatHeader";
+import {
+  PageChatBarContext,
+  useOpeningChatBar,
+  withGuestMarkOf,
+  type CompactChatBar,
+} from "../chat/chatHeader";
 import { afterChatPageDrawn, chatOpeningKey } from "../chat/chatOpening";
 import { composerKeyboardOffset, useComposerRestPadding } from "../composer/ComposerCard";
 import { LiveCallLane } from "../phone/LiveCallLane";
@@ -241,14 +246,19 @@ export function HomeScreen() {
   // would rebuild the native bar a second time on the first moving frames.
   const current = shown === null ? null : chatBar?.key === shown ? chatBar : chatBars.get(shown);
   const compact = current?.compact;
+  // The bar a chat last drew may be from before a guest link began or ended.
+  const drawn =
+    current && opening && chatBar?.key !== shown
+      ? withGuestMarkOf(current.options, opening)
+      : current?.options;
   const bar: NativeStackNavigationOptions =
     shown === null || opening === null || (leave !== null && !leave.fading)
       ? { ...HOME_BAR, contentStyle: { backgroundColor: ground } }
-      : !current
+      : !current || !drawn
         ? { ...opening, contentStyle: { backgroundColor: ground } }
         : compact && compact.count > capacity
-          ? { ...current.options, unstable_headerRightItems: () => compact.items }
-          : current.options;
+          ? { ...drawn, unstable_headerRightItems: () => compact.items }
+          : drawn;
   // The native title centres on the navigation controller. The capsule tracks the visible pane.
   const layout = useShellLayout();
   const title =

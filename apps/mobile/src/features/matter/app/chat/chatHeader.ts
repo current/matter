@@ -65,6 +65,7 @@ import { ShellChromeContext } from "../navigation/shellChrome";
 import { botModelMenuItems, useBotModelMenu } from "./bot/botModelMenuStore";
 import { useChatGround } from "./chatColors";
 import { useChatCreationDetail } from "./chatCreation";
+import { GuestMark, useChatGuests } from "./chatGuests";
 
 type NativeMenuItems = NativeStackHeaderItemMenu["menu"]["items"];
 type NativeIcon = NonNullable<Extract<NativeStackHeaderItem, { type: "button" }>["icon"]>;
@@ -124,6 +125,8 @@ export interface ChatBarModel {
     readonly open: () => void;
   } | null;
   readonly more: ReadonlyArray<AppBarMenuItem>;
+  /** What VoiceOver adds to the title while a guest link is live. */
+  readonly guests?: string | null;
   /** A bot's Computer, a button of its own beside More while the bot may browse. */
   readonly computer?: (() => void) | null;
   /** The chat a subagent or delegated task runs under, which its Back returns to in a page. */
@@ -191,6 +194,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   const openPullRequestRoute = useOpenPullRequest();
   const attention = useMatterAttentionRow(target);
   const queued = useThreadQueuedCount(target);
+  const guests = useChatGuests(chat);
 
   // Subagent and delegated threads have no shell; their loaded thread still carries the title.
   // Gated on `detailRef` so a pending creation doesn't trigger a premature 404 subscription.
@@ -455,8 +459,9 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
         ? [
             {
               id: "guest-share",
-              title: gt`Share with a Guest`,
-              icon: "person.badge.plus",
+              title: guests?.title ?? gt`Share with a Guest`,
+              subtitle: guests?.detail,
+              icon: guests?.spoken ? "person.2.fill" : "person.badge.plus",
               onPress: () => classic.navigate("ThreadGuestShare", target),
             },
           ]
@@ -508,6 +513,7 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
   return {
     title,
     subtitle,
+    guests: guests?.spoken ?? null,
     git: gitMenu !== null && gitItems !== null ? { ...gitMenu, items: gitItems } : null,
     pullRequest:
       shownPr === null
@@ -535,6 +541,21 @@ export function useChatBarModel(chat: ChatParams, placement: "pushed" | "page"):
  */
 const LEADING_TITLE = { unstable_navigationItemStyle: "editor" } as const;
 
+/** The mark after a shared chat's title, for the title the native bar draws. */
+function guestTitleMark(spoken: string | null | undefined) {
+  return { headerTitleMark: spoken ? { element: GUEST_MARK, spoken } : undefined };
+}
+const GUEST_MARK = createElement(GuestMark);
+
+/** `options` with the guest mark of another bar for the same chat. */
+export function withGuestMarkOf(
+  options: NativeStackNavigationOptions,
+  from: NativeStackNavigationOptions,
+): NativeStackNavigationOptions {
+  const { headerTitleMark } = from as ReturnType<typeof guestTitleMark>;
+  return { ...options, headerTitleMark } as NativeStackNavigationOptions;
+}
+
 function chatTitleOptions(headerTitle: NativeStackNavigationOptions["headerTitle"]) {
   if (headerTitle === undefined) return { headerTitle: undefined };
   return {
@@ -557,7 +578,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
   const ground = useChatGround().hex;
   // The vertical bar carries the toggle itself, so the bar keeps no room for the disc.
   const hasDrawer = !tabletop && (chrome?.menuDisc ?? null) !== null;
-  const { title, subtitle, git, pullRequest, more, computer, parent } = useChatBarModel(
+  const { title, subtitle, git, pullRequest, more, guests, computer, parent } = useChatBarModel(
     chat,
     placement,
   );
@@ -676,6 +697,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
             ...LEADING_TITLE,
           }),
       ...chatTitleOptions(chatTitle),
+      ...guestTitleMark(guests),
       unstable_headerRightItems: () => items,
     } as NativeStackNavigationOptions;
     if (placement === "page" && setPageBar !== null) setPageBar(chat, options, compact);
@@ -695,6 +717,7 @@ export function useChatHeader(chat: ChatParams, placement: "pushed" | "page", ca
     back,
     minimal,
     chatTitle,
+    guests,
   ]);
 }
 
@@ -799,6 +822,7 @@ export function useOpeningChatBar(
   const ground = useChatGround().hex;
   const railTitle = useSideStatusBar() ? "" : undefined;
   const chatTitle = useBotChatTitle(chat, project?.title ?? "") ?? railTitle;
+  const guests = useChatGuests(chat);
   const asideId = asideSessionIdOfThread(chat?.threadId);
   const aside = useAsideSession(ref?.environmentId ?? EnvironmentId.make("none"), asideId);
   if (chat === null) return null;
@@ -835,6 +859,7 @@ export function useOpeningChatBar(
       minimal,
     ),
     ...chatTitleOptions(chatTitle),
+    ...guestTitleMark(guests?.spoken),
     unstable_headerRightItems: () =>
       tabletop
         ? []

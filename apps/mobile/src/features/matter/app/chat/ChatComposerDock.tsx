@@ -55,7 +55,6 @@ import { MatterMergeSettlePrompt } from "../../merge/MatterMergeSettlePrompt.mat
 import { PendingApprovalCard } from "../../../threads/PendingApprovalCard";
 import { PendingUserInputCard } from "../../../threads/PendingUserInputCard";
 import { useThreadTurnSubagents } from "../../ribbon/useThreadTurnSubagents";
-import { ThreadGuestShareBar } from "../../../threads/ThreadGuestShareBar";
 import { ThreadHandoffCard } from "../../../threads/ThreadHandoffCard";
 import { MissingWorkspaceCard } from "../../../threads/ThreadWorkspaceSheet";
 import { useMissingWorkspace } from "../../../threads/useThreadWorkspace";
@@ -563,7 +562,6 @@ export function ChatComposerDock(props: {
                 <MissingWorkspaceCard thread={shell} workspace={missingWorkspace} />
               </View>
             ) : null}
-            <ThreadGuestShareBar threadRef={thread} canOperateThread={canOperateThread} />
             <MatterMergeSettlePrompt
               thread={shell}
               serverConfig={serverConfig}

@@ -15,7 +15,6 @@ import { GitCommitSheet } from "../../../threads/git/GitCommitSheet";
 import { GitConfirmSheet } from "../../../threads/git/GitConfirmSheet";
 import { GitOverviewSheet } from "../../../threads/git/GitOverviewSheet";
 import { ThreadBackgroundWorkSheet } from "../../../threads/ThreadBackgroundWorkSheet";
-import { ThreadGuestShareSheet } from "../../../threads/ThreadGuestShareSheet";
 import { ThreadHandoffSheet } from "../../../threads/ThreadHandoffSheet";
 import { ThreadPullRequestsSheet } from "../../../threads/ThreadPullRequestsSheet";
 import { ThreadQueueSheet } from "../../../threads/ThreadQueueControl";
@@ -23,6 +22,7 @@ import { AgentsSheet } from "../agents/AgentsSheet";
 import { sheetOptions } from "../navigation/matterScreenOptions";
 import { MatterColors } from "../ui/tokens";
 import { ChatMoveSheet } from "./ChatMoveSheet";
+import { GuestShareSheet } from "./GuestShareSheet";
 import { VoiceScreen } from "../voice/VoiceScreen";
 import { voiceModeSupported } from "../voice/voiceModeStore";
 import { ExistingThreadSettingsRouteScreen } from "../../../threads/ThreadSettingsSheet";
@@ -71,7 +71,7 @@ export const CHAT_ROUTES = [
   },
   {
     name: "ThreadGuestShare",
-    component: ThreadGuestShareSheet,
+    component: GuestShareSheet,
     options: sheetRoute({ detent: 0.5 }),
   },
   {

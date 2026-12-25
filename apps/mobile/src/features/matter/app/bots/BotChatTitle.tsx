@@ -12,6 +12,7 @@ import { useThreadShells } from "../../../../state/entities";
 import { useMatterBotInbox } from "../api/matterBotInbox";
 import { liveBotActivity, useBotForChat } from "../api/matterBots";
 import { useDuoLandscapePage } from "../chat/bot/duoStage";
+import { GuestMark, useChatGuests } from "../chat/chatGuests";
 import { useMatterRootNavigation, type ChatParams } from "../navigation/matterRoutes";
 import { GlassControl } from "../ui/GlassMaterial";
 import { MText } from "../ui/MText";
@@ -33,6 +34,7 @@ export function useBotChatTitle(
   const shells = useThreadShells();
   const inbox = useMatterBotInbox();
   const activity = entry === null ? "idle" : liveBotActivity(entry, shells, inbox);
+  const guests = useChatGuests(entry === null ? null : chat)?.spoken ?? null;
   const id = entry?.bot.id ?? null;
   const name = entry?.bot.name ?? "";
   const avatarKey = entry === null ? "" : JSON.stringify(entry.bot.avatar);
@@ -50,9 +52,10 @@ export function useBotChatTitle(
         avatar={avatar}
         activity={activity}
         subtitle={subtitle}
+        guests={guests}
       />
     );
-  }, [root, environmentId, canRead, id, name, avatarKey, activity, subtitle]);
+  }, [root, environmentId, canRead, id, name, avatarKey, activity, subtitle, guests]);
 }
 
 function BotChatTitle(props: {
@@ -62,6 +65,8 @@ function BotChatTitle(props: {
   readonly avatar: MatterBotAvatarValue;
   readonly activity: MatterBotActivity;
   readonly subtitle: string;
+  /** Who a live guest link let in, for VoiceOver. */
+  readonly guests: string | null;
 }) {
   const gt = useGT();
   const state = useBotStateWord(props.activity);
@@ -74,7 +79,7 @@ function BotChatTitle(props: {
       disabled={!props.onPress}
       onPress={props.onPress}
       accessibilityRole={props.onPress ? "button" : "header"}
-      accessibilityLabel={[props.name, line, props.onPress ? gt`Bot Settings` : null]
+      accessibilityLabel={[props.name, props.guests, line, props.onPress ? gt`Bot Settings` : null]
         .filter(Boolean)
         .join(", ")}
     >
@@ -97,6 +102,7 @@ function BotChatTitle(props: {
           >
             {props.name}
           </MText>
+          {props.guests === null ? null : <GuestMark />}
         </View>
       </GlassControl>
     </Pressable>
