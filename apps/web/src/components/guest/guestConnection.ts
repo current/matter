@@ -31,7 +31,10 @@ const SILENCE_MS = 12_000;
 const OPENING_MS = 60_000;
 const RETRY_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 
-/** Waits before try `attempt` (from 0), or less when the browser comes back online. */
+/**
+ * Waits before try `attempt` (from 0), or less when the browser comes back online. Up to half as
+ * long again, so the guests one stall dropped don't all return at once.
+ */
 export function waitBeforeGuestRetry(attempt: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
@@ -40,7 +43,8 @@ export function waitBeforeGuestRetry(attempt: number, signal: AbortSignal): Prom
       signal.removeEventListener("abort", done);
       resolve();
     };
-    const timer = setTimeout(done, RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]);
+    const wait = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)]!;
+    const timer = setTimeout(done, wait * (1 + Math.random() / 2));
     window.addEventListener("online", done);
     signal.addEventListener("abort", done);
   });
@@ -90,6 +94,11 @@ export function connectGuestStream(input: {
   let attempt = 0;
   let retrying = false;
 
+  const close = () => {
+    closed.abort();
+    window.removeEventListener("offline", lost);
+    drop();
+  };
   const drop = () => {
     clearTimeout(silence);
     source?.close();
@@ -108,12 +117,12 @@ export function connectGuestStream(input: {
       if (source !== opened) return;
       const state = input.onMessage(message.data);
       if (state === "opening") return;
-      if (state === "ended") drop();
+      if (state === "ended") return end();
       if (live) return;
       live = true;
       attempt = 0;
-      clearTimeout(silence);
-      input.onState(state);
+      loseAfter(SILENCE_MS);
+      input.onState("live");
     });
     opened.addEventListener("beat", () => {
       if (source === opened && live) loseAfter(SILENCE_MS);
@@ -132,8 +141,13 @@ export function connectGuestStream(input: {
       if (closed.signal.aborted) return;
     }
     retrying = false;
-    if (session === "ended") input.onState("ended");
+    if (session === "ended") end();
     else open();
+  };
+  /** Ended is final: nothing after it opens the chat again. */
+  const end = () => {
+    close();
+    input.onState("ended");
   };
   const lost = () => {
     drop();
@@ -148,10 +162,6 @@ export function connectGuestStream(input: {
     recheck: () => {
       if (source !== null) lost();
     },
-    close: () => {
-      closed.abort();
-      window.removeEventListener("offline", lost);
-      drop();
-    },
+    close,
   };
 }

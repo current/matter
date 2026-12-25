@@ -49,6 +49,6 @@ Links made by older versions of T3 Code (or by an app that does not offer the ch
 ## What guests can see and attach
 
 - **Visible**: Thread messages (only the ones after the link if you [hide earlier messages](#hide-earlier-messages)), files, agent replies, images, reasoning, plans, questions, and command output. Anything the agent printed is visible—only share threads you're comfortable exposing.
-- **Folders**: Guests see files by their place in the project, not the full folder on your computer. Your home folder shows as `~`. Pictures of your screen are shown as they are.
+- **Folders**: Guests see files by their place in the project, not the full folder on your computer. Your home folder shows as `~`. Pictures of your screen are shown as they are, and files you attach are sent as they are, any folder names inside them included.
 - **Restricted**: No diffs, file browser, model switching, forking, or reverting. Even with full access, guests cannot answer secret or sign-in requests, approve raising the thread's access, approve push hooks, or approve for the rest of a session or always. If the provider does not offer both one-time approval and decline, only the owner can answer.
 - **Attachments**: Up to 4 files (10 MB total) per message (PNG, JPEG, GIF, WebP images + other files). Messages waiting for your approval hold up to 20 MB total; dismissing or ending the link deletes their files.

@@ -17,7 +17,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
@@ -520,6 +520,41 @@ describe("GuestPage", () => {
     session = () => Response.json({ reason: "inactive", message: "Ended" }, { status: 403 });
     await act(async () => streams()[1]!.dispatchEvent(new Event("error")));
     await expect.element(screen.getByText("This link has ended"), { timeout: 5_000 }).toBeVisible();
+
+    // Nothing brings the chat back, not even this browser losing its own network.
+    await act(async () => void window.dispatchEvent(new Event("offline")));
+    expect(field.query()).toBeNull();
+    expect(screen.getByText("This link has ended").query()).not.toBeNull();
+  });
+
+  it("ends an expired link at its time while the computer is away", async () => {
+    using _page = visit(`/guest?share=${SHARE_ID}`);
+    using _fetch = vi
+      .spyOn(window, "fetch")
+      .mockImplementation(async () => new Response("<h1>Error 1033</h1>", { status: 530 }));
+    const sources: Array<EventTarget & { readyState?: number }> = [];
+    vi.setSystemTime("2026-10-24T10:00:00.000Z");
+    onTestFinished(() => void vi.useRealTimers());
+    const share = { ...view, expiresAt: "2026-10-24T10:00:01.000Z" };
+    using _stream = vi
+      .spyOn(window, "EventSource")
+      .mockImplementation(
+        fakeEventSource(
+          opening([run("run-1", 1, "completed")], items, undefined, share),
+          sources,
+        ) as never,
+      );
+    await using screen = await render(<GuestPage />);
+    await expect.element(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+    await act(async () => {
+      sources[0]!.dispatchEvent(new Event("error"));
+    });
+    vi.setSystemTime("2026-10-24T10:00:02.000Z");
+    await expect
+      .element(screen.getByText("It reached its end date. Ask the owner for a new link."), {
+        timeout: 5_000,
+      })
+      .toBeVisible();
   });
 
   it("prompts for name on full-access links and remembers it in localStorage", async () => {

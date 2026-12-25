@@ -220,7 +220,9 @@ async function postGuest(
     if (response.ok) return null;
     // The tunnel answers for a computer that is away with a page of its own.
     const error = await readGuestError(response);
-    return error === null ? unreachable : { message: error.message, unreachable: false };
+    return error === null || error.reason === "away"
+      ? unreachable
+      : { message: error.message, unreachable: false };
   } catch {
     return unreachable;
   }
@@ -355,6 +357,10 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
   // A minute early, so a guest whose clock runs behind still reads why the server ended it.
   const expiresAt = stream.view?.expiresAt ?? null;
   const expired = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt) - 60_000);
+  // The server ends the link at its time. While nobody can hear it, the page does.
+  const outlived = useDeadlinePassed(expiresAt === null ? null : Date.parse(expiresAt));
+  if (outlived && link.state === "lost") setLink({ ...link, state: "ended" });
+  const linkEnded = link.state === "ended";
 
   const [historyLoad, setHistoryLoad] = useState<{
     readonly cursor: string;
@@ -422,6 +428,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the guest EventSource stream and closes it on cleanup
   useEffect(() => {
+    if (linkEnded) return;
     const connection = connectGuestStream({
       shareId,
       url: `${GUEST_ROUTE_PREFIX}/stream?${GUEST_SHARE_PARAM}=${encodeURIComponent(shareId)}&compactTurnItems=1&dedupeBodies=1&compactIds=1&textDeltas=1&compactItemBodies=1&pruneOffWindowMessages=1`,
@@ -445,9 +452,9 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
       connectionRef.current = null;
       connection.close();
     };
-  }, [shareId]);
+  }, [linkEnded, shareId]);
 
-  if (stream.ended || (link.state === "ended" && stream.view !== null)) {
+  if (stream.ended || (linkEnded && stream.view !== null)) {
     return (
       <Notice
         title={gt`This link has ended`}
@@ -474,7 +481,7 @@ function GuestSession({ shareId }: { readonly shareId: string }) {
     );
   }
   if (link.state === "lost") return <AwayNotice />;
-  if (link.state !== "ended") return <Notice title={gt`Connecting...`} />;
+  if (!linkEnded) return <Notice title={gt`Connecting...`} />;
   return (
     <Notice
       title={gt`This link has ended or is not valid`}
