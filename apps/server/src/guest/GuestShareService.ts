@@ -253,7 +253,10 @@ export class GuestShareService extends Context.Service<
     readonly render: (
       session: string,
       itemId: string,
-    ) => Effect.Effect<{ readonly path: string; readonly title: string }, GuestShareAccessError>;
+    ) => Effect.Effect<
+      { readonly path: string; readonly title: string; readonly html: string },
+      GuestShareAccessError
+    >;
     /** One item of the shared thread, as the owner's expanded row loads it, without file diffs. */
     readonly item: (
       session: string,
@@ -1127,7 +1130,7 @@ const make = Effect.gen(function* () {
   });
 
   const render = Effect.fn("GuestShareService.render")(function* (session: string, itemId: string) {
-    const { item } = yield* threadItem(session, itemId);
+    const { thread, item } = yield* threadItem(session, itemId);
     if (item.type !== "dynamic_tool") return yield* unavailable;
     const reference = htmlRenderFromToolItem(item);
     const [attachmentId] = threadHtmlRenderAttachmentIds(item.threadId, [item]);
@@ -1136,7 +1139,8 @@ const make = Effect.gen(function* () {
         ? null
         : resolveAttachmentPathById({ attachmentsDir, attachmentId });
     if (reference === undefined || path === null) return yield* unavailable;
-    return { path, title: reference.title };
+    const html = yield* fileSystem.readFileString(path).pipe(Effect.mapError(() => unavailable));
+    return { path, title: reference.title, html: (yield* pathsFor(thread)).text(html) };
   });
 
   const item = Effect.fn("GuestShareService.item")(function* (session: string, itemId: string) {

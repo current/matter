@@ -34,7 +34,7 @@ import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import { htmlRenderFileName } from "@t3tools/shared/htmlRender";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
-import { assetFileResponse, downloadContentDisposition } from "../http.ts";
+import { assetResponseHeaders, downloadContentDisposition } from "../http.ts";
 import type { GuestUpload } from "./guestAttachments.ts";
 import { GuestShareAccessError, GuestShareService } from "./GuestShareService.ts";
 
@@ -303,11 +303,18 @@ const renderRoute = HttpRouter.add(
     if (!itemId) return yield* badRequest;
     const guestShares = yield* GuestShareService;
     return yield* guestShares.render(yield* sessionToken, itemId).pipe(
-      Effect.flatMap(({ path, title }) =>
-        assetFileResponse({ path, mimeType: "text/html", fileName: htmlRenderFileName(title) }),
+      Effect.map(({ path, title, html }) =>
+        HttpServerResponse.text(html, {
+          headers: {
+            ...assetResponseHeaders(path, {
+              mimeType: "text/html",
+              fileName: htmlRenderFileName(title),
+            }),
+            // Each load re-checks the share, so a closed, replaced, or expired link stops it at once.
+            ...NO_STORE,
+          },
+        }),
       ),
-      // Each load re-checks the share, so a closed, replaced, or expired link stops it at once.
-      Effect.map((response) => HttpServerResponse.setHeaders(response, NO_STORE)),
       Effect.catchTags({ GuestShareAccessError: errorResponse }),
     );
   }),
