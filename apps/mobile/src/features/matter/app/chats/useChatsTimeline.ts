@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useAtomValue } from "@effect/atom-react";
 import {
   emptyTimelineSettledSection,
@@ -11,6 +10,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useMessages } from "gt-react-native";
 import { useMemo, useState } from "react";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";
 import { useProjects } from "../../../../state/entities";
 import {
@@ -263,17 +263,7 @@ export function useChatsTimeline(
   );
   const replies = useLatestReplies();
   const configs = useAtomValue(environmentServerConfigsAtom);
-  const environments = useWorkspaceEnvironments();
-  const machineNames = useMemo(
-    () =>
-      shortMachineNames(
-        environments.map((entry) => ({
-          environmentId: entry.environmentId as string,
-          label: entry.environmentLabel,
-        })),
-      ),
-    [environments],
-  );
+  const machineNames = useMachineNames();
   const sources = useMemo((): ChatRowSources => {
     const quietSince = quietChats(shellByKey, configs);
     for (const bot of bots ?? []) {

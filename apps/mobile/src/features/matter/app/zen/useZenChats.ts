@@ -28,9 +28,10 @@ export function useZenChats() {
       env.isEnabled && env.connectionState === "connected" && readable.has(env.environmentId),
   );
   const labels = new Map(
-    machines.map(({ environmentId, environmentLabel }) => [environmentId, environmentLabel]),
+    environments.map(({ environmentId, environmentLabel }) => [environmentId, environmentLabel]),
   );
-  const online = (id: EnvironmentId) => labels.has(id) && !roster.failedIds.includes(id);
+  const connected = new Set(machines.map(({ environmentId }) => environmentId));
+  const online = (id: EnvironmentId) => connected.has(id) && !roster.failedIds.includes(id);
   const bots = roster.bots.filter(({ environmentId }) => online(environmentId));
   const { items, shellByKey, nowMs } = useChatsTimeline(undefined, { pageArchived: false });
   const { groups, recent } = groupZenChats({
@@ -38,6 +39,7 @@ export function useZenChats() {
     shellByKey,
     bots,
     labels,
+    online: connected,
     writable,
     main: gt({ context: "a bot’s primary conversation" })`Main`,
     chats: gt`Chats`,

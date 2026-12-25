@@ -94,6 +94,7 @@ it("keeps bot families scoped to a readable host and never relists workers or or
       [first, "A"],
       [second, "B"],
     ]),
+    online: new Set([first, second]),
     writable: new Set([first]),
     main: "Main",
     chats: "Chats",

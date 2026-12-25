@@ -1,4 +1,3 @@
-import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
@@ -11,6 +10,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 
+import { useMachineNames } from "../machines/useMachineNames";
 import * as Dialog from "../../../../components/ui/Dialog";
 import { RefreshControl } from "../../../../components/ui/RefreshControl";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -99,7 +99,7 @@ export function TasksScreen() {
     ),
   );
   const several = tasks.sources.length > 1;
-  const machineNames = shortMachineNames(tasks.sources);
+  const machineNames = useMachineNames();
   const environmentLabel = (entry: MatterTaskEntry) =>
     several ? (machineNames.get(entry.environmentId) ?? null) : null;
   const projectsByKey = new Map<string, EnvironmentProject>(
