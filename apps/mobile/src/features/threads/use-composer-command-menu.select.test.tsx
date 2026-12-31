@@ -230,7 +230,6 @@ it("follows the selected command across edits only while it remains eligible", a
   act(() => root.unmount());
 });
 
-<<<<<<< refs/up/ours
 it("/plan and /goal switch interaction mode and keep `/goal ` on native goal providers", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const onChangeDraftMessage = vi.fn();
@@ -271,8 +270,7 @@ it("/plan and /goal switch interaction mode and keep `/goal ` on native goal pro
   expect(onSelectInteractionMode).toHaveBeenLastCalledWith("goal");
   act(() => root.unmount());
 });
-||||||| refs/up/base
-=======
+
 it("keeps an active @ search open when text changes before selection catches up", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   let menu: ReturnType<typeof useComposerCommandMenu> | undefined;
@@ -376,7 +374,6 @@ it.each(["openrouter kimi", "moonshotai kimi", "kimi openrouter"])(
     act(() => root.unmount());
   },
 );
->>>>>>> refs/up/theirs
 
 it("gates visible thread shell subscriptions until @ is typed and reflects live opens.score ranking", async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -1423,14 +1423,7 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
       .font: font,
       .foregroundColor: UIColor(composerHex: theme.text) ?? .label,
       .paragraphStyle: paragraph,
-<<<<<<< refs/up/ours
-      // A fixed line height puts its extra leading above the glyphs; centre them in the line as
-      // the placeholder label does, so typing doesn't drop the text.
-      .baselineOffset: max(0, (lineHeight - font.lineHeight) / 2),
-||||||| refs/up/base
-=======
       .baselineOffset: baselineOffset,
->>>>>>> refs/up/theirs
     ]
   }
 
@@ -1582,16 +1575,8 @@ public final class T3ComposerEditorView: ExpoView, UITextViewDelegate, UITextDro
     let width: CGFloat
     if value.isEmpty && !placeholderHint.isEmpty {
       let fitted = fittedPlaceholderSize()
-<<<<<<< refs/up/ours
       measuredHeight = min(lineHeight * maxLines, max(lineHeight, fitted.height))
-      width = fitted.height <= lineHeight + 0.5 ? fitted.width : 0
-||||||| refs/up/base
-      measuredHeight = min(lineHeight * 4, max(lineHeight, fitted.height))
-      width = fitted.height <= lineHeight + 0.5 ? fitted.width : 0
-=======
-      measuredHeight = min(lineHeight * 4, max(lineHeight, fitted.height))
       width = fitted.width
->>>>>>> refs/up/theirs
     } else {
       // Fit independently of the animated viewport: when scrolling is disabled,
       // its current height can clip TextKit's laid-out line fragments.

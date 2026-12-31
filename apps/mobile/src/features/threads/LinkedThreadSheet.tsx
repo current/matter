@@ -201,23 +201,17 @@ function LinkedThreadEntry(props: {
       </Text>
     </View>
   ) : (
-<<<<<<< refs/up/ours
     <View>
       {entry.message.sideAnswer ? (
         <MatterSideAnswerLabel
           quote={entry.underItsMessage ? "" : entry.message.sideAnswer.quote}
         />
       ) : null}
-      <SelectableMarkdownText markdown={entry.message.text} textStyle={styles.nativeTextStyle} />
+      <SelectableMarkdownText
+        markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}
+        textStyle={styles.nativeTextStyle}
+      />
     </View>
-||||||| refs/up/base
-    <SelectableMarkdownText markdown={entry.message.text} textStyle={styles.nativeTextStyle} />
-=======
-    <SelectableMarkdownText
-      markdown={markdownWithCodexArtifactTemplateNames(entry.message.text, m)}
-      textStyle={styles.nativeTextStyle}
-    />
->>>>>>> refs/up/theirs
   );
 }
 

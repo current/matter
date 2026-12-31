@@ -2,6 +2,8 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { hasStoreListing } from "./matter/storeListing.ts";
+
 // When the mobile clients ask for a rating, and when they offer a newer store release.
 
 export type StorePlatform = "ios" | "android";
@@ -85,6 +87,7 @@ export async function fetchAppStoreUpdate(device: {
 export function createHourlyCheck(check: () => Promise<void>): () => void {
   let checkedAt = Number.NEGATIVE_INFINITY;
   return () => {
+    if (!hasStoreListing) return;
     const now = Date.now();
     if (now - checkedAt < HOUR_MS) return;
     checkedAt = now;
@@ -121,6 +124,7 @@ function isReviewDue(history: ReviewPromptHistory, now: number): boolean {
  * stores decide whether their sheet appears and do not say, so an ask counts either way.
  */
 export function createReviewPrompt(options: {
+  readonly listed?: boolean;
   /** Undefined until the device's preferences load; null before the first counted run. */
   readonly load: () => ReviewPromptHistory | null | undefined;
   readonly save: (history: ReviewPromptHistory) => void;
@@ -130,6 +134,7 @@ export function createReviewPrompt(options: {
   return {
     /** The thread on screen; called again as its latest run changes. */
     threadShown: (latestRun: { readonly runId: string; readonly status: string } | null): void => {
+      if (!(options.listed ?? hasStoreListing)) return;
       endedWell = latestRun?.status === "completed";
       const saved = options.load();
       if (latestRun?.status !== "completed" || saved === undefined) return;

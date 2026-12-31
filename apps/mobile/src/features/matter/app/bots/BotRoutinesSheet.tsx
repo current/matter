@@ -30,7 +30,7 @@ import { startOpeningEnvironmentThread } from "../../../../state/threads";
 import { useScheduledTaskThread } from "../../../settings/scheduled-task-editor";
 import { startScheduledTaskEditor } from "../../../settings/scheduled-task-editor-state";
 import { editDraft } from "../../../settings/scheduledTaskDraft";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { botGmail } from "../api/matterBotConnections";
 import {
   isBotReadCurrent,

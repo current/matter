@@ -35,7 +35,7 @@ export function useSettingsEnvironmentMenu({
       title: entry.label,
       icon: ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(entry.serverConfig)],
       subtitle: entry.displayUrl ?? undefined,
-      selected: selectedIds === null || selectedIds.has(entry.environmentId),
+      selected: selectedIds?.has(entry.environmentId) ?? false,
       onPress: () => toggleEnvironment(entry.environmentId),
     })),
   ];
@@ -64,42 +64,6 @@ export function useSettingsEnvironmentMenu({
                   )}`,
             items: environments,
           },
-<<<<<<< refs/up/ours
-          ...availableTargets.map((entry) => ({
-            id: `environment:${entry.environmentId}`,
-            title: entry.label,
-            icon: ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(entry.serverConfig)],
-            subtitle: entry.displayUrl ?? undefined,
-            selected: selectedIds?.has(entry.environmentId) ?? false,
-            onPress: () => toggleEnvironment(entry.environmentId),
-          })),
-        ],
-      },
-      {
-        id: "projects",
-        title:
-          selectableProjectGroups.find((group) => group.key === selectedProjectKey)?.label ??
-          (selectedProjectKey === null ? gt`All projects` : gt`Unavailable project`),
-        items: [
-||||||| refs/up/base
-          ...availableTargets.map((entry) => ({
-            id: `environment:${entry.environmentId}`,
-            title: entry.label,
-            icon: ENVIRONMENT_MACHINE_SYMBOLS[resolveEnvironmentMachineKind(entry.serverConfig)],
-            subtitle: entry.displayUrl ?? undefined,
-            selected: selectedIds === null || selectedIds.has(entry.environmentId),
-            onPress: () => toggleEnvironment(entry.environmentId),
-          })),
-        ],
-      },
-      {
-        id: "projects",
-        title:
-          selectableProjectGroups.find((group) => group.key === selectedProjectKey)?.label ??
-          (selectedProjectKey === null ? gt`All projects` : gt`Unavailable project`),
-        items: [
-=======
->>>>>>> refs/up/theirs
           {
             id: "projects",
             title:

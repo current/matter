@@ -54,6 +54,7 @@ describe("createReviewPrompt", () => {
     };
     const requestReview = vi.fn(async () => {});
     const prompt = createReviewPrompt({
+      listed: true,
       load: () => history,
       save: (next) => {
         history = next;

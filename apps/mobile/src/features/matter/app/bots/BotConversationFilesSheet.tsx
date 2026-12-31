@@ -36,7 +36,7 @@ import {
 import { environmentThreadDetails, threadEnvironment } from "../../../../state/threads";
 import { useAtomCommand } from "../../../../state/use-atom-command";
 import { useQuietThreadStructure } from "../../../../state/use-thread-detail";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { botArtifacts, isArtifactsUnavailable } from "../api/matterBotArtifacts";
 import { botDocuments } from "../api/matterBotDocuments";
 import {

@@ -165,12 +165,8 @@ export function AutoSettleSettingsRows(props: {
     patch: Partial<AutoSettleSettings> & {
       autoResumeLimitedThreads?: boolean;
       snoozeLimitedThreads?: boolean;
-<<<<<<< refs/up/ours
       agentUsageLimitsVisible?: boolean;
-||||||| refs/up/base
-=======
       sidebarAutoSettleKeepPullRequests?: boolean;
->>>>>>> refs/up/theirs
     },
   ) => props.write(patch);
 
@@ -208,6 +204,7 @@ export function AutoSettleSettingsRows(props: {
     key:
       | "autoResumeLimitedThreads"
       | "snoozeLimitedThreads"
+      | "agentUsageLimitsVisible"
       | "sidebarAutoSettleOnMerge"
       | "sidebarAutoSettleKeepPullRequests",
     icon: ComponentProps<typeof ScopedSwitchRow>["icon"],
@@ -230,51 +227,6 @@ export function AutoSettleSettingsRows(props: {
   return (
     <View className="gap-6">
       {!projectSelected ? (
-<<<<<<< refs/up/ours
-        <SettingsSection title={gt`Usage limits`}>
-          <SettingsSwitchRow
-            icon="clock"
-            label={gt`Resume after usage limits`}
-            subtitle={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-            value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
-            disabled={disabledFor("autoResumeLimitedThreads")}
-            onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
-          />
-          <SettingsSwitchRow
-            icon="clock"
-            label={gt`Snooze until limits reset`}
-            subtitle={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
-            value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
-            disabled={disabledFor("snoozeLimitedThreads")}
-            onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
-          />
-          <SettingsSwitchRow
-            icon="chart.bar.xaxis"
-            label={gt`Agents see usage limits`}
-            subtitle={gt`Agents can read usage left and are warned when they delegate to a used-up account.`}
-            value={uniformMobileSetting(displayTargets, "agentUsageLimitsVisible")}
-            disabled={disabledFor("agentUsageLimitsVisible")}
-            onValueChange={(value) => writeToAll({ agentUsageLimitsVisible: value })}
-          />
-||||||| refs/up/base
-        <SettingsSection title={gt`Usage limits`}>
-          <SettingsSwitchRow
-            icon="clock"
-            label={gt`Resume after usage limits`}
-            subtitle={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-            value={uniformMobileSetting(displayTargets, "autoResumeLimitedThreads")}
-            disabled={disabledFor("autoResumeLimitedThreads")}
-            onValueChange={(value) => writeToAll({ autoResumeLimitedThreads: value })}
-          />
-          <SettingsSwitchRow
-            icon="clock"
-            label={gt`Snooze until limits reset`}
-            subtitle={gt`Snooze threads until their usage limits reset. Enable auto-resume to continue the agent after the reset.`}
-            value={uniformMobileSetting(displayTargets, "snoozeLimitedThreads")}
-            disabled={disabledFor("snoozeLimitedThreads")}
-            onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
-          />
-=======
         <SettingsSection
           separated
           title={gt`Usage limits`}
@@ -292,7 +244,12 @@ export function AutoSettleSettingsRows(props: {
             gt`Snooze threads`,
             gt`Until their limits reset`,
           )}
->>>>>>> refs/up/theirs
+          {switchRow(
+            "agentUsageLimitsVisible",
+            "chart.bar.xaxis",
+            gt`Agents see usage limits`,
+            gt`Agents can read usage left and are warned when they delegate to a used-up account.`,
+          )}
         </SettingsSection>
       ) : null}
       <SettingsSection separated title={gt`Auto-settle`}>

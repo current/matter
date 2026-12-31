@@ -2679,28 +2679,6 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
       else onSelectThread(thread);
     },
   });
-<<<<<<< refs/up/ours
-  const rowContent = (close: () => void) =>
-    props.matterRow ? (
-      <RowPressable
-        key={`${thread.environmentId}:${thread.id}`}
-        interactionClassName={rowAppearance.interactionClassName}
-        interactionOpacity={rowAppearance.interactionOpacity}
-        accessibilityHint={swipeAccessibilityHint}
-        accessibilityLabel={props.matterRow.accessibilityLabel}
-        accessibilityRole="button"
-        accessibilityState={{ selected }}
-        className={rowAppearance.className}
-        {...rowPress(close)}
-        style={rowAppearance.style}
-      >
-        {props.matterRow.renderContent(rowAppearance)}
-      </RowPressable>
-    ) : variant === "card" || props.outline ? (
-||||||| refs/up/base
-  const rowContent = (close: () => void) =>
-    variant === "card" || props.outline ? (
-=======
   // iOS exposes the menu around the row to VoiceOver, not the row, so both carry the actions.
   const rowAccessibility = (swipe?: ThreadSwipeAccessibility) => ({
     accessibilityActions: [
@@ -2718,8 +2696,23 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     },
   });
   const rowContent = (close: () => void, accessibility?: ReturnType<typeof rowAccessibility>) =>
-    variant === "card" || props.outline ? (
->>>>>>> refs/up/theirs
+    props.matterRow ? (
+      <RowPressable
+        key={`${thread.environmentId}:${thread.id}`}
+        interactionClassName={rowAppearance.interactionClassName}
+        interactionOpacity={rowAppearance.interactionOpacity}
+        accessibilityHint={gt`Opens the thread`}
+        accessibilityLabel={props.matterRow.accessibilityLabel}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        {...accessibility}
+        className={rowAppearance.className}
+        {...rowPress(close)}
+        style={rowAppearance.style}
+      >
+        {props.matterRow.renderContent(rowAppearance)}
+      </RowPressable>
+    ) : variant === "card" || props.outline ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
         interactionClassName={rowAppearance.interactionClassName}

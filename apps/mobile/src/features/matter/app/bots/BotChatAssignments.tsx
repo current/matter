@@ -25,7 +25,7 @@ import {
 } from "../../../../state/session";
 import { useShellRemovedThread } from "../../../../state/shell";
 import { environmentThreadDetails } from "../../../../state/threads";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { matterBotsActions, useMachineBot, type MachineBot } from "../api/matterBots";
 import { ScrollWell } from "../chat/cards/ScrollWell";
 import { SettledRow } from "../chat/cards/SettledRow";

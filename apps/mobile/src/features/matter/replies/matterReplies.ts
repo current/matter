@@ -17,7 +17,7 @@ import type {
 } from "@t3tools/contracts/composerContext";
 import { useSyncExternalStore } from "react";
 
-import { requestThreadMessageJump } from "../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 
 /*
  * Matter's in-chat replies on mobile. A pending reply lives per composer draft key (the thread's

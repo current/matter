@@ -84,29 +84,9 @@ class T3KeyboardCommandsView(
     val shift = event.isShiftPressed
     val alt = event.isAltPressed
     return when {
-<<<<<<< refs/up/ours
-      event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
-        "copyThreadReference"
-      event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->
-        "cycleHost"
-      event.keyCode == KeyEvent.KEYCODE_U && event.isShiftPressed && !event.isAltPressed ->
-        "nextAttention"
-      event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 &&
-        !event.isShiftPressed && !event.isAltPressed ->
-        "thread.jump.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
-||||||| refs/up/base
-      event.keyCode == KeyEvent.KEYCODE_C && event.isShiftPressed && !event.isAltPressed ->
-        "copyThreadReference"
-      event.keyCode == KeyEvent.KEYCODE_H && event.isShiftPressed && !event.isAltPressed ->
-        "cycleHost"
-      event.keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 &&
-        !event.isShiftPressed && !event.isAltPressed ->
-        "thread.jump.${event.keyCode - KeyEvent.KEYCODE_1 + 1}"
-=======
       shift && !alt -> shiftCommandFor(event.keyCode)
       alt && !shift -> altCommandFor(event.keyCode)
       !shift && !alt -> plainCommandFor(event.keyCode)
->>>>>>> refs/up/theirs
       else -> null
     }
   }
@@ -115,6 +95,7 @@ class T3KeyboardCommandsView(
     when (keyCode) {
       KeyEvent.KEYCODE_C -> "copyThreadReference"
       KeyEvent.KEYCODE_H -> "cycleHost"
+      KeyEvent.KEYCODE_U -> "nextAttention"
       else -> null
     }
 

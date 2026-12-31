@@ -742,10 +742,14 @@ function TaskForm({
     serverEnvironment.scheduledTasksLive({ environmentId, input: {} }),
   );
   const updatedTask = tasks.data?.tasks.find((task) => task.id === draft.task?.id);
+  const inputsRevision = draft.task?.matterInputs?.revision;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the draft lives in an atom shared with the picker routes, so a task update from the server is written there
   useEffect(() => {
-    if (updatedTask) rebaseScheduledTaskEditor(environmentId, updatedTask);
-  }, [environmentId, updatedTask]);
+    // Matter: a routine whose saved inputs changed stays read-only until it is reopened.
+    if (updatedTask && updatedTask.matterInputs?.revision === inputsRevision) {
+      rebaseScheduledTaskEditor(environmentId, updatedTask);
+    }
+  }, [environmentId, inputsRevision, updatedTask]);
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = useProjects()
     .filter(

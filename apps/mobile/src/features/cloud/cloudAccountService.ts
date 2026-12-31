@@ -56,24 +56,34 @@ export function activateCloudRelayAccount(
   });
 }
 
+type ClerkSession = NonNullable<ClerkInstance["session"]>;
+
+async function readSessionToken(
+  clerk: ClerkInstance,
+  session: ClerkSession,
+  options: Parameters<ClerkSession["getToken"]>[0],
+): Promise<string | null> {
+  try {
+    return await session.getToken(options);
+  } catch (error) {
+    if (!isEndedSession(error)) throw error;
+    if (await endDeadConnectSession(clerk)) noteConnectSignInEnded();
+    return null;
+  }
+}
+
 function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
-  return async () => {
-    if (!clerk.session) return null;
-    try {
-      return await clerk.session.getToken(resolveRelayClerkTokenOptions());
-    } catch (error) {
-      if (!isEndedSession(error)) throw error;
-      if (await endDeadConnectSession(clerk)) noteConnectSignInEnded();
-      return null;
-    }
-  };
+  return async () =>
+    clerk.session
+      ? await readSessionToken(clerk, clerk.session, resolveRelayClerkTokenOptions())
+      : null;
 }
 
 /** The plain session token only says who is signed in. Fresh, so a sign-out elsewhere shows. */
 const signInReader = (clerk: ClerkInstance) => () => {
   const { session } = clerk;
   return session
-    ? { id: session.id, readToken: () => session.getToken({ skipCache: true }) }
+    ? { id: session.id, readToken: () => readSessionToken(clerk, session, { skipCache: true }) }
     : null;
 };
 
@@ -128,14 +138,8 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition }) => {
-<<<<<<< refs/up/ours
     clearConnectSignInEnded();
-    activateCloudRelayAccount(accountId, clerkTokenReader(source));
-||||||| refs/up/base
-    activateCloudRelayAccount(accountId, clerkTokenReader(source));
-=======
     activateCloudRelayAccount(accountId, clerkTokenReader(source), signInReader(source));
->>>>>>> refs/up/theirs
     // Issued after cleanup so the sheet never lists the previous account's environments.
     if (isAccountTransition) requestConnectOnboarding(accountId);
   },

@@ -95,14 +95,8 @@ function useSampleChipContent(): ThreadRowItemContent {
       workspaceRoot: null,
       faviconPath: null,
     },
-<<<<<<< refs/up/ours
-    branch: "matter/mobile-workflows",
-||||||| refs/up/base
-    branch: "t3/mobile-workflows",
-=======
     projectDisplayName: "t3code",
-    branch: "t3/mobile-workflows",
->>>>>>> refs/up/theirs
+    branch: "matter/mobile-workflows",
     isWorktree: true,
     issues: [{ displayKey: "#41" }, { displayKey: "#42" }],
     pr: presentThreadPr(

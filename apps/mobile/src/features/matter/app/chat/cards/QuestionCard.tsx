@@ -1,4 +1,7 @@
-import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
+import {
+  isPendingUserInputOptionSelected,
+  pendingUserInputPicksFull,
+} from "@t3tools/client-runtime/state/pending-user-input";
 import { getQuestionAnswerHistory } from "@t3tools/client-runtime/work-log/user-input";
 import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT, useMessages } from "gt-react-native";
@@ -180,6 +183,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
     } else setSubmitted(null);
   };
 
+  const picksFull = question ? pendingUserInputPicksFull(question, progress.activeDraft) : false;
   const select = (value: string) => {
     if (!question || disabled) return;
     selectionHaptic();
@@ -246,7 +250,7 @@ export function PendingQuestions(props: { readonly runId?: RunId | null } = {}) 
                     description ? `${option.label}, ${description}` : option.label
                   }
                   selected={selected}
-                  disabled={disabled}
+                  disabled={disabled || (picksFull && !selected)}
                   onPress={() => select(value)}
                   style={{
                     ...styles.option,

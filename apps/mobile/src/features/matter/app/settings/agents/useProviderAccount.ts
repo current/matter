@@ -17,7 +17,7 @@ import { environmentPresentations } from "../../../../../state/presentation";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { CLAUDE_DRIVER } from "../../../../settings/claude-accounts";
+import { CLAUDE_DRIVER } from "./claudeAccounts";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 
 /** Whether the app can sign a provider in or out itself. */

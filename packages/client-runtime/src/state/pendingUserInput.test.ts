@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildPendingUserInputAnswers,
   isPendingUserInputOptionSelected,
+  pendingUserInputPicksFull,
   resolvePendingUserInputAnswer,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
@@ -66,6 +67,9 @@ describe("togglePendingUserInputOptionSelection", () => {
 
     const limited = { ...question, maxSelections: 1 };
     expect(buildPendingUserInputAnswers([limited], { result: bothSelected })).toBeNull();
+
+    expect(pendingUserInputPicksFull(limited, firstSelected)).toBe(true);
+    expect(pendingUserInputPicksFull(question, bothSelected)).toBe(false);
 
     const secondSelected = togglePendingUserInputOptionSelection(
       question,

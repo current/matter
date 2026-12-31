@@ -474,13 +474,12 @@ export const recoverEditedCreationAfterDelivery = Effect.fn("ThreadOutbox.recove
  * cannot take it yet (attachment cap); "deferred" means an editor or newer write owns it.
  */
 export const restoreRejectedQueuedMessage = Effect.fn("ThreadOutbox.restoreRejectedMessage")(
-<<<<<<< refs/up/ours
-  function* (queuedMessage: QueuedThreadMessage, message: string, idTaken = false) {
-||||||| refs/up/base
-  function* (queuedMessage: QueuedThreadMessage, message: string) {
-=======
-  function* (queuedMessage: QueuedThreadMessage, message: string, blockedByBackgroundWork = false) {
->>>>>>> refs/up/theirs
+  function* (
+    queuedMessage: QueuedThreadMessage,
+    message: string,
+    idTaken = false,
+    blockedByBackgroundWork = false,
+  ) {
     const draftKey = recoveryDraftKey(queuedMessage);
     const threadKey = scopedThreadKey(queuedMessage.environmentId, queuedMessage.threadId);
     const editing = () => isEditingQueuedMessage(queuedMessage.messageId);
@@ -778,13 +777,8 @@ function reportCommandFailure(
 ): {
   readonly action: "retry" | "restore";
   readonly message: string;
-<<<<<<< refs/up/ours
   readonly idTaken: boolean;
-||||||| refs/up/base
-): { readonly action: "retry" | "restore"; readonly message: string } | null {
-=======
   readonly blockedByBackgroundWork: boolean;
->>>>>>> refs/up/theirs
 } | null {
   if (!AsyncResult.isFailure(commandResult)) {
     return null;
@@ -804,12 +798,8 @@ function reportCommandFailure(
   return {
     action,
     message: errorDisplayMessage(error, m) ?? m(msg("The message could not be sent.")),
-<<<<<<< refs/up/ours
     idTaken: wasLaunchThreadIdTaken(error),
-||||||| refs/up/base
-=======
     blockedByBackgroundWork: isBackgroundWorkRefusal(error),
->>>>>>> refs/up/theirs
   };
 }
 
@@ -895,24 +885,15 @@ export function createThreadOutboxDelivery(): {
   const restoreQueuedMessage = Effect.fn("ThreadOutbox.restoreQueuedMessage")(function* (
     queuedMessage: QueuedThreadMessage,
     message: string,
-<<<<<<< refs/up/ours
     idTaken = false,
-||||||| refs/up/base
-=======
     blockedByBackgroundWork = false,
->>>>>>> refs/up/theirs
   ) {
-<<<<<<< refs/up/ours
-    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message, idTaken);
-||||||| refs/up/base
-    const result = yield* restoreRejectedQueuedMessage(queuedMessage, message);
-=======
     const result = yield* restoreRejectedQueuedMessage(
       queuedMessage,
       message,
+      idTaken,
       blockedByBackgroundWork,
     );
->>>>>>> refs/up/theirs
     if (result === "retry") return yield* retryDelivery;
     if (result !== "blocked" || disposed || blockedRecoveries.has(queuedMessage.messageId)) {
       return;
@@ -996,6 +977,7 @@ export function createThreadOutboxDelivery(): {
           return yield* restoreQueuedMessage(
             queuedMessage,
             failure.message,
+            failure.idTaken,
             failure.blockedByBackgroundWork,
           );
         }
@@ -1108,6 +1090,7 @@ export function createThreadOutboxDelivery(): {
         return yield* restoreQueuedMessage(
           persistedMessage,
           compactionFailure.message,
+          compactionFailure.idTaken,
           compactionFailure.blockedByBackgroundWork,
         );
       }
@@ -1155,6 +1138,7 @@ export function createThreadOutboxDelivery(): {
       return yield* restoreQueuedMessage(
         persistedMessage,
         failure.message,
+        failure.idTaken,
         failure.blockedByBackgroundWork,
       );
     }

@@ -92,7 +92,7 @@ export function BranchNamesSection(props: {
       footer={
         props.managed ??
         (mode === "static"
-          ? gt`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`
+          ? gt`Use ${{ short: "matter" }} or ${{ slash: "matter/" }} for ${{ example: "matter/add-search" }}. Leave empty for no prefix.`
           : mode === "custom"
             ? gt`Append instructions to the naming prompt.`
             : undefined)

@@ -241,7 +241,11 @@ function RegisteredServers(props: {
     if (!accountId || pendingRef.current) return;
     pendingRef.current = true;
     setDeregistering(environment.environmentId);
-    const result = await deregister({ accountId, environmentId: environment.environmentId });
+    const result = await deregister({
+      accountId,
+      environmentId: environment.environmentId,
+      linkedAt: environment.linkedAt,
+    });
     pendingRef.current = false;
     setDeregistering(null);
     if (result._tag === "Success") {

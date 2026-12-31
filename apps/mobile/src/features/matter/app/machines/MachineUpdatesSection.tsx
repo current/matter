@@ -30,11 +30,8 @@ import {
   useEnvironmentScope,
 } from "../../../../state/session";
 import { useAtomCommand } from "../../../../state/use-atom-command";
-import {
-  canMaintainEnvironment,
-  canUpdateEnvironmentProvider,
-  supportsEnvironmentUpdate,
-} from "../../../settings/environment-maintenance";
+import { canMaintainEnvironment } from "../../../settings/environment-maintenance";
+import { canUpdateEnvironmentProvider, supportsEnvironmentUpdate } from "./environmentUpdates";
 import {
   environmentReleaseCheckAtom,
   releaseCheckError,

@@ -185,28 +185,13 @@ export function ThreadHeader(props: {
       },
     });
   }
-<<<<<<< refs/up/ours
-  const menus = [matter.gitMenu, terminalMenu, matter.moreMenu].filter(
-    (menu): menu is AppBarMenu => menu !== null,
-  );
-||||||| refs/up/base
-  const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
-  const menus = [threadMenu, terminalMenu].filter((menu): menu is AppBarMenu => menu != null);
-=======
-  const threadMenu =
-    gitMenu && props.activityMenu
-      ? { ...gitMenu, items: [...props.activityMenu.items, ...gitMenu.items] }
-      : (gitMenu ?? props.activityMenu);
   const menus = [
-    threadMenu,
+    matter.gitMenu,
     terminalMenu && serversMenu
       ? { ...terminalMenu, items: [...terminalMenu.items, serversMenu] }
       : terminalMenu,
+    matter.moreMenu,
   ].filter((menu): menu is AppBarMenu => menu != null);
->>>>>>> refs/up/theirs
 
   const bar = (
     <AppBar

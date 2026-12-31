@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../components/EnvironmentMachineSymbol";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
-import { availableCloudEnvironmentPresentation } from "../../../cloud/cloudEnvironmentPresentation";
+import { availableCloudEnvironmentPresentation } from "@t3tools/client-runtime/cloud-environment-presentation";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { useConnectionController } from "../../../connection/useConnectionController";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";

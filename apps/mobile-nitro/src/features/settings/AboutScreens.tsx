@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { storeReviewUrl } from "@t3tools/client-runtime/app-store";
+import { hasStoreListing } from "@t3tools/client-runtime/matter/store-listing";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatBytes } from "@t3tools/shared/formatBytes";
@@ -67,12 +68,14 @@ export function AboutScreen() {
             onPress={openStorePage}
           />
         )}
-        <GroupedRow
-          icon="star.fill"
-          title={m(msg("Rate T3 Code"))}
-          chevron
-          onPress={() => openUrl(storeReviewUrl(storePlatform))}
-        />
+        {hasStoreListing ? (
+          <GroupedRow
+            icon="star.fill"
+            title={m(msg("Rate T3 Code"))}
+            chevron
+            onPress={() => openUrl(storeReviewUrl(storePlatform))}
+          />
+        ) : null}
         <GroupedRow
           icon="atom"
           title={m(msg("Renderer"))}

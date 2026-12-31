@@ -7,7 +7,7 @@ import type { EnvironmentPresentation } from "./connection/presentation.ts";
 /** The SF Symbol of each kind of machine, which both mobile apps draw on Android too. */
 export const MACHINE_SYMBOLS = {
   server: "server.rack",
-  cloud: "cloud",
+  cloud: "cloud.fill",
   linux: "terminal",
   desktop: "desktopcomputer",
   laptop: "laptopcomputer",

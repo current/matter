@@ -1,5 +1,6 @@
 import type { M } from "gt-i18n";
 
+import type { EnvironmentWriteOutcome, WrittenEnvironment } from "../environmentMatrix.ts";
 import { isAtomCommandOutcomeUnknown, squashAtomCommandFailure } from "../state/runtime.ts";
 import { noAnswerText, plainErrorText } from "./plainError.ts";
 
@@ -17,4 +18,18 @@ export function commandErrorText(
     ? noAnswerText(resolve)
     : plainErrorText(squashAtomCommandFailure(result), resolve);
   return `${machine}: ${error}`;
+}
+
+/** The same for one machine of a write to several. Without an error, the connection closed under it. */
+export function writeFailureText(
+  {
+    environment,
+    error,
+    reason,
+    refused,
+  }: EnvironmentWriteOutcome<WrittenEnvironment>["failed"][number],
+  resolve: M,
+): string {
+  if (refused) return `${environment.label}: ${reason(resolve)}`;
+  return `${environment.label}: ${error === undefined ? noAnswerText(resolve) : plainErrorText(error, resolve)}`;
 }

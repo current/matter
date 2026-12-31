@@ -6,7 +6,7 @@ import { View } from "react-native";
 
 import { ProviderIcon } from "../../../../../components/ProviderIcon";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
-import { CLAUDE_DRIVER, claudeConfigDir } from "../../../../settings/claude-accounts";
+import { CLAUDE_DRIVER, claudeConfigDir } from "./claudeAccounts";
 import {
   useSettingsEnvironmentFilter,
   type SettingsTarget,
