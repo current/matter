@@ -133,7 +133,6 @@ import {
 import {
   sendClaudeControlRequest,
   decodeClaudePermissionRules,
-  claudeRulesMayCoverMcpTools,
   claudeMcpServerPrefixOverlaps,
   type ClaudePermissionRule,
 } from "./ClaudeMcpControl.ts";
@@ -1234,28 +1233,6 @@ function withoutForgedMcpApp(output: ClaudeNativeToolOutput): ClaudeNativeToolOu
 }
 
 /**
-<<<<<<< refs/up/ours
-||||||| refs/up/base
- * Deliberately broader than Claude's matcher: Claude also matches rules against server aliases T3
- * can't list, and an alias may contain `__`, so any `mcp__` rule or wildcard may cover any MCP tool.
- * A false match only refuses a card's call, or asks first.
- */
-function claudeRulesMayCoverMcpTools(
-  rules: ReadonlyArray<ClaudePermissionRule>,
-  behaviors: ReadonlyArray<ClaudePermissionRule["behavior"]>,
-): boolean {
-  return rules.some((entry) => {
-    const name = entry.rule.split("(", 1)[0] ?? entry.rule;
-    return (
-      behaviors.includes(entry.behavior) &&
-      entry.notInEffect !== true &&
-      (name.startsWith("mcp__") || name.includes("*"))
-    );
-  });
-}
-
-/**
-=======
  * Ignores case, as Claude does for `mcp__plugin_*_` rules. Not a regex: a `.*` per `*` backtracks
  * exponentially on a near miss.
  */
@@ -1340,7 +1317,6 @@ function claudeRulesMayCoverMcpTool(input: {
 }
 
 /**
->>>>>>> refs/up/theirs
  * Claude reports `annotations` as `readOnly`/`destructive`/`openWorld`; apps expect MCP's `*Hint` names.
  * Card calls skip Claude's permission check, so `readOnlyHint`, which skips T3's prompt, needs readable
  * rules with no ask or deny rule that may cover the tool.
@@ -6530,13 +6506,8 @@ function providerFailureFromResult(
 }
 
 function providerFailureFromApiRetry(message: SDKAPIRetryMessage): OrchestrationV2ProviderFailure {
-<<<<<<< refs/up/ours
   const cloudFailure = claudeCloudReachFailure(message.error);
   if (cloudFailure !== null) return cloudFailure;
-  const errorName = message.error.replaceAll("_", " ");
-||||||| refs/up/base
-  const errorName = message.error.replaceAll("_", " ");
-=======
   // "unknown" and "server_error" are Claude Code's catch-alls, and a null status means no response arrived.
   const detail =
     message.error !== "unknown" && message.error !== "server_error"
@@ -6544,7 +6515,6 @@ function providerFailureFromApiRetry(message: SDKAPIRetryMessage): Orchestration
       : message.error_status === null
         ? "connection error"
         : `${message.error === "unknown" ? "error" : "server error"} (${Math.trunc(message.error_status)})`;
->>>>>>> refs/up/theirs
   return makeProviderFailure({
     message: `Claude API ${detail}.`,
     code:
@@ -12138,14 +12108,10 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           readonly context: ActiveClaudeTurnContext;
           // The background subagent that asks. Its request belongs to the session, not to a turn.
           readonly subagent?: ActiveClaudeSubagent | undefined;
-<<<<<<< refs/up/ours
           /** Asked beside this turn, not by it, so the request belongs to the session too. */
           readonly outsideTurn?: boolean;
-||||||| refs/up/base
-=======
           // Set for an MCP App's tool call, whose request also belongs to the session.
           readonly sessionOwned?: boolean;
->>>>>>> refs/up/theirs
           readonly nativeItemId: string;
           readonly nativeRequestId: string;
           readonly parentNodeId?: OrchestrationV2ExecutionNode["id"];
@@ -12166,13 +12132,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           });
           const nodeId = idAllocator.derive.approvalNode({ requestId });
           const { runId, providerTurnId } =
-<<<<<<< refs/up/ours
-            input.subagent === undefined && input.outsideTurn !== true
-||||||| refs/up/base
-            input.subagent === undefined
-=======
-            input.subagent === undefined && input.sessionOwned !== true
->>>>>>> refs/up/theirs
+            input.subagent === undefined &&
+            input.outsideTurn !== true &&
+            input.sessionOwned !== true
               ? { runId: input.context.input.runId, providerTurnId: input.context.providerTurnId }
               : { runId: null, providerTurnId: null };
           const providerSessionId = input.context.input.providerThread.providerSessionId;
@@ -16725,17 +16687,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               });
               return;
             }
-<<<<<<< refs/up/ours
-            if (blind || liveQuery.promptEchoMode === "early") {
-||||||| refs/up/base
-            if (liveQuery.promptEchoMode === "early") {
-=======
             // What was not held of the other turn has already reached this one.
             context.fastModeReplySpeed = undefined;
             context.fastModeRefusal = undefined;
             context.blockedToolCalls.clear();
-            if (liveQuery.promptEchoMode === "early") {
->>>>>>> refs/up/theirs
+            if (blind || liveQuery.promptEchoMode === "early") {
               yield* Effect.logInfo("orchestration-v2.claude-wake-turn-before-prompt", {
                 providerTurnId: context.providerTurnId,
                 origin: message.origin?.kind,
@@ -17209,7 +17165,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             acceptance === undefined
               ? undefined
               : appCallTurn !== null
-                ? { context: appCallTurn }
+                ? { context: appCallTurn, outsideTurn: false }
                 : yield* askerOf(undefined, "turn", callbackOptions.signal);
           if (acceptance === undefined || asker === undefined) {
             yield* Effect.logWarning(
@@ -17255,12 +17211,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const nativeRequestId = `mcp-elicitation:${callbackOptions.requestId}`;
           const artifacts = yield* buildApprovalRequestArtifacts({
             context,
-<<<<<<< refs/up/ours
             outsideTurn,
-||||||| refs/up/base
-=======
             sessionOwned: appCallTurn !== null,
->>>>>>> refs/up/theirs
             nativeItemId: nativeRequestId,
             nativeRequestId,
             requestKind: "mcp-elicitation",
@@ -18492,20 +18444,16 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 reason: "previous_turn_active",
               });
             }
-<<<<<<< refs/up/ours
-            // Before opening the query too, which can replace the process the wake runs in.
-            // Claude's own wake runs are the ones that show it.
-            const keptApart =
-              turnInput.message.keepsWakesApart !== undefined && promptUuid !== null;
-            if (keptApart) yield* refuseDuringWake(nativeThreadId, turnInput.message);
-||||||| refs/up/base
-=======
             const previousQuery = yield* Ref.get(queryContext);
             if (previousQuery?.streamEnded) {
               // Handling the exit can wait on sdkMessageLock; if that is stuck, go on without it.
               yield* Deferred.await(previousQuery.closed).pipe(Effect.timeoutOption("10 seconds"));
             }
->>>>>>> refs/up/theirs
+            // Before opening the query too, which can replace the process the wake runs in.
+            // Claude's own wake runs are the ones that show it.
+            const keptApart =
+              turnInput.message.keepsWakesApart !== undefined && promptUuid !== null;
+            if (keptApart) yield* refuseDuringWake(nativeThreadId, turnInput.message);
             yield* Ref.update(lastTurnRouteByNativeThread, (current) => {
               const updated = new Map(current);
               updated.set(nativeThreadId, {
@@ -18884,27 +18832,21 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                       ),
                     ),
                   );
-<<<<<<< refs/up/ours
             // A resume kept apart leaves a finished wake in the buffer, for the wake's own run.
             if (userMessage !== null && (!turnInput.resume || keptApart)) {
+              const offerAndAttach = (turnInput.onPromptOffer ?? Effect.void).pipe(
+                Effect.andThen(attachTurn),
+              );
               yield* keptApart
                 ? sdkMessageLock.withPermits(1)(
                     refuseDuringWake(querySession.nativeThreadId, turnInput.message).pipe(
-                      Effect.andThen(attachTurn),
+                      Effect.andThen(offerAndAttach),
                     ),
                   )
-                : attachTurn;
-||||||| refs/up/base
-            if (userMessage !== null && !turnInput.resume) {
-              yield* attachTurn;
-=======
-            if (userMessage !== null && !turnInput.resume) {
-              yield* turnInput.onPromptOffer ?? Effect.void;
-              yield* attachTurn;
+                : offerAndAttach;
               const command = claudeCommandName(userMessage);
               if (command !== undefined && hookSkills.has(command))
                 querySession.hasSkillHooks = true;
->>>>>>> refs/up/theirs
               yield* offerUserMessage;
               for (const id of promptMessageIds) discardSideAnswer(id);
               return;
@@ -19387,37 +19329,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               }
             }
             // Claude echoes this uuid once it accepts the steer.
-<<<<<<< refs/up/ours
-            const steerUuid = yield* random.uuidV4().pipe(
-              Effect.filterOrFail(isClaudePromptUuid),
-              Effect.mapError(
-                (cause) =>
-                  new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CLAUDE_PROVIDER,
-                    detail: "Failed to allocate a Claude prompt uuid.",
-                    payload: cause,
-                  }),
-              ),
-            );
-            noteTypedPrompt(steerUuid, turnInput.message.messageId);
-||||||| refs/up/base
-            const steerUuid = yield* random.uuidV4().pipe(
-              Effect.filterOrFail(isClaudePromptUuid),
-              Effect.mapError(
-                (cause) =>
-                  new ProviderAdapter.ProviderAdapterProtocolError({
-                    driver: CLAUDE_PROVIDER,
-                    detail: "Failed to allocate a Claude prompt uuid.",
-                    payload: cause,
-                  }),
-              ),
-            );
-=======
             const steerUuid = claudeSteerUuid({
               providerTurnId: turnInput.providerTurnId,
               messageId: turnInput.message.messageId,
             });
->>>>>>> refs/up/theirs
+            noteTypedPrompt(steerUuid, turnInput.message.messageId);
             const pdfReservation = yield* reserveClaudePdfBudget(
               pdfBudgets.get(existing.nativeThreadId) ??
                 makeClaudeAttachmentBudget({
@@ -20362,13 +20278,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             Effect.map((live) => live !== null && !hasClaudeQueryEnded(live) && live.hasSkillHooks),
           ),
           hasPendingBackgroundWorkForThread,
-<<<<<<< refs/up/ours
           openWake: Effect.fnUntraced(function* (providerThread) {
             const nativeThreadId = providerThread.nativeThreadRef?.nativeId;
             if (nativeThreadId == null) return;
             return yield* openWake(resolveAdoptedNativeThreadId(nativeThreadId));
-||||||| refs/up/base
-=======
+          }),
           owesBackgroundWake: Effect.fnUntraced(function* (providerThread) {
             const nativeThreadId = providerThread.nativeThreadRef?.nativeId;
             if (nativeThreadId == null) return false;
@@ -20376,7 +20290,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               resolveAdoptedNativeThreadId(nativeThreadId),
             );
             return owed.length > 0;
->>>>>>> refs/up/theirs
           }),
           ensureThread: Effect.fn("ClaudeAdapter.ensureThread")(
             function* (threadInput: ProviderAdapter.ProviderAdapterEnsureThreadInput) {

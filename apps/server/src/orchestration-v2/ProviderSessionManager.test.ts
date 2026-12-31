@@ -2098,13 +2098,8 @@ it.effect.each([
     supportsNativeResume,
     canResumeAfterRestart,
     runtimeIdleTimeoutMs,
-<<<<<<< refs/up/ours
     runtimeDriver,
-||||||| refs/up/base
-  ({ supportsNativeResume, canResumeAfterRestart, runtimeIdleTimeoutMs, viewed, minutes }) =>
-=======
     shared = true,
->>>>>>> refs/up/theirs
     viewed,
     minutes,
   }) =>
@@ -2177,7 +2172,6 @@ it.effect.each([
     }),
 );
 
-<<<<<<< refs/up/ours
 it.effect(
   "ProviderSessionManagerV2 closes the least recently used idle session past the warm limit",
   () =>
@@ -2248,8 +2242,8 @@ it.effect(
         ),
       );
     }),
-||||||| refs/up/base
-=======
+);
+
 // Two native threads can share both the conversation and the app-server.
 it.effect("only the native thread that started a server stays loaded", () =>
   Effect.gen(function* () {
@@ -2304,7 +2298,6 @@ it.effect("only the native thread that started a server stays loaded", () =>
       ),
     );
   }),
->>>>>>> refs/up/theirs
 );
 
 it.effect.each(["completed", "stalled"] as const)(
