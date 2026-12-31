@@ -28,7 +28,7 @@ const SYSTEM_SANS = 'Geist,"Geist Variable",-apple-system,BlinkMacSystemFont,"Se
 let interfaceFont: string | null = null;
 
 /** The interface font picked in Settings. A canvas and an SVG need its name, not the variable. */
-export function sans(): string {
+function sans(): string {
   if (typeof document === "undefined") return SYSTEM_SANS;
   return (interfaceFont ??=
     getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() ||
