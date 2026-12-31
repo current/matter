@@ -597,7 +597,7 @@ export function ProviderInstanceDetail({
       <SettingsSection
         title={gt`Account`}
         hideTitle
-        className="has-[>[data-slot=settings-group]:empty]:hidden"
+        className="has-[>[data-slot=settings-group]:empty]:hidden! has-[>[data-slot=settings-group]>div:only-child:empty]:hidden!"
       >
         {accountRows}
         {codexCliSwitch.switchBack}

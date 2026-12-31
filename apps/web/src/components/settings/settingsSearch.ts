@@ -1179,6 +1179,7 @@ const SETTINGS_ROWS = [
     title: msg("Shared threads"),
     to: "/settings/access",
     searchTerms: [msg("guest link stop sharing revoke end access")],
+    cloudOnly: true,
   },
   {
     id: "workflows-beta",

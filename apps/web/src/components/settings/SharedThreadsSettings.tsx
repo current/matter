@@ -60,6 +60,7 @@ export function SharedThreadsSettings({
                 threadRef={scopeThreadRef(environmentId, threadId)}
                 shareId={shareId}
                 onStopped={refresh}
+                variant="destructive-outline"
               />
             }
           />

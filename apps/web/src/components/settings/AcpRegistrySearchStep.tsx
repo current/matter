@@ -61,7 +61,14 @@ function applyAcpRegistryPrepareResult(
  * AcpRegistrySearchStep. Pass `enabled: false` while the step is hidden so the
  * search is not kept subscribed.
  */
-export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: boolean) {
+export function useAcpRegistrySearch(
+  environmentId: EnvironmentId,
+  enabled: boolean,
+  openedForAgents = false,
+) {
+  // The agents' icons come from the registry's own host, so they wait until the person turns to
+  // this list. Until then each row keeps the plain glyph.
+  const [showsIcons, setShowsIcons] = useState(openedForAgents);
   const [input, setInput] = useState<{
     readonly text: string;
     readonly submitted: string;
@@ -95,6 +102,8 @@ export function useAcpRegistrySearch(environmentId: EnvironmentId, enabled: bool
     search,
     preparingId,
     prepareError,
+    showsIcons,
+    showIcons: () => setShowsIcons(true),
     type: (text: string) => {
       setPrepareError(null);
       setInput({
@@ -172,7 +181,11 @@ export function AcpRegistrySearchStep({
   const resultCount = results?.length ?? 0;
 
   return (
-    <section className="grid gap-3" aria-labelledby="acp-registry-search-heading">
+    <section
+      className="grid gap-3"
+      aria-labelledby="acp-registry-search-heading"
+      onFocusCapture={registry.showIcons}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground" id="acp-registry-search-heading">
@@ -292,6 +305,7 @@ export function AcpRegistrySearchStep({
                 isPreparing={preparingId === agent.id}
                 key={agent.id}
                 onChoose={handlePrepare}
+                showsIcon={registry.showsIcons}
               />
             ))}
           </div>
@@ -308,6 +322,7 @@ function AcpRegistryAgentRow({
   error,
   isPreparing,
   onChoose,
+  showsIcon,
 }: {
   readonly agent: AcpRegistrySearchAgent;
   readonly alreadyAdded: boolean;
@@ -315,6 +330,7 @@ function AcpRegistryAgentRow({
   readonly error: string | null;
   readonly isPreparing: boolean;
   readonly onChoose: (agent: AcpRegistrySearchAgent) => void;
+  readonly showsIcon: boolean;
 }) {
   const gt = useGT();
   const progressLabel = agent.distribution === "binary" ? gt`Downloading…` : gt`Preparing…`;
@@ -326,8 +342,9 @@ function AcpRegistryAgentRow({
           <ProviderInstanceIcon
             driverKind={ProviderDriverKind.make("acpRegistry")}
             displayName={agent.name}
-            acpRegistryAgentId={agent.id}
-            acpRegistryIconUrl={agent.icon ?? undefined}
+            {...(showsIcon
+              ? { acpRegistryAgentId: agent.id, acpRegistryIconUrl: agent.icon ?? undefined }
+              : {})}
             iconClassName="size-6 rounded-md text-muted-foreground"
           />
           <h4 dir="auto" className="min-w-0 truncate text-sm font-medium text-foreground">

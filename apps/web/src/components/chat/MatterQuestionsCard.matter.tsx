@@ -367,7 +367,7 @@ export function MatterQuestionsCard({
                       data-matter-qp-option=""
                       data-selected={isSelected ? "" : undefined}
                       aria-pressed={isSelected}
-                      disabled={responseDisabled}
+                      disabled={responseDisabled || (atMaxSelections && !isSelected)}
                       onClick={() => selectOption(activeQuestion.id, optionValue, "click")}
                       onPointerEnter={option.preview ? () => setPreviewHover(index) : undefined}
                       onFocus={option.preview ? () => setPreviewHover(index) : undefined}

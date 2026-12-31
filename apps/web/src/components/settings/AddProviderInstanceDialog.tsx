@@ -341,6 +341,7 @@ export function AddProviderInstanceDialog({
   const registry = useAcpRegistrySearch(
     environmentId,
     agentsAllowed && step === 0 && !addingChatGptAccount,
+    showMoreProviders,
   );
   const isPreparingAgent = registry.preparingId !== null;
 
