@@ -70,7 +70,6 @@ export function KeyboardScreen() {
           title={m(msg("Open command palette"))}
           onPress={() => openCommandPalette()}
         />
-<<<<<<< refs/up/ours
         <GroupedRow title={m(msg("Command palette"))} detail={shortcut("⌘K")} />
         <GroupedRow title={m(msg("New thread"))} detail={shortcut("⌘N")} />
         <GroupedRow title={m(msg("Back"))} detail={shortcut("⌘[")} />
@@ -80,28 +79,7 @@ export function KeyboardScreen() {
         <GroupedRow title={m(msg("Review changes"))} detail={shortcut("⇧⌘R")} />
         <GroupedRow title={m(msg("Copy PR link or thread"))} detail={shortcut("⇧⌘C")} />
         <GroupedRow title={m(msg("Next machine"))} detail={shortcut("⇧⌘H")} />
-||||||| refs/up/base
-        <GroupedRow title={m(msg("Command palette"))} detail="⌘K" />
-        <GroupedRow title={m(msg("New thread"))} detail="⌘N" />
-        <GroupedRow title={m(msg("Back"))} detail="⌘[" />
-        <GroupedRow title={m(msg("Jump to thread"))} detail="⌘1–9" />
-        <GroupedRow title={m(msg("Open files"))} detail="⇧⌘F" />
-        <GroupedRow title={m(msg("Open terminal"))} detail="⇧⌘T" />
-        <GroupedRow title={m(msg("Review changes"))} detail="⇧⌘R" />
-        <GroupedRow title={m(msg("Copy PR link or thread"))} detail="⇧⌘C" />
-        <GroupedRow title={m(msg("Next machine"))} detail="⇧⌘H" />
-=======
-        <GroupedRow title={m(msg("Command palette"))} detail="⌘K" />
-        <GroupedRow title={m(msg("New thread"))} detail="⌘N" />
-        <GroupedRow title={m(msg("Back"))} detail="⌘[" />
-        <GroupedRow title={m(msg("Jump to thread"))} detail="⌘1–9" />
-        <GroupedRow title={m(msg("Open files"))} detail="⇧⌘F" />
-        <GroupedRow title={m(msg("Open terminal"))} detail="⇧⌘T" />
-        <GroupedRow title={m(msg("Review changes"))} detail="⇧⌘R" />
-        <GroupedRow title={m(msg("Copy PR link or thread"))} detail="⇧⌘C" />
-        <GroupedRow title={m(msg("Next machine"))} detail="⇧⌘H" />
-        <GroupedRow title={m(msg("Arrange threads"))} detail="⌥⌘O" />
->>>>>>> refs/up/theirs
+        <GroupedRow title={m(msg("Arrange threads"))} detail={shortcut("⌥⌘O")} />
       </GroupedSection>
     </SettingsPage>
   );

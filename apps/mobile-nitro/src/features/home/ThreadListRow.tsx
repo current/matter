@@ -431,30 +431,6 @@ function threadRowContextsEqual(left: ThreadRowContext, right: ThreadRowContext)
   );
 }
 
-<<<<<<< refs/up/ours
-export const ENVIRONMENT_MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
-  server: "server.rack",
-  cloud: "cloud.fill",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-};
-
-||||||| refs/up/base
-export const ENVIRONMENT_MACHINE_SYMBOLS: Record<EnvironmentMachineKind, string> = {
-  server: "server.rack",
-  cloud: "cloud",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-};
-
-=======
->>>>>>> refs/up/theirs
 const TRIAGE_ACTION_IDS = new Set(["select", "settle", "snooze", "unsettle", "unsnooze"]);
 
 const defaultSnoozePresets: ReadonlyArray<SnoozePresetSetting> = [];

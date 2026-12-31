@@ -262,10 +262,8 @@ const ENTRY_CELL_TYPES = [
 ] as const;
 type EntryCellType = (typeof ENTRY_CELL_TYPES)[number];
 
-interface JumpAnchor {
-  readonly type: EntryCellType;
-  readonly key: string;
-  readonly alignment: number;
+/** The message a jump last showed, whose row stays revealed until the next message. */
+interface JumpedMessage {
   readonly sourceId: MessageId;
   readonly lastUserMessageKey: string | undefined;
 }
@@ -570,14 +568,8 @@ export function ThreadScreen(props?: { readonly inspectorPreview?: ThreadInspect
   const missingWorkspace = useMissingWorkspace(shell);
   const resume = async () => {
     if (missingWorkspace !== null) return;
-<<<<<<< refs/up/ours
     scrollSession.signal({ kind: "retry" });
-    await resumeThreadRun(
-||||||| refs/up/base
-    await resumeThreadRun(
-=======
     const result = await resumeThreadRun(
->>>>>>> refs/up/theirs
       threadRef,
       appAtomRegistry.get(composerSettingsAtom(threadRef)).modelSelection ?? null,
     );
@@ -1709,8 +1701,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
   const jumpId = useSyncExternalStore(subscribeThreadMessageJump, () =>
     pendingThreadMessageJump(threadKey),
   );
-  const [jumpAnchor, setJumpAnchor] = useState<JumpAnchor | null>(null);
-  const revealedMessageId = jumpId ?? jumpAnchor?.sourceId ?? null;
+  const [jumped, setJumped] = useState<JumpedMessage | null>(null);
+  const revealedMessageId = jumpId ?? jumped?.sourceId ?? null;
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set());
   const [expandedRows, setExpandedRows] = useState<ReadonlySet<string>>(new Set());
   const [rows] = useState(
@@ -1851,34 +1843,9 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     foldExpansion.syncPresentedFolds(presented);
     const unsettledRunId = threadFeedRunIsUnsettled(latestRun) ? latestRun.runId : null;
     const failedRunIds = failedFeedRunIds(feed, latestRun, feedCache);
-<<<<<<< refs/up/ours
-    const lastAnswerByRun = new Map<RunId, string>();
-    for (const entry of feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        !entry.message.sideAnswer &&
-        !isAsyncFeedMessage(entry.message)
-      )
-        lastAnswerByRun.set(entry.message.runId, entry.message.id);
-    }
-    const terminalAnswers = new Set(lastAnswerByRun.values());
-||||||| refs/up/base
-    const lastAnswerByRun = new Map<RunId, string>();
-    for (const entry of feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        !isAsyncFeedMessage(entry.message)
-      )
-        lastAnswerByRun.set(entry.message.runId, entry.message.id);
-    }
-    const terminalAnswers = new Set(lastAnswerByRun.values());
-=======
-    const terminalAnswers = terminalAnswerIds(feed);
->>>>>>> refs/up/theirs
+    const terminalAnswers = terminalAnswerIds(
+      feed.filter((entry) => entry.type !== "message" || !entry.message.sideAnswer),
+    );
     const showSetupFoldChip =
       worktreeSetupProps !== null &&
       worktreeSetupHandedOff(worktreeSetupProps) &&
@@ -1905,25 +1872,11 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         resolveUserMessageGrouping(message, previous.message, undefined).continuesSteer;
       const showAssistantMeta =
         message !== null &&
-<<<<<<< refs/up/ours
         (message.sideAnswer !== undefined ||
           (message.role === "assistant" &&
             terminalAnswers.has(message.id) &&
-            !message.streaming &&
-            !(unsettledRunId !== null && message.runId === unsettledRunId) &&
+            !feedReplyIsInProgress(message, { unsettledRunId, runlessWorkActive }) &&
             !(message.runId !== null && failedRunIds.has(message.runId))));
-||||||| refs/up/base
-        message.role === "assistant" &&
-        terminalAnswers.has(message.id) &&
-        !message.streaming &&
-        !(unsettledRunId !== null && message.runId === unsettledRunId) &&
-        !(message.runId !== null && failedRunIds.has(message.runId));
-=======
-        message.role === "assistant" &&
-        terminalAnswers.has(message.id) &&
-        !feedReplyIsInProgress(message, { unsettledRunId, runlessWorkActive }) &&
-        !(message.runId !== null && failedRunIds.has(message.runId));
->>>>>>> refs/up/theirs
       const compactionActive =
         entry.type === "activity-group" &&
         isContextCompactionActivityGroup(entry) &&
@@ -2030,7 +1983,40 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
       });
     }
 
-<<<<<<< refs/up/ours
+    const lastUserMessageKey = listed.findLast((item) => item.type === "user-message")?.key;
+    if (jumpId !== null) {
+      const step = threadMessageJumpStep({
+        sourceId: jumpId,
+        feed,
+        presented,
+        latestRun,
+        display: { toolCallVisibility, foldBackgroundUpdates, hasSubagents },
+      });
+      if (step._tag === "show") {
+        scrollSession.jump(step.entry.id);
+        // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List, so the row a jump names is first known here.
+        setJumped({ sourceId: jumpId, lastUserMessageKey });
+        finishThreadMessageJump(threadKey);
+      } else if (step._tag === "unfold") {
+        foldExpansion.toggle(step.fold.runId, step.fold.deferredWorkItemIds);
+      } else if (step._tag === "load" && (projection === null || historyLoading)) {
+        // The rows that arrive run this again.
+      } else if (
+        step._tag === "load" &&
+        historyError === null &&
+        (hasMoreHistory || items.some((row) => row.item.deferredWork?.deferredTurn === true))
+      ) {
+        void runAtomCommand(appAtomRegistry, threadEnvironment.loadEarlierHistory, {
+          environmentId,
+          input: { threadId, throughEntryId: jumpId },
+        });
+      } else {
+        finishThreadMessageJump(threadKey);
+      }
+    } else if (jumped !== null && lastUserMessageKey !== jumped.lastUserMessageKey) {
+      setJumped(null);
+    }
+
     let unsubscribeStream: (() => void) | undefined;
     const publishMeasurements = () => {
       let user = listed.findLastIndex(
@@ -2098,82 +2084,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
           if (text !== null) scrollSession.streamRevision(text.length);
         });
     };
-||||||| refs/up/base
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
-    // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
-      const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
-      // The anchor reaches the list before its first rows, so it never paints the end first.
-      if (anchor) return;
-    } else if (
-      typeof openAnchorKey === "string" &&
-      lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
-    ) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
-    }
-=======
-    const lastUserMessage = listed.findLast((item) => item.type === "user-message");
-    // Setup and pending rows can arrive before the feed; only its own rows decide the anchor.
-    if (openAnchorKey === undefined && presented.length > 0) {
-      const anchor = openAtLastUserMessage ? lastUserMessage : undefined;
-      // oxlint-disable-next-line react/set-state-in-effect -- The feed is built here for the native List; its first rows decide the opening anchor once.
-      setOpenAnchorKey(anchor?.key ?? null);
-      // The anchor reaches the list before its first rows, so it never paints the end first.
-      if (anchor) return;
-    } else if (
-      typeof openAnchorKey === "string" &&
-      lastUserMessage !== undefined &&
-      lastUserMessage.key !== openAnchorKey
-    ) {
-      // A message sent after opening takes the anchor, so its turn comes into view.
-      setOpenAnchorKey(lastUserMessage.key);
-    }
-    if (jumpId !== null) {
-      const step = threadMessageJumpStep({
-        sourceId: jumpId,
-        feed,
-        presented,
-        latestRun,
-        display: { toolCallVisibility, foldBackgroundUpdates, hasSubagents },
-      });
-      if (step._tag === "show") {
-        const { id: key } = step.entry;
-        setOpenAnchorKey(null);
-        setJumpAnchor((previous) => ({
-          type: entryCellType(step.entry),
-          key,
-          // The list only moves for a changed anchor, so a repeated jump to one row must differ.
-          alignment: previous?.key === key && previous.alignment === 0 ? 0.001 : 0,
-          sourceId: jumpId,
-          lastUserMessageKey: lastUserMessage?.key,
-        }));
-        finishThreadMessageJump(threadKey);
-      } else if (step._tag === "unfold") {
-        foldExpansion.toggle(step.fold.runId, step.fold.deferredWorkItemIds);
-      } else if (step._tag === "load" && (projection === null || historyLoading)) {
-        // The rows that arrive run this again.
-      } else if (
-        step._tag === "load" &&
-        historyError === null &&
-        (hasMoreHistory || items.some((row) => row.item.deferredWork?.deferredTurn === true))
-      ) {
-        void runAtomCommand(appAtomRegistry, threadEnvironment.loadEarlierHistory, {
-          environmentId,
-          input: { threadId, throughEntryId: jumpId },
-        });
-      } else {
-        finishThreadMessageJump(threadKey);
-      }
-    } else if (jumpAnchor !== null && lastUserMessage?.key !== jumpAnchor.lastUserMessageKey) {
-      // A sent message takes the view back from the jump.
-      setJumpAnchor(null);
-      if (openAtLastUserMessage && lastUserMessage) setOpenAnchorKey(lastUserMessage.key);
-    }
->>>>>>> refs/up/theirs
     // Retaining row versions alone still queues a UIKit snapshot.
     let cancelled = false;
     let prewarmTimer: ReturnType<typeof setTimeout> | undefined;
@@ -2308,16 +2218,8 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     historyError,
     historyLoading,
     items,
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-    openAnchorKey,
-    openAtLastUserMessage,
-=======
-    jumpAnchor,
+    jumped,
     jumpId,
-    openAnchorKey,
-    openAtLastUserMessage,
->>>>>>> refs/up/theirs
     latestRun,
     lifecycle,
     loadError,
@@ -2339,11 +2241,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
     syncingMessages,
     theme,
     threadId,
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-=======
     threadKey,
->>>>>>> refs/up/theirs
     threadRef,
     toolCallVisibility,
     foldBackgroundUpdates,
@@ -2443,16 +2341,6 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         dataSource={rows}
         renderers={renderers}
         estimatedItemSize={140}
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-        {...(openAnchorKey ? { anchorItem: { type: "user-message", key: openAnchorKey } } : {})}
-=======
-        {...(jumpAnchor
-          ? { anchorItem: jumpAnchor }
-          : openAnchorKey
-            ? { anchorItem: { type: "user-message" as const, key: openAnchorKey } }
-            : {})}
->>>>>>> refs/up/theirs
         // UIKit insets top/bottom safe area; KeyboardInset covers the composer up to its top edge.
         contentPadding={{
           left: contentSidesLeft,
@@ -2463,13 +2351,7 @@ const ThreadTimelinePane = memo(function ThreadTimelinePane(props: ThreadTimelin
         layout={{ flex: 1 }}
       />
     ),
-<<<<<<< refs/up/ours
     [rows, contentSidesLeft, contentSidesRight],
-||||||| refs/up/base
-    [rows, openAnchorKey, contentSidesLeft, contentSidesRight],
-=======
-    [rows, jumpAnchor, openAnchorKey, contentSidesLeft, contentSidesRight],
->>>>>>> refs/up/theirs
   );
 
   const showEmptyPlaceholder =

@@ -4,34 +4,20 @@ import android.content.Context
 import android.content.res.Configuration
 import android.animation.ValueAnimator
 import android.graphics.drawable.GradientDrawable
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-import android.view.Gravity
-=======
-import android.view.Gravity
 import android.view.MotionEvent
->>>>>>> refs/up/theirs
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewGroup
-<<<<<<< refs/up/ours
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.TextView
 import android.text.StaticLayout
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.margelo.nitro.core.Callback
 import com.margelo.nitro.core.callSync
-||||||| refs/up/base
-import android.widget.ImageButton
-import android.widget.ImageView
-=======
-import android.view.inputmethod.InputMethodManager
-import android.widget.EditText
-import android.widget.ImageButton
-import android.widget.ImageView
-import androidx.core.content.ContextCompat
->>>>>>> refs/up/theirs
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
@@ -408,7 +394,7 @@ internal class KeyboardInsetHostView(context: Context) : NitroViewGroup(context)
 
   /** A page that only scrolls, unlike a chat or a screen whose composer rides on the keyboard. */
   private val isPage: Boolean
-    get() = !anchorsToEnd && (0 until childCount).none { isRiding(getChildAt(it)) }
+    get() = controller == null && (0 until childCount).none { isRiding(getChildAt(it)) }
 
   fun releaseKeyboard() {
     val focus = rootView.findFocus()?.takeIf { it.onCheckIsTextEditor() } ?: return
@@ -507,44 +493,17 @@ internal class KeyboardInsetHostView(context: Context) : NitroViewGroup(context)
       }
     }
 
-<<<<<<< refs/up/ours
-    covered = if (controller != null) coveredPx else overlayHeight + imeBottomPx
+    // The list runs under the composer to the bottom edge, so its padding starts at the composer's
+    // top edge. The composer's height alone leaves out the navigation inset it rests above.
+    covered = max(coveredPx, imeBottomPx)
     boundList?.setExtraBottomPaddingPx(covered + room)
     positionScrollToEndButton()
     schedule()
-||||||| refs/up/base
-    // Pad the scrolling list's bottom by composer overlay height + active IME height so messages stay visible.
-    val extraListBottom = overlayHeight + imeBottomPx
-    boundList?.setExtraBottomPaddingPx(extraListBottom)
-
-    positionScrollToEndButton(overlayHeight)
-=======
-    // The list runs under the composer to the bottom edge, so its padding starts at the composer's
-    // top edge. The composer's height alone leaves out the navigation inset it rests above.
-    val listBottom = max(coveredPx, imeBottomPx)
-    boundList?.setExtraBottomPaddingPx(listBottom)
-
-    positionScrollToEndButton(listBottom)
->>>>>>> refs/up/theirs
   }
 
-<<<<<<< refs/up/ours
   private fun positionScrollToEndButton() {
     if (width <= 0 || height <= 0 || scrollToEndButton.visibility == View.GONE) return
     val top = (height - covered - scrollToEndSizePx - (12 * density).roundToInt()).coerceAtLeast(0)
-||||||| refs/up/base
-  private fun positionScrollToEndButton(overlayHeight: Int) {
-    if (width <= 0 || height <= 0) return
-    val left = width - scrollToEndSizePx - scrollToEndMarginPx
-    val bottomClearance = overlayHeight + imeBottomPx + (12 * density).roundToInt()
-    val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
-=======
-  private fun positionScrollToEndButton(listBottom: Int) {
-    if (width <= 0 || height <= 0) return
-    val left = width - scrollToEndSizePx - scrollToEndMarginPx
-    val bottomClearance = listBottom + (12 * density).roundToInt()
-    val top = (height - bottomClearance - scrollToEndSizePx).coerceAtLeast(0)
->>>>>>> refs/up/theirs
     scrollToEndButton.measure(
       MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
       MeasureSpec.makeMeasureSpec(scrollToEndSizePx, MeasureSpec.EXACTLY),

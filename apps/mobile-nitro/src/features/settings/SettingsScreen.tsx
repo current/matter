@@ -158,37 +158,6 @@ function settingsSections(input: {
           ],
           open: openPage("Environments"),
         },
-<<<<<<< refs/up/ours
-        ...(hasCloudPublicConfig
-          ? [
-              {
-                id: "notifications",
-                icon: "bell.badge",
-                title: m(msg("Notifications")),
-                terms: [
-                  msg({ context: "settings search keyword" })`push`,
-                  msg({ context: "settings search keyword" })`alerts`,
-                  msg({ context: "settings search keyword" })`live activity`,
-                  msg({ context: "settings search keyword" })`agent activity`,
-                ],
-                open: openPage("Notifications"),
-              },
-            ]
-          : []),
-||||||| refs/up/base
-        {
-          id: "notifications",
-          icon: "bell.badge",
-          title: m(msg("Notifications")),
-          terms: [
-            msg({ context: "settings search keyword" })`push`,
-            msg({ context: "settings search keyword" })`alerts`,
-            msg({ context: "settings search keyword" })`live activity`,
-            msg({ context: "settings search keyword" })`agent activity`,
-          ],
-          open: openPage("Notifications"),
-        },
-=======
         {
           id: "access",
           icon: "person.2",
@@ -208,19 +177,22 @@ function settingsSections(input: {
           ],
           open: openPage("Access"),
         },
-        {
-          id: "notifications",
-          icon: "bell.badge",
-          title: m(msg("Notifications")),
-          terms: [
-            msg({ context: "settings search keyword" })`push`,
-            msg({ context: "settings search keyword" })`alerts`,
-            msg({ context: "settings search keyword" })`live activity`,
-            msg({ context: "settings search keyword" })`agent activity`,
-          ],
-          open: openPage("Notifications"),
-        },
->>>>>>> refs/up/theirs
+        ...(hasCloudPublicConfig
+          ? [
+              {
+                id: "notifications",
+                icon: "bell.badge",
+                title: m(msg("Notifications")),
+                terms: [
+                  msg({ context: "settings search keyword" })`push`,
+                  msg({ context: "settings search keyword" })`alerts`,
+                  msg({ context: "settings search keyword" })`live activity`,
+                  msg({ context: "settings search keyword" })`agent activity`,
+                ],
+                open: openPage("Notifications"),
+              },
+            ]
+          : []),
       ],
     },
     {

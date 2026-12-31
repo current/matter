@@ -198,7 +198,7 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   override fun readChatScrollSetting(): String? = runCatching { chatScrollFile.readText() }.getOrNull()
 
   override fun writeChatScrollSetting(contents: String): Promise<Unit> =
-    writeFileData(chatScrollFile) { it.writeText(contents) }
+    writeFileAtomically({ chatScrollFile }) { it.writeText(contents) }
 
   override fun readCacheFile(path: String): Promise<String?> =
     Promise.async {
@@ -219,21 +219,8 @@ class HybridT3Platform : HybridT3PlatformSpec() {
     return writeCacheData(path) { it.writeBytes(bytes) }
   }
 
-<<<<<<< refs/up/ours
-  private fun writeCacheData(path: String, write: (File) -> Unit): Promise<Unit> =
-    writeFileData(cacheFile(path), write)
-
-  private fun writeFileData(file: File, write: (File) -> Unit): Promise<Unit> =
-||||||| refs/up/base
-  private fun writeCacheData(path: String, write: (File) -> Unit): Promise<Unit> =
-=======
   override fun readDocumentFile(name: String): Promise<String?> =
->>>>>>> refs/up/theirs
     Promise.async {
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-      val file = cacheFile(path)
-=======
       val file = documentFile(name)
       if (!file.isFile) null else file.readText(Charsets.UTF_8)
     }
@@ -262,7 +249,6 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   private fun writeFileAtomically(target: () -> File, write: (File) -> Unit): Promise<Unit> =
     Promise.async {
       val file = target()
->>>>>>> refs/up/theirs
       file.parentFile?.mkdirs()
       val temp = File(file.parentFile, "${file.name}.tmp.${System.nanoTime()}")
       try {
@@ -422,16 +408,10 @@ class HybridT3Platform : HybridT3PlatformSpec() {
   override fun copyText(text: String) {
     mainHandler.post {
       val manager = AndroidHost.context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-<<<<<<< refs/up/ours
       manager?.setPrimaryClip(ClipData.newPlainText("Matter", text))
-||||||| refs/up/base
-      manager?.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
-=======
-      manager?.setPrimaryClip(ClipData.newPlainText("T3 Code", text))
       if (!canWriteClipboard(AndroidHost.context)) return@post
       val activity = runCatching { AndroidHost.activity }.getOrNull() ?: return@post
       activity.window.decorView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
->>>>>>> refs/up/theirs
     }
   }
 

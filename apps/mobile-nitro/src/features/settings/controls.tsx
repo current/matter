@@ -693,12 +693,14 @@ export function ValueRow(props: {
   readonly line?: string;
   /** Left out for a row that acts in place. */
   readonly chevron?: "menu" | "right";
+  /** A value set elsewhere: readable in full, with a lock where the chevron was. */
+  readonly locked?: boolean;
   readonly onPress?: () => void;
   readonly menu?: ReactNode;
   readonly disabled?: boolean;
 }) {
   const theme = useTheme();
-  const disabled = props.disabled === true;
+  const disabled = props.disabled === true || props.locked === true;
   const content = (
     <View
       layout={{
@@ -709,7 +711,7 @@ export function ValueRow(props: {
         paddingLeft: 18,
         paddingRight: 18,
       }}
-      style={{ opacity: disabled ? 0.5 : 1 }}
+      style={{ opacity: disabled && !props.locked ? 0.5 : 1 }}
     >
       {props.icon === undefined ? null : (
         <Icon name={props.icon} size={22} color={theme.iconMuted} />
@@ -731,14 +733,16 @@ export function ValueRow(props: {
       <Text
         fontSize={15}
         color={theme.secondary}
-        numberOfLines={1}
+        numberOfLines={props.locked ? 0 : 1}
         iosRenderer="label"
         textAlign="end"
         layout={{ flex: 1 }}
       >
         {props.value}
       </Text>
-      {props.chevron === "menu" ? (
+      {props.locked ? (
+        <Icon name="lock" size={14} color={theme.chevron} />
+      ) : props.chevron === "menu" ? (
         <MenuChevron />
       ) : props.chevron === undefined ? null : (
         <Icon name="chevron.right" size={14} color={theme.chevron} />

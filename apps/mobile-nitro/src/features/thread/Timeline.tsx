@@ -1719,28 +1719,6 @@ const WorkRow = memo(function WorkRow(props: {
     liveReasoningText !== null && liveReasoningText !== row.workEntry.detail
       ? { ...row.workEntry, detail: liveReasoningText }
       : row.workEntry;
-<<<<<<< refs/up/ours
-  // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
-  const readTarget = threadReadTarget(item, threadRef.environmentId);
-  const readTitle =
-    readTarget === null
-      ? null
-      : appAtomRegistry
-          .get(environmentThreadShells.threadShellAtom(readTarget.ref))
-          ?.title.trim() || readTarget.title;
-||||||| refs/up/base
-  const tool = resolveWorkEntryToolPresentation(workEntry);
-  // apps/mobile's thread-read row: named after the thread it read, with an arrow that opens it.
-  const readTarget = threadReadTarget(item, threadRef.environmentId);
-  const readTitle =
-    readTarget === null
-      ? null
-      : appAtomRegistry
-          .get(environmentThreadShells.threadShellAtom(readTarget.ref))
-          ?.title.trim() || readTarget.title;
-=======
-  const tool = resolveWorkEntryToolPresentation(workEntry);
->>>>>>> refs/up/theirs
   // A finished agent's notice opens that agent's thread instead of expanding.
   const notifiedThreadId =
     item.type === "notification" ? notificationChildThreadId(item.source) : undefined;

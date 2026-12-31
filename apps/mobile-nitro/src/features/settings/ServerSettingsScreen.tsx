@@ -1,4 +1,3 @@
-import { commandErrorText } from "@t3tools/client-runtime/matter/command-error";
 import {
   createSettingsWriteQueue,
   settingsTargetsKey,
@@ -16,14 +15,12 @@ import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-label
 import type { ModelSettingKey } from "@t3tools/client-runtime/settings-models";
 import { scopedSettingsAreMixed } from "@t3tools/client-runtime/scoped-settings";
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   TEXT_SETTINGS,
   type TextSettingKey,
   textSettingValue,
 } from "@t3tools/client-runtime/settings-text";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
 import type { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -40,15 +37,14 @@ import {
 } from "@t3tools/contracts/settings";
 import { MATTER_ISSUES_URL } from "@t3tools/shared/matterLinks";
 import { msg, part, plural, type Msg } from "gt-i18n";
-import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import type { ServerSettingsPage, SettingsRoutes } from "../../routes.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
-import { readEnvironmentScope, serverEnvironment } from "../../state/server.ts";
+import { readEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -77,6 +73,7 @@ import {
   managedSettingReason,
   planAutoSettleSettingsSync,
   resolveMobileSettingsTargets,
+  type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
 import { ProjectAccountSection } from "./SourceControlAccounts.tsx";
@@ -307,352 +304,6 @@ function AutoSettleDaysField(props: {
   );
 }
 
-<<<<<<< refs/up/ours
-function BranchNamingSettings(props: {
-  readonly mode: BranchNamingMode | null;
-  readonly prefix: string | null;
-  readonly instructions: string | null;
-  readonly disabled: Readonly<Record<"mode" | "prefix" | "instructions", boolean>>;
-  readonly footer?: string;
-  readonly onChange: (patch: ServerSettingsPatch) => void;
-}) {
-  const theme = useTheme();
-  const m = useMessages();
-  type Field = "branchNamePrefix" | "branchNameInstructions";
-  const drafts = useRef<Partial<Record<Field, { text: string; over: string | null }>>>({});
-  const onChangeRef = useRef(props.onChange);
-  const savedRef = useRef({ prefix: props.prefix, instructions: props.instructions });
-  useEffect(() => {
-    onChangeRef.current = props.onChange;
-    savedRef.current = { prefix: props.prefix, instructions: props.instructions };
-  });
-
-  const [prefixDirty, setPrefixDirty] = useState(false);
-  const [instructionsDirty, setInstructionsDirty] = useState(false);
-
-  const edit = (field: Field, text: string) => {
-    const saved =
-      field === "branchNamePrefix" ? savedRef.current.prefix : savedRef.current.instructions;
-    drafts.current[field] = { text, over: saved };
-    const dirty = saved === null || text.trim() !== saved;
-    if (field === "branchNamePrefix") setPrefixDirty(dirty);
-    else setInstructionsDirty(dirty);
-  };
-
-  const take = (field: Field): ServerSettingsPatch => {
-    const draft = drafts.current[field];
-    delete drafts.current[field];
-    if (field === "branchNamePrefix") setPrefixDirty(false);
-    else setInstructionsDirty(false);
-    const saved =
-      field === "branchNamePrefix" ? savedRef.current.prefix : savedRef.current.instructions;
-    if (draft === undefined || draft.over !== saved) return {};
-    const value = draft.text.trim();
-    return saved === null || value !== saved ? { [field]: value } : {};
-  };
-
-  const send = (patch: ServerSettingsPatch) => {
-    if (Object.keys(patch).length > 0) onChangeRef.current(patch);
-  };
-
-  // Flush unsent text drafts when leaving the screen so Back never discards typed values.
-  useEffect(
-    () => () => {
-      const patch = {
-        ...(() => {
-          const d = drafts.current.branchNamePrefix;
-          delete drafts.current.branchNamePrefix;
-          if (d === undefined || d.over !== savedRef.current.prefix) return {};
-          const v = d.text.trim();
-          return savedRef.current.prefix === null || v !== savedRef.current.prefix
-            ? { branchNamePrefix: v }
-            : {};
-        })(),
-        ...(() => {
-          const d = drafts.current.branchNameInstructions;
-          delete drafts.current.branchNameInstructions;
-          if (d === undefined || d.over !== savedRef.current.instructions) return {};
-          const v = d.text.trim();
-          return savedRef.current.instructions === null || v !== savedRef.current.instructions
-            ? { branchNameInstructions: v }
-            : {};
-        })(),
-      };
-      if (Object.keys(patch).length > 0) onChangeRef.current(patch);
-    },
-    [],
-  );
-
-  return (
-    <GroupedSection
-      title={
-        props.mode === null
-          ? `${m(msg("Worktree branch naming"))} · ${m(msg("Mixed"))}`
-          : m(msg("Worktree branch naming"))
-      }
-      {...(props.footer === undefined ? {} : { footer: props.footer })}
-    >
-      {BranchNamingMode.literals.map((mode) => (
-        <ChoiceRow
-          key={mode}
-          title={m(BRANCH_NAMING_MODES[mode].title)}
-          description={m(BRANCH_NAMING_MODES[mode].description)}
-          selected={props.mode === mode}
-          disabled={props.disabled.mode}
-          onPress={() => props.onChange({ branchNamingMode: mode })}
-        />
-      ))}
-      {props.mode === "static" ? (
-        <View
-          key={`prefix:${props.prefix ?? "mixed"}`}
-          layout={{ gap: 8, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 14 }}
-        >
-          <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-            {m(
-              msg`Use ${{ short: "matter" }} or ${{ slash: "matter/" }} for ${{ example: "matter/add-search" }}. Leave empty for no prefix.`,
-            )}
-          </Text>
-          <View
-            layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 6, paddingBottom: 6 }}
-            style={{ background: theme.inputBackground, cornerRadius: 12 }}
-          >
-            <TextInput
-              defaultValue={props.prefix ?? ""}
-              placeholder={props.prefix === null ? m(msg("Mixed")) : m(msg("No prefix"))}
-              onTextChanged={(change) => edit("branchNamePrefix", change.text)}
-              onBeforeTextChange={(e) => (props.disabled.prefix ? e.text : e.proposedText)}
-              layout={{ minHeight: 36 }}
-            />
-          </View>
-          {prefixDirty ? (
-            <View layout={{ alignItems: "flex-end" }}>
-              <Button
-                label={m(msg("Save prefix"))}
-                tone="secondary"
-                disabled={props.disabled.prefix}
-                onPress={() => send(take("branchNamePrefix"))}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {props.mode === "custom" ? (
-        <View
-          key={`instructions:${props.instructions ?? "mixed"}`}
-          layout={{ gap: 8, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 14 }}
-        >
-          <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-            {m(msg("Append instructions to the naming prompt."))}
-          </Text>
-          <View
-            layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 8 }}
-            style={{ background: theme.inputBackground, cornerRadius: 12 }}
-          >
-            <TextInput
-              defaultValue={props.instructions ?? ""}
-              placeholder={
-                props.instructions === null
-                  ? m(msg("Mixed. Enter instructions for all selected targets."))
-                  : m(
-                      msg`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`,
-                    )
-              }
-              multiline
-              onTextChanged={(change) => edit("branchNameInstructions", change.text)}
-              onBeforeTextChange={(e) => (props.disabled.instructions ? e.text : e.proposedText)}
-              layout={{ minHeight: 92 }}
-            />
-          </View>
-          {instructionsDirty ? (
-            <View layout={{ alignItems: "flex-end" }}>
-              <Button
-                label={m(msg("Save instructions"))}
-                tone="secondary"
-                disabled={props.disabled.instructions}
-                onPress={() => send(take("branchNameInstructions"))}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </GroupedSection>
-  );
-}
-
-||||||| refs/up/base
-function BranchNamingSettings(props: {
-  readonly mode: BranchNamingMode | null;
-  readonly prefix: string | null;
-  readonly instructions: string | null;
-  readonly disabled: Readonly<Record<"mode" | "prefix" | "instructions", boolean>>;
-  readonly footer?: string;
-  readonly onChange: (patch: ServerSettingsPatch) => void;
-}) {
-  const theme = useTheme();
-  const m = useMessages();
-  type Field = "branchNamePrefix" | "branchNameInstructions";
-  const drafts = useRef<Partial<Record<Field, { text: string; over: string | null }>>>({});
-  const onChangeRef = useRef(props.onChange);
-  const savedRef = useRef({ prefix: props.prefix, instructions: props.instructions });
-  useEffect(() => {
-    onChangeRef.current = props.onChange;
-    savedRef.current = { prefix: props.prefix, instructions: props.instructions };
-  });
-
-  const [prefixDirty, setPrefixDirty] = useState(false);
-  const [instructionsDirty, setInstructionsDirty] = useState(false);
-
-  const edit = (field: Field, text: string) => {
-    const saved =
-      field === "branchNamePrefix" ? savedRef.current.prefix : savedRef.current.instructions;
-    drafts.current[field] = { text, over: saved };
-    const dirty = saved === null || text.trim() !== saved;
-    if (field === "branchNamePrefix") setPrefixDirty(dirty);
-    else setInstructionsDirty(dirty);
-  };
-
-  const take = (field: Field): ServerSettingsPatch => {
-    const draft = drafts.current[field];
-    delete drafts.current[field];
-    if (field === "branchNamePrefix") setPrefixDirty(false);
-    else setInstructionsDirty(false);
-    const saved =
-      field === "branchNamePrefix" ? savedRef.current.prefix : savedRef.current.instructions;
-    if (draft === undefined || draft.over !== saved) return {};
-    const value = draft.text.trim();
-    return saved === null || value !== saved ? { [field]: value } : {};
-  };
-
-  const send = (patch: ServerSettingsPatch) => {
-    if (Object.keys(patch).length > 0) onChangeRef.current(patch);
-  };
-
-  // Flush unsent text drafts when leaving the screen so Back never discards typed values.
-  useEffect(
-    () => () => {
-      const patch = {
-        ...(() => {
-          const d = drafts.current.branchNamePrefix;
-          delete drafts.current.branchNamePrefix;
-          if (d === undefined || d.over !== savedRef.current.prefix) return {};
-          const v = d.text.trim();
-          return savedRef.current.prefix === null || v !== savedRef.current.prefix
-            ? { branchNamePrefix: v }
-            : {};
-        })(),
-        ...(() => {
-          const d = drafts.current.branchNameInstructions;
-          delete drafts.current.branchNameInstructions;
-          if (d === undefined || d.over !== savedRef.current.instructions) return {};
-          const v = d.text.trim();
-          return savedRef.current.instructions === null || v !== savedRef.current.instructions
-            ? { branchNameInstructions: v }
-            : {};
-        })(),
-      };
-      if (Object.keys(patch).length > 0) onChangeRef.current(patch);
-    },
-    [],
-  );
-
-  return (
-    <GroupedSection
-      title={
-        props.mode === null
-          ? `${m(msg("Worktree branch naming"))} · ${m(msg("Mixed"))}`
-          : m(msg("Worktree branch naming"))
-      }
-      {...(props.footer === undefined ? {} : { footer: props.footer })}
-    >
-      {BranchNamingMode.literals.map((mode) => (
-        <ChoiceRow
-          key={mode}
-          title={m(BRANCH_NAMING_MODES[mode].title)}
-          description={m(BRANCH_NAMING_MODES[mode].description)}
-          selected={props.mode === mode}
-          disabled={props.disabled.mode}
-          onPress={() => props.onChange({ branchNamingMode: mode })}
-        />
-      ))}
-      {props.mode === "static" ? (
-        <View
-          key={`prefix:${props.prefix ?? "mixed"}`}
-          layout={{ gap: 8, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 14 }}
-        >
-          <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-            {m(
-              msg`Use ${{ short: "t3" }} or ${{ slash: "t3/" }} for ${{ example: "t3/add-search" }}. Leave empty for no prefix.`,
-            )}
-          </Text>
-          <View
-            layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 6, paddingBottom: 6 }}
-            style={{ background: theme.inputBackground, cornerRadius: 12 }}
-          >
-            <TextInput
-              defaultValue={props.prefix ?? ""}
-              placeholder={props.prefix === null ? m(msg("Mixed")) : m(msg("No prefix"))}
-              onTextChanged={(change) => edit("branchNamePrefix", change.text)}
-              onBeforeTextChange={(e) => (props.disabled.prefix ? e.text : e.proposedText)}
-              layout={{ minHeight: 36 }}
-            />
-          </View>
-          {prefixDirty ? (
-            <View layout={{ alignItems: "flex-end" }}>
-              <Button
-                label={m(msg("Save prefix"))}
-                tone="secondary"
-                disabled={props.disabled.prefix}
-                onPress={() => send(take("branchNamePrefix"))}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      {props.mode === "custom" ? (
-        <View
-          key={`instructions:${props.instructions ?? "mixed"}`}
-          layout={{ gap: 8, paddingLeft: 18, paddingRight: 18, paddingTop: 12, paddingBottom: 14 }}
-        >
-          <Text fontSize={14} color={theme.secondary} numberOfLines={0}>
-            {m(msg("Append instructions to the naming prompt."))}
-          </Text>
-          <View
-            layout={{ paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 8 }}
-            style={{ background: theme.inputBackground, cornerRadius: 12 }}
-          >
-            <TextInput
-              defaultValue={props.instructions ?? ""}
-              placeholder={
-                props.instructions === null
-                  ? m(msg("Mixed. Enter instructions for all selected targets."))
-                  : m(
-                      msg`Use ${{ prefix: "julius/" }} followed by the issue ID and a short description.`,
-                    )
-              }
-              multiline
-              onTextChanged={(change) => edit("branchNameInstructions", change.text)}
-              onBeforeTextChange={(e) => (props.disabled.instructions ? e.text : e.proposedText)}
-              layout={{ minHeight: 92 }}
-            />
-          </View>
-          {instructionsDirty ? (
-            <View layout={{ alignItems: "flex-end" }}>
-              <Button
-                label={m(msg("Save instructions"))}
-                tone="secondary"
-                disabled={props.disabled.instructions}
-                onPress={() => send(take("branchNameInstructions"))}
-              />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </GroupedSection>
-  );
-}
-
-=======
->>>>>>> refs/up/theirs
 export function ServerSettingsScreen() {
   const { page } = useRoute().params as SettingsRoutes["ServerSettings"];
   const navigation = useNavigation<StackNavigationProp<SettingsRoutes>>();
@@ -666,51 +317,12 @@ export function ServerSettingsScreen() {
     ? (selectedProject?.members.map((member) => member.project) ?? [])
     : null;
   const targets = resolveMobileSettingsTargets(selectedTargets, projectMembers);
-<<<<<<< refs/up/ours
-  const targetsKey = settingsTargetsKey(targets);
-||||||| refs/up/base
-  const targetsKey = targets
-    .map((target) => `${target.environment.environmentId}:${target.projectId ?? ""}`)
-    .join(",");
-=======
   const settingsPage = useScopedSettingsTargets();
-  const targetsKey = targets
-    .map((target) => `${target.environment.environmentId}:${target.projectId ?? ""}`)
-    .join(",");
->>>>>>> refs/up/theirs
+  const targetsKey = settingsTargetsKey(targets);
 
-<<<<<<< refs/up/ours
-  const [error, setError] = useState<string | null>(null);
   const [queue] = useState(() => createSettingsWriteQueue<SettingsTarget>());
   const writes = useSyncExternalStore(queue.subscribe, queue.view);
   const displayTargets = settingsWithWrites(targets, writes);
-||||||| refs/up/base
-  const [pendingWrites, setPendingWrites] = useState(0);
-  const [pendingTargets, setPendingTargets] = useState<
-    readonly ScopedMobileSettingsTarget<SettingsTarget>[] | null
-  >(null);
-  const [error, setError] = useState<string | null>(null);
-  const writeInFlight = useRef(false);
-  const queuedPatch = useRef<{ readonly key: string; readonly patch: ServerSettingsPatch } | null>(
-    null,
-  );
-
-  const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
-=======
-  const [pendingWrites, setPendingWrites] = useState(0);
-  const [pendingTargets, setPendingTargets] = useState<
-    readonly ScopedMobileSettingsTarget<SettingsTarget>[] | null
-  >(null);
-  const writeInFlight = useRef(false);
-  const queuedPatch = useRef<{
-    readonly key: string;
-    readonly patch: ServerSettingsPatch;
-    readonly keeps?: KeepsSetting | undefined;
-    readonly settle: (saved: boolean) => void;
-  } | null>(null);
-
-  const displayTargets = pendingWrites > 0 && pendingTargets !== null ? pendingTargets : targets;
->>>>>>> refs/up/theirs
   const reference = displayTargets[0] ?? null;
   const canWrite =
     targets.length > 0 &&
@@ -722,175 +334,43 @@ export function ServerSettingsScreen() {
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const rememberedApprovals =
     page === "threads" ? projectToolApprovals(targets, projectGroups) : [];
-<<<<<<< refs/up/ours
-  const send = async (
-    _: unknown,
-    entries: ReadonlyArray<{
-||||||| refs/up/base
-  const executeWrites = (
-    writes: ReadonlyArray<{
-=======
-  /** Resolves whether everything saved. */
-  const executeWrites = async (
-    plan: (current: typeof targets) => ReadonlyArray<{
->>>>>>> refs/up/theirs
-      readonly environmentId: EnvironmentId;
-      readonly patch: ServerSettingsPatch;
-    }>,
-<<<<<<< refs/up/ours
-  ) => {
-    const outcomes = await Promise.all(
-      entries.map(async (entry) => {
-        const result = await runAtomCommand(
-          appAtomRegistry,
-          serverEnvironment.updateSettings,
-          { environmentId: entry.environmentId, input: { patch: entry.patch } },
-          { reportFailure: false },
-        );
-        if (result._tag !== "Failure") return null;
-        const target = targets.find(
-          ({ environment }) => environment.environmentId === entry.environmentId,
-        );
-        return commandErrorText(target?.environment.label ?? entry.environmentId, result, mNow);
-      }),
-    );
-    const failures = outcomes.filter((outcome) => outcome !== null);
-    if (failures.length === 0) return true;
-    // Each machine answers on its own, so one's failure joins the other's.
-    setError((shown) => [...new Set([...(shown?.split("\n") ?? []), ...failures])].join("\n"));
-    return false;
+  const save = async (plan: Parameters<typeof saveSettingsWrites<(typeof targets)[number]>>[1]) => {
+    const failure = await saveSettingsWrites(targets, plan);
+    if (failure !== null) alert(failure.title, failure.message);
+    return failure === null;
   };
   const revoke = async (entries: typeof rememberedApprovals) => {
-    setError(null);
     setRevoking(true);
-    await send(null, revokeToolApprovalWrites(entries));
+    await save(() => revokeToolApprovalWrites(entries));
     setRevoking(false);
-||||||| refs/up/base
-    after?: () => void,
-  ) => {
-    if (writes.length === 0) return;
-    writeInFlight.current = true;
-    setPendingTargets(targets);
-    setPendingWrites((count) => count + 1);
-    setError(null);
-    void Promise.all(
-      writes.map((entry) =>
-        runAtomCommand(
-          appAtomRegistry,
-          serverEnvironment.updateSettings,
-          { environmentId: entry.environmentId, input: { patch: entry.patch } },
-          { reportFailure: false },
-        ),
-      ),
-    )
-      .then((results) => {
-        const failed = results.find((result) => result._tag === "Failure");
-        if (failed?._tag === "Failure") {
-          const cause = squashAtomCommandFailure(failed);
-          setError(cause instanceof Error ? cause.message : mNow(msg("Could not save settings")));
-        }
-      })
-      .finally(() => {
-        writeInFlight.current = false;
-        setPendingTargets(null);
-        setPendingWrites((count) => count - 1);
-        after?.();
-      });
-=======
-    after?: () => void,
-  ): Promise<boolean> => {
-    if (plan(targets).length === 0) return true;
-    writeInFlight.current = true;
-    setPendingTargets(targets);
-    setPendingWrites((count) => count + 1);
-    const failure = await saveSettingsWrites(targets, plan);
-    writeInFlight.current = false;
-    setPendingTargets(null);
-    setPendingWrites((count) => count - 1);
-    if (failure !== null) alert(failure.title, failure.message);
-    after?.();
-    return failure === null;
->>>>>>> refs/up/theirs
   };
 
-<<<<<<< refs/up/ours
-  const submit = (change: Parameters<typeof queue.add>[0]["change"]) => {
-||||||| refs/up/base
-  const write = (patch: ServerSettingsPatch) => {
-    if (writeInFlight.current) {
-      const queued = queuedPatch.current;
-      queuedPatch.current = {
-        key: targetsKey,
-        patch: queued?.key === targetsKey ? { ...queued.patch, ...patch } : patch,
-      };
-      return;
-    }
-=======
-  /** Saves to every target but the ones `keeps` picks out, and resolves whether all of it saved. */
-  const write = async (patch: ServerSettingsPatch, keeps?: KeepsSetting): Promise<boolean> => {
-    if (writeInFlight.current) {
-      const queued = queuedPatch.current;
-      const joins = queued?.key === targetsKey;
-      if (!joins) queued?.settle(false);
-      return new Promise((resolve) => {
-        queuedPatch.current = {
-          key: targetsKey,
-          patch: joins ? { ...queued.patch, ...patch } : patch,
-          keeps,
-          settle: (saved) => {
-            if (joins) queued.settle(saved);
-            resolve(saved);
-          },
-        };
-      });
-    }
->>>>>>> refs/up/theirs
+  /** Resolves whether everything saved. */
+  const submit = async (
+    change: Parameters<typeof queue.add>[0]["change"],
+    keeps?: KeepsSetting,
+  ): Promise<boolean> => {
     if (
       !targets.every((target) =>
         readEnvironmentScope(target.environment.environmentId, AuthSettingsWriteScope),
       )
-<<<<<<< refs/up/ours
-    )
-      return;
-    // Not when a queued change is sent, which would clear the error of the one before it.
-    setError(null);
-    queue.add({ targets, change, send });
-||||||| refs/up/base
-    ) {
-      return;
-    }
-    const writes = planServerSettingsWrites(targets, projectSelected, patch);
-    executeWrites(writes, () => {
-      const queued = queuedPatch.current;
-      queuedPatch.current = null;
-      if (queued?.key === targetsKey) write({ ...patch, ...queued.patch });
-    });
-  };
-
-  const clearProjectOverrides = () => {
-    if (writeInFlight.current || !canWrite) return;
-    const writes = planMobileScopedSettingsClear(targets, PAGE_PROJECT_KEYS[page]);
-    executeWrites(writes, () => {
-      queuedPatch.current = null;
-    });
-=======
     ) {
       return false;
     }
-    const plan = (current: typeof targets) =>
-      planServerSettingsWrites(
-        keeps === undefined ? current : current.filter((target) => !keeps(target)),
-        projectSelected,
-        patch,
-      );
-    return executeWrites(plan, () => {
-      const queued = queuedPatch.current;
-      queuedPatch.current = null;
-      if (queued?.key === targetsKey) {
-        void write({ ...patch, ...queued.patch }, queued.keeps).then(queued.settle);
-      } else queued?.settle(false);
+    return queue.add({
+      targets: keeps === undefined ? targets : targets.filter((target) => !keeps(target)),
+      change,
+      // One machine's part at a time; the other targets only give a failure its machine's name.
+      send: (sent, _, plan) => {
+        const ids = new Set(sent.map(({ environment }) => environment.environmentId));
+        return save((current) =>
+          plan(current.filter(({ environment }) => ids.has(environment.environmentId))),
+        );
+      },
     });
   };
+  /** Saves to every target but the ones `keeps` picks out. */
+  const write = (patch: ServerSettingsPatch, keeps?: KeepsSetting) => submit({ patch }, keeps);
 
   // Older environments always use the T3 home folder.
   const offersLocation =
@@ -920,18 +400,9 @@ export function ServerSettingsScreen() {
   });
 
   const clearProjectOverrides = () => {
-    if (writeInFlight.current || !canWrite) return;
     texts.discard();
-    const plan = (current: typeof targets) =>
-      planMobileScopedSettingsClear(current, PAGE_PROJECT_KEYS[page]);
-    void executeWrites(plan, () => {
-      queuedPatch.current?.settle(false);
-      queuedPatch.current = null;
-    });
->>>>>>> refs/up/theirs
+    void submit({ clear: PAGE_PROJECT_KEYS[page] });
   };
-  const write = (patch: ServerSettingsPatch) => submit({ patch });
-  const clearProjectOverrides = () => submit({ clear: PAGE_PROJECT_KEYS[page] });
 
   const navBar = (
     <SettingsFilterBar
@@ -1422,13 +893,7 @@ export function ServerSettingsScreen() {
                           disabled={
                             pending || !readEnvironmentScope(environmentId, AuthSettingsWriteScope)
                           }
-<<<<<<< refs/up/ours
                           onPress={() => void revoke([entry])}
-||||||| refs/up/base
-                          onPress={() => executeWrites(revokeToolApprovalWrites([entry]))}
-=======
-                          onPress={() => executeWrites(() => revokeToolApprovalWrites([entry]))}
->>>>>>> refs/up/theirs
                         />
                       }
                     />
@@ -1445,13 +910,7 @@ export function ServerSettingsScreen() {
                     readEnvironmentScope(environmentId, AuthSettingsWriteScope),
                   )
                 }
-<<<<<<< refs/up/ours
                 onPress={() => void revoke(rememberedApprovals)}
-||||||| refs/up/base
-                onPress={() => executeWrites(revokeToolApprovalWrites(rememberedApprovals))}
-=======
-                onPress={() => executeWrites(() => revokeToolApprovalWrites(rememberedApprovals))}
->>>>>>> refs/up/theirs
               />
             ) : null}
           </GroupedSection>
@@ -1593,7 +1052,8 @@ export function ServerSettingsScreen() {
               )}
             </BranchNamesSection>
             <WorktreeCleanupSection
-              targets={displayTargets}
+              // A cleanup patch holds only the rules it changes, which a waiting write shows as all of them.
+              targets={targets}
               projectSelected={projectSelected}
               disabled={!canWrite || pending}
               managed={managed}
@@ -1632,21 +1092,7 @@ function MaintenanceSections(props: {
   readonly onOpenEnvironment: (environmentId: SettingsTarget["environmentId"]) => void;
 }) {
   const m = useMessages();
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-  const feedback = props.projectSelected
-    ? []
-    : props.targets.filter(
-        (entry) => entry.serverConfig.environment.capabilities.agentFeedback === true,
-      );
-=======
   const symbolOf = useEnvironmentSymbol();
-  const feedback = props.projectSelected
-    ? []
-    : props.targets.filter(
-        (entry) => entry.serverConfig.environment.capabilities.agentFeedback === true,
-      );
->>>>>>> refs/up/theirs
   return (
     <View layout={{ gap: SETTINGS_SECTION_GAP }}>
       {props.projectSelected ? null : (
@@ -1695,104 +1141,20 @@ function MaintenanceSections(props: {
           ),
         )}
       </GroupedSection>
-<<<<<<< refs/up/ours
       {props.projectSelected ? null : <MatterAgentFeedbackSection />}
-    </>
-||||||| refs/up/base
-      {feedback.map((entry) => (
-        <AgentFeedbackSection
-          key={`feedback:${entry.environmentId}`}
-          environment={entry}
-          single={props.targets.length === 1}
-        />
-      ))}
-      {feedback.length === 0 ? null : (
-        <Note key="feedback-note">
-          {m(
-            msg(
-              "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
-            ),
-          )}
-        </Note>
-      )}
-    </>
-=======
-      {feedback.map((entry) => (
-        <AgentFeedbackSection
-          key={`feedback:${entry.environmentId}`}
-          environment={entry}
-          single={props.targets.length === 1}
-        />
-      ))}
-      {feedback.length === 0 ? null : (
-        <Note key="feedback-note">
-          {m(
-            msg(
-              "Reports go to the T3 team. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
-            ),
-          )}
-        </Note>
-      )}
     </View>
->>>>>>> refs/up/theirs
   );
 }
 
 function MatterAgentFeedbackSection() {
   const m = useMessages();
   return (
-<<<<<<< refs/up/ours
     <GroupedSection footer={m(msg("Kept on your computer. Report bugs on GitHub."))}>
       <GroupedRow icon="text.bubble" title={m(msg("Agent feedback"))} detail={m(msg("Off"))} />
       <GroupedRow
         icon="arrow.up.right"
         title={m(msg("Report a bug"))}
         onPress={() => openUrl(MATTER_ISSUES_URL)}
-||||||| refs/up/base
-    <GroupedSection
-      title={
-        props.single
-          ? m(msg("Agent feedback"))
-          : m(msg`Agent feedback · ${{ label: environment.label }}`)
-      }
-      {...(managed
-        ? { footer: m(msg`Managed by ${{ organization: policy?.organization }}.`) }
-        : {})}
-    >
-      {AGENT_FEEDBACK_CHOICES.map((choice) => (
-        <ChoiceRow
-          key={choice.mode}
-          title={m(choice.title)}
-          description={m(choice.description)}
-          selected={mode === choice.mode}
-          disabled={managed || !writable}
-          onPress={() =>
-            void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
-              environmentId: environment.environmentId,
-              input: { patch: { agentFeedback: { mode: choice.mode } } },
-            })
-          }
-        />
-      ))}
-=======
-    <GroupedSection
-      {...(props.single ? {} : { title: environment.label })}
-      {...(managed
-        ? { footer: m(msg`Managed by ${{ organization: policy?.organization }}.`) }
-        : {})}
-    >
-      <ChoiceMenuRow
-        label={m(msg("Agent feedback"))}
-        options={AGENT_FEEDBACK_CHOICES.map(({ mode: id, ...choice }) => ({ id, ...choice }))}
-        selected={mode}
-        disabled={managed || !writable}
-        onSelect={(chosen) =>
-          void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, {
-            environmentId: environment.environmentId,
-            input: { patch: { agentFeedback: { mode: chosen } } },
-          })
-        }
->>>>>>> refs/up/theirs
       />
     </GroupedSection>
   );

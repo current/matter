@@ -74,7 +74,7 @@ export function useStopGuestSharing(onStopped?: (threadRef: ScopedThreadRef) => 
     if (busy) return;
     const confirmed = await confirm({
       title: m(msg("Stop sharing?")),
-      message: m(msg("The guest loses access and the link stops working.")),
+      message: m(msg("Guests lose access and the link stops working.")),
       confirmText: m(msg("Stop sharing")),
       destructive: true,
     });
@@ -104,41 +104,9 @@ export function ThreadGuestShareBar(props: {
   const theme = useTheme();
   const m = useMessages();
   const share = useThreadGuestShare(threadRef);
-<<<<<<< refs/up/ours
-  const [busy, setBusy] = useState(false);
-  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
-||||||| refs/up/base
-  const [busy, setBusy] = useState(false);
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-
-  useEffect(() => {
-    if (expiresAt === undefined) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
-
-=======
   const { stopSharing, busy } = useStopGuestSharing();
-  const [expiredAt, setExpiredAt] = useState<string | null>(null);
-  const expiresAt = share?.expiresAt;
-
-  useEffect(() => {
-    if (expiresAt === undefined) return;
-    const timer = setTimeout(
-      () => setExpiredAt(expiresAt),
-      Math.max(0, Date.parse(expiresAt) - Date.now()),
-    );
-    return () => clearTimeout(timer);
-  }, [expiresAt]);
-
->>>>>>> refs/up/theirs
+  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
   if (!share) return null;
-<<<<<<< refs/up/ours
-  const disabled = busy || !props.canOperateThread;
   const participants = guestShareParticipants(share);
   const participantSummary =
     participants.length === 0
@@ -148,50 +116,6 @@ export function ThreadGuestShareBar(props: {
         : participants.length === 2
           ? `${participants[0]}, ${participants[1]}`
           : `${participants[0]} + ${participants.length - 1}`;
-
-  const stopSharing = async () => {
-    if (disabled) return;
-    const confirmed = await confirm({
-      title: m(msg("Stop sharing?")),
-      message: m(msg("Guests lose access and the link stops working.")),
-      confirmText: m(msg("Stop sharing")),
-      destructive: true,
-    });
-    if (!confirmed) return;
-    setBusy(true);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      threadEnvironment.closeGuestShare,
-      { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
-      { reportFailure: false },
-    );
-    setBusy(false);
-    alertOnFailure(mNow(msg("Could not stop sharing")), result);
-  };
-||||||| refs/up/base
-  const disabled = busy || !props.canOperateThread;
-
-  const stopSharing = async () => {
-    if (disabled) return;
-    const confirmed = await confirm({
-      title: m(msg("Stop sharing?")),
-      message: m(msg("The guest loses access and the link stops working.")),
-      confirmText: m(msg("Stop sharing")),
-      destructive: true,
-    });
-    if (!confirmed) return;
-    setBusy(true);
-    const result = await runAtomCommand(
-      appAtomRegistry,
-      threadEnvironment.closeGuestShare,
-      { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
-      { reportFailure: false },
-    );
-    setBusy(false);
-    alertOnFailure(mNow(msg("Could not stop sharing")), result);
-  };
-=======
->>>>>>> refs/up/theirs
 
   return (
     <View
