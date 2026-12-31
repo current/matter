@@ -236,13 +236,9 @@ try {
     allowExtension: workerData.allowExtension,
   });
   next.exec("PRAGMA busy_timeout = 5000;");
-<<<<<<< refs/up/ours
-  for (const pragma of workerData.pragmas) next.exec(pragma);
-||||||| refs/up/base
-=======
   if (workerData.readOnly) next.exec("PRAGMA cache_size = -${READER_CACHE_KIB};");
+  for (const pragma of workerData.pragmas) next.exec(pragma);
   for (const setting of workerData.settings) next.prepare(setting).all();
->>>>>>> refs/up/theirs
   // Reads the header, so a file that is not a database fails here rather than on first use.
   const mode = String(next.prepare("PRAGMA journal_mode").get().journal_mode).toLowerCase();
   // Without WAL a reader's shared lock blocks the writer's commits, so refuse.
@@ -616,12 +612,8 @@ const makeWorkerConnection = Effect.fnUntraced(function* (options: {
         requireWal: options.role === "reader",
         allowExtension: false,
         prepareCacheSize: 200,
-<<<<<<< refs/up/ours
         pragmas: options.pragmas,
-||||||| refs/up/base
-=======
         settings: [...settings.values()],
->>>>>>> refs/up/theirs
       },
     });
     // Materialize nested savepoints with the next statement; empty jobs need no worker round trip.
@@ -915,26 +907,15 @@ const startFailure = (error: SqlError.SqlError) => {
 const makeReader = Effect.fnUntraced(function* (
   filename: string,
   pool: { unavailable: boolean },
-<<<<<<< refs/up/ours
+  whileWaiting: WhileWaiting,
   pragmas: ReadonlyArray<string>,
 ) {
   const acquire = yield* makeWorkerConnection({
     filename,
     role: "reader",
     readOnly: true,
-    pragmas,
-||||||| refs/up/base
-const makeReader = Effect.fnUntraced(function* (filename: string, pool: { unavailable: boolean }) {
-  const acquire = yield* makeWorkerConnection({ filename, role: "reader", readOnly: true });
-=======
-  whileWaiting: WhileWaiting,
-) {
-  const acquire = yield* makeWorkerConnection({
-    filename,
-    role: "reader",
-    readOnly: true,
     whileWaiting,
->>>>>>> refs/up/theirs
+    pragmas,
   });
   const scope = yield* Effect.scope;
   const context = yield* Effect.context<never>();
@@ -1309,16 +1290,10 @@ const make = Effect.fn("makeWithDatabase")(function* (
     options.readerWorker && isFileDatabase
       ? yield* Effect.forEach(Array.from({ length: READER_POOL_SIZE }), () =>
           Effect.map(
-<<<<<<< refs/up/ours
             Effect.all([
-              makeReader(options.filename, readerPool, options.pragmas ?? []),
+              makeReader(options.filename, readerPool, whileWaiting, options.pragmas ?? []),
               Semaphore.make(1),
             ]),
-||||||| refs/up/base
-            Effect.all([makeReader(options.filename, readerPool), Semaphore.make(1)]),
-=======
-            Effect.all([makeReader(options.filename, readerPool, whileWaiting), Semaphore.make(1)]),
->>>>>>> refs/up/theirs
             ([acquire, lock]) => ({
               acquire,
               lock,

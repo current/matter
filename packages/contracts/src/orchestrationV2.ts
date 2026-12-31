@@ -52,6 +52,7 @@ import {
 import { AuthMcpClientAccess } from "./auth.ts";
 import { AssetImageDimensions } from "./assets.ts";
 import { ChatAttachment } from "./chatAttachment.ts";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "./matterClaudeCloudInstances.ts";
 import { MATTER_ROOM_THREAD_PREFIX, matterRoomThreadBinding } from "./matterBotRooms.ts";
 import { ThreadGuestShare, ThreadGuestShareAccess } from "./guestShare.ts";
 import { StoredThreadTags, ThreadTag } from "./threadTags.ts";
@@ -1405,7 +1406,7 @@ export function orchestrationV2SubagentDisplayStatus(
 
 const NATIVE_SUBAGENT_STOP_DRIVERS: ReadonlySet<string> = new Set([
   "claudeAgent",
-  "claudeCloud",
+  CLAUDE_CLOUD_DRIVER_KIND,
   "githubCopilot",
 ]);
 

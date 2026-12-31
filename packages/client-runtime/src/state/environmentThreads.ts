@@ -383,7 +383,7 @@ export const saveLatestThreadPage = Effect.fn("EnvironmentThreads.saveLatestThre
     const saved = yield* Effect.option(
       services.cache.loadThread(supervisor.target.environmentId, threadId),
     );
-    if (Option.isSome(Option.flatten(saved)) || !unheld()) return;
+    if (Option.isSome(Option.flatten(saved)) || !unread()) return;
   }
   const result = yield* services.snapshotLoader.load(
     prepared.value,
@@ -2047,37 +2047,20 @@ export class EnvironmentThreads extends Context.Service<
     /** Asks the server about the open thread's pending background items and settles them. */
     readonly reconcilePendingWork: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /**
-<<<<<<< refs/up/ours
-     * Saves the latest page of a thread this client holds no state for, so opening it paints from
-     * that copy. A thread read now or within the resume TTL is skipped: its reader saves it on
-     * leaving, without a sequence check. Failures are logged. `onlyMissing` keeps any saved copy.
-||||||| refs/up/base
-     * Saves the latest page of a thread this client holds no state for, so opening it paints
-     * from the saved copy. A thread someone reads, or left within the resume TTL, is skipped:
-     * its resume snapshot seeds the next open, not the saved copy, and that reader saves
-     * without a sequence check when it leaves. Failures are logged.
-=======
      * Saves the latest page of a thread nobody is reading, and moves a resume snapshot left
      * within the TTL up to it, so the next open paints the finished turn even offline. A thread
      * someone reads is skipped: that reader saves without a sequence check when it leaves.
-     * Failures are logged.
->>>>>>> refs/up/theirs
+     * Failures are logged. `onlyMissing` keeps any saved copy.
      */
-<<<<<<< refs/up/ours
     readonly saveLatestPage: (
       ref: ScopedThreadRef,
       options?: { readonly onlyMissing: boolean },
     ) => Effect.Effect<void>;
-||||||| refs/up/base
-    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
-=======
-    readonly saveLatestPage: (ref: ScopedThreadRef) => Effect.Effect<void>;
     /**
      * Removes the saved copy of a thread its environment deleted. A reader that leaves before its
      * own delete event arrives does not save the thread again.
      */
     readonly forget: (ref: ScopedThreadRef, deletedAt: number) => Effect.Effect<void>;
->>>>>>> refs/up/theirs
   }
 >()("@t3tools/client-runtime/state/environmentThreads") {}
 
@@ -2247,18 +2230,12 @@ const make = Effect.gen(function* () {
       yield* registry
         .run(
           ref.environmentId,
-<<<<<<< refs/up/ours
           saveLatestThreadPage(
             ref.threadId,
-            unheld,
+            unread,
             { cache, snapshotLoader, historyGap },
             options?.onlyMissing,
           ),
-||||||| refs/up/base
-          saveLatestThreadPage(ref.threadId, unheld, { cache, snapshotLoader, historyGap }),
-=======
-          saveLatestThreadPage(ref.threadId, unread, { cache, snapshotLoader, historyGap }),
->>>>>>> refs/up/theirs
         )
         .pipe(
           Effect.flatMap(

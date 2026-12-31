@@ -797,16 +797,8 @@ function itemSummary(
   resolve: M,
   locale?: string,
 ): string {
-<<<<<<< refs/up/ours
   if (item.type === "notification") return notificationLabel(item, resolve);
-  if (item.type === "system_notice") return rebrandTimelineServerText(item.message);
-||||||| refs/up/base
-  if (item.type === "notification") return item.summary;
-  if (item.type === "system_notice") return item.message;
-=======
-  if (item.type === "notification") return item.summary;
   if (item.type === "system_notice") return systemNoticeLabel(item.message, resolve);
->>>>>>> refs/up/theirs
   if (item.type === "compaction") return contextCompactionLabel(item, resolve, locale);
   if (item.type === "error") return providerErrorPresentation(item, resolve, locale).label;
   const title =
@@ -926,13 +918,7 @@ function itemPreview(item: OrchestrationV2TurnItem, resolve: M, locale?: string)
     case "run_interrupt_result":
       return item.message ? runStopReasonLabel(item.message, resolve) : null;
     case "system_notice":
-<<<<<<< refs/up/ours
-      return rebrandTimelineServerText(item.message) || null;
-||||||| refs/up/base
-      return item.message || null;
-=======
       return systemNoticeLabel(item.message, resolve) || null;
->>>>>>> refs/up/theirs
     case "error":
       return rebrandTimelineServerText(providerErrorPresentation(item, resolve, locale).detail);
     case "compaction":
