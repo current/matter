@@ -2276,16 +2276,12 @@ export const Composer = memo(function Composer(props: {
                   draftRef.current = state.text;
                   setDraft(state.text);
                   setComposerDraftText(draftKey, state.text);
-<<<<<<< refs/up/ours
                   if (canOperate) {
                     prewarmThreadSession(props.threadRef.environmentId, {
                       threadId: props.threadRef.threadId,
                     });
                   }
-||||||| refs/up/base
-=======
                   props.onEdit?.();
->>>>>>> refs/up/theirs
                   track(state.text, { start: state.selectionStart, end: state.selectionEnd });
                   editor.current?.setChips(state.text, chipsFor(state.text));
                   offerToSecurePastedKeys(previous, state.text);

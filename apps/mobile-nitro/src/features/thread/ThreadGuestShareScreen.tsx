@@ -174,19 +174,7 @@ export function ThreadGuestShareScreen() {
     state.status === "created" &&
     !createdExpired &&
     !threadDeleted &&
-<<<<<<< refs/up/ours
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      activeShare?.id === state.share.id)
-||||||| refs/up/base
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      (activeShare?.id === state.share.id && activeShare.guestName === null))
-=======
-    (!threadMovedOn || (activeShare?.id === state.share.id && activeShare.guestName === null))
->>>>>>> refs/up/theirs
+    (!threadMovedOn || activeShare?.id === state.share.id)
       ? state
       : null;
 

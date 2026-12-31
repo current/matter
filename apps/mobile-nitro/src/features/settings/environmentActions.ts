@@ -29,6 +29,7 @@ import * as Option from "effect/Option";
 import { msg, type Msg } from "gt-i18n";
 import { useState } from "react";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m, useMessages } from "../../i18n/messages.ts";
 import { copyText } from "../../platform/native.ts";
 import { relayEnvironmentDiscovery } from "../../state/cloud.ts";
@@ -74,7 +75,7 @@ export async function removeEnvironment(environmentId: EnvironmentId): Promise<b
   const name = presentation.entry.target.label;
   let removeIndex = 1;
   let choice: number;
-  if (hasRelayRoute(presentation.entry)) {
+  if (hasCloudPublicConfig && hasRelayRoute(presentation.entry)) {
     const registration = Discovery.relayEnvironmentRegistration(
       appAtomRegistry.get(relayEnvironmentDiscovery.stateValueAtom),
       environmentId,

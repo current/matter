@@ -558,113 +558,6 @@ function FormField(props: {
   );
 }
 
-<<<<<<< refs/up/ours
-/** A label, its value, and a chevron; tapping opens a picker or a menu laid over it. */
-function ValueRow(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly chevron: "down" | "right";
-  readonly locked?: boolean;
-  readonly onPress?: () => void;
-  readonly menu?: ReactNode;
-  readonly disabled?: boolean;
-}) {
-  const theme = useTheme();
-  const disabled = props.disabled === true || props.locked === true;
-  const content = (
-    <View
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        minHeight: 52,
-        paddingLeft: 18,
-        paddingRight: 18,
-      }}
-      style={{ opacity: disabled && !props.locked ? 0.5 : 1 }}
-    >
-      <Text fontSize={17} color={theme.foreground}>
-        {props.label}
-      </Text>
-      <Text
-        fontSize={15}
-        color={theme.secondary}
-        numberOfLines={props.locked ? 0 : 1}
-        iosRenderer="label"
-        textAlign="end"
-        layout={{ flex: 1 }}
-      >
-        {props.value}
-      </Text>
-      <Icon
-        name={props.locked ? "lock" : props.chevron === "down" ? "chevron.down" : "chevron.right"}
-        size={14}
-        color={theme.tertiary}
-      />
-      {disabled ? null : props.menu}
-    </View>
-  );
-  return props.onPress === undefined || disabled ? (
-    content
-  ) : (
-    <Pressable onPress={props.onPress}>{content}</Pressable>
-  );
-}
-
-||||||| refs/up/base
-/** A label, its value, and a chevron; tapping opens a picker or a menu laid over it. */
-function ValueRow(props: {
-  readonly label: string;
-  readonly value: string;
-  readonly chevron: "down" | "right";
-  readonly onPress?: () => void;
-  readonly menu?: ReactNode;
-  readonly disabled?: boolean;
-}) {
-  const theme = useTheme();
-  const disabled = props.disabled === true;
-  const content = (
-    <View
-      layout={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        minHeight: 52,
-        paddingLeft: 18,
-        paddingRight: 18,
-      }}
-      style={{ opacity: disabled ? 0.5 : 1 }}
-    >
-      <Text fontSize={17} color={theme.foreground}>
-        {props.label}
-      </Text>
-      <Text
-        fontSize={15}
-        color={theme.secondary}
-        numberOfLines={1}
-        iosRenderer="label"
-        textAlign="end"
-        layout={{ flex: 1 }}
-      >
-        {props.value}
-      </Text>
-      <Icon
-        name={props.chevron === "down" ? "chevron.down" : "chevron.right"}
-        size={14}
-        color={theme.tertiary}
-      />
-      {disabled ? null : props.menu}
-    </View>
-  );
-  return props.onPress === undefined || disabled ? (
-    content
-  ) : (
-    <Pressable onPress={props.onPress}>{content}</Pressable>
-  );
-}
-
-=======
->>>>>>> refs/up/theirs
 function Caption(props: { readonly children: string; readonly tone?: "danger" }) {
   const theme = useTheme();
   return (
@@ -1063,14 +956,9 @@ function ScheduledTaskEditor(props: {
       return;
     }
     if (navigation.isFocused()) navigation.goBack();
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-    navigation.goBack();
-=======
     // A covered editor now edits the task it created, so saving again does not create another.
     else if (task === null)
       navigation.setParams({ environmentId: currentEnvId, taskId: result.value.task.id });
->>>>>>> refs/up/theirs
   };
 
   if (!inputs && (savedInputs(openedTask) || savedInputs(draft.task))) {
@@ -1183,14 +1071,8 @@ function ScheduledTaskEditor(props: {
           <ValueRow
             label={m(msg("Runs on"))}
             value={environmentLabel}
-<<<<<<< refs/up/ours
-            chevron="down"
-            locked={task !== null}
-||||||| refs/up/base
-            chevron="down"
-=======
             chevron="menu"
->>>>>>> refs/up/theirs
+            locked={task !== null}
             disabled={task !== null || saving || !canMoveDraft}
             menu={
               task !== null || !canMoveDraft ? undefined : (
@@ -1242,14 +1124,8 @@ function ScheduledTaskEditor(props: {
             routine?.projectId ??
             (projects.length > 0 ? m(msg("Choose project")) : m(msg("No projects available")))
           }
-<<<<<<< refs/up/ours
-          chevron="down"
-          locked={routine !== null}
-||||||| refs/up/base
-          chevron="down"
-=======
           chevron="menu"
->>>>>>> refs/up/theirs
+          locked={routine !== null}
           disabled={disabled || projects.length === 0}
           menu={
             projects.length === 0 ? undefined : (
@@ -1323,14 +1199,8 @@ function ScheduledTaskEditor(props: {
         <ValueRow
           label={m(msg("Permissions"))}
           value={m(runtimeModeLabel)}
-<<<<<<< refs/up/ours
-          chevron="down"
-          locked={routine !== null}
-||||||| refs/up/base
-          chevron="down"
-=======
           chevron="menu"
->>>>>>> refs/up/theirs
+          locked={routine !== null}
           disabled={disabled || allowedRuntimeModes.length <= 1}
           menu={
             <MenuOverlay
@@ -1364,14 +1234,8 @@ function ScheduledTaskEditor(props: {
               key="thread-mode"
               label={m(msg("Runs go to"))}
               value={m(THREAD_MODE_LABELS[draft.threadMode])}
-<<<<<<< refs/up/ours
-              chevron="down"
-              locked={routine !== null}
-||||||| refs/up/base
-              chevron="down"
-=======
               chevron="menu"
->>>>>>> refs/up/theirs
+              locked={routine !== null}
               disabled={disabled}
               menu={
                 <MenuOverlay
@@ -1447,14 +1311,8 @@ function ScheduledTaskEditor(props: {
                 ? m(msg("Project checkout"))
                 : m(msg("Specific checkout"))
           }
-<<<<<<< refs/up/ours
-          chevron="down"
-          locked={routine !== null}
-||||||| refs/up/base
-          chevron="down"
-=======
           chevron="menu"
->>>>>>> refs/up/theirs
+          locked={routine !== null}
           disabled={disabled}
           menu={
             <MenuOverlay

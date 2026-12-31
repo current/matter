@@ -245,15 +245,9 @@ async function perform(request: IntentRequest, expiresAt: number | undefined): P
       if (expired()) return expiredReply();
       const outcome = await runScheduledTaskOnce(request.environmentId, request.taskId);
       if (outcome._tag === "Failure") {
-<<<<<<< refs/up/ours
         const { labels } = appAtomRegistry.get(catalogSourceAtom);
         const machine = labels.get(request.environmentId) ?? request.environmentId;
         return { ok: false, message: commandErrorText(machine, outcome, m) };
-||||||| refs/up/base
-        return { ok: false, message: String(squashAtomCommandFailure(outcome)) };
-=======
-        return { ok: false, message: atomCommandFailureMessage(outcome, m) };
->>>>>>> refs/up/theirs
       }
       return { ok: true, message: m(msg`Started ${{ title: outcome.value.task.title }}.`) };
     }

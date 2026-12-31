@@ -67,14 +67,9 @@ export function AddEnvironmentScreen() {
   const [cameraGranted, setCameraGranted] = useState(() => cameraPermission() === "granted");
   const signedIn = useAtomValue(cloudAccountAtom) !== null;
   const loaded = useAtomValue(cloudAccountLoadedAtom);
-<<<<<<< refs/up/ours
-  const showSignIn = hasCloudPublicConfig && !signedIn && params?.mode !== "direct";
-||||||| refs/up/base
-  const showSignIn = !signedIn && params?.mode !== "direct";
-=======
   const routeFor = params?.routeFor;
-  const showSignIn = !signedIn && params?.mode !== "direct" && routeFor === undefined;
->>>>>>> refs/up/theirs
+  const showSignIn =
+    hasCloudPublicConfig && !signedIn && params?.mode !== "direct" && routeFor === undefined;
   const signInFirst = showSignIn && !linkedPairingUrl;
   // Wait for a tap when sign-in comes first, and park the camera after a good scan.
   const [scannerPaused, setScannerPaused] = useState(signInFirst);

@@ -234,7 +234,6 @@ function buildTheme(
     dangerBackground: v["--color-danger"],
     dangerBorder: v["--color-danger-border"],
     primary: v["--color-primary"],
-<<<<<<< refs/up/ours
     // The default accent is ink, near-white in dark like the thumb: its switches are iOS green.
     switchActiveTrack:
       themeId === DEFAULT_MOBILE_THEME_ID
@@ -242,14 +241,9 @@ function buildTheme(
           ? "#30d158"
           : "#34c759"
         : v["--color-switch-active-track"],
-||||||| refs/up/base
-    switchActiveTrack: v["--color-switch-active-track"],
-=======
-    switchActiveTrack: v["--color-switch-active-track"],
     switchActiveThumb: v["--color-switch-active-thumb"],
     switchInactiveTrack: v["--color-switch-inactive-track"],
     switchInactiveThumb: v["--color-switch-inactive-thumb"],
->>>>>>> refs/up/theirs
     primaryForeground: v["--color-primary-foreground"],
     prominentAction: v["--color-prominent-action"],
     prominentActionForeground: v["--color-prominent-action-foreground"],

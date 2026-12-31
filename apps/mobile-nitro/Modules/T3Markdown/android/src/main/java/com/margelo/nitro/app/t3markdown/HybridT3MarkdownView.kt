@@ -2567,17 +2567,10 @@ internal class MarkdownTextView(context: Context) : ViewGroup(context) {
   private var callbacks: MarkdownCallbacks? = null
   private var segment: TextSegment? = null
   private var boundStyle: MarkdownStyle? = null
-<<<<<<< refs/up/ours
   // The enclosing timeline can resolve the same character after a width change.
-  private var renderedLayout: StaticLayout?
+  var renderedLayout: StaticLayout?
     get() = tag as? StaticLayout
-    set(value) { tag = value }
-||||||| refs/up/base
-  private var renderedLayout: StaticLayout? = null
-=======
-  var renderedLayout: StaticLayout? = null
-    private set
->>>>>>> refs/up/theirs
+    private set(value) { tag = value }
   private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
   private var downX = 0f
   private var downY = 0f

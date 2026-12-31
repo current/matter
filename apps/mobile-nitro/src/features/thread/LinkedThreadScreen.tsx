@@ -214,18 +214,12 @@ function LinkedThreadEntry(props: {
       </Text>
     </View>
   ) : (
-<<<<<<< refs/up/ours
     <View layout={{ gap: 4 }}>
       {entry.message.sideAnswer ? (
         <SideAnswerLabel quote={entry.underItsMessage ? "" : entry.message.sideAnswer.quote} />
       ) : null}
-      <Markdown text={entry.message.text} />
+      <Markdown text={markdownWithCodexArtifactTemplateNames(entry.message.text, m)} />
     </View>
-||||||| refs/up/base
-    <Markdown text={entry.message.text} />
-=======
-    <Markdown text={markdownWithCodexArtifactTemplateNames(entry.message.text, m)} />
->>>>>>> refs/up/theirs
   );
 }
 

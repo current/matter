@@ -260,29 +260,7 @@ export function useSettingsEnvironmentMenu({
   return {
     scope: scope === "" ? null : scope,
     noServerTargets: selectedTargets.length === 0,
-<<<<<<< refs/up/ours
-    // As on web, Tools shows once an environment has MCP servers, one that failed, or the gateway on.
-    hasToolsSettings: selectedTargets.some(
-      (target) =>
-        hasToolsSettings(target.serverConfig.settings) ||
-        mcpFailures.some((entry) => entry.environmentId === target.environmentId),
-    ),
     hasAgentFeedback: selectedProjectKey === null,
-||||||| refs/up/base
-    // As on web, Tools shows once an environment has MCP servers, one that failed, or the gateway on.
-    hasToolsSettings: selectedTargets.some(
-      (target) =>
-        hasToolsSettings(target.serverConfig.settings) ||
-        mcpFailures.some((entry) => entry.environmentId === target.environmentId),
-    ),
-    hasAgentFeedback:
-      selectedProjectKey === null &&
-      selectedTargets.some((target) => target.serverConfig.environment.capabilities.agentFeedback),
-=======
-    hasAgentFeedback:
-      selectedProjectKey === null &&
-      selectedTargets.some((target) => target.serverConfig.environment.capabilities.agentFeedback),
->>>>>>> refs/up/theirs
     filters:
       items.length === 0
         ? null
