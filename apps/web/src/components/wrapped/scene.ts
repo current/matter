@@ -1,6 +1,6 @@
 /* One scene description, two renderers: inline SVG on screen and a 2D canvas for the PNG. */
 
-import { T3_WORDMARK_PATH } from "../t3WordmarkPath";
+import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 
 /** A one-colour logo and the box its ink sits in. */
 export interface Mark {
@@ -14,17 +14,38 @@ export interface Mark {
   }>;
 }
 
-/* The T sits on y=93 and is 56 tall; the 3 overshoots that box slightly, as a round glyph should. */
-export const T3_MARK: Mark = {
-  x: 15.5309,
-  y: 37,
-  w: 94.3941,
-  h: 56,
-  paths: [{ d: T3_WORDMARK_PATH }],
+export const MATTER_MARK: Mark = {
+  x: 0,
+  y: 0,
+  w: 648,
+  h: 712,
+  paths: [{ d: MATTER_MARK_PATH, fillRule: "evenodd" }],
 };
 
-export const SANS =
-  '"Inter Variable","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+/** What the story falls back to in a phone's web view, which has no fonts of its own. */
+const SYSTEM_SANS = 'Geist,"Geist Variable",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+
+let interfaceFont: string | null = null;
+
+/** The interface font picked in Settings. A canvas and an SVG need its name, not the variable. */
+export function sans(): string {
+  if (typeof document === "undefined") return SYSTEM_SANS;
+  return (interfaceFont ??=
+    getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim() ||
+    SYSTEM_SANS);
+}
+
+/** `from` with a part of `to` in it. A canvas in an older web view cannot read `color-mix`. */
+export function mix(from: string, to: string, part: number): string {
+  const channel = (color: string, at: number) => Number.parseInt(color.slice(at, at + 2), 16);
+  return `#${[1, 3, 5]
+    .map((at) =>
+      Math.round(channel(from, at) * (1 - part) + channel(to, at) * part)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
+}
 
 export function formatHourLabel(hr: number, locale: string): string {
   const n = ((hr % 24) + 24) % 24;
@@ -82,7 +103,7 @@ export interface Rect {
 }
 
 function fontOf(size: number, weight: number): string {
-  return `${weight} ${size}px ${SANS}`;
+  return `${weight} ${size}px ${sans()}`;
 }
 
 let measureCtx: CanvasRenderingContext2D | null = null;
@@ -215,32 +236,29 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
 }
 
-let fontsPromise: Promise<void> | null = null;
+let loaded: { readonly font: string; readonly done: Promise<void> } | null = null;
 
 export function ensureWrappedFonts(): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return Promise.resolve();
-  if (fontsPromise !== null) return fontsPromise;
-  const wanted = [
-    '500 32px "Inter Variable"',
-    '600 32px "Inter Variable"',
-    '700 32px "Inter Variable"',
-    '500 32px "Inter"',
-    '600 32px "Inter"',
-    '700 32px "Inter"',
-  ];
-  fontsPromise = Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => [])))
+  interfaceFont = null;
+  const font = sans();
+  // Another font can be picked between two visits.
+  if (loaded?.font === font) return loaded.done;
+  const wanted = [500, 600, 700].map((weight) => `${weight} 32px ${font}`);
+  const done = Promise.all(wanted.map((f) => document.fonts.load(f).catch(() => [])))
     .then(() => document.fonts.ready)
     .then(() => {
       fontCacheEpoch += 1;
       measureCache.clear();
     });
-  return fontsPromise;
+  loaded = { font, done };
+  return done;
 }
 
 const EXPORT_SCALE = 2;
 
 export function exportFilename(year: number): string {
-  return `t3-code-wrapped-${year}.png`;
+  return `matter-wrapped-${year}.png`;
 }
 
 /* Rasterises a scene at 2x. The scene is built after the fonts load, so its text fits match the screen. */

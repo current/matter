@@ -3,12 +3,12 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   connectableWrappedEnvironments,
   deduplicateWrappedEnvironments,
-  T3_WORDMARK_PATH,
   WRAPPED_START as START,
   type WrappedMachineStatus,
 } from "@t3tools/client-runtime/state/wrapped";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
+import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrappedReport";
 import { msg } from "gt-i18n";
 import { Platform } from "nitro-ui-core";
@@ -41,8 +41,8 @@ import { WrappedStoryView } from "./WrappedStoryView.tsx";
 const MARK = 230;
 const HORIZON = Math.round(MARK * 0.6034);
 
-// The mark is 94.4 wide and 57 tall, so this square holds it and two thirds of its reflection.
-const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="15.5309 37 94.3941 94.3941"><path fill="${START.accent}" d="${T3_WORDMARK_PATH}"/><path fill="${START.accent}" transform="matrix(1 0 0 -1 0 187.92)" d="${T3_WORDMARK_PATH}"/></svg>`;
+// The mark is 648 wide and 712 tall, so this square holds it and two thirds of its reflection.
+const MARK_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1180 1180"><path fill="${START.accent}" fill-rule="evenodd" d="${MATTER_MARK_PATH}"/><path fill="${START.accent}" fill-rule="evenodd" transform="matrix(1 0 0 -1 0 1424)" d="${MATTER_MARK_PATH}"/></svg>`;
 
 /** The app's button in the slide's colors. */
 function SlideButton(props: {
@@ -57,7 +57,7 @@ function SlideButton(props: {
       disabled={props.disabled === true}
       layout={{ alignItems: "center", justifyContent: "center", minHeight: 48 }}
       style={{
-        background: props.primary ? START.accent : "rgba(28,16,54,0.1)",
+        background: props.primary ? START.accent : "rgba(26,26,28,0.1)",
         cornerRadius: 24,
         opacity: props.disabled ? 0.45 : 1,
       }}
@@ -69,7 +69,7 @@ function SlideButton(props: {
   );
 }
 
-/** The T3 on its own reflection. */
+/** Matter’s mark on its own reflection. */
 function T3Reflection() {
   const [image] = useState(
     () => new ImageLoader(() => rasterizeSvg(MARK_SVG, MARK * 3), { allowCaching: true }),
@@ -90,7 +90,7 @@ function T3Reflection() {
         style={{
           background: {
             type: "linear-gradient",
-            colors: ["rgba(198,177,250,0.58)", START.bg],
+            colors: ["rgba(228,228,230,0.58)", START.bg],
             locations: [0, 0.85],
             start: { x: 0.5, y: 0 },
             end: { x: 0.5, y: 1 },
@@ -242,7 +242,7 @@ export function WrappedScreen() {
                       layout={{ width: 8, height: 8 }}
                       style={{
                         background:
-                          machine.status === "ready" ? START.accent : "rgba(28,16,54,0.3)",
+                          machine.status === "ready" ? START.accent : "rgba(26,26,28,0.3)",
                         cornerRadius: 4,
                       }}
                     />
@@ -269,7 +269,7 @@ export function WrappedScreen() {
                     >
                       <View
                         layout={{ width: 8, height: 8 }}
-                        style={{ background: "rgba(28,16,54,0.3)", cornerRadius: 4 }}
+                        style={{ background: "rgba(26,26,28,0.3)", cornerRadius: 4 }}
                       />
                       <Text
                         fontSize={15}

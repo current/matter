@@ -2,7 +2,7 @@
 
 import type { WrappedFamily } from "@t3tools/contracts/wrapped";
 import type { WrappedMachine } from "@t3tools/shared/wrappedMachines";
-import { startedCurve, type WrappedReport, type WrappedTrend } from "@t3tools/shared/wrappedReport";
+import type { WrappedReport, WrappedTrend } from "@t3tools/shared/wrappedReport";
 import { Num, part, Plural, plural, T, useGT, useLocale, Var } from "gt-react";
 import {
   type CSSProperties,
@@ -36,7 +36,6 @@ export type SlideId =
   | "handoffs"
   | "hours"
   | "promptsPerDay"
-  | "ranking"
   | "agents"
   | "away"
   | "longestThread"
@@ -54,168 +53,71 @@ export interface SlideLook {
   readonly dark: boolean;
 }
 
-export const LOOKS: Record<Exclude<SlideId, "finale">, SlideLook> = {
-  start: {
-    id: "start",
-    dur: 7000,
-    bg: "#F3F0E8",
-    ink: "#0E1015",
-    dim: "rgba(14,16,21,.66)",
-    accent: "#153CC6",
-    dark: false,
-  },
-  families: {
-    id: "families",
-    dur: 8000,
-    bg: "#0F1117",
-    ink: "#FFFFFF",
-    dim: "rgba(255,255,255,.7)",
-    accent: "#F08A5D",
-    dark: true,
-  },
-  mainModel: {
-    id: "mainModel",
-    dur: 8000,
-    bg: "#E4E9F7",
-    ink: "#10142A",
-    dim: "rgba(16,20,42,.68)",
-    accent: "#B4461F",
-    dark: false,
-  },
-  spend: {
-    id: "spend",
-    dur: 9000,
-    bg: "#082A20",
-    ink: "#F7F3E8",
-    dim: "rgba(247,243,232,.72)",
-    accent: "#6EE7B7",
-    dark: true,
-  },
-  machines: {
-    id: "machines",
-    dur: 9000,
-    bg: "#FFD02E",
-    ink: "#1A1300",
-    dim: "rgba(26,19,0,.74)",
-    accent: "#1B33D1",
-    dark: false,
-  },
-  launches: {
-    id: "launches",
-    dur: 8500,
-    bg: "#8FD3FF",
-    ink: "#05203A",
-    dim: "rgba(5,32,58,.76)",
-    accent: "#1B33D1",
-    dark: false,
-  },
-  handoffs: {
-    id: "handoffs",
-    dur: 9000,
-    bg: "#04392C",
-    ink: "#F6F1E1",
-    dim: "rgba(246,241,225,.76)",
-    accent: "#7CF3C2",
-    dark: true,
-  },
-  hours: {
-    id: "hours",
-    dur: 8000,
-    bg: "#FFF3E2",
-    ink: "#191412",
-    dim: "rgba(25,20,18,.68)",
-    accent: "#C2410C",
-    dark: false,
-  },
-  promptsPerDay: {
-    id: "promptsPerDay",
-    dur: 7500,
-    bg: "#B81D0C",
-    ink: "#FFF6EC",
-    dim: "rgba(255,246,236,.84)",
-    accent: "#FFD9A0",
-    dark: true,
-  },
-  ranking: {
-    id: "ranking",
-    dur: 8000,
-    bg: "#2B1166",
-    ink: "#F7F2FF",
-    dim: "rgba(247,242,255,.76)",
-    accent: "#F5C2FF",
-    dark: true,
-  },
-  agents: {
-    id: "agents",
-    dur: 8500,
-    bg: "#153CC6",
-    ink: "#FFFFFF",
-    dim: "rgba(255,255,255,.82)",
-    accent: "#7DE3FF",
-    dark: true,
-  },
-  away: {
-    id: "away",
-    dur: 9000,
-    bg: "#BDF5D6",
-    ink: "#06281D",
-    dim: "rgba(6,40,29,.76)",
-    accent: "#0A7A52",
-    dark: false,
-  },
-  longestThread: {
-    id: "longestThread",
-    dur: 8000,
-    bg: "#F2541B",
-    ink: "#2A0B02",
-    dim: "rgba(42,11,2,.8)",
-    accent: "#FFF3E2",
-    dark: false,
-  },
-  workday: {
-    id: "workday",
-    dur: 8500,
-    bg: "#FFB8DA",
-    ink: "#2B0A1E",
-    dim: "rgba(43,10,30,.74)",
-    accent: "#C4005F",
-    dark: false,
-  },
-  title: {
-    id: "title",
-    dur: 7500,
-    bg: "#3D1BA8",
-    ink: "#F6F1FF",
-    dim: "rgba(246,241,255,.8)",
-    accent: "#DDFB4B",
-    dark: true,
-  },
+/** Matter's own inks. They have no hue, so the only colour in the story is that of the models used. */
+const LIGHT = { ink: "#1A1A1C", dim: "rgba(26,26,28,.68)", dark: false } as const;
+const DARK = { ink: "#EDEDEF", dim: "rgba(237,237,239,.7)", dark: true } as const;
+
+/** Each slide's ground and time. Two that follow each other differ, so the change can be seen. */
+const GROUNDS: Record<
+  Exclude<SlideId, "finale">,
+  { readonly dur: number; readonly bg: string; readonly tone: typeof LIGHT | typeof DARK }
+> = {
+  start: { dur: 7000, bg: "#F5F5F6", tone: LIGHT },
+  families: { dur: 8000, bg: "#161618", tone: DARK },
+  mainModel: { dur: 8000, bg: "#EBEBEC", tone: LIGHT },
+  spend: { dur: 9000, bg: "#1C1C1F", tone: DARK },
+  machines: { dur: 9000, bg: "#F5F5F6", tone: LIGHT },
+  launches: { dur: 8500, bg: "#E4E4E6", tone: LIGHT },
+  handoffs: { dur: 9000, bg: "#161618", tone: DARK },
+  hours: { dur: 8000, bg: "#F5F5F6", tone: LIGHT },
+  promptsPerDay: { dur: 7500, bg: "#1C1C1F", tone: DARK },
+  agents: { dur: 8500, bg: "#161618", tone: DARK },
+  away: { dur: 9000, bg: "#EBEBEC", tone: LIGHT },
+  longestThread: { dur: 8000, bg: "#1C1C1F", tone: DARK },
+  workday: { dur: 8500, bg: "#F5F5F6", tone: LIGHT },
+  title: { dur: 7500, bg: "#161618", tone: DARK },
 };
 
-/** The start page and the card. */
-export const ENDING: SlideLook = {
-  id: "finale",
-  dur: 5000,
-  bg: "#D5C4FF",
-  ink: "#1C1036",
-  dim: "rgba(28,16,54,.72)",
-  accent: "#3B1A9E",
-  dark: false,
-};
+/** The start page and the card, which follow the app's own light or dark theme. */
+export const ENDING = {
+  light: { bg: "#F5F5F6", water: "#E4E4E6", ...LIGHT },
+  dark: { bg: "#161618", water: "#212124", ...DARK },
+} as const;
+
+/** The colour of the model a slide is about: the quickest one tried, else the one used the most. */
+function ownColor(id: SlideId, report: WrappedReport, tone: typeof LIGHT | typeof DARK): string {
+  const model =
+    id === "launches" ? report.launches?.[0]?.model : report.mainModel?.ranking[0]?.model;
+  return model === undefined || model.family === "other"
+    ? tone.ink
+    : familyColor(model.family, tone.dark);
+}
+
+export function lookOf(
+  id: SlideId,
+  report: WrappedReport,
+  appearance: "light" | "dark",
+): SlideLook {
+  if (id === "finale") {
+    const { bg, ink, dim, dark } = ENDING[appearance];
+    return { id, dur: 5000, bg, ink, dim, dark, accent: ink };
+  }
+  const { dur, bg, tone } = GROUNDS[id];
+  return { id, dur, bg, ...tone, accent: ownColor(id, report, tone) };
+}
+
+/** What stands beside the marked part of a chart. It reads as less than ink also without a hue. */
+const REST = "color-mix(in srgb,var(--hg-ink) 34%,var(--hg-bg))";
 
 /**
  * What the machines slide can say: how much of all spend was in T3 Code, or the least it was when
- * other tools could not be counted everywhere. Without them it is the person's place among others,
- * else which machine spent the most, as the spend slide has already told T3 Code's total.
+ * other tools could not be counted everywhere. Without them it is which machine spent the most, as
+ * the spend slide has already told T3 Code's total.
  */
-function machinesStory({
-  machines,
-  spend,
-}: WrappedReport): "share" | "atLeast" | "place" | "most" | null {
+function machinesStory({ machines, spend }: WrappedReport): "share" | "atLeast" | "most" | null {
   if (!machines || !spend) return null;
   if (machines.isComplete) return "share";
   if (machines.countsOtherTools) return "atLeast";
-  if (spend.topPercent !== undefined) return "place";
   return machines.list.length > 1 ? "most" : null;
 }
 
@@ -233,7 +135,6 @@ export function slidesOf(report: WrappedReport): ReadonlyArray<SlideId> {
     ...(report.handoffs?.length ? (["handoffs"] as const) : []),
     ...(report.hours ? (["hours"] as const) : []),
     ...(report.promptsPerDay ? (["promptsPerDay"] as const) : []),
-    ...(bestRanking(report) ? (["ranking"] as const) : []),
     ...(showAgents ? (["agents"] as const) : []),
     ...(report.away ? (["away"] as const) : []),
     ...(report.longestThread ? (["longestThread"] as const) : []),
@@ -330,10 +231,6 @@ function Total({ value }: { readonly value: number }) {
   );
 }
 
-/** How long the ranking slide takes to rule everyone else out. */
-const OUT_DELAY = 650;
-const OUT_DURATION = 2100;
-
 /** Counts the marks a sweep has passed. `marks` are places on its way, from 0 to 1. */
 function Passed({
   marks,
@@ -404,22 +301,16 @@ function Slide({
   vp,
   title,
   line,
-  rank,
-  countdown = false,
   bleed = false,
   children,
 }: {
   readonly vp: Vp;
   readonly title: ReactNode;
   readonly line?: ReactNode;
-  readonly rank?: number | undefined;
-  /** The place starts at 100% and falls to its own number. */
-  readonly countdown?: boolean;
   /** The chart runs to both edges of the screen. */
   readonly bleed?: boolean;
   readonly children: ReactNode;
 }) {
-  const locale = useLocale();
   const { h, m, portrait } = vp;
   return (
     <div
@@ -449,7 +340,7 @@ function Slide({
             </span>
           </span>
         </h2>
-        {line || rank !== undefined ? (
+        {line ? (
           <div
             className="hz-fade"
             style={{
@@ -461,31 +352,7 @@ function Slide({
               ...d(320),
             }}
           >
-            <p className="hz-statement">
-              {rank === undefined ? null : (
-                <>
-                  <b style={{ color: "var(--hg-accent)" }}>
-                    <T>
-                      Top{" "}
-                      <Var>
-                        {countdown ? (
-                          <Count
-                            to={100 - rank}
-                            ms={OUT_DELAY}
-                            dur={OUT_DURATION}
-                            fmt={(out) => format.topPercent(100 - out, locale)}
-                          />
-                        ) : (
-                          format.topPercent(rank, locale)
-                        )}
-                      </Var>
-                      .
-                    </T>
-                  </b>{" "}
-                </>
-              )}
-              {line}
-            </p>
+            <p className="hz-statement">{line}</p>
           </div>
         ) : null}
       </div>
@@ -548,23 +415,28 @@ function Named({
   readonly family: WrappedFamily;
   readonly dark?: boolean;
   readonly color?: string;
-  /** A name that can be wider than a phone. It breaks only when it has no line it fits on. */
-  readonly long?: boolean;
+  /**
+   * A name that can be wider than a phone. It breaks only when it has no line it fits on, but at the
+   * `end` of a sentence it breaks as words do, or the full stop would stand on a line by itself.
+   */
+  readonly long?: boolean | "end";
   readonly children: ReactNode;
 }) {
   return (
     <span
       style={{
         color,
-        ...(long
-          ? {
-              display: "inline-block",
-              maxWidth: "100%",
-              overflowWrap: "break-word",
-              // Balanced lines would split "GPT-5.3" at its hyphen.
-              textWrap: "wrap",
-            }
-          : { whiteSpace: "nowrap" }),
+        ...(long === "end"
+          ? { overflowWrap: "break-word" }
+          : long
+            ? {
+                display: "inline-block",
+                maxWidth: "100%",
+                overflowWrap: "break-word",
+                // Balanced lines would split "GPT-5.3" at its hyphen.
+                textWrap: "wrap",
+              }
+            : { whiteSpace: "nowrap" }),
       }}
     >
       <Logo
@@ -623,7 +495,7 @@ const barLabel = (start: string, report: WrappedReport, locale: string) =>
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 
-function FirstPromptsSlide({ report, vp }: SlideProps) {
+export function StartSlide({ report, vp }: SlideProps) {
   const locale = useLocale();
   const since = report.since!;
   const last = Date.parse(report.daily.at(-1)!.day);
@@ -676,7 +548,7 @@ function FirstPromptsSlide({ report, vp }: SlideProps) {
             style={{
               flex: 1,
               height: value === 0 ? 0 : `${Math.max(1.5, (value / most) ** 0.75 * 100)}%`,
-              background: index === lineOf(since) ? "var(--hg-accent)" : "var(--hg-ink)",
+              background: index === lineOf(since) ? "var(--hg-accent)" : REST,
               ...d(200 + Math.round((index / lines) * 420)),
             }}
           />
@@ -701,197 +573,6 @@ function FirstPromptsSlide({ report, vp }: SlideProps) {
         <Label vp={vp}>{format.shortDay(last, locale)}</Label>
       </div>
     </Slide>
-  );
-}
-
-/** The share of people who had started by each day of the year, eased over a week. */
-const JOINED = (() => {
-  const curve = startedCurve();
-  const at = (day: number) => {
-    const next = Math.max(
-      1,
-      curve.findIndex((point) => point.day >= day),
-    );
-    const [from, to] = [curve[next - 1]!, curve[next]!];
-    return from.share + ((to.share - from.share) * (day - from.day)) / (to.day - from.day);
-  };
-  const last = curve.at(-1)!.day;
-  return Array.from({ length: last + 1 }, (_, day) => {
-    const reach = Math.min(4, day, last - day);
-    let sum = 0;
-    for (let near = day - reach; near <= day + reach; near += 1) sum += at(near);
-    return sum / (reach * 2 + 1);
-  });
-})();
-const MILESTONES = [0.01, 0.1, 0.25, 0.5];
-
-/**
- * Bars are the square root of the share, or ten quiet months would lie flat beside the last two.
- * The milestones say the real shares.
- */
-const joinedHeight = (share: number) => Math.sqrt(share) * 86;
-
-function StartedSlide({ report, vp }: SlideProps) {
-  const locale = useLocale();
-  const since = report.since!;
-  const jan1 = Date.parse(`${report.year}-01-01`);
-  const mine = Math.round((Date.parse(since) - jan1) / DAY_MS);
-  const bars = Math.min(JOINED.length, Math.floor(vp.w / (vp.portrait ? 5 : 6.5)));
-  const dayOf = (bar: number) => Math.round((bar / (bars - 1)) * (JOINED.length - 1));
-  const own = Math.round((mine / (JOINED.length - 1)) * (bars - 1));
-  const x = (day: number) => ((day + 0.5) / JOINED.length) * 100;
-  const big = vp.portrait ? 24 : clamp(24, vp.w * 0.024, 40);
-  // Labels stand to the left of their point, so one near the viewer's own mark would cover it.
-  const gap = vp.portrait ? 34 : 16;
-  const milestones = MILESTONES.map((share) => ({
-    share,
-    day: JOINED.findIndex((value) => value >= share),
-  })).filter(({ day, share }) => x(day) - x(mine) > gap && (!vp.portrait || share !== 0.25));
-  const late = x(mine) > 55;
-  return (
-    <Slide
-      vp={vp}
-      bleed
-      title={
-        <T>
-          You started before{" "}
-          <Key>
-            <Var>{format.percent(report.startedBeforePercent! / 100, locale)}</Var>
-          </Key>{" "}
-          of people.
-        </T>
-      }
-      line={
-        <T>
-          You’ve sent{" "}
-          <b>
-            <Var>
-              <Total value={report.prompts} />
-            </Var>
-          </b>{" "}
-          prompts since.
-        </T>
-      }
-    >
-      <div style={{ position: "relative", flex: 1, minHeight: 0 }}>
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            inset: 0,
-            display: "flex",
-            alignItems: "flex-end",
-            gap: 2,
-          }}
-        >
-          {Array.from({ length: bars }, (_, bar) => (
-            <span
-              key={bar}
-              className="wr-day"
-              style={{
-                flex: 1,
-                height:
-                  bar === own
-                    ? `${Math.max(48, joinedHeight(JOINED[dayOf(bar)]!) + 14)}%`
-                    : `max(3px, ${joinedHeight(JOINED[dayOf(bar)]!)}%)`,
-                background:
-                  bar === own
-                    ? "var(--hg-accent)"
-                    : bar < own
-                      ? "color-mix(in srgb,var(--hg-ink) 24%,var(--hg-bg))"
-                      : "var(--hg-ink)",
-                ...d(bar === own ? 200 : 420 + Math.round((bar / bars) * 1300)),
-              }}
-            />
-          ))}
-        </div>
-        <div
-          className="hz-lit"
-          style={{
-            position: "absolute",
-            bottom: `${Math.max(48, joinedHeight(JOINED[mine] ?? 1) + 14)}%`,
-            transform: "translateY(100%)",
-            ...(late
-              ? { right: `calc(${100 - x(mine)}% + 12px)` }
-              : { left: `calc(${x(mine)}% + 12px)` }),
-            ...d(420),
-          }}
-        >
-          <ChartMark
-            vp={vp}
-            size={big}
-            color="var(--hg-accent)"
-            detail={format.longDay(since, locale)}
-          >
-            <T>You</T>
-          </ChartMark>
-        </div>
-        {milestones.map(({ share, day }) => (
-          <div
-            key={share}
-            className="hz-lit"
-            style={{
-              position: "absolute",
-              right: `calc(${100 - x(day)}% + 6px)`,
-              bottom: `calc(${joinedHeight(share)}% + 8px)`,
-              textAlign: "right",
-              ...d(620 + Math.round((day / JOINED.length) * 1300)),
-            }}
-          >
-            <ChartMark
-              vp={vp}
-              size={big}
-              detail={format.shortDay(
-                new Date(jan1 + day * DAY_MS).toISOString().slice(0, 10),
-                locale,
-              )}
-            >
-              {format.percent(share, locale)}
-            </ChartMark>
-          </div>
-        ))}
-      </div>
-      <div style={{ padding: `12px ${vp.m}px 0`, flex: "none" }}>
-        <Label vp={vp}>
-          <T>How many of today’s people were already here</T>
-        </Label>
-      </div>
-    </Slide>
-  );
-}
-
-/** A short word or number on a chart, with a small line under it. */
-function ChartMark({
-  vp,
-  size,
-  color = "var(--hg-ink)",
-  detail,
-  children,
-}: {
-  readonly vp: Vp;
-  readonly size: number;
-  readonly color?: string;
-  readonly detail: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <span style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <Label
-        vp={vp}
-        style={{ color, fontSize: size, fontWeight: 700, lineHeight: 1, letterSpacing: "-0.045em" }}
-      >
-        {children}
-      </Label>
-      <Label vp={vp}>{detail}</Label>
-    </span>
-  );
-}
-
-export function StartSlide(props: SlideProps) {
-  return props.report.startedBeforePercent === undefined ? (
-    <FirstPromptsSlide {...props} />
-  ) : (
-    <StartedSlide {...props} />
   );
 }
 
@@ -1030,7 +711,7 @@ export function FamiliesSlide({ report, vp }: SlideProps) {
                       }}
                     >
                       {roomy && family === lead && shares[family]! >= 0.16 ? (
-                        <Label vp={vp} style={{ color: "#14161D", fontWeight: 700 }}>
+                        <Label vp={vp} style={{ color: "#1A1A1C", fontWeight: 700 }}>
                           {format.percent(shares[family]!, locale)}
                         </Label>
                       ) : null}
@@ -1155,7 +836,7 @@ export function MainModelSlide({ report, vp }: SlideProps) {
                   alignSelf: "stretch",
                   borderRadius: 6,
                   overflow: "hidden",
-                  background: "rgba(16,20,42,.08)",
+                  background: "color-mix(in srgb,var(--hg-ink) 9%,transparent)",
                 }}
               >
                 {days
@@ -1202,30 +883,30 @@ export function MainModelSlide({ report, vp }: SlideProps) {
 /* ───────────────────────── Spend (API value) ───────────────────────── */
 
 const BILL_ART = {
-  paperLight: "#DCF2E4",
-  paperMid: "#C3E5D0",
-  paperDark: "#9ECBAE",
-  leafLight: "#C7E6D3",
-  leafMid: "#A5D2B8",
-  leafShade: "#86BA9D",
-  line: "#134E38",
-  ink: "#0B402D",
-  sealFill: "#0D4833",
-  sealInk: "#ECFAF2",
-  bandTop: "#F8EBC9",
-  bandFront: "#E4CF9D",
-  bandFrontShade: "#D2B87F",
-  bandEdge: "#B89A58",
-  bandShadow: "rgba(5,30,21,.28)",
-  restPaperLight: "#6E8B80",
-  restPaperMid: "#59756B",
-  restPaperDark: "#455E55",
-  restLeafLight: "#5B766C",
-  restLeafMid: "#496259",
-  restLeafShade: "#3B524A",
-  restLine: "#182D26",
-  restInk: "#D9EBE4",
-  restSealFill: "#203830",
+  paperLight: "#EDEDEF",
+  paperMid: "#DDDDDF",
+  paperDark: "#C1C1C3",
+  leafLight: "#DFDFE1",
+  leafMid: "#C8C8CA",
+  leafShade: "#AFAFB1",
+  line: "#454547",
+  ink: "#38383A",
+  sealFill: "#3F3F41",
+  sealInk: "#F7F7F9",
+  bandTop: "#ECECEE",
+  bandFront: "#D1D1D3",
+  bandFrontShade: "#BBBBBD",
+  bandEdge: "#9E9EA0",
+  bandShadow: "rgba(0,0,0,.28)",
+  restPaperLight: "#858587",
+  restPaperMid: "#6F6F71",
+  restPaperDark: "#59595B",
+  restLeafLight: "#707072",
+  restLeafMid: "#5D5D5F",
+  restLeafShade: "#4D4D4F",
+  restLine: "#29292B",
+  restInk: "#E7E7E9",
+  restSealFill: "#333335",
 } as const;
 
 const BILL_JITTER = [0, 0.7, -0.5, 0.4, -0.8, 0.6, -0.3, 0.5, -0.6, 0.3] as const;
@@ -1638,7 +1319,7 @@ export function SpendSlide({ report, vp }: SlideProps) {
                     className="hz-growy"
                     style={{
                       width: "100%",
-                      borderBottom: "2px solid rgba(247,243,232,.2)",
+                      borderBottom: "2px solid color-mix(in srgb,var(--hg-ink) 20%,transparent)",
                       paddingBottom: 2,
                       ...d(180 + index * 90),
                     }}
@@ -1664,7 +1345,11 @@ export function SpendSlide({ report, vp }: SlideProps) {
                   >
                     {column.family && column.family !== "other" ? (
                       <span
-                        style={{ color: "var(--hg-accent)", display: "inline-flex", flexShrink: 0 }}
+                        style={{
+                          color: familyColor(column.family, true),
+                          display: "inline-flex",
+                          flexShrink: 0,
+                        }}
                       >
                         <Logo family={column.family} />
                       </span>
@@ -1690,7 +1375,7 @@ export function SpendSlide({ report, vp }: SlideProps) {
                 gridTemplateColumns: `repeat(${columns.length}, minmax(0, 1fr))`,
                 gap: clamp(18, vp.w * 0.026, 36),
                 alignItems: "end",
-                borderBottom: "2px solid rgba(247,243,232,.2)",
+                borderBottom: "2px solid color-mix(in srgb,var(--hg-ink) 20%,transparent)",
                 paddingBottom: 2,
               }}
             >
@@ -1768,7 +1453,11 @@ export function SpendSlide({ report, vp }: SlideProps) {
                 >
                   {column.family && column.family !== "other" ? (
                     <span
-                      style={{ color: "var(--hg-accent)", display: "inline-flex", flexShrink: 0 }}
+                      style={{
+                        color: familyColor(column.family, true),
+                        display: "inline-flex",
+                        flexShrink: 0,
+                      }}
                     >
                       <Logo family={column.family} />
                     </span>
@@ -1883,14 +1572,6 @@ export function MachinesSlide({ report, vp }: SlideProps) {
             </Key>
             .
           </T>
-        ) : story === "place" ? (
-          <T>
-            You outspent{" "}
-            <Key>
-              <Var>{format.beatPercent(spend.topPercent!, locale)}</Var>
-            </Key>{" "}
-            of people in T3 Code.
-          </T>
         ) : (
           <T>
             <Key>
@@ -1900,7 +1581,6 @@ export function MachinesSlide({ report, vp }: SlideProps) {
           </T>
         )
       }
-      rank={machines.countsOtherTools ? spend.topPercent : undefined}
       line={
         story === "most" ? (
           <T>
@@ -2020,12 +1700,6 @@ export function MachinesSlide({ report, vp }: SlideProps) {
           <T>
             At API prices since <Var>{format.longDay(spend.since, locale)}</Var>, not what you paid.
           </T>
-          {spend.topPercent === undefined ? null : (
-            <>
-              {" "}
-              <T>The ranking only compares what people spent in T3 Code.</T>
-            </>
-          )}
         </Label>
       </div>
     </Slide>
@@ -2059,7 +1733,7 @@ export function LaunchesSlide({ report, vp }: SlideProps) {
         ? format.unit(Math.round(hours), "hour", locale)
         : format.unit(Math.round(hours / 24), "day", locale);
   const name = (
-    <Named family={quickest.model.family} color="var(--hg-ink)" long>
+    <Named family={quickest.model.family} color="var(--hg-accent)" long="end">
       {quickest.model.name}
     </Named>
   );
@@ -2164,8 +1838,11 @@ export function LaunchesSlide({ report, vp }: SlideProps) {
                         paddingRight: thick * 0.2,
                         boxSizing: "border-box",
                         borderRadius: thick * 0.2,
-                        background: index === 0 ? "var(--hg-accent)" : "var(--hg-ink)",
-                        color: index === 0 ? "#FFFFFF" : familyColor(model.family, true),
+                        background:
+                          index === 0
+                            ? "var(--hg-accent)"
+                            : "color-mix(in srgb,var(--hg-ink) 15%,var(--hg-bg))",
+                        color: index === 0 ? "var(--hg-bg)" : familyColor(model.family, false),
                         animationDuration: `${Math.round(end * SWEEP)}ms`,
                         ...d(SWEEP_DELAY),
                       }}
@@ -2254,7 +1931,7 @@ export function HandoffsSlide({ report, vp }: SlideProps) {
   const [giver, taker] = from === to ? [most!.from.name, most!.to.name] : [from, to];
 
   const takerName = (
-    <Named family={most!.to.family} color="inherit" long>
+    <Named family={most!.to.family} color="inherit" long="end">
       {taker}
     </Named>
   );
@@ -2335,7 +2012,7 @@ export function HandoffsSlide({ report, vp }: SlideProps) {
             fontSize: vp.portrait ? 13.5 : labelSize(vp) + 5,
             fontWeight: 700,
             letterSpacing: "-0.03em",
-            ...(index === 0 && topLit ? { color: "#14161D" } : {}),
+            ...(index === 0 && topLit ? { color: "#1A1A1C" } : {}),
             transition: "color 180ms ease",
           }}
         >
@@ -2345,7 +2022,7 @@ export function HandoffsSlide({ report, vp }: SlideProps) {
         {vp.portrait ? null : (
           <Label
             vp={vp}
-            style={index === 0 && topLit ? { color: "rgba(20,22,29,.72)" } : undefined}
+            style={index === 0 && topLit ? { color: "rgba(26,26,28,.72)" } : undefined}
           >
             {format.count(node.tasks, locale)}
           </Label>
@@ -2439,16 +2116,6 @@ export function HandoffsSlide({ report, vp }: SlideProps) {
 
 /* ───────────────────────── Hours ───────────────────────── */
 
-const SUNSET = [
-  ["0%", "#4C1D95"],
-  ["25%", "#6D28D9"],
-  ["45%", "#BE123C"],
-  ["62%", "#EA580C"],
-  ["76%", "#FBBF24"],
-  ["88%", "#EA580C"],
-  ["100%", "#4C1D95"],
-] as const;
-
 export function HoursSlide({ report, vp }: SlideProps) {
   const locale = useLocale();
   const { prompts, busiest, quiet } = report.hours!;
@@ -2524,7 +2191,7 @@ export function HoursSlide({ report, vp }: SlideProps) {
               bottom: 0,
               left: `${(start! / 24) * 100}%`,
               width: `${((end! - start!) / 24) * 100}%`,
-              background: "rgba(194,65,12,.1)",
+              background: "color-mix(in srgb,var(--hg-ink) 7%,transparent)",
               ...d(520),
             }}
           />
@@ -2538,9 +2205,9 @@ export function HoursSlide({ report, vp }: SlideProps) {
         >
           <defs>
             <linearGradient id="wrapped-day" x1="0" x2="1" y1="0" y2="0">
-              {SUNSET.map(([offset, color]) => (
-                <stop key={offset} offset={offset} stopColor={color} />
-              ))}
+              <stop offset="0%" stopColor={REST} />
+              <stop offset={`${((busiest + 0.5) / 24) * 100}%`} stopColor="var(--hg-accent)" />
+              <stop offset="100%" stopColor={REST} />
             </linearGradient>
           </defs>
           <path d={`${curve} V1000 H0 Z`} fill="url(#wrapped-day)" />
@@ -2783,199 +2450,12 @@ export function PromptsPerDaySlide({ report, vp }: SlideProps) {
 const periodName = (start: string, report: WrappedReport, locale: string) =>
   report.unit === "month" ? format.longMonth(start, locale) : format.longDay(start, locale);
 
-/* ───────────────────────── Ranking ───────────────────────── */
-
-/** The rarest place without a slide yet: the very rarest is the title's, and agents have theirs. */
-const bestRanking = (report: WrappedReport) =>
-  report.rankings.slice(1).find(({ stat }) => stat !== "agentsAtOnce");
-
-export function RankingSlide({ report, vp }: SlideProps) {
-  const locale = useLocale();
-  const gt = useGT();
-  const best = bestRanking(report)!;
-  const share = (value: number) => format.percent(value, locale);
-  const number = (value: number) => format.count(Math.round(value), locale);
-  const mine = Math.max(1, Math.round(best.topPercent));
-  const texts: Record<typeof best.stat, { title: ReactNode; typical: string }> = {
-    agentsAtOnce: { title: null, typical: number(best.typical) },
-    tasksHandedOff: {
-      title: (
-        <T>
-          Your agents handed off{" "}
-          <Key>
-            <Var>
-              <Total value={best.value} />
-            </Var>{" "}
-            tasks
-          </Key>
-          .
-        </T>
-      ),
-      typical: number(best.typical),
-    },
-    agentMinutesPerPrompt: {
-      title: (
-        <T>
-          One prompt gets you{" "}
-          <Key>
-            <Var>
-              <Total value={best.value} />
-            </Var>{" "}
-            minutes
-          </Key>{" "}
-          of agent work.
-        </T>
-      ),
-      typical: number(best.typical),
-    },
-    busiestDay: {
-      title: (
-        <T>
-          You sent{" "}
-          <Key>
-            <Var>
-              <Total value={best.value} />
-            </Var>{" "}
-            prompts
-          </Key>{" "}
-          in one day.
-        </T>
-      ),
-      typical: number(best.typical),
-    },
-    nightPrompts: {
-      title: (
-        <T>
-          <Key>
-            <Var>{share(best.value)}</Var>
-          </Key>{" "}
-          of your prompts come after midnight.
-        </T>
-      ),
-      typical: share(best.typical),
-    },
-    earlyPrompts: {
-      title: (
-        <T>
-          <Key>
-            <Var>{share(best.value)}</Var>
-          </Key>{" "}
-          of your prompts come between 5 and 9 AM.
-        </T>
-      ),
-      typical: share(best.typical),
-    },
-    weekendPrompts: {
-      title: (
-        <T>
-          <Key>
-            <Var>{share(best.value)}</Var>
-          </Key>{" "}
-          of your prompts come on weekends.
-        </T>
-      ),
-      typical: share(best.typical),
-    },
-    phonePrompts: {
-      title: (
-        <T>
-          <Key>
-            <Var>{share(best.value)}</Var>
-          </Key>{" "}
-          of your prompts come from your phone.
-        </T>
-      ),
-      typical: share(best.typical),
-    },
-  };
-  const { title, typical } = texts[best.stat];
-  const columns = vp.portrait ? 10 : 20;
-  const width = columns * 10 - 2;
-  // In dot widths: a dot is about half as wide on a phone.
-  const youSize = vp.portrait ? 5 : 3.6;
-  return (
-    <Slide
-      vp={vp}
-      title={title}
-      rank={best.topPercent}
-      countdown
-      line={
-        <T>
-          Typical is{" "}
-          <b>
-            <Var>{typical}</Var>
-          </b>
-          .
-        </T>
-      }
-    >
-      <svg
-        role="img"
-        aria-label={gt`Each dot is 1% of people. The bright ones are your group.`}
-        viewBox={`0 0 ${width} ${1000 / columns + youSize + 1}`}
-        preserveAspectRatio="xMinYMid meet"
-        style={{ flex: 1, minHeight: 0, width: "100%" }}
-      >
-        <text
-          className="hz-lit"
-          x={(mine * 10 - 2) / 2}
-          y={youSize * 0.75}
-          textAnchor={mine < 2 ? "start" : "middle"}
-          dx={mine < 2 ? -4 : 0}
-          fontSize={youSize}
-          fontWeight={700}
-          fill="var(--hg-accent)"
-          style={d(OUT_DELAY + OUT_DURATION)}
-        >
-          {gt`You`}
-        </text>
-        {Array.from({ length: 100 }, (_, index) => {
-          const own = index < mine;
-          // The count falls fast, then slows down. A dot goes out when the count passes it.
-          const passed = (99 - index) / (100 - mine);
-          const out = OUT_DELAY + OUT_DURATION * (1 - (1 - Math.min(passed, 0.9999)) ** 0.25);
-          return (
-            <g key={index} className={own ? "wr-win" : "wr-out"} style={own ? undefined : d(out)}>
-              <circle
-                className="hz-lit"
-                cx={(index % columns) * 10 + 4}
-                cy={Math.floor(index / columns) * 10 + 4 + youSize + 0.6}
-                r={4}
-                style={d(60 + (index % columns) * 14)}
-              />
-            </g>
-          );
-        })}
-      </svg>
-      <div style={{ display: "flex", justifyContent: "space-between", marginTop: 12, gap: 16 }}>
-        <Label vp={vp}>
-          <T>Everyone in T3 Code</T>
-        </Label>
-        <ComparedDays report={report} vp={vp} />
-      </div>
-    </Slide>
-  );
-}
-
-function ComparedDays({ report, vp }: Pick<SlideProps, "report" | "vp">) {
-  const locale = useLocale();
-  return (
-    <Label vp={vp}>
-      <T>
-        <Var>{format.shortDay(report.comparedFrom, locale)}</Var> to{" "}
-        <Var>{format.shortDay(report.comparedTo, locale)}</Var>
-      </T>
-    </Label>
-  );
-}
-
 /* ───────────────────────── Agents at once ───────────────────────── */
 
 /** The minutes up to the peak play out: agents start one by one until all of them run. */
 export function AgentsSlide({ report, vp }: SlideProps) {
   const locale = useLocale();
   const { at, spans } = report.peak!;
-  const place = report.rankings.find(({ stat }) => stat === "agentsAtOnce");
   const [pointed, setPointed] = useState<number | null>(null);
   // The window holds most runs whole; a long one runs off its edge.
   const reach = (read: (span: (typeof spans)[number]) => number) => {
@@ -2994,7 +2474,6 @@ export function AgentsSlide({ report, vp }: SlideProps) {
   return (
     <Slide
       vp={vp}
-      rank={place?.topPercent}
       title={
         <T>
           You had{" "}
@@ -3011,17 +2490,6 @@ export function AgentsSlide({ report, vp }: SlideProps) {
           </Key>{" "}
           running at once.
         </T>
-      }
-      line={
-        place ? (
-          <T>
-            Typical is{" "}
-            <b>
-              <Num>{place.typical}</Num>
-            </b>
-            .
-          </T>
-        ) : undefined
       }
     >
       <div
@@ -3068,7 +2536,7 @@ export function AgentsSlide({ report, vp }: SlideProps) {
                   left: `${left}%`,
                   width: `max(6px, ${now - left}%)`,
                   borderRadius: "999px 0 0 999px",
-                  background: "linear-gradient(90deg, #7DE3FF, #FFFFFF 85%)",
+                  background: "linear-gradient(90deg, var(--hg-accent), var(--hg-ink) 85%)",
                   animationDuration: `${Math.max(120, Math.round((1 - start) * RISE))}ms`,
                   ...d(SWEEP_DELAY + Math.round(start * RISE)),
                 }}
@@ -3080,7 +2548,7 @@ export function AgentsSlide({ report, vp }: SlideProps) {
                   left: `${now}%`,
                   width: `max(4px, ${right - now}%)`,
                   borderRadius: "0 999px 999px 0",
-                  background: "rgba(255,255,255,.3)",
+                  background: "color-mix(in srgb,var(--hg-ink) 30%,transparent)",
                   animationDuration: "700ms",
                   ...d(SWEEP_DELAY + RISE + 260),
                 }}
@@ -3097,7 +2565,7 @@ export function AgentsSlide({ report, vp }: SlideProps) {
             bottom: 0,
             left: 0,
             width: `${now}%`,
-            borderRight: "3px solid #FFFFFF",
+            borderRight: "3px solid var(--hg-ink)",
             pointerEvents: "none",
             animationDuration: `${RISE}ms`,
             ...d(SWEEP_DELAY),
@@ -3141,7 +2609,6 @@ export function AgentsSlide({ report, vp }: SlideProps) {
             new Intl.DateTimeFormat(locale, { month: "long", day: "numeric" }).format(at)
           )}
         </Label>
-        {place ? <ComparedDays report={report} vp={vp} /> : null}
       </div>
     </Slide>
   );
@@ -3167,7 +2634,12 @@ function lanesOf(spans: ReadonlyArray<Run>): ReadonlyArray<ReadonlyArray<Run>> {
   return lanes;
 }
 
-const THREAD_COLORS = ["#06281D", "#0B6B4B", "#12A572", "#57D3A0"] as const;
+const THREAD_COLORS = [
+  "var(--hg-accent)",
+  "color-mix(in srgb,var(--hg-ink) 78%,var(--hg-bg))",
+  "color-mix(in srgb,var(--hg-ink) 54%,var(--hg-bg))",
+  "color-mix(in srgb,var(--hg-ink) 32%,var(--hg-bg))",
+] as const;
 
 /** The break in which agents worked the most. A pointer reads any moment of it. */
 export function AwaySlide({ report, vp, threadTitle }: SlideProps) {
@@ -3356,7 +2828,7 @@ const THREAD_START = 300;
 const THREAD_TIME = 2300;
 
 /** The thread itself, a block for every prompt, folded until it fits. A new day changes color. */
-export function LongestThreadSlide({ report, vp, threadTitle }: SlideProps) {
+export function LongestThreadSlide({ report, vp, look, threadTitle }: SlideProps) {
   const gt = useGT();
   const locale = useLocale();
   const { threadId, prompts, days } = report.longestThread!;
@@ -3391,12 +2863,12 @@ export function LongestThreadSlide({ report, vp, threadTitle }: SlideProps) {
       const t = prefersReducedMotion()
         ? 1
         : clamp(0, (now - startRef.current - THREAD_START) / THREAD_TIME, 1);
-      paintThread(context, thread, ratio, easeInOut(t) * thread.length, day);
+      paintThread(context, thread, ratio, easeInOut(t) * thread.length, day, look.accent);
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     tick(performance.now());
     return () => cancelAnimationFrame(frame);
-  }, [thread, day]);
+  }, [thread, day, look.accent]);
 
   const read = (event: { clientX: number; clientY: number; currentTarget: Element }) => {
     if (!thread || performance.now() - (startRef.current ?? Infinity) < THREAD_START + THREAD_TIME)
@@ -3511,7 +2983,7 @@ const LAPS_TIME = 2700;
 const easeInOut = (t: number) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
 /** A clock that keeps going round: one lap is all the hours a day has. */
-export function WorkdaySlide({ report, vp, threadTitle }: SlideProps) {
+export function WorkdaySlide({ report, vp, look, threadTitle }: SlideProps) {
   const locale = useLocale();
   const { w, h, m, portrait } = vp;
   const workday = report.workday!;
@@ -3547,12 +3019,12 @@ export function WorkdaySlide({ report, vp, threadTitle }: SlideProps) {
       const t = prefersReducedMotion()
         ? 1
         : clamp(0, (now - startRef.current - LAPS_START) / LAPS_TIME, 1);
-      paintLaps(context, parts, radius, ratio, easeInOut(t) * laps, thread);
+      paintLaps(context, parts, radius, ratio, easeInOut(t) * laps, thread, look.accent);
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     tick(performance.now());
     return () => cancelAnimationFrame(frame);
-  }, [workday, laps, radius, thread]);
+  }, [workday, laps, radius, thread, look.accent]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the sentence takes the room beside the clock, and only the browser knows how a language wraps in it
   useLayoutEffect(() => {
@@ -3737,42 +3209,41 @@ export function WorkdaySlide({ report, vp, threadTitle }: SlideProps) {
 function useQualification(report: WrappedReport): string {
   const gt = useGT();
   const locale = useLocale();
-  const best = report.rankings[0];
-  if (!best) {
+  const { highlight } = report;
+  if (!highlight) {
     return gt`${{ prompts: format.count(report.prompts, locale) }} prompts this year.`;
   }
-  const n = format.count(Math.round(best.value), locale);
-  const share = format.percent(best.value, locale);
-  const beat = format.beatPercent(best.topPercent, locale);
-  switch (best.stat) {
+  const n = format.count(Math.round(highlight.value), locale);
+  const share = format.percent(highlight.value, locale);
+  switch (highlight.stat) {
     case "agentsAtOnce":
-      return gt`You ran ${{ n }} agents at once, more than ${{ beat }} of people.`;
+      return gt`You ran ${{ n }} agents at once.`;
     case "tasksHandedOff":
-      return gt`Your agents handed off ${{ n }} tasks in a month, more than ${{ beat }} of people.`;
+      return gt`Your agents handed off ${{ n }} tasks in a month.`;
     case "agentMinutesPerPrompt":
-      return gt`Your agents worked ${{ n }} minutes per prompt, more than ${{ beat }} of people.`;
+      return gt`Your agents worked ${{ n }} minutes per prompt.`;
     case "busiestDay": {
-      // The title compares the last weeks. A day before them can stand taller in the city.
-      const busiest = report.daily.findLast(({ prompts }) => prompts === best.value);
+      // The title reads the last weeks. A day before them can stand taller in the city.
+      const busiest = report.daily.findLast(({ prompts }) => prompts === highlight.value);
       return busiest
-        ? gt`You sent ${{ n }} prompts on ${{ date: format.longDay(busiest.day, locale) }}, more than ${{ beat }} of people on their busiest day.`
-        : gt`You sent ${{ n }} prompts in one day, more than ${{ beat }} of people.`;
+        ? gt`You sent ${{ n }} prompts on ${{ date: format.longDay(busiest.day, locale) }}.`
+        : gt`You sent ${{ n }} prompts in one day.`;
     }
     case "nightPrompts":
-      return gt`${{ share }} of your prompts came after midnight, more than ${{ beat }} of people.`;
+      return gt`${{ share }} of your prompts came after midnight.`;
     case "earlyPrompts":
-      return gt`${{ share }} of your prompts came from 5 to 9 AM, more than ${{ beat }} of people.`;
+      return gt`${{ share }} of your prompts came from 5 to 9 AM.`;
     case "weekendPrompts":
-      return gt`${{ share }} of your prompts came on weekends, more than ${{ beat }} of people.`;
+      return gt`${{ share }} of your prompts came on weekends.`;
     case "phonePrompts":
-      return gt`${{ share }} of your prompts came from a phone, more than ${{ beat }} of people.`;
+      return gt`${{ share }} of your prompts came from a phone.`;
   }
 }
 
 const tagSize = (vp: Vp) => (vp.portrait ? 24 : clamp(24, vp.w * 0.026, 46));
 
 /** The person's title over their year as a city. The day that earned it goes up last. */
-export function TitleSlide({ report, vp }: SlideProps) {
+export function TitleSlide({ report, vp, look }: SlideProps) {
   const gt = useGT();
   const locale = useLocale();
   const name = useWrappedTitle(report.title);
@@ -3794,7 +3265,7 @@ export function TitleSlide({ report, vp }: SlideProps) {
   const show = useStableCallback((elapsed: number) => {
     const [city, tag] = [cityRef.current, tagRef.current];
     const context = canvasRef.current?.getContext("2d");
-    if (city && context) paintCity(context, city, elapsed, pointedRef.current);
+    if (city && context) paintCity(context, city, elapsed, pointedRef.current, look.accent);
     if (!city || !tag) return;
     const { day, prompts, height, lot } = pointedRef.current ?? city.record;
     const top = pointedRef.current ? lot[3][1] - height : city.peak;
@@ -3837,13 +3308,13 @@ export function TitleSlide({ report, vp }: SlideProps) {
       startRef.current = startRef.current ?? now;
       const elapsed = now - startRef.current;
       if (elapsed >= CITY_DONE || prefersReducedMotion()) return show(Infinity);
-      if (context) paintCity(context, city, elapsed, null);
+      if (context) paintCity(context, city, elapsed, null, look.accent);
       frame = requestAnimationFrame(tick);
     };
     show(0);
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [report, vp, show]);
+  }, [report, vp, show, look.accent]);
 
   const point = (tower: City["record"] | null) => {
     // Nothing can be read while the city still grows.

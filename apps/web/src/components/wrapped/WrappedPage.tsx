@@ -12,6 +12,7 @@ import {
   deduplicateWrappedEnvironments,
   type EnvironmentWrappedStatus,
 } from "@t3tools/client-runtime/state/wrapped";
+import { MATTER_MARK_PATH, MATTER_MARK_VIEW_BOX } from "@t3tools/shared/matterMark";
 import { WRAPPED_MIN_PROMPTS, type WrappedReport } from "@t3tools/shared/wrappedReport";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
@@ -32,13 +33,10 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useWrapped } from "../../state/wrapped";
 import { useNavigateToMainApp } from "../sidebar/mainAppLocation";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
-import { T3_WORDMARK_PATH, T3_WORDMARK_VIEWBOX } from "../t3WordmarkPath";
 import { Button } from "../ui/button";
 import { ENDING } from "./slides";
 import { cssVars } from "./stage";
 import { WrappedStory } from "./WrappedStory";
-
-const MARK_BOX = `${T3_WORDMARK_VIEWBOX.x} ${T3_WORDMARK_VIEWBOX.y} ${T3_WORDMARK_VIEWBOX.width} ${T3_WORDMARK_VIEWBOX.height}`;
 
 const START_CSS = `
 .wr-mark{animation:wrMark 720ms cubic-bezier(.22,1,.36,1) both}
@@ -51,38 +49,41 @@ const START_CSS = `
 function Mark({ className }: { readonly className: string }) {
   return (
     <svg
-      viewBox={MARK_BOX}
+      viewBox={MATTER_MARK_VIEW_BOX}
       preserveAspectRatio="xMinYMax meet"
       aria-hidden="true"
       className={cn("block h-[clamp(132px,33vh,420px)] w-auto max-w-full fill-current", className)}
     >
-      <path d={T3_WORDMARK_PATH} />
+      <path d={MATTER_MARK_PATH} fillRule="evenodd" />
     </svg>
   );
 }
 
-/** The first slide: a sentence, the T3 on its own reflection, and what to do next. */
+/** The first slide: a sentence, the mark on its own reflection, and what to do next. */
 function StartSlide({
+  appearance,
   title,
   machines,
   actions,
 }: {
+  readonly appearance: "light" | "dark";
   readonly title: ReactNode;
   readonly machines?: ReactNode;
   readonly actions: ReactNode;
 }) {
+  const look = ENDING[appearance];
   return (
     <div
       className="absolute inset-0 overflow-hidden px-[clamp(24px,4.4vw,88px)] font-sans"
       style={{
-        background: ENDING.bg,
-        color: ENDING.ink,
+        background: look.bg,
+        color: look.ink,
         ...cssVars({
-          "--contrast-foreground": ENDING.ink,
-          "--contrast-accent": "rgba(28,16,54,.1)",
-          "--primary": ENDING.accent,
-          "--contrast-primary-foreground": "#FFFFFF",
-          "--primary-foreground": "#FFFFFF",
+          "--contrast-foreground": look.ink,
+          "--contrast-accent": "color-mix(in srgb,currentColor 10%,transparent)",
+          "--primary": look.ink,
+          "--contrast-primary-foreground": look.bg,
+          "--primary-foreground": look.bg,
         }),
       }}
     >
@@ -96,14 +97,17 @@ function StartSlide({
         {title}
       </h1>
       <div className="absolute inset-x-0 bottom-[32vh] flex items-end justify-between gap-8 overflow-hidden px-[inherit]">
-        <Mark className="wr-mark text-[#3B1A9E]" />
+        <Mark className="wr-mark" />
         <div className="hidden max-h-[36vh] overflow-y-auto pb-5 text-right sm:block">
           {machines}
         </div>
       </div>
-      <div className="absolute inset-x-0 top-[68vh] bottom-0 overflow-hidden border-t-[3px] border-[#3B1A9E] bg-[#C6B1FA] px-[inherit]">
+      <div
+        className="absolute inset-x-0 top-[68vh] bottom-0 overflow-hidden border-t-[3px] border-current px-[inherit]"
+        style={{ background: look.water }}
+      >
         <div className="mask-[linear-gradient(rgb(0_0_0/0.42),transparent_44%)] sm:mask-[linear-gradient(rgb(0_0_0/0.42),transparent_72%)]">
-          <Mark className="wr-mirror text-[#3B1A9E]" />
+          <Mark className="wr-mirror" />
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-4 px-[inherit] pb-[clamp(20px,4vh,44px)]">
@@ -151,6 +155,7 @@ export function WrappedPage() {
         />
       ) : (
         <StartPage
+          appearance={resolvedTheme === "light" ? "light" : "dark"}
           hasTried={playing !== null}
           onStart={setPlaying}
           onTitles={(titles) => setThreadTitles((known) => ({ ...known, ...titles }))}
@@ -162,11 +167,13 @@ export function WrappedPage() {
 }
 
 function StartPage({
+  appearance,
   hasTried,
   onStart,
   onTitles,
   onClose: close,
 }: {
+  readonly appearance: "light" | "dark";
   /** Start was pressed, and the report had too few prompts for a story. */
   readonly hasTried: boolean;
   readonly onStart: (report: WrappedReport) => void;
@@ -267,6 +274,7 @@ function StartPage({
   return (
     <>
       <StartSlide
+        appearance={appearance}
         title={isTooFew ? <T>Not enough prompts.</T> : <T>Your year in T3 Code.</T>}
         machines={
           <>

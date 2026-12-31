@@ -8,9 +8,8 @@ const HOLE = 0.34;
 /** The last part of a lap, in which the rings make room for the next one. */
 const MAKES_ROOM = 0.3;
 
-/** The day everyone has, and the hours past it. */
-const DAY = "#2B0A1E";
-const EXTRA = "#E3006F";
+/** The 24 hours a day has. The ones past them take the accent. */
+const DAY = "#A9A9AE";
 
 /** One thread's part of one lap, both ends in laps since the start. */
 interface Part {
@@ -52,6 +51,7 @@ export function paintLaps(
   ratio: number,
   at: number,
   pointed: number | null,
+  accent: string,
 ) {
   const total = parts.at(-1)?.to ?? 0;
   const hole = radius * HOLE;
@@ -68,7 +68,7 @@ export function paintLaps(
     // A hair between threads, unless one is hardly wider than the hair.
     const gap = (end - start) * middle > 4 ? 1.2 / middle : 0;
     context.globalAlpha = pointed === null || pointed === thread ? 1 : 0.2;
-    context.strokeStyle = lap === 0 ? DAY : EXTRA;
+    context.strokeStyle = lap === 0 ? DAY : accent;
     context.beginPath();
     context.arc(radius, radius, middle, start, end - gap);
     context.stroke();

@@ -12,6 +12,7 @@ import { build, type Plugin, transform } from "esbuild";
 import { compile } from "tailwindcss";
 
 import gtConfig from "../apps/web/gt.config.json" with { type: "json" };
+import { rebrandSource, rebrandTranslationCatalog } from "../matter/rebrand.ts";
 import { providerClients } from "../packages/client-runtime/src/providerClients.ts";
 
 class MobileWrappedBuildError extends Schema.TaggedError<MobileWrappedBuildError>()(
@@ -34,11 +35,18 @@ const storyCatalogKeys = Effect.fn("storyCatalogKeys")(function* (webDir: string
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "mobile-wrapped-" });
   const config = path.join(dir, "gt.config.json");
+  // A string's key is made from its words, so the keys have to come from the ones Matter shows.
+  const storyDir = path.join(webDir, "src/components/wrapped");
+  for (const name of yield* fs.readDirectory(storyDir)) {
+    const file = path.join(storyDir, name);
+    const code = yield* fs.readFileString(file);
+    yield* fs.writeFileString(path.join(dir, name), rebrandSource(code, file));
+  }
   yield* fs.writeFileString(
     config,
     yield* encodeCatalog({
       ...gtConfig,
-      src: ["src/components/wrapped/**/*.{ts,tsx}"],
+      src: [path.join(dir, "*.{ts,tsx}")],
       files: { gt: { output: path.join(dir, "[locale].json") } },
     }),
   );
@@ -77,6 +85,17 @@ const providerLogos: Plugin = {
     }));
   },
 };
+
+/** The words Matter shows, which the web app gets from its own build's plugin. */
+const matterCopy = (read: (path: string) => Promise<string>): Plugin => ({
+  name: "matter-copy",
+  setup({ onLoad }) {
+    onLoad({ filter: /\/(?:apps\/web|packages\/[^/]+)\/src\/.*\.tsx?$/ }, async ({ path }) => ({
+      contents: rebrandSource(await read(path), path),
+      loader: path.endsWith("x") ? "tsx" : "ts",
+    }));
+  },
+});
 
 /* The web app's order of layers and its names for the theme tokens the story's controls read. The
    story sets those tokens itself, from the colours of the slide it is on. */
@@ -134,6 +153,7 @@ const compileStyles = Effect.fn("compileStyles")(function* (js: string) {
 const generateMobileWrapped = Effect.fn("generateMobileWrapped")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const context = yield* Effect.context<never>();
   const rootDir = yield* path.fromFileUrl(new URL("..", import.meta.url));
   const entryPoint = path.join(rootDir, "apps/web/src/components/wrapped/mobileWrappedEntry.tsx");
   const outputFile = path.join(
@@ -151,7 +171,10 @@ const generateMobileWrapped = Effect.fn("generateMobileWrapped")(function* () {
         target: "es2022",
         jsx: "automatic",
         minify: true,
-        plugins: [providerLogos],
+        plugins: [
+          providerLogos,
+          matterCopy((file) => Effect.runPromiseWith(context)(fs.readFileString(file))),
+        ],
         define: {
           "process.env.NODE_ENV": '"production"',
         },
@@ -183,9 +206,10 @@ const generateMobileWrapped = Effect.fn("generateMobileWrapped")(function* () {
   const catalogs = path.join(rootDir, "apps/web/src/i18n/translations");
   const translations: string[] = [];
   for (const locale of gtConfig.locales) {
-    const catalog = yield* fs
-      .readFileString(path.join(catalogs, `${locale}.json`))
-      .pipe(Effect.flatMap(decodeCatalog));
+    const file = path.join(catalogs, `${locale}.json`);
+    const catalog = yield* decodeCatalog(
+      rebrandTranslationCatalog(yield* fs.readFileString(file), file),
+    );
     const strings = Object.fromEntries(
       keys.filter((key) => key in catalog).map((key) => [key, catalog[key]]),
     );
@@ -195,10 +219,12 @@ const generateMobileWrapped = Effect.fn("generateMobileWrapped")(function* () {
   }
 
   // Each catalog stays JSON text: the app writes the active one straight into the page.
-  yield* fs.writeFileString(
-    outputFile,
-    `{\n  "js": ${yield* encodeString(js)},\n  "css": ${yield* encodeString(css)},\n  "translations": {\n${translations.join(",\n")}\n  }\n}\n`,
-  );
+  const bundle = `{\n  "js": ${yield* encodeString(js)},\n  "css": ${yield* encodeString(css)},\n  "translations": {\n${translations.join(",\n")}\n  }\n}\n`;
+  // Nothing renames the bundle after this, so a name left in it would show on a phone.
+  if (bundle.includes("T3 Code")) {
+    return yield* new MobileWrappedBuildError({ message: "The bundle still says T3 Code" });
+  }
+  yield* fs.writeFileString(outputFile, bundle);
   yield* Effect.log(
     `Wrote ${path.relative(rootDir, outputFile)} (${(Buffer.byteLength(js) / 1024).toFixed(1)} KB of script, ${(Buffer.byteLength(css) / 1024).toFixed(1)} KB of styles)`,
   );

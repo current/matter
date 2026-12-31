@@ -31,7 +31,7 @@ const FAMILY: Record<WrappedFamily, Family> = {
     name: "Claude",
     logo: { x: 0, y: 0, w: 256, h: 257, paths: [{ d: CLAUDE_LOGO_PATH }] },
     dark: "#F08A5D",
-    light: "#D2582B",
+    light: "#C24E22",
   },
   codex: {
     name: "Codex",
@@ -42,8 +42,8 @@ const FAMILY: Record<WrappedFamily, Family> = {
       h: 411,
       paths: [{ d: OPENAI_LOGO_PATH, fillRule: "evenodd" }],
     },
-    dark: "#F4EFE6",
-    light: "#10142A",
+    dark: "#EDEDEF",
+    light: "#1A1A1C",
   },
   gemini: {
     name: "Gemini",
@@ -67,7 +67,7 @@ const FAMILY: Record<WrappedFamily, Family> = {
   muse: provider("muse", "#FF8DB8", "#BE185D"),
   pi: provider("pi", "#A5D86E", "#4D7C0F"),
   fx: provider("fx", "#7DD3FC", "#0369A1"),
-  other: { name: "", logo: null, dark: "#8A90A0", light: "#8A90A0" },
+  other: { name: "", logo: null, dark: "#8E8E94", light: "#77777D" },
 };
 
 export const FAMILIES = Object.keys(FAMILY) as ReadonlyArray<WrappedFamily>;

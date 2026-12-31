@@ -10,22 +10,6 @@ export const unit = (
   locale: string,
 ) => n.toLocaleString(locale, { style: "unit", unit: name, unitDisplay: "long" });
 
-/** "3%", or "0.4%" for the rarest places. */
-export const topPercent = (value: number, locale: string) =>
-  (value / 100).toLocaleString(locale, {
-    style: "percent",
-    maximumFractionDigits: value < 1 ? 1 : 0,
-    minimumFractionDigits: 0,
-  });
-
-/** "93%", or "99.6%" for the rarest places. */
-export const beatPercent = (top: number, locale: string) =>
-  ((100 - top) / 100).toLocaleString(locale, {
-    style: "percent",
-    maximumFractionDigits: top < 1 ? 1 : 0,
-    minimumFractionDigits: 0,
-  });
-
 export const dollars = (usd: number, locale: string) =>
   Math.round(usd).toLocaleString(locale, {
     style: "currency",

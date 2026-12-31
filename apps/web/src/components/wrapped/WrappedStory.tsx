@@ -16,18 +16,15 @@ import { buildShareCard, exportShareCard, type ShareCardCopy } from "./shareCard
 import {
   AgentsSlide,
   AwaySlide,
-  ENDING,
   FamiliesSlide,
   HandoffsSlide,
   HoursSlide,
   LaunchesSlide,
   LongestThreadSlide,
-  LOOKS,
   MachinesSlide,
   MainModelSlide,
   PromptsPerDaySlide,
-  RankingSlide,
-  type SlideId,
+  lookOf,
   type SlideLook,
   slidesOf,
   SpendSlide,
@@ -48,8 +45,6 @@ import {
 } from "./stage";
 import { WRAPPED_CSS } from "./styles";
 
-const lookOf = (id: SlideId): SlideLook => (id === "finale" ? ENDING : LOOKS[id]);
-
 const slideVars = (look: SlideLook, vp: Vp) =>
   cssVars({
     "--hz-m": `${look.id === "finale" && vp.portrait ? finaleLayout(vp).edge : vp.m}px`,
@@ -57,20 +52,25 @@ const slideVars = (look: SlideLook, vp: Vp) =>
     "--hg-ink": look.ink,
     "--hg-dim": look.dim,
     "--hg-accent": look.accent,
-    "--hg-chrome": look.dark ? "#F5F6F8" : "#111318",
+    "--hg-chrome": look.ink,
     // The theme tokens the shared Button reads, so its controls take each slide's colours.
     "--background": "var(--hg-bg)",
     "--secondary": "color-mix(in srgb,var(--hg-bg) 84%,var(--hg-chrome))",
     "--contrast-secondary-foreground": "var(--hg-chrome)",
     "--contrast-ring": "var(--hg-chrome)",
     "--control-radius": "10px",
+    // Matter's buttons take theirs from the app's theme, which can be the other one.
+    "--mk-btn-ink": "var(--hg-chrome)",
+    "--mk-btn-second": "color-mix(in srgb,var(--hg-chrome) 10%,var(--hg-bg))",
+    "--mk-btn-second-hover": "color-mix(in srgb,var(--hg-chrome) 15%,var(--hg-bg))",
+    "--mk-btn-second-press": "color-mix(in srgb,var(--hg-chrome) 22%,var(--hg-bg))",
+    "--mk-btn-ring": "var(--hg-chrome)",
   });
 
 function useShareCopy(report: WrappedReport): ShareCardCopy {
   const gt = useGT();
   const locale = useLocale();
   const days = report.mainModel?.ranking[0]?.days ?? 0;
-  const place = report.rankings.find(({ stat }) => stat === "agentsAtOnce");
   const agents = Math.max(1, report.peakAgents);
   return {
     locale,
@@ -89,7 +89,6 @@ function useShareCopy(report: WrappedReport): ShareCardCopy {
     )}`,
     threads: gt`${plural({ count: report.settledThreads }, { one: "thread done", other: "threads done" })}`,
     agents: gt`${plural({ count: agents }, { one: "agent at once", other: "agents at once" })}`,
-    agentsRank: place ? gt`Top ${{ percent: format.topPercent(place.topPercent, locale) }}` : null,
     activeDays: gt`${plural(
       { count: report.daily.length },
       { one: "active day", other: "active days" },
@@ -141,7 +140,7 @@ export function WrappedStory({
   const swipe = useRef<{ x: number; y: number } | null>(null);
 
   const id = slides[at.index]!;
-  const look = lookOf(id);
+  const look = lookOf(id, report, appearance);
 
   const goTo = useStableCallback((next: number) => {
     const index = clamp(0, next, last);
@@ -227,8 +226,6 @@ export function WrappedStory({
         return <HoursSlide {...props} />;
       case "promptsPerDay":
         return <PromptsPerDaySlide {...props} />;
-      case "ranking":
-        return <RankingSlide {...props} />;
       case "agents":
         return <AgentsSlide {...props} />;
       case "away":

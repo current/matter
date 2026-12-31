@@ -1,5 +1,6 @@
 import type { WrappedReport } from "@t3tools/shared/wrappedReport";
 
+import { mix } from "./scene";
 import { clamp, type Vp } from "./stage";
 
 const DAY_MS = 86_400_000;
@@ -18,10 +19,9 @@ const STREET = 0.09;
 const SHEAR = 0.2;
 
 /** The three visible sides of a building: roof, front and end. */
-const STONE = ["#F8F4FF", "#BBA6F5", "#8A6CE0"] as const;
-const LIME = ["#F1FFA6", "#DDFB4B", "#A3BF2B"] as const;
-const POINTED = ["#FFC4A6", "#FF8552", "#CF4E22"] as const;
-const GROUND = "#4B28BE";
+const STONE = ["#8E8E94", "#626268", "#46464B"] as const;
+const POINTED = ["#FFFFFF", "#D4D4D8", "#A1A1A8"] as const;
+const GROUND = "#2A2A2E";
 
 type Point = readonly [x: number, y: number];
 
@@ -181,7 +181,10 @@ export function paintCity(
   { w, h, ratio, towers, record, peak, ground }: City,
   elapsed: number,
   pointed: Tower | null,
+  /** The colour of the days that earned the title. */
+  accent: string,
 ) {
+  const LIT = [mix(accent, "#FFFFFF", 0.45), accent, mix(accent, "#000000", 0.3)] as const;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
   context.clearRect(0, 0, w, h);
   context.globalAlpha = clamp(0, elapsed / 260, 1);
@@ -194,7 +197,7 @@ export function paintCity(
     const left = 1 - clamp(0, (elapsed - tower.delay) / tower.time, 1);
     const z = tower.height * (1 - left * left * left * left);
     const [a, b, c, e] = tower.lot;
-    const colors = tower === pointed ? POINTED : tower.lit ? LIME : STONE;
+    const colors = tower === pointed ? POINTED : tower.lit ? LIT : STONE;
     if (tower.covers && tower !== pointed) context.globalAlpha = seen;
     context.fillStyle = colors[1];
     context.beginPath();
@@ -224,7 +227,7 @@ export function paintCity(
   const spire = clamp(0, (elapsed - RECORD_AT - RECORD_TIME * 0.45) / 260, 1);
   // The spire holds up the record's label, which is gone while another day is read.
   if (pointed === null && peak < record.lot[3][1] - record.height && spire > 0) {
-    context.fillStyle = LIME[1];
+    context.fillStyle = LIT[1];
     context.fillRect((front[0] + back[0]) / 2 - 1.5, roof, 3, (peak - 6 - roof) * spire);
   }
 }
