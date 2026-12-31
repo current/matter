@@ -47,61 +47,30 @@ const locate = Effect.fn("ClaudeTaskOutputTail.locate")(function* (input: {
 }) {
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-<<<<<<< refs/up/ours
-  const candidateIn = (project: string) =>
-    path.join(input.root, project, input.sessionId, "tasks", `${input.taskId}.output`);
+  const candidateIn = (root: string, project: string) =>
+    path.join(root, project, input.sessionId, "tasks", `${input.taskId}.output`);
   const exists = (candidate: string) =>
     fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false));
-  const sessionKey = `${input.root}\0${input.sessionId}`;
-  const known = projectBySession.get(sessionKey);
-  // A session keeps its project folder, so a retry waits on that one file.
-  if (known !== undefined) {
-    const candidate = candidateIn(known);
-    return (yield* exists(candidate)) ? Option.some(candidate) : Option.none<string>();
-  }
-  const projects = yield* fileSystem.readDirectoryEntries(input.root).pipe(
-    Effect.map(directoryCandidateNames),
-    Effect.orElseSucceed(() => []),
-  );
-  for (const project of projects) {
-    const candidate = candidateIn(project);
-    if (yield* exists(candidate)) {
-      if (projectBySession.size >= MAX_REMEMBERED_SESSIONS) projectBySession.clear();
-      projectBySession.set(sessionKey, project);
-      return Option.some(candidate);
-||||||| refs/up/base
-  const projects = yield* fileSystem.readDirectoryEntries(input.root).pipe(
-    Effect.map(directoryCandidateNames),
-    Effect.orElseSucceed(() => []),
-  );
-  for (const project of projects) {
-    const candidate = path.join(
-      input.root,
-      project,
-      input.sessionId,
-      "tasks",
-      `${input.taskId}.output`,
-    );
-    if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
-      return Option.some(candidate);
-=======
   for (const root of input.roots) {
+    const sessionKey = `${root}\0${input.sessionId}`;
+    const known = projectBySession.get(sessionKey);
+    // A session keeps its project folder, so a retry waits on that one file.
+    if (known !== undefined) {
+      const candidate = candidateIn(root, known);
+      if (yield* exists(candidate)) return Option.some(candidate);
+      continue;
+    }
     const projects = yield* fileSystem.readDirectoryEntries(root).pipe(
       Effect.map(directoryCandidateNames),
       Effect.orElseSucceed(() => []),
     );
     for (const project of projects) {
-      const candidate = path.join(
-        root,
-        project,
-        input.sessionId,
-        "tasks",
-        `${input.taskId}.output`,
-      );
-      if (yield* fileSystem.exists(candidate).pipe(Effect.orElseSucceed(() => false))) {
+      const candidate = candidateIn(root, project);
+      if (yield* exists(candidate)) {
+        if (projectBySession.size >= MAX_REMEMBERED_SESSIONS) projectBySession.clear();
+        projectBySession.set(sessionKey, project);
         return Option.some(candidate);
       }
->>>>>>> refs/up/theirs
     }
   }
   return Option.none<string>();

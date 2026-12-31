@@ -1,15 +1,5 @@
 {
-<<<<<<< refs/up/ours
-  "claudeSystemAppendBytes": 7376,
-  "codexAdditionalContextBytes": 9167,
-  "mcpToolListJsonBytes": 65415
-||||||| refs/up/base
-  "claudeSystemAppendBytes": 6971,
-  "codexAdditionalContextBytes": 8762,
-  "mcpToolListJsonBytes": 65394
-=======
-  "claudeSystemAppendBytes": 6938,
-  "codexAdditionalContextBytes": 8729,
-  "mcpToolListJsonBytes": 65468
->>>>>>> refs/up/theirs
+  "claudeSystemAppendBytes": 7343,
+  "codexAdditionalContextBytes": 9134,
+  "mcpToolListJsonBytes": 65489
 }

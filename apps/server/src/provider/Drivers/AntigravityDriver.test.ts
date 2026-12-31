@@ -1682,6 +1682,10 @@ it.layer(layerTest)("AntigravityDriver", (it) => {
           ],
         });
         yield* hMedium.refresh();
+        // The probe's process is shared and already runs at high, so the session needs its own.
+        hMedium.controls.selected = yield* hMedium.makeExecutable("runtime medium-start", {
+          agentVersion: "1.5.12",
+        });
         const mediumBefore = (yield* hMedium.readRequests).length;
         // On gemini-test-low, refresh switched to gemini-test-high (medium) and back to gemini-test-low (high),
         // so the catalog recorded high while a fresh session opens with T3_ACP_INITIAL_THOUGHT_LEVEL=medium.

@@ -3,6 +3,7 @@ import {
   getProviderAttachmentLimitError,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
 } from "@t3tools/contracts/chatAttachment";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
 import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
@@ -29,12 +30,15 @@ const promptPartText = (
   part: PromptPart,
   previousCreatedBy: PromptPart["createdBy"] | undefined,
 ) => {
-  const text = withMessageSenderNote(
+  const text = withBlindGuestNote(
     part,
-    projectComposerContextForProvider({
-      text: part.text,
-      records: part.context?.records ?? [],
-    }),
+    withMessageSenderNote(
+      part,
+      projectComposerContextForProvider({
+        text: part.text,
+        records: part.context?.records ?? [],
+      }),
+    ),
   );
   return part.createdBy === "user" && previousCreatedBy === "agent"
     ? `User message:\n${text}`
@@ -46,6 +50,10 @@ const canJoinPrompt = (message: OrchestrationV2ConversationMessage) =>
   message.notification === undefined &&
   !isSlashCommand(message) &&
   !isProviderCommand(message);
+
+/** Bot upkeep, an outside sender's turn and a spoken message on hold each run as their own turn. */
+const matterTakesSteers = (run: OrchestrationV2Run) =>
+  run.unattended !== true && !run.hiddenPrompt && !run.channelOrigin && run.voiceHold !== true;
 
 /** Adds the queued steers waiting for `run` to its first prompt, in order, while they fit. */
 export const joinWaitingSteers = Effect.fn("ProviderTurnStartService.joinWaitingSteers")(
@@ -63,7 +71,8 @@ export const joinWaitingSteers = Effect.fn("ProviderTurnStartService.joinWaiting
       readonly message: OrchestrationV2ConversationMessage;
     }> = [];
     let { promptText, attachments } = input;
-    if (!canJoinPrompt(input.providerMessage)) return { steers, promptText, attachments };
+    if (!canJoinPrompt(input.providerMessage) || !matterTakesSteers(run))
+      return { steers, promptText, attachments };
     const { thread, runs } = yield* store.getThreadRecords(run.threadId, ["runs"], {
       runStatuses: ["queued"],
     });
@@ -81,6 +90,9 @@ export const joinWaitingSteers = Effect.fn("ProviderTurnStartService.joinWaiting
       if (
         message === undefined ||
         !canJoinPrompt(message) ||
+        !matterTakesSteers(queued) ||
+        // A guest's message waits for the checks that decide whether it may steer.
+        message.context?.guest !== undefined ||
         queued.freshContext === true ||
         queued.outputSchema !== undefined ||
         !modelSelectionsEqual(
@@ -88,7 +100,7 @@ export const joinWaitingSteers = Effect.fn("ProviderTurnStartService.joinWaiting
           run.modelSelection,
         ) ||
         // Claude expands one skill per message, so a steer naming one keeps its own turn.
-        (session.driver === "claudeAgent" && hasClaudeSkillMention(message.text))
+        (isClaudeCodeDriver(session.driver) && hasClaudeSkillMention(message.text))
       )
         break;
       const text = promptPartText(
@@ -154,38 +166,7 @@ export const restartSteerPrompt = Effect.fn("ProviderTurnStartService.restartSte
         : [];
     const promptMessages = [...carriedSteers, providerMessage];
     const promptText = promptMessages
-<<<<<<< refs/up/ours
-      .map((part, index) => {
-        const text = withBlindGuestNote(
-          part,
-          withMessageSenderNote(
-            part,
-            projectComposerContextForProvider({
-              text: part.text,
-              records: part.context?.records ?? [],
-            }),
-          ),
-        );
-        return part.createdBy === "user" && promptMessages[index - 1]?.createdBy === "agent"
-          ? `User message:\n${text}`
-          : text;
-      })
-||||||| refs/up/base
-      .map((part, index) => {
-        const text = withMessageSenderNote(
-          part,
-          projectComposerContextForProvider({
-            text: part.text,
-            records: part.context?.records ?? [],
-          }),
-        );
-        return part.createdBy === "user" && promptMessages[index - 1]?.createdBy === "agent"
-          ? `User message:\n${text}`
-          : text;
-      })
-=======
       .map((part, index) => promptPartText(part, promptMessages[index - 1]?.createdBy))
->>>>>>> refs/up/theirs
       .join("\n\n");
     const promptAttachments = promptMessages.flatMap((part) => part.attachments);
     return {

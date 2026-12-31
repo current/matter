@@ -2052,7 +2052,6 @@ async function readUnreadWakingInboxMessage(
   return unreadable ? undefined : false;
 }
 
-<<<<<<< refs/up/ours
 async function hasUnreadWakingInboxMessage(
   profileRoot: string,
   sessionId: string,
@@ -2061,7 +2060,7 @@ async function hasUnreadWakingInboxMessage(
 }
 
 type LastTranscriptStep =
-  | { readonly kind: "step"; readonly step: typeof TranscriptLine.Type }
+  | { readonly kind: "step"; readonly step: TranscriptStep & { readonly compacted: boolean } }
   /** An unterminated last line: agy is still writing it. */
   | { readonly kind: "writing" }
   /** No transcript, or a finished last line too long or too new to decode. Waiting won't help. */
@@ -2071,28 +2070,10 @@ const WRITING: LastTranscriptStep = { kind: "writing" };
 const UNKNOWABLE: LastTranscriptStep = { kind: "unknowable" };
 
 async function readLastTranscriptStep(
-||||||| refs/up/base
-async function hasUnreadWakingInboxMessage(
   profileRoot: string,
   sessionId: string,
-): Promise<boolean> {
-  return (await readUnreadWakingInboxMessage(profileRoot, sessionId)) === true;
-}
-
-async function readLastTranscriptLine(
-=======
-async function readLastTranscriptLine(
->>>>>>> refs/up/theirs
-  profileRoot: string,
-  sessionId: string,
-<<<<<<< refs/up/ours
-): Promise<LastTranscriptStep> {
-||||||| refs/up/base
-): Promise<typeof TranscriptLine.Type | undefined> {
-=======
   skipCheckpoints = false,
-): Promise<(TranscriptStep & { readonly compacted: boolean }) | undefined> {
->>>>>>> refs/up/theirs
+): Promise<LastTranscriptStep> {
   const transcript = await antigravityManagedPath(
     profileRoot,
     ["antigravity-acp", "brain", sessionId, ".system_generated", "logs", "transcript.jsonl"],
@@ -2114,6 +2095,9 @@ async function readLastTranscriptLine(
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
       let end = bytesRead;
       let compacted = false;
+      if (bytesRead > 0 && buffer[bytesRead - 1] !== 0x0a && buffer[bytesRead - 1] !== 0x0d) {
+        undecodable = WRITING;
+      }
       while (end > 0) {
         if (buffer[end - 1] === 0x0a || buffer[end - 1] === 0x0d) {
           end -= 1;
@@ -2123,35 +2107,13 @@ async function readLastTranscriptLine(
         if (newline === -1 && start > 0) break;
         const line = buffer.toString("utf8", newline + 1, end);
         const step = Option.getOrUndefined(decodeTranscriptLine(line));
-        if (step === undefined) return undefined;
-        if (!skipCheckpoints || step.type !== "CHECKPOINT") return { ...step, compacted };
+        if (step === undefined) return end === bytesRead ? undecodable : UNKNOWABLE;
+        if (!skipCheckpoints || step.type !== "CHECKPOINT")
+          return { kind: "step", step: { ...step, compacted } };
         compacted = true;
         end = newline;
       }
-<<<<<<< refs/up/ours
-      if (bytesRead > 0 && end === bytesRead) undecodable = WRITING;
-      if (end === 0) {
-        if (start === 0) return UNKNOWABLE;
-        continue;
-      }
-      const trimmed = buffer.subarray(0, end);
-      const lastNewline = trimmed.lastIndexOf(0x0a);
-      if (lastNewline === -1 && start > 0) continue;
-      const step = decodeTranscriptLine(trimmed.toString("utf8", lastNewline + 1));
-      return Option.isSome(step) ? { kind: "step", step: step.value } : undecodable;
-||||||| refs/up/base
-      if (end === 0) {
-        if (start === 0) return undefined;
-        continue;
-      }
-      const trimmed = buffer.subarray(0, end);
-      const lastNewline = trimmed.lastIndexOf(0x0a);
-      if (lastNewline === -1 && start > 0) continue;
-      const line = trimmed.toString("utf8", lastNewline + 1);
-      return Option.getOrUndefined(decodeTranscriptLine(line));
-=======
-      if (start === 0) return undefined;
->>>>>>> refs/up/theirs
+      if (start === 0) return UNKNOWABLE;
     }
     return undecodable;
   } finally {
@@ -2162,8 +2124,9 @@ async function readLastTranscriptLine(
 async function readLastTranscriptLine(
   profileRoot: string,
   sessionId: string,
-): Promise<typeof TranscriptLine.Type | undefined> {
-  const last = await readLastTranscriptStep(profileRoot, sessionId);
+  skipCheckpoints = false,
+): Promise<(TranscriptStep & { readonly compacted: boolean }) | undefined> {
+  const last = await readLastTranscriptStep(profileRoot, sessionId, skipCheckpoints);
   return last.kind === "step" ? last.step : undefined;
 }
 

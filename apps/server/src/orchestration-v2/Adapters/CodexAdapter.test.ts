@@ -1302,6 +1302,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           mcpSession: undefined,
           backgroundCompaction: false,
           lateBackgroundCompaction: false,
+          mcpToolRefresh: false,
           runtimePolicy: {
             sessionProfile: "bot",
             botSystemPrompt: botPrompt,

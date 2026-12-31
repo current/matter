@@ -5771,7 +5771,6 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
     }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-<<<<<<< refs/up/ours
   it.effect("skips automated steers and delivers a human steer when the side request stalls", () =>
     Effect.gen(function* () {
       const asked = yield* Deferred.make<void>();
@@ -5957,8 +5956,8 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         );
         assert.equal((yield* h.awaitTerminal(1)).status, "completed");
       }).pipe(Effect.provide(layerAdapterTest)),
-||||||| refs/up/base
-=======
+  );
+
   it.effect.each([
     { reason: "completed", status: "completed" },
     // A cancelled approval, once Claude has read both steers.
@@ -5992,7 +5991,6 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         ],
       );
     }).pipe(Effect.provide(layerAdapterTest)),
->>>>>>> refs/up/theirs
   );
 
   it.effect(

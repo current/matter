@@ -1,10 +1,6 @@
-<<<<<<< refs/up/ours
-import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
-||||||| refs/up/base
-=======
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
 import * as NodeCrypto from "node:crypto";
->>>>>>> refs/up/theirs
+import { SLASH_COMMAND_PATTERN } from "@t3tools/shared/model";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import type { McpToolExposureMode } from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
@@ -125,7 +121,6 @@ export interface T3AcpInstructionState {
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
-<<<<<<< refs/up/ours
 /** ACP agents only know Plan and Default; Matter's Goal runs in the agent's Default mode. */
 export const acpEffectiveInteractionMode = (mode: ProviderInteractionMode): "plan" | "default" =>
   mode === "plan" ? "plan" : "default";
@@ -154,7 +149,7 @@ const t3AcpMcpInstructions = (state: T3AcpInstructionState): ReadonlyArray<strin
   ...(state.includeMcpFallback === false ? [] : [T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS]),
 ];
 
-export function buildT3AcpInstructions(state: T3AcpInstructionState): string {
+export function t3AcpInstructions(state: T3AcpInstructionState): string {
   const instructions = [
     state.interactionMode === "plan"
       ? T3_CODE_ACP_PLAN_MODE_INSTRUCTIONS
@@ -162,29 +157,6 @@ export function buildT3AcpInstructions(state: T3AcpInstructionState): string {
     ...(state.hasT3Mcp ? t3AcpMcpInstructions(state) : []),
   ];
   return instructions.join("\n\n");
-}
-
-/** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
-||||||| refs/up/base
-/** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
-=======
-export function t3AcpInstructions(state: T3AcpInstructionState): string {
-  return [
-    state.interactionMode === "plan"
-      ? T3_CODE_ACP_PLAN_MODE_INSTRUCTIONS
-      : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(state.hasT3Mcp
-      ? [
-          ...(state.hasBrowserTools ? [T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
-          T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(state.toolExposure === "deferred-proxy"
-            ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
-      : []),
-  ].join("\n\n");
 }
 
 const T3_REQUEST_OPEN = "<user_request>\n";
@@ -198,11 +170,13 @@ const T3_INSTRUCTIONS_CLOSE = "\n</t3_code_instructions>";
 const signed = (guidance: string) =>
   `${guidance}\n\n[T3 Code ${NodeCrypto.createHash("sha256").update(guidance).digest("hex").slice(0, 16)}]`;
 
+const requestFirstPrompt = (prompt: string, guidance: string) =>
+  `${T3_REQUEST_OPEN}${prompt}${T3_REQUEST_CLOSE}${signed(guidance)}${T3_INSTRUCTIONS_CLOSE}`;
+
 /**
  * ACP lacks system/developer fields; inject context on first prompt and tool/mode changes.
  * The request goes first: Antigravity's compaction keeps only the start of each user message.
  */
->>>>>>> refs/up/theirs
 export function t3AcpPromptWithInstructions(input: {
   readonly prompt: string;
   readonly state: T3AcpInstructionState;
@@ -215,7 +189,6 @@ export function t3AcpPromptWithInstructions(input: {
   if (acpInstructionStatesEqual(input.previousState, input.state)) {
     return input.prompt;
   }
-<<<<<<< refs/up/ours
   if (input.systemPromptState !== undefined) {
     const baseline = input.previousState ?? input.systemPromptState;
     const delta: Array<string> = [];
@@ -253,30 +226,9 @@ export function t3AcpPromptWithInstructions(input: {
       }
     }
     if (delta.length === 0) return input.prompt;
-    return `<t3_code_instructions>\n${delta.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
+    return requestFirstPrompt(input.prompt, delta.join("\n\n"));
   }
-  return `<t3_code_instructions>\n${buildT3AcpInstructions(input.state)}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
-||||||| refs/up/base
-  const instructions = [
-    input.state.interactionMode === "plan"
-      ? T3_CODE_ACP_PLAN_MODE_INSTRUCTIONS
-      : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
-    ...(input.state.hasT3Mcp
-      ? [
-          ...(input.state.hasBrowserTools ? [T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
-          ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
-          T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(input.state.toolExposure === "deferred-proxy"
-            ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
-          T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
-        ]
-      : []),
-  ];
-  return `<t3_code_instructions>\n${instructions.join("\n\n")}\n</t3_code_instructions>\n\n<user_request>\n${input.prompt}\n</user_request>`;
-=======
-  return `${T3_REQUEST_OPEN}${input.prompt}${T3_REQUEST_CLOSE}${signed(t3AcpInstructions(input.state))}${T3_INSTRUCTIONS_CLOSE}`;
->>>>>>> refs/up/theirs
+  return requestFirstPrompt(input.prompt, t3AcpInstructions(input.state));
 }
 
 const T3_PROMPT_START = /^<(?:user_request|t3_code(?:_orchestration)?_instructions)>/;

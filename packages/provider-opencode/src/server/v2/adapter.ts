@@ -536,7 +536,6 @@ export const openCode2SessionRules = (
         ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
       ]
     : [
-<<<<<<< refs/up/ours
         ...(policy.runtimeMode === "full-access"
           ? [rule("*", "allow")]
           : [
@@ -558,6 +557,7 @@ export const openCode2SessionRules = (
         ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
         ...paths,
         ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
+        ...(userTools.denyNativeBrowser ? [rule("browser", "deny")] : []),
         ...(userTools.denyNativeScheduler ? nativeSchedulerDenials : []),
         // Skills the user switched off follow every allow, including saved grants.
         ...userTools.disabledSkills.map((name): Rule => ({
@@ -566,62 +566,6 @@ export const openCode2SessionRules = (
           effect: "deny",
         })),
       ];
-||||||| refs/up/base
-        rule("shell", "ask"),
-        rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
-        rule("external_directory", "ask"),
-        // The thread's other folders count as workspace; `edit` still decides whether writes ask.
-        // A glob character in the path would allow sibling folders, so such a root keeps asking.
-        ...(policy.workspace?.extraRoots ?? [])
-          .filter((root) => !/[*?]/.test(root))
-          .map((root): Rule => ({
-            action: "external_directory",
-            resource: `${root.replace(/\/$/, "")}/*`,
-            effect: "allow",
-          })),
-      ]),
-  ...grants,
-  // Plan edits are re-allowed only for plan paths; free-tier sessions refuse denied shell/read.
-  ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
-  ...paths,
-  ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
-  ...(userTools.denyNativeScheduler ? nativeSchedulerDenials : []),
-  // Skills the user switched off follow every allow, including saved grants.
-  ...userTools.disabledSkills.map((name): Rule => ({
-    action: "skill",
-    resource: name,
-    effect: "deny",
-  })),
-];
-=======
-        rule("shell", "ask"),
-        rule("edit", policy.runtimeMode === "auto-accept-edits" ? "allow" : "ask"),
-        rule("external_directory", "ask"),
-        // The thread's other folders count as workspace; `edit` still decides whether writes ask.
-        // A glob character in the path would allow sibling folders, so such a root keeps asking.
-        ...(policy.workspace?.extraRoots ?? [])
-          .filter((root) => !/[*?]/.test(root))
-          .map((root): Rule => ({
-            action: "external_directory",
-            resource: `${root.replace(/\/$/, "")}/*`,
-            effect: "allow",
-          })),
-      ]),
-  ...grants,
-  // Plan edits are re-allowed only for plan paths; free-tier sessions refuse denied shell/read.
-  ...(policy.interactionMode === "plan" ? [rule("edit", "deny")] : []),
-  ...paths,
-  ...mcpRules(mcpServerName, userTools.mcpServers, userTools.staleMcpServers),
-  ...(userTools.denyNativeBrowser ? [rule("browser", "deny")] : []),
-  ...(userTools.denyNativeScheduler ? nativeSchedulerDenials : []),
-  // Skills the user switched off follow every allow, including saved grants.
-  ...userTools.disabledSkills.map((name): Rule => ({
-    action: "skill",
-    resource: name,
-    effect: "deny",
-  })),
-];
->>>>>>> refs/up/theirs
 
 const sameRules = (left: ReadonlyArray<Rule> | undefined, right: ReadonlyArray<Rule>) =>
   left?.length === right.length &&
@@ -6274,51 +6218,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           }),
         );
       }
-<<<<<<< refs/up/ours
-      yield* prepareUserMcp(state, turnInput.threadId, directory, mcpSession);
-      const instructions =
-        botPrompt(turnInput.runtimePolicy, mcpSession) ??
-        [
-          buildRuntimeInstructions({
-            agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
-            harness: "OpenCode",
-            model: turnInput.modelSelection.model,
-            reasoningEffort: variant,
-            runtimePolicy: turnInput.runtimePolicy,
-          }),
-          t3OrchestrationSystemPrompt(
-            mcpAvailable,
-            mcpSession?.capabilities?.has("device") === true,
-            mcpSession?.capabilities?.has("preview") === true,
-          ),
-          mcpAvailable
-            ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
-            : undefined,
-        ]
-          .filter((part) => part !== undefined && part.length > 0)
-          .join("\n\n");
-||||||| refs/up/base
-      yield* prepareUserMcp(state, turnInput.threadId, directory, mcpSession);
-      const instructions = [
-        buildRuntimeInstructions({
-          agentFeedback: mcpAvailable ? (turnInput.agentFeedback ?? "off") : "off",
-          harness: "OpenCode",
-          model: turnInput.modelSelection.model,
-          reasoningEffort: variant,
-          runtimePolicy: turnInput.runtimePolicy,
-        }),
-        t3OrchestrationSystemPrompt(
-          mcpAvailable,
-          mcpSession?.capabilities?.has("device") === true,
-          mcpSession?.capabilities?.has("preview") === true,
-        ),
-        mcpAvailable
-          ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
-          : undefined,
-      ]
-        .filter((part) => part !== undefined && part.length > 0)
-        .join("\n\n");
-=======
       yield* prepareUserMcp(
         state,
         turnInput.threadId,
@@ -6346,7 +6245,9 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           ? 'To wait for a background shell you started (tests, a build), call `t3_background_wait` with `taskIds: ["<shellId>"]` before you end your turn. If it ends only after the user acts, such as approving a sign-in link you sent, also pass `needsUserAction: true`. Do not mark work you leave running, or PRs.'
           : undefined,
       ];
+      const botInstructions = botPrompt(turnInput.runtimePolicy, mcpSession);
       const withGuidance = (runtimeInstructions: string) =>
+        botInstructions ??
         [runtimeInstructions, ...guidance]
           .filter((part) => part !== undefined && part.length > 0)
           .join("\n\n");
@@ -6362,7 +6263,6 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           reasoningEffort: variant,
         }),
       );
->>>>>>> refs/up/theirs
       if (instructions !== state.instructions) {
         yield* client.session.instructions.entry.put({
           sessionID: Session.ID.make(sessionId),
@@ -6773,23 +6673,15 @@ export const make = Effect.fn("OpenCode2Adapter.make")(function* (instanceId: Pr
           );
         }
       }
-<<<<<<< refs/up/ours
+      // Mentions in inline handoff history are history, not this turn's skill.
       const skills =
         turnInput.runtimePolicy.sessionProfile === "bot"
           ? []
-          : yield* skillsMentioned(location, text);
-      const files = yield* promptFiles(turnInput.message.attachments);
-||||||| refs/up/base
-      const skills = yield* skillsMentioned(location, text);
-      const files = yield* promptFiles(turnInput.message.attachments);
-=======
-      // Mentions in inline handoff history are history, not this turn's skill.
-      const skills = yield* skillsMentioned(
-        location,
-        turnInput.message.text.slice(turnInput.inlineContextLength),
-      );
+          : yield* skillsMentioned(
+              location,
+              turnInput.message.text.slice(turnInput.inlineContextLength),
+            );
       const images = yield* promptImages(turnInput.message.attachments);
->>>>>>> refs/up/theirs
       const messageText = turnInput.resume ? "" : yield* promptText(turnInput);
       yield* turnInput.onPromptOffer ?? Effect.void;
       const { stopRequests } = turn;

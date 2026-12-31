@@ -553,13 +553,7 @@ export interface ThreadManagementServiceShape {
     threadId: ThreadId,
   ) => Effect.Effect<void, LegacyV1ThreadImporter.LegacyV1ThreadImportError>;
   readonly dispatch: (
-<<<<<<< refs/up/ours
     command: Orchestrator.DispatchCommand,
-||||||| refs/up/base
-    command: OrchestrationV2ServerCommand,
-=======
-    command: OrchestrationV2ServerCommand | Orchestrator.QueuedRunEditCommand,
->>>>>>> refs/up/theirs
   ) => Effect.Effect<
     Orchestrator.OrchestratorV2DispatchResult,
     Orchestrator.OrchestratorV2Error | ThreadManagementProviderInstanceDisabledError
@@ -653,7 +647,6 @@ export interface ThreadManagementServiceShape {
     input: ThreadManagementSendInput,
   ) => Effect.Effect<ThreadManagementSendResult, ThreadManagementFailure>;
   /**
-<<<<<<< refs/up/ours
    * Settles a message `sendToThread` committed held: sent on as an automatic send would have gone
    * (steering the turn that goes, else starting its own, else waiting behind the run that goes),
    * or cancelled, which takes it out of the chat.
@@ -666,15 +659,8 @@ export interface ThreadManagementServiceShape {
     readonly send: false | { readonly clearedRemoteTaskIds: ReadonlyArray<NodeId> };
   }) => Effect.Effect<"started" | "steered" | "queued" | "cancelled", ThreadManagementFailure>;
   /**
-   * Send now for a scheduled task's queued run: moves its message into the running turn only
-   * when it steers that turn as is. False, or a refused dispatch, leaves the message queued.
-||||||| refs/up/base
-   * Send now for a scheduled task's queued run: moves its message into the running turn only
-   * when it steers that turn as is. False, or a refused dispatch, leaves the message queued.
-=======
    * Send now for a scheduled task's or an agent's queued run: moves its message into the running
    * turn only when it steers that turn as is. False, or a refused dispatch, leaves the message queued.
->>>>>>> refs/up/theirs
    */
   readonly steerQueuedRun: (input: {
     readonly threadId: ThreadId;
