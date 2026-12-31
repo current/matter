@@ -111,6 +111,7 @@ export function deriveMatterLimitBand(input: {
         projectId: input.projectId ?? null,
         selection,
         exhausted: true,
+        offersOverage: true,
       })
     : null;
   const targetProvider = candidate

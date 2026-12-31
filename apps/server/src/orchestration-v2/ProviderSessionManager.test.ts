@@ -4667,6 +4667,10 @@ it.effect(
           assert.instanceOf(error, ProviderSessionManager.ProviderBotIsolationUnsupportedError);
           assert.equal(error.driver, CODEX_DRIVER);
           assert.equal(error.isolation, isolation);
+          assert.equal(
+            error.message,
+            "Bots can't run on Codex, because it can't limit which tools a bot uses. Choose another model in the bot's settings.",
+          );
           assert.equal((yield* Ref.get(state)).openCount, 0);
 
           // Project-backed bot turns with nativeCodingTools: true remain allowed on the same adapter.

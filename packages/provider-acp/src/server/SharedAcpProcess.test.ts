@@ -319,6 +319,45 @@ describe("makeSharedAcpProcesses", () => {
     }),
   );
 
+  it.effect("replaces the process of a chat whose prompt failed without ending the others", () =>
+    Effect.gen(function* () {
+      const { agents, connect } = yield* setup((message, count) =>
+        message.method === "session/close" ? undefined : answerLikeAnAgent(message, count),
+      );
+      const [a, b] = yield* Effect.all([connect("a"), connect("b")]);
+      yield* a.runtime.start();
+      yield* b.runtime.start();
+      const agent = agents[0]!;
+      const running = yield* b.runtime
+        .prompt({ prompt: [] })
+        .pipe(Effect.forkChild({ startImmediately: true }));
+      const turn = yield* agent.next("session/prompt");
+      const refused = yield* a.runtime
+        .prompt({ prompt: [] })
+        .pipe(Effect.flip, Effect.forkChild({ startImmediately: true }));
+      const { id } = yield* agent.next("session/prompt");
+      yield* agent.say({ id, error: { code: -32603, message: "no" } });
+      yield* Fiber.join(refused);
+
+      // The wedged agent never confirms the close.
+      const closing = yield* a.close.pipe(Effect.forkChild({ startImmediately: true }));
+      yield* agent.next("session/close");
+      yield* TestClock.adjust("5 seconds");
+      yield* Fiber.join(closing);
+
+      const again = yield* connect("a", "session-1");
+      yield* again.runtime.start();
+      expect(agents).toHaveLength(2);
+      yield* agent.say({ id: turn.id, result: { stopReason: "end_turn" } });
+      expect((yield* Fiber.join(running)).stopReason).toBe("end_turn");
+      yield* agent.say(chunk("session-2", "still here"));
+      expect(yield* Queue.take(b.updates)).toBe("session-2:still here");
+      const last = yield* b.close.pipe(Effect.forkChild({ startImmediately: true }));
+      expect(yield* agent.exited).toBe(143);
+      yield* Fiber.join(last);
+    }),
+  );
+
   it.effect.each([
     { answer: "no answer", error: undefined },
     { answer: "a refusal", error: { code: -32603, message: "busy" } },

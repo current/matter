@@ -4753,7 +4753,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
   // A guest who can't see that run waits for it too.
   const releaseCompletedRunHolds = Effect.fn("Orchestrator.releaseCompletedRunHolds")(function* (
     threadId: ThreadId,
-    completed: OrchestrationV2Run,
+    /** Undefined when the run they waited for is gone, which ends that wait too. */
+    completed: OrchestrationV2Run | undefined,
     onlyBlindGuests = false,
   ) {
     const held = yield* projectionStore.getHeldQueuedRuns(threadId);
@@ -4765,12 +4766,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         messageIds: held.map((run) => run.userMessageId),
         turnItemTypes: ["run_interrupt_request"],
         turnItemStatuses: ["completed"],
-        turnItemRunIds: [completed.id],
+        turnItemRunIds: completed === undefined ? [] : [completed.id],
       },
     );
     // Only the newest run completing shows the thread moved past the hold; a late or
     // bookkeeping update to an older run, overtaken by a failure or Stop, does not.
-    if (latestExecutedRun(projection.runs)?.id !== completed.id || projection.turnItems.length > 0)
+    if (
+      completed !== undefined &&
+      (latestExecutedRun(projection.runs)?.id !== completed.id || projection.turnItems.length > 0)
+    )
       return;
     const { messages } = projection;
     const unattended = new Set(
@@ -4784,7 +4788,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .map((message) => message.id),
     );
     const heldByRestart =
-      onlyBlindGuests || completed.restartContinuationOfRunId === undefined
+      onlyBlindGuests || completed?.restartContinuationOfRunId === undefined
         ? []
         : yield* runsHeldByCompactionRestart(threadId, completed);
     const now = yield* DateTime.now;
@@ -23198,12 +23202,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           yield* endRestartLoad(threadId, sourceRunId);
           // A blind guest's message waited for that continuation's end.
           const source = runs.find((run) => run.id === sourceRunId);
-          if (source !== undefined) {
-            yield* threadDispatch.withLock(
-              threadId,
-              releaseCompletedRunHolds(threadId, source, true),
-            );
-          }
+          yield* threadDispatch.withLock(
+            threadId,
+            releaseCompletedRunHolds(threadId, source, true),
+          );
         }
       }
       const parentThreadId = yield* appOwnedSubagentParentThreadId(threadId);

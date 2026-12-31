@@ -117,10 +117,47 @@ describe("accounts that may go over their limit", () => {
     return { ...full, usageLimits: { ...full.usageLimits!, windows } };
   };
 
-  it("stays on the account instead of switching away", () => {
+  const from = (first: ServerProvider, others: ServerProvider[], excluded: string[] = []) => {
+    const providers = [first, ...others];
+    const settings = settingsFor(providers, excluded);
+    return {
+      send: availableAccountSelection({ selection, providers, now, settings }),
+      newThread: resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        fallbackSelection: null,
+        providers,
+        settings,
+        now,
+      }).selection,
+    };
+  };
+
+  it("leaves an account on overage for one with included usage", () => {
+    const alt = { ...selection, instanceId: "claude-alt" };
+    expect(
+      from(overage("claudeAgent"), [overage("claude-alt-2"), account("claude-alt", 95)]),
+    ).toEqual({ send: alt, newThread: alt });
+  });
+
+  it("stays on overage when no allowed account has included usage", () => {
+    const stays = { send: null, newThread: selection };
+    expect(from(overage("claudeAgent"), [account("claude-alt", 100)])).toEqual(stays);
+    expect(from(overage("claudeAgent"), [overage("claude-alt")])).toEqual(stays);
+    expect(from(overage("claudeAgent"), [account("claude-alt", 0)], ["claude-alt"])).toEqual(stays);
+  });
+
+  it("keeps an account the user chose for a new chat", () => {
     const providers = [overage("claudeAgent"), account("claude-alt", 0)];
-    const settings = settingsFor(providers, []);
-    expect(availableAccountSelection({ selection, providers, now, settings })).toBeNull();
+    expect(
+      resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        explicitSelection: selection,
+        fallbackSelection: null,
+        providers,
+        settings: settingsFor(providers, []),
+        now,
+      }).selection,
+    ).toEqual(selection);
   });
 
   it("takes switched work only after accounts with allowance left", () => {
@@ -128,9 +165,22 @@ describe("accounts that may go over their limit", () => {
       ...selection,
       instanceId: "claude-alt-2",
     });
-    expect(choose([overage("claude-alt"), account("claude-alt-2", 100)], []).send).toEqual({
-      ...selection,
-      instanceId: "claude-alt",
-    });
+  });
+
+  it("spends overage by itself only where work may pay per use", () => {
+    const providers = [limited, overage("claude-alt"), account("claude-alt-2", 100)];
+    const settings = settingsFor(providers, []);
+    const input = { selection, providers, now };
+    const alt = { ...selection, instanceId: ProviderInstanceId.make("claude-alt") };
+    expect(availableAccountSelection({ ...input, settings })).toBeNull();
+    for (const allowed of [
+      { mattrDelegationAllowPayPerUse: true },
+      { mattrDelegationAllowedPayPerUseInstanceIds: [alt.instanceId] },
+    ])
+      expect(
+        availableAccountSelection({ ...input, settings: { ...settings, ...allowed } }),
+      ).toEqual(alt);
+    // An offer the user presses is their own choice.
+    expect(availableAccountSelection({ ...input, settings, offersOverage: true })).toEqual(alt);
   });
 });

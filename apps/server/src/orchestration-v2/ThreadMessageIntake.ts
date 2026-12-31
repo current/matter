@@ -2,11 +2,12 @@ import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
-import type { CommandId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
-import { availableAccountSelection } from "@t3tools/shared/usageLimits";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { availableAccountSelection, isOnPaidOverage } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -150,8 +151,36 @@ const readAccountChoice = Effect.fn("ThreadMessageIntake.readAccountChoice")(fun
     Effect.flatMap((registry) => registry.getProviders),
   );
   const now = DateTime.toEpochMillis(yield* DateTime.now);
-  return (selection: ModelSelection, projectId: ProjectId) =>
-    availableAccountSelection({ selection, providers, now, settings, projectId }) ?? selection;
+  return {
+    choose: (selection: ModelSelection, projectId: ProjectId) =>
+      availableAccountSelection({ selection, providers, now, settings, projectId }) ?? selection,
+    onOverage: ({ instanceId, model }: ModelSelection) =>
+      isOnPaidOverage(
+        providers.find((provider) => provider.instanceId === instanceId),
+        now,
+        model,
+      ),
+  };
+});
+
+/** Chats whose user picked an account that was already on paid overage; it stays theirs. */
+const overagePicks = new Map<ThreadId, ProviderInstanceId>();
+
+/** `leaves`: another account has included usage, so a new chat is on this one only by choice. */
+const keepsOveragePick = Effect.fn("ThreadMessageIntake.keepsOveragePick")(function* (
+  threadId: ThreadId,
+  { instanceId }: ModelSelection,
+  leaves: boolean,
+) {
+  if (overagePicks.get(threadId) === instanceId) return true;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const { runs } = yield* threads
+    .getThreadRecords(threadId, ["runs"], { latestRunLimit: 1 })
+    .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+  const last = runs[0];
+  if (last === undefined ? !leaves : last.providerInstanceId === instanceId) return false;
+  overagePicks.set(threadId, instanceId);
+  return true;
 });
 
 const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount")(function* (
@@ -167,8 +196,8 @@ const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount
   ) {
     return { command, fallback: undefined };
   }
-  const choose = yield* readAccountChoice();
-  if (choose === null) return { command, fallback: undefined };
+  const accounts = yield* readAccountChoice();
+  if (accounts === null) return { command, fallback: undefined };
   const threads = yield* ThreadManagement.ThreadManagementService;
   const records = yield* threads
     .getThreadRecords(command.threadId, [])
@@ -176,7 +205,10 @@ const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount
   if (records === null) return { command, fallback: undefined };
   const { thread } = records;
   const selection = command.modelSelection ?? thread.modelSelection;
-  const next = choose(selection, thread.projectId);
+  const next = accounts.choose(selection, thread.projectId);
+  if (!accounts.onOverage(selection)) overagePicks.delete(command.threadId);
+  else if (yield* keepsOveragePick(command.threadId, selection, next !== selection))
+    return { command, fallback: undefined };
   return {
     command: next === selection ? command : { ...command, modelSelection: next },
     fallback:
@@ -453,11 +485,14 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
   requested: ThreadLaunch.ThreadLaunchInput,
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
-  const choose = yield* readAccountChoice();
-  const input =
-    choose === null
-      ? requested
-      : { ...requested, modelSelection: choose(requested.modelSelection, requested.projectId) };
+  const accounts = yield* readAccountChoice();
+  const selection = requested.modelSelection;
+  const next = accounts?.choose(selection, requested.projectId) ?? selection;
+  // Whoever launches settled the account first, so one on overage is here by choice.
+  const picked = next !== selection && accounts?.onOverage(selection) === true;
+  if (picked && requested.threadId !== undefined)
+    overagePicks.set(requested.threadId, selection.instanceId);
+  const input = picked || next === selection ? requested : { ...requested, modelSelection: next };
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
     return yield* launches.launch(input);
