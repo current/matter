@@ -1094,7 +1094,7 @@ export interface ProjectionStoreV2Shape {
   readonly findGuestShareThreadId: (
     shareId: GuestShareId,
   ) => Effect.Effect<ThreadId | null, ProjectionStoreV2Error>;
-  /** Threads whose guest link has not expired, newest link first. */
+  /** Threads whose guest link still works, the ones without an end first. */
   readonly listGuestShares: () => Effect.Effect<
     GuestShareListResult["shares"],
     ProjectionStoreV2Error
@@ -14081,28 +14081,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
                 SELECT message.updated_at
                 FROM orchestration_v2_projection_messages message
                 WHERE message.thread_id = t.thread_id AND message.role = 'user'
-<<<<<<< refs/up/ours
                   AND json_extract(message.payload_json,'$.hidden') IS NOT 1 AND NOT ${isIdleCompactionMessage("message")}
-                  AND (
-                    json_extract(message.payload_json, '$.createdBy') = 'user'
-                    OR (
-                      json_extract(message.payload_json, '$.createdBy') = 'agent'
-                      AND json_extract(message.payload_json, '$.creationSource') = 'mcp'
-                    )
-                  )
-||||||| refs/up/base
-                  AND NOT ${isIdleCompactionMessage("message")}
-                  AND (
-                    json_extract(message.payload_json, '$.createdBy') = 'user'
-                    OR (
-                      json_extract(message.payload_json, '$.createdBy') = 'agent'
-                      AND json_extract(message.payload_json, '$.creationSource') = 'mcp'
-                    )
-                  )
-=======
-                  AND NOT ${isIdleCompactionMessage("message")}
                   AND ${sql.literal(resumingMessageCondition("message.payload_json"))}
->>>>>>> refs/up/theirs
                 ORDER BY message.updated_at DESC, message.message_id DESC
                 LIMIT 1
               ) AS latest_resuming_message_at
@@ -15470,15 +15450,18 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
       }>`
         SELECT thread_id, title,
           json_extract(payload_json, '$.guestShare.id') AS share_id,
-          json_extract(payload_json, '$.guestShare.guestName') AS guest_name,
+          COALESCE(
+            (SELECT group_concat(value, ', ')
+              FROM json_each(payload_json, '$.guestShare.guestNames')),
+            json_extract(payload_json, '$.guestShare.guestName')
+          ) AS guest_name,
           json_extract(payload_json, '$.guestShare.expiresAt') AS expires_at
         FROM orchestration_v2_projection_threads
           INDEXED BY orchestration_v2_projection_threads_guest_share_idx
         WHERE CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END IS NOT NULL
-          -- Matter: a link without an end lasts until the owner stops it.
           AND COALESCE(json_extract(payload_json, '$.guestShare.expiresAt') > ${now}, 1)
           AND deleted_at IS NULL
-        ORDER BY json_extract(payload_json, '$.guestShare.expiresAt') DESC
+        ORDER BY json_extract(payload_json, '$.guestShare.expiresAt') DESC NULLS FIRST
       `;
       return rows.map((row) => ({
         threadId: ThreadId.make(row.thread_id),

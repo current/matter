@@ -151,6 +151,7 @@ const make = Effect.gen(function* () {
       if (nowMs - at >= PREWARM_COOLDOWN_MS) lastPrewarmMs.delete(id);
     }
     yield* warm(request).pipe(
+      Effect.scoped,
       Effect.catchCause((cause) =>
         Effect.logDebug("matter.session-prewarm.failed", { threadId: request.threadId, cause }),
       ),

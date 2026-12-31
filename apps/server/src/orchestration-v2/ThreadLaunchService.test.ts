@@ -6,6 +6,7 @@ import {
   MessageId,
   ProjectId,
   ScheduledTaskId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
@@ -690,7 +691,6 @@ it.live(
     ),
 );
 
-<<<<<<< refs/up/ours
 it.live.each(["message", "send-now"] as const)(
   "a %s after Stop during the worktree checkout prepares the worktree again and starts",
   (resumeWith) =>
@@ -836,8 +836,12 @@ it.live("a message to another provider after Stop during setup waits, so nothing
             [stopped!.userMessageId, "interrupted"],
             ["go-ahead", "queued"],
           ],
-||||||| refs/up/base
-=======
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
+);
+
 it.live.each([
   // The agent already works in the worktree, so its packages must still finish installing.
   {
@@ -917,7 +921,6 @@ it.live.each([
             keepsWorktree: thread.worktreePath !== null,
           },
           expected,
->>>>>>> refs/up/theirs
         );
       }).pipe(Effect.provide(fixture.layer));
     }),
@@ -1420,7 +1423,10 @@ it.live("only the matching discussion can provision, deliver and replay a bot's 
           type: "thread.metadata.update",
           threadId,
           commandId: CommandId.make("command:append"),
-          continuation: { messageId: MessageId.make("private"), text: "private" },
+          continuation: {
+            messageId: MessageId.make("private"),
+            resumeRunId: RunId.make("private"),
+          },
         })
         .pipe(Effect.flip);
       assert.equal(

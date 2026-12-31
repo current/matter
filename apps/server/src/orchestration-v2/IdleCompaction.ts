@@ -153,12 +153,7 @@ export function idleCompactionWindow(
     latestRun.modelSelection.model !== thread.modelSelection.model
   )
     return null;
-<<<<<<< refs/up/ours
-  const usages = providerTurns
-    .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
-    .map((turn) => turn.tokenUsage!)
-    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
-  const usage = usages[0];
+  const usage = latestTokenUsage(providerTurns, providerThread.id);
   if (usage === undefined || usage.usedTokens < MIN_CONTEXT_TOKENS) return null;
   // A compaction that reported no new count leaves the pre-compaction usage as the newest.
   const usageMs = Date.parse(usage.updatedAt);
@@ -172,27 +167,6 @@ export function idleCompactionWindow(
     )
   )
     return null;
-  // A request served fully from cache creates no cache entry and reports no
-  // TTL, but it still refreshes the cache. Treat it as unknown and skip.
-  const expiresAt = usage.promptCacheExpiresAt;
-  const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
-  if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
-  return { runId: latestRun.id, startMs: endMs - LEAD_MS, endMs };
-||||||| refs/up/base
-  const usages = providerTurns
-    .filter((turn) => turn.providerThreadId === providerThread.id && turn.tokenUsage !== undefined)
-    .map((turn) => turn.tokenUsage!)
-    .toSorted((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt));
-  if ((usages[0]?.usedTokens ?? 0) < MIN_CONTEXT_TOKENS) return null;
-  // A request served fully from cache creates no cache entry and reports no
-  // TTL, but it still refreshes the cache. Treat it as unknown and skip.
-  const expiresAt = usages[0]?.promptCacheExpiresAt;
-  const endMs = expiresAt === undefined ? Number.NaN : Date.parse(expiresAt);
-  if (!Number.isFinite(endMs) || nowMs >= endMs) return null;
-  return { runId: latestRun.id, startMs: endMs - LEAD_MS, endMs };
-=======
-  const usage = latestTokenUsage(providerTurns, providerThread.id);
-  if ((usage?.usedTokens ?? 0) < MIN_CONTEXT_TOKENS) return null;
   const endMs = promptCacheEndMs(usage);
   if (endMs === null || nowMs >= endMs) return null;
   return {
@@ -249,5 +223,4 @@ export function isStaleReturnCompaction(
   if (usage.usedTokens < MIN_CONTEXT_TOKENS) return true;
   const availableAt = resumeCompactionAvailableAtMs({ provider: "claudeAgent", ...usage });
   return availableAt !== null && nowMs < availableAt;
->>>>>>> refs/up/theirs
 }

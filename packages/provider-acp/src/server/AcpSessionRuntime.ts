@@ -88,19 +88,13 @@ export interface AcpSpawnInput {
 const spawnExtendsEnv = (spawn: AcpSpawnInput): boolean =>
   spawn.extendEnv ?? spawn.env === undefined;
 
-<<<<<<< refs/up/ours
-export interface AcpSessionRuntimeOptions extends AcpSessionActivationOptions {
-||||||| refs/up/base
-export interface AcpSessionRuntimeOptions {
-=======
 /** A running agent. `beginTeardown` marks its coming exit as T3's own, not an OOM kill. */
 export interface AcpAgentProcess {
   readonly child: ChildProcessSpawner.ChildProcessHandle;
   readonly beginTeardown: () => void;
 }
 
-export interface AcpSessionRuntimeOptions {
->>>>>>> refs/up/theirs
+export interface AcpSessionRuntimeOptions extends AcpSessionActivationOptions {
   readonly spawn: AcpSpawnInput;
   /** Uses this agent instead of starting `spawn`, such as one several sessions share. */
   readonly connect?: Effect.Effect<AcpAgentProcess, EffectAcpErrors.AcpError, Scope.Scope>;

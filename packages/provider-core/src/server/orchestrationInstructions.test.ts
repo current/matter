@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
 
 import {
-  buildT3AcpInstructions,
+  t3AcpInstructions,
   stripT3PromptInstructions,
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS,
@@ -145,9 +145,9 @@ describe("T3 device instructions", () => {
       includeMcpFallback: true,
     } as const;
 
-    assert.notInclude(buildT3AcpInstructions(httpState), "acp-mcp-call");
-    assert.include(buildT3AcpInstructions(httpState), "## T3 Code orchestration");
-    assert.include(buildT3AcpInstructions(stdioState), "acp-mcp-call");
+    assert.notInclude(t3AcpInstructions(httpState), "acp-mcp-call");
+    assert.include(t3AcpInstructions(httpState), "## T3 Code orchestration");
+    assert.include(t3AcpInstructions(stdioState), "acp-mcp-call");
     assert.notInclude(
       t3AcpPromptWithInstructions({ prompt: "Hello.", state: httpState }),
       "acp-mcp-call",

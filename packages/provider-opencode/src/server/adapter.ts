@@ -4200,18 +4200,10 @@ export const makeOpenCodeAdapter = Effect.fn("makeOpenCodeAdapter")(function* (
             system: turnSystemPrompt(turn, selectedVariant),
             ...(selectedVariant === undefined ? {} : { variant: selectedVariant }),
           };
-<<<<<<< refs/up/ours
           const match =
             turn.runtimePolicy.sessionProfile === "bot"
               ? null
-              : messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
-||||||| refs/up/base
-          const match = messageText.trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
-=======
-          const match = (bareCommand?.text ?? messageText)
-            .trim()
-            .match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
->>>>>>> refs/up/theirs
+              : (bareCommand?.text ?? messageText).trim().match(/^\/(\S+)(?:\s+([\s\S]*))?$/);
           const command = match
             ? (yield* OpenCodeRuntime.loadOpenCodeCommands(client, abortController.signal).pipe(
                 Effect.timeout("10 seconds"),

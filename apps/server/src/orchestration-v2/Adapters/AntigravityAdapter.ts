@@ -18,7 +18,7 @@ import * as Scope from "effect/Scope";
 import * as EffectAcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { buildT3AcpInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
+import { t3AcpInstructions } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import { MATTER_BOT_PLATFORM_INSTRUCTION } from "../../matter/bots/botSystemPrompt.ts";
 import type { AntigravityAuth } from "../../provider/AntigravityAuth.ts";
@@ -213,17 +213,11 @@ export function makeAntigravityAcpAdapterFlavor(
   const makeRuntime = Effect.fn("AntigravityAdapter.makeRuntime")(
     function* (input: AcpAdapterRuntimeInput) {
       const scope = yield* Scope.fork(yield* Effect.scope);
-<<<<<<< refs/up/ours
       const hasT3Mcp =
         input.mcpServers.length > 0 ||
         (input.httpMcpServers?.length ?? 0) > 0 ||
         (input.acpMcpServers?.length ?? 0) > 0;
-      const profileMcpLogFile =
-||||||| refs/up/base
-      const profileMcpLogFile =
-=======
       const newLogFile =
->>>>>>> refs/up/theirs
         profileDirectory === undefined
           ? undefined
           : options.path.join(
@@ -239,8 +233,7 @@ export function makeAntigravityAcpAdapterFlavor(
           Scope.close(scope, Exit.void),
           options.makeRuntime({
             ...input,
-<<<<<<< refs/up/ours
-            ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
+            ...(newLogFile === undefined ? {} : { profileMcpLogFile: newLogFile }),
             clientFileReads: !restrictNativeTools(input.runtimePolicy),
             sessionSystemPromptAppend: (initializeResult) => {
               const isBot =
@@ -263,7 +256,7 @@ export function makeAntigravityAcpAdapterFlavor(
                   runtimePolicy: input.runtimePolicy,
                   pullRequestLinking: true,
                 }),
-                buildT3AcpInstructions({
+                t3AcpInstructions({
                   interactionMode: input.runtimePolicy.interactionMode,
                   hasT3Mcp,
                   hasDeviceTools: hasT3Mcp && input.hasDeviceTools === true,
@@ -275,15 +268,6 @@ export function makeAntigravityAcpAdapterFlavor(
                 .filter((part) => part.trim().length > 0)
                 .join("\n\n");
             },
-||||||| refs/up/base
-            ...(profileMcpLogFile === undefined ? {} : { profileMcpLogFile }),
-            clientFileReads: true,
-            sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
-=======
-            ...(newLogFile === undefined ? {} : { profileMcpLogFile: newLogFile }),
-            clientFileReads: true,
-            sessionSystemPromptAppend: PULL_REQUEST_LINKING_INSTRUCTIONS,
->>>>>>> refs/up/theirs
             eagerMcpServers: ["t3-code"],
           }),
         )
@@ -606,68 +590,6 @@ export function makeAntigravityAcpAdapterFlavor(
           unsettledReplyVerifyGrace: "10 seconds",
           watchPromptOutcome: (sessionId, turnStart) =>
             watchAntigravityPromptOutcome(profileDirectory, sessionId, turnStart),
-<<<<<<< refs/up/ours
-          subagentsOutlivingPrompt: ({
-            sessionId,
-            nativeTaskIds,
-            childSessionIds,
-            parkedChildrenOnly,
-            parkedTaskIds,
-          }) =>
-            readAntigravityChildrenAtWork({
-              profileDirectory,
-              rootSessionId: sessionId,
-              toolCallIds: nativeTaskIds,
-              ...(childSessionIds === undefined ? {} : { childSessionIds }),
-              ...(parkedChildrenOnly === undefined ? {} : { parkedChildrenOnly }),
-              ...(parkedTaskIds === undefined ? {} : { parkedTaskIds }),
-            }),
-          // Upstream's transcript reader projects child work; Matter's watcher only adds its idle proof.
-          watchNativeSubagent: (input) => {
-            const watcher = watchAntigravityChildActivity({
-              profileDirectory,
-              rootSessionId: input.sessionId,
-              nativeTaskId: input.nativeTaskId,
-              title: input.title,
-              prompt: input.prompt,
-              siblings: input.siblings,
-            });
-            return {
-              poll: watcher.poll.pipe(Effect.as(undefined)),
-              ...(watcher.isIdle === undefined ? {} : { isIdle: watcher.isIdle }),
-            };
-          },
-          toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
-          outlivingSubagentsAtWork: ({ sessionId }) =>
-            readAntigravityDetachedChildrenAtWork({ profileDirectory, rootSessionId: sessionId }),
-          readSubagentTranscript: Effect.fn("AntigravityAdapter.readSubagentTranscript")(
-            function* ({ sessionId, ...input }) {
-              const transcript = yield* readAntigravitySubagentTranscript({
-                ...input,
-||||||| refs/up/base
-          subagentsOutlivingPrompt: ({
-            sessionId,
-            nativeTaskIds,
-            childSessionIds,
-            parkedChildrenOnly,
-            parkedTaskIds,
-          }) =>
-            readAntigravityChildrenAtWork({
-              profileDirectory,
-              rootSessionId: sessionId,
-              toolCallIds: nativeTaskIds,
-              ...(childSessionIds === undefined ? {} : { childSessionIds }),
-              ...(parkedChildrenOnly === undefined ? {} : { parkedChildrenOnly }),
-              ...(parkedTaskIds === undefined ? {} : { parkedTaskIds }),
-            }),
-          toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
-          outlivingSubagentsAtWork: ({ sessionId }) =>
-            readAntigravityDetachedChildrenAtWork({ profileDirectory, rootSessionId: sessionId }),
-          readSubagentTranscript: Effect.fn("AntigravityAdapter.readSubagentTranscript")(
-            function* ({ sessionId, ...input }) {
-              const transcript = yield* readAntigravitySubagentTranscript({
-                ...input,
-=======
           readTurnUsage: readAntigravityTurnUsage,
           steerWasRead: antigravitySteerWasRead,
           subagentsOutlivingPrompt: Effect.fn("AntigravityAdapter.subagentsOutlivingPrompt")(
@@ -679,7 +601,6 @@ export function makeAntigravityAcpAdapterFlavor(
               parkedTaskIds,
             }) {
               const { models, ...report } = yield* readAntigravityChildrenAtWork({
->>>>>>> refs/up/theirs
                 profileDirectory,
                 rootSessionId: sessionId,
                 toolCallIds: nativeTaskIds,
@@ -703,6 +624,21 @@ export function makeAntigravityAcpAdapterFlavor(
               };
             },
           ),
+          // Upstream's transcript reader projects child work; Matter's watcher only adds its idle proof.
+          watchNativeSubagent: (input) => {
+            const watcher = watchAntigravityChildActivity({
+              profileDirectory,
+              rootSessionId: input.sessionId,
+              nativeTaskId: input.nativeTaskId,
+              title: input.title,
+              prompt: input.prompt,
+              siblings: input.siblings,
+            });
+            return {
+              poll: watcher.poll.pipe(Effect.as(undefined)),
+              ...(watcher.isIdle === undefined ? {} : { isIdle: watcher.isIdle }),
+            };
+          },
           toolMayChangeOutlivingSubagents: antigravityToolMayChangeOutlivingSubagents,
           outlivingSubagentsAtWork: ({ sessionId }) =>
             readAntigravityDetachedChildrenAtWork({ profileDirectory, rootSessionId: sessionId }),

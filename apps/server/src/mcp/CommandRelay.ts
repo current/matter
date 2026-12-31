@@ -94,8 +94,10 @@ const make = Effect.gen(function* () {
       if (!tools || !routes) return session;
       const servers = yield* Effect.forEach(
         tools.servers,
-        Effect.fnUntraced(function* ({ name, transport, eager }) {
-          if (transport.type !== "stdio" || eager) return { name, transport };
+        Effect.fnUntraced(function* ({ name, transport, eager, toolModes }) {
+          // Matter: a bot's per-tool rules stay on the server whichever way it is reached.
+          const rules = toolModes === undefined ? {} : { toolModes };
+          if (transport.type !== "stdio" || eager) return { name, transport, ...rules };
           const server = { name, transport };
           const env = {
             ...host.environment,
@@ -125,6 +127,7 @@ const make = Effect.gen(function* () {
           }
           return {
             name,
+            ...rules,
             transport: {
               type: "http",
               url: `${session.endpoint}/up/${id}`,

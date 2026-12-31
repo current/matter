@@ -1100,9 +1100,10 @@ export const make = Effect.gen(function* () {
                 : cancelledItem(item, now),
           });
         }
-<<<<<<< refs/up/ours
-        // Queued runs and unsent resumes leave no visible turn behind, so there is nothing to explain.
-        if (run.status === "queued" || unsentResumeRunIds.includes(run.id)) continue;
+        const unsentResume = unsentResumeRunIds.includes(run.id);
+        // Queued runs and unsent resumes leave no visible turn behind, so there is nothing to explain
+        // until the resumes stop.
+        if (run.status === "queued" || (unsentResume && !resumeGivenUp)) continue;
         // A cloud session works on without this server, and the continuation takes its turn up.
         if (
           continueAfterRestart &&
@@ -1110,15 +1111,6 @@ export const make = Effect.gen(function* () {
           claudeCloudAccountInstanceId(run.providerInstanceId) !== undefined
         )
           continue;
-||||||| refs/up/base
-        // Queued runs and unsent resumes leave no visible turn behind, so there is nothing to explain.
-        if (run.status === "queued" || unsentResumeRunIds.includes(run.id)) continue;
-=======
-        const unsentResume = unsentResumeRunIds.includes(run.id);
-        // Queued runs and unsent resumes leave no visible turn behind, so there is nothing to explain
-        // until the resumes stop.
-        if (run.status === "queued" || (unsentResume && !resumeGivenUp)) continue;
->>>>>>> refs/up/theirs
         events.push({
           id: yield* allocateEventId(),
           type: "turn-item.updated",

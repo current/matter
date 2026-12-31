@@ -53,20 +53,14 @@ import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
-<<<<<<< refs/up/ours
 const FULL_SWEEP_MIN_DELAY_MS = 60_000;
 // Matches the quiet pull request reads a full sweep makes, so backing off skips none of them.
 const FULL_SWEEP_MAX_DELAY_MS = QUIET_SYNC_INTERVAL_MS;
 
-type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
-||||||| refs/up/base
-type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt">;
-=======
 type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt"> & {
   readonly key?: string;
   readonly explicitlyLinked?: boolean;
 };
->>>>>>> refs/up/theirs
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 const SETTLE_SCRIPT_SLOT_TIMEOUT = "5 minutes";

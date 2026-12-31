@@ -250,12 +250,27 @@ describe("ThreadPullRequestServiceV2 reads", () => {
                 type: "thread.created",
                 threadId: thread.id,
                 occurredAt: thread.createdAt,
-                payload: thread,
+                payload: { ...thread, deletedAt: null },
               },
             ],
           });
         }
         if (options.events !== undefined) yield* eventSink.write({ events: options.events });
+        // Deleted last: Matter refuses a run on a thread that is already gone.
+        for (const thread of options.threads ?? []) {
+          if (thread.deletedAt === null) continue;
+          yield* eventSink.write({
+            events: [
+              {
+                id: EventId.make(`seed:thread-deleted:${thread.id}`),
+                type: "thread.deleted",
+                threadId: thread.id,
+                occurredAt: thread.deletedAt,
+                payload: thread,
+              },
+            ],
+          });
+        }
         for (const scope of options.checkpointScopes ?? []) {
           yield* eventSink.write({
             events: [

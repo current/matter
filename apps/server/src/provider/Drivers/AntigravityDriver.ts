@@ -824,12 +824,9 @@ export const AntigravityDriver: ProviderDriver<
       | { readonly identity: ExternalExecutableIdentity; readonly version: string }
       | undefined;
 
-<<<<<<< refs/up/ours
     const usageAfterTurn = yield* makeMatterAntigravityUsageAfterTurn(
       Effect.suspend(() => provider.snapshot.refreshUsage?.() ?? Effect.void),
     );
-||||||| refs/up/base
-=======
     const sharedProcesses = yield* makeSharedAcpProcesses<{
       readonly shell: Effect.Success<ReturnType<typeof makeAntigravitySessionShell>>;
       readonly logFile: string | undefined;
@@ -862,7 +859,6 @@ export const AntigravityDriver: ProviderDriver<
       return { launch: { shell, logFile }, agent };
     });
 
->>>>>>> refs/up/theirs
     const makeRuntime = Effect.fn("AntigravityDriver.makeRuntime")(function* (
       input: AntigravityAdapterRuntimeInput,
       options?: { readonly shareProcess: boolean },
@@ -890,6 +886,8 @@ export const AntigravityDriver: ProviderDriver<
       );
       const shared =
         options?.shareProcess === true &&
+        // A bot runs from its own profile.
+        !isBotSession &&
         antigravitySharesProcess({
           platform: hostPlatform,
           authMethod: auth.authMethod,
@@ -956,13 +954,9 @@ export const AntigravityDriver: ProviderDriver<
       });
       return {
         ...runtime,
-<<<<<<< refs/up/ours
+        profileMcpLogFile: sharedLogFile,
         prompt: (payload, options) =>
           runtime.prompt(payload, options).pipe(Effect.ensuring(usageAfterTurn)),
-||||||| refs/up/base
-=======
-        profileMcpLogFile: sharedLogFile,
->>>>>>> refs/up/theirs
         setMode: (modeId: string) =>
           runtime.getModeState.pipe(
             Effect.flatMap((modeState) =>
@@ -1355,7 +1349,6 @@ export const AntigravityDriver: ProviderDriver<
             ?.slug ?? catalog?.defaultChatModel,
       ),
     );
-<<<<<<< refs/up/ours
     const unsetOptionDefaults = Effect.fn("AntigravityDriver.unsetOptionDefaults")(function* (
       modelSelection: ModelSelection,
     ) {
@@ -1380,13 +1373,10 @@ export const AntigravityDriver: ProviderDriver<
         return defaultValue === undefined ? [] : [{ id: descriptor.id, value: defaultValue }];
       });
     });
-||||||| refs/up/base
-=======
     // Until a session reports models, the picker shows the ones last saved.
     const models = Effect.map(provider.snapshot.getSnapshot, (snapshot) =>
       snapshot.models.length > 0 ? snapshot.models : (rememberedMetadata?.models ?? []),
     );
->>>>>>> refs/up/theirs
     const supportsNativeGoals = provider.snapshot.getSnapshot.pipe(
       Effect.map(
         (snapshot) => snapshot.slashCommands?.some((command) => command.name === "goal") === true,
@@ -1425,14 +1415,8 @@ export const AntigravityDriver: ProviderDriver<
           makeRuntime: (input) => makeRuntime(input, { shareProcess: true }),
           withProcess: authFlow.withProcess,
           defaultModel,
-<<<<<<< refs/up/ours
           unsetOptionDefaults,
-          models: Effect.map(provider.snapshot.getSnapshot, (snapshot) => snapshot.models),
-||||||| refs/up/base
-          models: Effect.map(provider.snapshot.getSnapshot, (snapshot) => snapshot.models),
-=======
           models,
->>>>>>> refs/up/theirs
           supportsNativeGoals,
           profileDirectory,
           onSessionStarted: (started, cwd, session) =>

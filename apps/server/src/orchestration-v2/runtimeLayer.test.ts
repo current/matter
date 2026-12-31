@@ -7160,7 +7160,6 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           threadId,
         });
       }
-<<<<<<< refs/up/ours
       if (["stop", "settled", "archive", "replacement"].includes(scenario)) {
         const switchId = CommandId.make(`account-switch:${scenario}`);
         const result = yield* orchestrator
@@ -7186,14 +7185,12 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           );
         assert.equal(result._tag, "Failure");
         assert.lengthOf((yield* orchestrator.getThreadProjection(threadId)).runs, 1);
-||||||| refs/up/base
-=======
+      }
       if (scenario === "failed-read") {
         const sql = yield* SqlClient.SqlClient;
         yield* sql`UPDATE projection_projects SET scripts_json = '{}' WHERE project_id = ${projectId}`;
         yield* orchestrator.dispatch(resume!).pipe(Effect.flip);
         yield* sql`UPDATE projection_projects SET scripts_json = '[]' WHERE project_id = ${projectId}`;
->>>>>>> refs/up/theirs
       }
       const before = yield* orchestrator.getThreadProjection(threadId);
       yield* orchestrator.dispatch(resume!);
