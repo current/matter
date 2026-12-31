@@ -12,7 +12,8 @@ import { HAS_STORE_LISTING } from "./storeUpdate.ts";
 export const reviewPrompt = createReviewPrompt({
   load: () =>
     HAS_STORE_LISTING && appAtomRegistry.get(preferencesLoadedAtom)
-      ? readPreferences().reviewPrompt : undefined,
+      ? readPreferences().reviewPrompt
+      : undefined,
   save: (history) => void savePreferences({ reviewPrompt: history }),
   requestReview: () => t3Platform().requestReview(),
 });

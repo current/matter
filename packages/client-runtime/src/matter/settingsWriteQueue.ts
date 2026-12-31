@@ -34,10 +34,14 @@ interface SettingsRequest<E extends ScopedSettingsEnvironment> {
   /** The targets the change was made for, whatever the page shows once it is sent. */
   readonly targets: readonly Target<E>[];
   readonly change: Change;
-  /** Sends one machine's writes, and says whether it took them. */
+  /**
+   * Sends one machine's writes, and says whether it took them. `plan` makes them again from targets
+   * whose settings changed meanwhile.
+   */
   readonly send: (
     targets: readonly Target<E>[],
     writes: readonly SettingsWrite[],
+    plan: (targets: readonly Target<E>[]) => readonly SettingsWrite[],
   ) => Promise<boolean>;
 }
 
@@ -47,6 +51,8 @@ interface SettingsChange<
 > extends SettingsRequest<E> {
   /** Its targets, as one name: changes made for the same ones merge while they wait. */
   readonly key: string;
+  /** Told whether the machine took it. */
+  readonly settle: (saved: boolean) => void;
 }
 
 const targetId = (target: ScopedMobileSettingsTarget) =>
@@ -155,8 +161,9 @@ export function createSettingsWriteQueue<
   const run = async (change: SettingsChange<E>) => {
     sending.add(change);
     const targets = change.targets.map(withSaved);
-    const writes = planSettingsChange(targets, change.change);
-    const ok = await change.send(targets, writes).catch(() => false);
+    const plan = (to: readonly Target<E>[]) => planSettingsChange(to, change.change);
+    const writes = plan(targets);
+    const ok = await change.send(targets, writes, plan).catch(() => false);
     sending.delete(change);
     if (ok) {
       keep(change, writes);
@@ -168,6 +175,7 @@ export function createSettingsWriteQueue<
     }
     startReady();
     update();
+    change.settle(ok);
   };
 
   const startReady = () => {
@@ -181,7 +189,10 @@ export function createSettingsWriteQueue<
   };
 
   const enqueue = (change: SettingsChange<E>) => {
-    if (planSettingsChange(change.targets, change.change).length === 0) return;
+    if (planSettingsChange(change.targets, change.change).length === 0) {
+      change.settle(true);
+      return;
+    }
     if (![...sending, ...waiting].some((other) => shares(other, change))) {
       for (const id of change.targets.map(targetId)) {
         if (Date.now() - (saved.get(id)?.at ?? 0) > SETTLE_MS) saved.delete(id);
@@ -192,6 +203,10 @@ export function createSettingsWriteQueue<
       waiting[waiting.indexOf(last)] = {
         ...change,
         change: { patch: { ...last.change.patch, ...change.change.patch } },
+        settle: (ok) => {
+          last.settle(ok);
+          change.settle(ok);
+        },
       };
     } else waiting.push(change);
   };
@@ -204,16 +219,23 @@ export function createSettingsWriteQueue<
         listeners.delete(listener);
       };
     },
-    add: (request: SettingsRequest<E>) => {
+    /** Resolves whether every machine took it. */
+    add: async (request: SettingsRequest<E>): Promise<boolean> => {
+      const answers: Promise<boolean>[] = [];
       const machines = new Set(request.targets.map((target) => target.environment.environmentId));
       for (const machine of machines) {
         const targets = request.targets.filter(
           (target) => target.environment.environmentId === machine,
         );
-        enqueue({ ...request, targets, key: settingsTargetsKey(targets) });
+        answers.push(
+          new Promise((settle) => {
+            enqueue({ ...request, targets, key: settingsTargetsKey(targets), settle });
+          }),
+        );
       }
       startReady();
       update();
+      return (await Promise.all(answers)).every(Boolean);
     },
   };
 }

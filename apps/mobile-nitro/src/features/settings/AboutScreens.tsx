@@ -28,7 +28,12 @@ import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { copyText, hitchRecorder, shareFile } from "../../ui/uikit.ts";
 import { WebView } from "../../ui/WebView.tsx";
-import { HAS_STORE_LISTING, openStorePage, storePlatform, storeUpdateAtom } from "../appStore/storeUpdate.ts";
+import {
+  HAS_STORE_LISTING,
+  openStorePage,
+  storePlatform,
+  storeUpdateAtom,
+} from "../appStore/storeUpdate.ts";
 import { ActionRow, ConfirmRow, Note, SettingsPage, TextBlock, ToggleRow } from "./controls.tsx";
 import { formatStartupCrashReport, type StartupCrashRecord } from "./crashLog.logic.ts";
 import { clearStartupCrashRecords, loadStartupCrashRecords } from "./crashLog.ts";

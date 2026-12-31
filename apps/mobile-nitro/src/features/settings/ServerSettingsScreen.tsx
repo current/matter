@@ -21,7 +21,6 @@ import {
   textSettingValue,
 } from "@t3tools/client-runtime/settings-text";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ThreadEnvMode, WorktreeSubmodules } from "@t3tools/contracts/environment";
 import type { PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -38,7 +37,7 @@ import {
 } from "@t3tools/contracts/settings";
 import { MATTER_ISSUES_URL } from "@t3tools/shared/matterLinks";
 import { msg, part, plural, type Msg } from "gt-i18n";
-import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import type { StackNavigationProp } from "nitro-ui-navigation";
 import { Text, View } from "nitro-ui-renderer";
@@ -321,7 +320,6 @@ export function ServerSettingsScreen() {
   const settingsPage = useScopedSettingsTargets();
   const targetsKey = settingsTargetsKey(targets);
 
-  const failedWrites = useRef(0);
   const [queue] = useState(() => createSettingsWriteQueue<SettingsTarget>());
   const writes = useSyncExternalStore(queue.subscribe, queue.view);
   const displayTargets = settingsWithWrites(targets, writes);
@@ -336,26 +334,18 @@ export function ServerSettingsScreen() {
   const [approvalsOpen, setApprovalsOpen] = useState(false);
   const rememberedApprovals =
     page === "threads" ? projectToolApprovals(targets, projectGroups) : [];
-  const send = async (
-    _: unknown,
-    entries: ReadonlyArray<{
-      readonly environmentId: EnvironmentId;
-      readonly patch: ServerSettingsPatch;
-    }>,
-  ) => {
-    const failure = await saveSettingsWrites(targets, () => entries);
-    if (failure === null) return true;
-    failedWrites.current += 1;
-    alert(failure.title, failure.message);
-    return false;
+  const save = async (plan: Parameters<typeof saveSettingsWrites<(typeof targets)[number]>>[1]) => {
+    const failure = await saveSettingsWrites(targets, plan);
+    if (failure !== null) alert(failure.title, failure.message);
+    return failure === null;
   };
   const revoke = async (entries: typeof rememberedApprovals) => {
     setRevoking(true);
-    await send(null, revokeToolApprovalWrites(entries));
+    await save(() => revokeToolApprovalWrites(entries));
     setRevoking(false);
   };
 
-  /** Resolves whether everything saved, once nothing is waiting. */
+  /** Resolves whether everything saved. */
   const submit = async (
     change: Parameters<typeof queue.add>[0]["change"],
     keeps?: KeepsSetting,
@@ -367,19 +357,17 @@ export function ServerSettingsScreen() {
     ) {
       return false;
     }
-    const failed = failedWrites.current;
-    const to = keeps === undefined ? targets : targets.filter((target) => !keeps(target));
-    queue.add({ targets: to, change, send });
-    if (queue.view().pending) {
-      await new Promise<void>((resolve) => {
-        const stop = queue.subscribe(() => {
-          if (queue.view().pending) return;
-          stop();
-          resolve();
-        });
-      });
-    }
-    return failedWrites.current === failed;
+    return queue.add({
+      targets: keeps === undefined ? targets : targets.filter((target) => !keeps(target)),
+      change,
+      // One machine's part at a time; the other targets only give a failure its machine's name.
+      send: (sent, _, plan) => {
+        const ids = new Set(sent.map(({ environment }) => environment.environmentId));
+        return save((current) =>
+          plan(current.filter(({ environment }) => ids.has(environment.environmentId))),
+        );
+      },
+    });
   };
   /** Saves to every target but the ones `keeps` picks out. */
   const write = (patch: ServerSettingsPatch, keeps?: KeepsSetting) => submit({ patch }, keeps);
