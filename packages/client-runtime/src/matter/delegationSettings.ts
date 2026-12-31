@@ -5,9 +5,15 @@ import {
   resolveProjectProviderInstanceEnabled,
   type ServerSettings,
 } from "@t3tools/contracts/settings";
-import { isPayPerUseProvider, payPerUseNeedsOptIn } from "@t3tools/shared/matterUsagePace";
+import * as UsagePace from "@t3tools/shared/matterUsagePace";
+import { isOnPaidOverage } from "@t3tools/shared/usageLimits";
 
-export { isPayPerUseProvider };
+// oxlint-disable-next-line effecttsgo/global-date -- settings pages ask while they render, outside Effect
+const wallClock = () => Date.now();
+
+/** Whether work on this account costs extra now: billed per use, or past its included usage. */
+export const isPayPerUseProvider = (provider: ServerProvider, now = wallClock()): boolean =>
+  UsagePace.isPayPerUseProvider(provider) || isOnPaidOverage(provider, now, null);
 
 /**
  * The accounts a machine's account switching or delegation pool can list: the instances its own
@@ -39,21 +45,22 @@ type DelegationPoolSettings = Pick<
   | "mattrDelegationAllowPayPerUse"
   | "mattrDelegationAllowedPayPerUseInstanceIds"
 >;
-type PoolProvider = Pick<ServerProvider, "instanceId" | "auth" | "usageLimits">;
 
 /** Whether an account shows ticked in the delegation pool. */
 export const isInMatterDelegationPool = (
   settings: DelegationPoolSettings,
-  provider: PoolProvider,
+  provider: ServerProvider,
+  now = wallClock(),
 ): boolean =>
   !settings.mattrDelegationExcludedInstanceIds.includes(provider.instanceId) &&
-  !payPerUseNeedsOptIn(settings, provider);
+  !UsagePace.payPerUseNeedsOptIn(settings, provider, now);
 
 /** The settings patch for ticking or unticking an account in the delegation pool. */
 export function matterDelegationPoolPatch(
   settings: DelegationPoolSettings,
-  provider: PoolProvider,
+  provider: ServerProvider,
   inPool: boolean,
+  now = wallClock(),
 ): Partial<DelegationPoolSettings> {
   return {
     mattrDelegationExcludedInstanceIds: withMatterAccountSwitchable(
@@ -61,7 +68,7 @@ export function matterDelegationPoolPatch(
       provider.instanceId,
       inPool,
     ),
-    ...(inPool && payPerUseNeedsOptIn(settings, provider)
+    ...(inPool && UsagePace.payPerUseNeedsOptIn(settings, provider, now)
       ? {
           mattrDelegationAllowedPayPerUseInstanceIds: [
             ...settings.mattrDelegationAllowedPayPerUseInstanceIds,

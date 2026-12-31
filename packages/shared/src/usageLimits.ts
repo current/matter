@@ -100,6 +100,8 @@ export function exhaustedUsageWindow(
   provider: ServerProvider | undefined,
   now: number,
   model?: string | null,
+  /** Matter: also counts a used-up window the account may go past at extra cost. */
+  countOverage = false,
 ) {
   const accountWindows = planUsageWindows(provider?.driver, provider?.usageLimits?.windows ?? []);
   const windows = model == null ? accountWindows : modelUsageWindows(provider, model);
@@ -110,7 +112,7 @@ export function exhaustedUsageWindow(
   const exhausted = windows.filter(
     (window) =>
       !(hasClaudePlanWindows && window.id === "monthly_spend") &&
-      window.overageAllowed !== true &&
+      (countOverage || window.overageAllowed !== true) &&
       (window.usedPercent ?? 0) >= 100 &&
       (!window.resetsAt ||
         !Number.isFinite(Date.parse(window.resetsAt)) ||
@@ -165,6 +167,26 @@ export function exhaustedUsageWindow(
   return exhausted[0];
 }
 
+/** Matter: the included usage is gone and the account goes on at extra cost. */
+export const isOnPaidOverage = (
+  provider: ServerProvider | undefined,
+  now: number,
+  model: string | null,
+): boolean =>
+  !exhaustedUsageWindow(provider, now, model) &&
+  exhaustedUsageWindow(provider, now, model, true) !== undefined;
+
+/** Matter: whether work may go to this account by itself while it bills per use. */
+export const mayPayPerUse = (
+  settings: Pick<
+    ServerSettings,
+    "mattrDelegationAllowPayPerUse" | "mattrDelegationAllowedPayPerUseInstanceIds"
+  >,
+  instanceId: ProviderInstanceId,
+): boolean =>
+  settings.mattrDelegationAllowPayPerUse ||
+  settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(instanceId);
+
 interface AccountChoiceInput {
   readonly providers: readonly ServerProvider[];
   readonly now: number;
@@ -196,19 +218,44 @@ function isUsableSelection(candidate: ModelSelection, input: AccountChoiceInput)
  * provider's default model.
  */
 export function availableAccountSelection(
-  input: AccountChoiceInput & { readonly selection: ModelSelection; readonly exhausted?: boolean },
+  input: AccountChoiceInput & {
+    readonly selection: ModelSelection;
+    readonly exhausted?: boolean;
+    readonly offersOverage?: boolean;
+  },
 ): ModelSelection | null {
-  if (!input.settings?.fallbackToAvailableAccounts) return null;
+  const { settings } = input;
+  if (!settings?.fallbackToAvailableAccounts) return null;
   const provider = input.providers.find((entry) => entry.instanceId === input.selection.instanceId);
   if (!provider) return null;
-  if (!input.exhausted && !exhaustedUsageWindow(provider, input.now, input.selection.model)) {
-    return null;
-  }
+  const stopped =
+    input.exhausted === true ||
+    exhaustedUsageWindow(provider, input.now, input.selection.model) !== undefined;
+  if (!stopped && !isOnPaidOverage(provider, input.now, input.selection.model)) return null;
   // Matter: never switches onto an instance the user excluded; picking it by hand still works.
-  const excluded = new Set<string>(input.settings.fallbackExcludedInstanceIds);
+  const excluded = new Set<string>(settings.fallbackExcludedInstanceIds);
+  const candidates = automaticFallbackSelections(
+    input.selection,
+    provider,
+    input.providers,
+    input.now,
+  ).filter(
+    (candidate) => !excluded.has(candidate.instanceId) && isUsableSelection(candidate, input),
+  );
+  const included = candidates.find(
+    ({ instanceId, model }) =>
+      !isOnPaidOverage(
+        input.providers.find((entry) => entry.instanceId === instanceId),
+        input.now,
+        model,
+      ),
+  );
+  if (included || !stopped) return included ?? null;
+  // Paid overage only for an account that has stopped, and only where the user lets work pay per
+  // use, or for an offer the user presses.
   return (
-    automaticFallbackSelections(input.selection, provider, input.providers, input.now).find(
-      (candidate) => !excluded.has(candidate.instanceId) && isUsableSelection(candidate, input),
+    candidates.find(
+      ({ instanceId }) => input.offersOverage === true || mayPayPerUse(settings, instanceId),
     ) ?? null
   );
 }
@@ -224,12 +271,14 @@ export function resolveNewThreadModelSelection(
   const unchanged = { selection, fallback: null };
   if (input.explicitSelection || !selection) return unchanged;
   const provider = input.providers.find((entry) => entry.instanceId === selection.instanceId);
-  const window = exhaustedUsageWindow(provider, input.now, selection.model);
+  const stopped = exhaustedUsageWindow(provider, input.now, selection.model);
+  const window = stopped ?? exhaustedUsageWindow(provider, input.now, selection.model, true);
   if (!provider || !window) return unchanged;
   const replacement =
-    (input.fallbackSelection && isUsableSelection(input.fallbackSelection, input)
+    (stopped && input.fallbackSelection && isUsableSelection(input.fallbackSelection, input)
       ? input.fallbackSelection
-      : null) ?? availableAccountSelection({ ...input, selection, exhausted: true });
+      : null) ??
+    availableAccountSelection({ ...input, selection, exhausted: stopped !== undefined });
   if (!replacement) return unchanged;
   return {
     selection: replacement,

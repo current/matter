@@ -22,6 +22,7 @@ const MAX_LINE_LENGTH = 16 * 1024 * 1024;
 const INVALID_PARAMS = -32602;
 const AUTH_REQUIRED = -32000;
 const RESOURCE_NOT_FOUND = -32002;
+const REQUEST_CANCELLED = -32800;
 
 type JsonRpcId = string | number;
 
@@ -30,6 +31,8 @@ interface Connection {
   readonly stderr: Queue.Queue<Uint8Array, Cause.Done>;
   readonly ended: Deferred.Deferred<void>;
   readonly onSession: (sessionId: string) => Effect.Effect<void>;
+  /** The agent answered its last prompt with an error, and nobody has stopped it since. */
+  promptRefused: boolean;
 }
 
 /** One `initialize` or `authenticate`, which act on the whole process, so the agent sees it once. */
@@ -222,6 +225,9 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
     const message = parseMessage(line);
     const id = message?.id;
     const method = message?.method;
+    if (method === "session/prompt" || method === "session/cancel") {
+      connection.promptRefused = false;
+    }
     if (
       message === undefined ||
       typeof method !== "string" ||
@@ -298,6 +304,9 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
       return Effect.void;
     }
     const { connection, id, method, sessionId } = request;
+    if (method === "session/prompt" && failed && errorCode !== REQUEST_CANCELLED) {
+      connection.promptRefused = true;
+    }
     const opened = opensSession(request) ? sessionIdOf(message.result) : undefined;
     if (opened !== undefined) own(connection, opened);
     else if (sessionId !== undefined) {
@@ -433,7 +442,11 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
           Effect.raceFirst(exited),
           Effect.timeoutOption(SESSION_CLOSE_TIMEOUT),
         );
-        if (!Option.getOrElse(confirmed, () => false)) {
+        const unclosed = !Option.getOrElse(confirmed, () => false);
+        // Its chat only wants a working agent, and nobody stopped anything. So the others keep
+        // this process and whatever they run in it, and the chat resumes in a new one.
+        if (unclosed && connection.promptRefused && connections.size > 0) closed = true;
+        else if (unclosed) {
           // Stopped work must not go on, so an agent that refuses or ignores this loses its process.
           yield* Effect.logWarning("ACP agent did not close a session; ending its shared process");
           yield* stop;
@@ -457,6 +470,7 @@ const serve = Effect.fnUntraced(function* (agent: AcpAgentProcess, processScope:
         stderr: yield* Queue.unbounded<Uint8Array, Cause.Done>(),
         ended: yield* Deferred.make<void>(),
         onSession,
+        promptRefused: false,
       };
       if (closed) return undefined;
       connections.add(connection);

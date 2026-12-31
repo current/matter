@@ -54,6 +54,33 @@ describe("predictionRoutes", () => {
     provider("codex", "codex"),
   ];
 
+  it("never spends past an account's included usage unless the user allows it", () => {
+    const overage = provider("overage", "claudeAgent", {
+      usageLimits: {
+        checkedAt: "2026-11-26T11:00:00.000Z",
+        windows: [
+          {
+            id: "seven_day",
+            kind: "weekly",
+            label: "Weekly",
+            usedPercent: 100,
+            overageAllowed: true,
+          },
+        ],
+      },
+    });
+    const input = {
+      providers: [overage],
+      threadInstanceId: overage.instanceId,
+      excludedInstanceIds: [],
+      nowMs,
+    };
+    assert.deepStrictEqual(routeIds(input), []);
+    assert.deepStrictEqual(routeIds({ ...input, mayPayPerUse: () => true }), [
+      "claude:overage:claude-sonnet-5-5",
+    ]);
+  });
+
   it("keeps an account on its own endpoint to its own threads", () => {
     const gateway = provider("gateway", "claudeAgent", {
       auth: { status: "authenticated", endpoint: "https://gateway.example.com" },

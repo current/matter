@@ -4,10 +4,12 @@ import {
   DEFAULT_SERVER_SETTINGS,
   MAX_MATTER_DELEGATION_PER_ACCOUNT,
 } from "@t3tools/contracts/settings";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   isInMatterDelegationPool,
+  isPayPerUseProvider,
   MATTER_DELEGATION_CAP_CHOICES,
   matterDelegationPoolPatch,
   matterSwitchableAccounts,
@@ -18,11 +20,22 @@ const id = (value: string) => ProviderInstanceId.make(value);
 const driver = (value: string) => ProviderDriverKind.make(value);
 
 describe("delegation pool", () => {
-  const paid = {
-    instanceId: id("api"),
-    auth: { status: "authenticated", type: "apiKey" },
-  } as const;
-  const plan = { instanceId: id("plan"), auth: { status: "authenticated", type: "max" } } as const;
+  const account = (instanceId: string, overrides: Partial<ServerProvider>): ServerProvider => ({
+    instanceId: id(instanceId),
+    driver: driver("codex"),
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated", type: "max" },
+    checkedAt: "2026-12-31T00:00:00.000Z",
+    models: [],
+    slashCommands: [],
+    skills: [],
+    ...overrides,
+  });
+  const paid = account("api", { auth: { status: "authenticated", type: "apiKey" } });
+  const plan = account("plan", {});
 
   it("leaves an account billed per use out until it is ticked", () => {
     const settings = DEFAULT_SERVER_SETTINGS;
@@ -34,6 +47,34 @@ describe("delegation pool", () => {
     expect(isInMatterDelegationPool(unticked, paid)).toBe(false);
     const again = { ...unticked, ...matterDelegationPoolPatch(unticked, paid, true) };
     expect(isInMatterDelegationPool(again, paid)).toBe(true);
+  });
+
+  it("takes an account past its included usage out until it is ticked or refills", () => {
+    const now = Date.parse("2026-12-31T00:00:00.000Z");
+    const later = Date.parse("2027-01-02T00:00:00.000Z");
+    const copilot = account("githubCopilot", {
+      driver: driver("githubCopilot"),
+      usageLimits: {
+        checkedAt: "2026-12-31T00:00:00.000Z",
+        windows: [
+          {
+            id: "premium_interactions",
+            kind: "monthly",
+            label: "Monthly",
+            usedPercent: 100,
+            overageAllowed: true,
+            resetsAt: "2027-01-01T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+    const settings = DEFAULT_SERVER_SETTINGS;
+    expect(isPayPerUseProvider(copilot, now)).toBe(true);
+    expect(isInMatterDelegationPool(settings, copilot, now)).toBe(false);
+    const ticked = { ...settings, ...matterDelegationPoolPatch(settings, copilot, true, now) };
+    expect(isInMatterDelegationPool(ticked, copilot, now)).toBe(true);
+    expect(isPayPerUseProvider(copilot, later)).toBe(false);
+    expect(isInMatterDelegationPool(settings, copilot, later)).toBe(true);
   });
 
   it("keeps it in where the install already allowed it", () => {

@@ -23,6 +23,7 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
 import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isOrchestrationV2WorkActive,
@@ -326,7 +327,8 @@ export class ProviderBotIsolationUnsupportedError extends Schema.TaggedError<Pro
   },
 ) {
   override get message(): string {
-    return `Provider ${this.driver} (${this.instanceId}) does not support isolating native coding tools for restricted bot turns.`;
+    const name = PROVIDER_DISPLAY_NAMES[this.driver] ?? this.driver;
+    return `Bots can't run on ${name}, because it can't limit which tools a bot uses. Choose another model in the bot's settings.`;
   }
 }
 

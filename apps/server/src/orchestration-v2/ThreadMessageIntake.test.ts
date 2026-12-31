@@ -377,6 +377,102 @@ it.effect.each([false, true])(
     }).pipe(Effect.provide(layerIntakeTest)),
 );
 
+it.effect("leaves an account on paid overage, but not one the user picked", () =>
+  Effect.gen(function* () {
+    const id = (value: string) => ProviderInstanceId.make(value);
+    const account = (instanceId: string, usedPercent: number): ServerProvider => ({
+      instanceId: id(instanceId),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-09-13T00:00:00.000Z",
+      models: [{ slug: "claude-opus-5-5", name: "Opus 5.5", isCustom: false, capabilities: null }],
+      slashCommands: [],
+      skills: [],
+      usageLimits: {
+        checkedAt: "2026-09-13T00:00:00.000Z",
+        windows: [
+          { id: "month", kind: "monthly", label: "Monthly", usedPercent, overageAllowed: true },
+        ],
+      },
+    });
+    let used = 100;
+    /** The account a send runs on, in a chat that is on `current` and last ran on `last`. */
+    const send = Effect.fn(function* (
+      thread: string,
+      current: string,
+      last?: string,
+      pick?: string,
+    ) {
+      let sentOn: string | undefined;
+      const selection = { instanceId: id(current), model: "claude-opus-5-5" };
+      yield* dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make("send-overage"),
+        threadId: ThreadId.make(thread),
+        messageId: MessageId.make("message-overage"),
+        ...(pick === undefined ? {} : { modelSelection: { ...selection, instanceId: id(pick) } }),
+        text: "go",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              dispatch: (command) => {
+                if (command.type === "message.dispatch")
+                  sentOn = (command.modelSelection ?? selection).instanceId;
+                return Effect.fail(
+                  new OrchestratorDispatchError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    cause: "Stop after intake",
+                  }),
+                );
+              },
+              getThreadRecords: () =>
+                Effect.succeed({
+                  thread: { projectId: ProjectId.make("project"), modelSelection: selection },
+                  runs: last === undefined ? [] : [{ providerInstanceId: id(last) }],
+                } as never),
+            }),
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              getProviders: Effect.succeed([account("work", used), account("personal", 30)]),
+            }),
+            ServerSettings.layerTest({
+              fallbackToAvailableAccounts: true,
+              providerInstances: Object.fromEntries(
+                ["work", "personal"].map((instanceId) => [
+                  id(instanceId),
+                  { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+                ]),
+              ),
+            }),
+          ),
+        ),
+        Effect.result,
+      );
+      return sentOn;
+    });
+
+    expect(yield* send("running", "work", "work")).toBe("personal");
+    expect(yield* send("picked", "personal", "personal", "work")).toBe("work");
+    expect(yield* send("picked", "work", "work")).toBe("work");
+    expect(yield* send("new", "work")).toBe("work");
+    expect(yield* send("new", "work", "work")).toBe("work");
+    // Once it has included usage again, the pick has served its purpose.
+    used = 0;
+    expect(yield* send("picked", "work", "work")).toBe("work");
+    used = 100;
+    expect(yield* send("picked", "work", "work")).toBe("personal");
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
 it.effect("a queued /logout edit without provider management must keep an attachment", () =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
