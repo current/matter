@@ -162,6 +162,14 @@ const browserTestProject = {
       "pdfjs-dist",
       "sql.js",
       "tiff",
+      // Loaded on first use, so the scan finds them late and a reload breaks the running test.
+      "effect/reactivity",
+      "@paper-design/shaders-react",
+      "@pierre/trees",
+      "mp4-muxer",
+      "webm-muxer",
+      "pdf-lib",
+      "recharts",
     ],
   },
   test: {

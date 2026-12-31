@@ -275,6 +275,7 @@ export const HUGEICONS = {
   MoveIcon: "move",
   MoveUpRightIcon: "move-up-right",
   MoveVerticalIcon: "move-vertical",
+  NetworkIcon: "network",
   OctagonAlertIcon: "alert-diamond",
   OctagonXIcon: "cancel-circle",
   PackageIcon: "package",
