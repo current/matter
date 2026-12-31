@@ -294,15 +294,8 @@ export const findBaselineSourceOrdinal = Effect.fn("findBaselineSourceOrdinal")(
   return undefined;
 });
 
-<<<<<<< refs/up/ours
 const BOT_PROJECT_MOVED =
   "This conversation is outside the bot’s assigned project. Return it to that project before trying again.";
-const CUT_TURN_SETTLED = "cut-turn-settled";
-const RETRY_ADMISSION = "retry-admission";
-||||||| refs/up/base
-const CUT_TURN_SETTLED = "cut-turn-settled";
-const RETRY_ADMISSION = "retry-admission";
-=======
 const CUT_TURN_SETTLED = "cut-turn-settled" as const;
 const EARLIER_TURN_ENDED = "earlier-turn-ended" as const;
 const RETRY_ADMISSION = "retry-admission" as const;
@@ -360,7 +353,6 @@ const makeNativeFork = Effect.fnUntraced(function* (
     ),
   };
 });
->>>>>>> refs/up/theirs
 
 /**
  * The modes a run starts in: the thread's, except that an `unattended` run is supervised and in
@@ -1454,14 +1446,8 @@ export const layer: Layer.Layer<
                   (source.status === "completed" &&
                     handoff.delivery === undefined &&
                     // Slash command turns defer history to the next turn.
-<<<<<<< refs/up/ours
                     (isDeferredHandoff(handoff) ||
-                      slashCommandMessageIds.has(source.userMessageId)))),
-||||||| refs/up/base
-                    slashCommandMessageIds.has(source.userMessageId))),
-=======
-                    commandMessageIds.has(source.userMessageId))),
->>>>>>> refs/up/theirs
+                      commandMessageIds.has(source.userMessageId)))),
             )));
       const isSideChatHandoff = (handoff: OrchestrationV2ContextHandoff) =>
         projection.thread.lineage.sideChat === true &&
@@ -1988,7 +1974,6 @@ export const layer: Layer.Layer<
               checkpointScope,
               sourceOrdinalWithinScope,
             });
-<<<<<<< refs/up/ours
       const previouslyLostClaudeSession = Effect.gen(function* () {
         if (providerThread.driver !== CLAUDE_PROVIDER || providerThread.nativeThreadRef === null)
           return false;
@@ -2031,10 +2016,6 @@ export const layer: Layer.Layer<
             providerThread.nativeThreadRef.nativeId) ||
         (yield* previouslyLostClaudeSession);
       const brokenNativeThread = providerThread.status === "error" || lostClaudeSession;
-||||||| refs/up/base
-      const brokenNativeThread = providerThread.status === "error";
-=======
-      const brokenNativeThread = providerThread.status === "error";
       const initialNativeThreadId = brokenNativeThread
         ? undefined
         : providerThread.nativeThreadRef?.nativeId;
@@ -2073,7 +2054,6 @@ export const layer: Layer.Layer<
         !hasDeliveredTurn &&
         // The start window holds only some completed runs, so it can leave out an older delivered turn.
         !(yield* fullTurnRecords).providerTurns.some(deliveredHere);
->>>>>>> refs/up/theirs
       // Opened without the broken native id, a session that was not live starts fresh.
       const opensFreshSession =
         brokenNativeThread &&
@@ -2462,7 +2442,6 @@ export const layer: Layer.Layer<
         session,
       }).pipe(Effect.provideService(ProjectionStore.ProjectionStoreV2, projectionStore));
       // Part of the user text, so every way a turn starts carries it, after the user's own words.
-<<<<<<< refs/up/ours
       // Commands reach the provider bare. A Goal prompt with files can't go out as `/goal`, so it
       // gets Matter's block even on a provider that runs goals itself, until that goal exists.
       const commandText = goalCommand || isProviderCommand(providerMessage);
@@ -2474,28 +2453,16 @@ export const layer: Layer.Layer<
             !(nativeGoal.status === "complete" && providerMessage.attachments.length > 0)));
       const modeText =
         commandText || promptText.trimStart().startsWith("/")
-||||||| refs/up/base
-      const userText =
-        run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
-=======
-      const request =
-        run.outputSchema === undefined || goalCommand || isProviderCommand(providerMessage)
->>>>>>> refs/up/theirs
           ? promptText
-<<<<<<< refs/up/ours
           : withMatterGoalModeInstructions(
               promptText,
               resolvedRuntimePolicy.interactionMode,
               nativeGoalRuns,
             );
-      const userText =
+      const request =
         run.outputSchema === undefined || commandText
           ? modeText
           : `${modeText}\n\n${outputInstructions(run.outputSchema)}`;
-||||||| refs/up/base
-          : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
-=======
-          : `${promptText}\n\n${outputInstructions(run.outputSchema)}`;
       // Added here, not to the stored wake: the snooze can start or end while the wake is queued.
       const wakeSource = providerMessage.notification?.source;
       const userText =
@@ -2505,7 +2472,6 @@ export const layer: Layer.Layer<
         DateTime.formatIso(projection.thread.snoozedUntil) === INDEFINITE_SNOOZE_UNTIL
           ? `${request}\n\n${SNOOZED_WAKE_NOTE}`
           : request;
->>>>>>> refs/up/theirs
       // A scheduled side session can leave the last visible answer outside the conversation we resume.
       // An undelivered send stays in the retry handoff until a prompt reaches the provider.
       const earlierRuns = projection.runs.filter((source) => source.ordinal < followUp.ordinal);
@@ -4562,18 +4528,10 @@ export const layer: Layer.Layer<
       const deliverySession = carriesPendingContext
         ? makeDeliverySession(session, startWithHandoffs)
         : session;
-<<<<<<< refs/up/ours
       const sourceNativeTurnId =
         session.driver === "codex" && !carriesPendingContext
           ? restartSourceNativeTurnId(run, runningProviderThread, projection)
           : undefined;
-      return runExecution.startRootRun({
-        ...(sourceNativeTurnId === undefined
-          ? {}
-          : { restartSourceNativeTurnId: sourceNativeTurnId }),
-||||||| refs/up/base
-      return runExecution.startRootRun({
-=======
       // Read last, so a steer edited or cancelled during startup is not sent as it was.
       const alone = { steers: [], promptText: userText, attachments: promptAttachments };
       const prompt =
@@ -4594,7 +4552,9 @@ export const layer: Layer.Layer<
             )
           : alone;
       const launch = runExecution.startRootRun({
->>>>>>> refs/up/theirs
+        ...(sourceNativeTurnId === undefined
+          ? {}
+          : { restartSourceNativeTurnId: sourceNativeTurnId }),
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,
         providerSessionId,
@@ -4653,7 +4613,6 @@ export const layer: Layer.Layer<
             }),
           ),
         loadUnsettledWork: runControls.loadUnsettledWork,
-<<<<<<< refs/up/ours
         returnToQueue: DateTime.now.pipe(
           Effect.flatMap((returnedAt) =>
             Effect.forEach(
@@ -4687,13 +4646,10 @@ export const layer: Layer.Layer<
           ),
           Effect.map(({ committed }) => committed),
         ),
-||||||| refs/up/base
-=======
         loadOpenStreamedSteps: runControls.loadOpenStreamedSteps,
         ...(prompt.steers.length === 0
           ? {}
           : { onPromptAccepted: settleJoinedSteers(run, prompt.steers) }),
->>>>>>> refs/up/theirs
         message: {
           ...(keepsWakesApart === undefined ? {} : { keepsWakesApart }),
           messageId: message.id,
