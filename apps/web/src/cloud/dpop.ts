@@ -2,6 +2,7 @@ import { msg } from "gt-react";
 import { MarkedText, translatableMessage } from "@t3tools/client-runtime/errors";
 import { DpopProof } from "@t3tools/client-runtime/relay";
 import { computeDpopJwkThumbprint, DpopPublicJwk } from "@t3tools/shared/dpop";
+import * as Clock from "effect/Clock";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Signature from "effect/crypto/Signature";
@@ -27,6 +28,7 @@ const DPOP_DATABASE_NAME = "t3code:cloud-auth";
 const DPOP_DATABASE_VERSION = 1;
 const DPOP_KEY_STORE_NAME = "keys";
 const DPOP_KEY_ID = "relay-dpop-proof-key";
+const DPOP_KEY_CHECK_INTERVAL_MS = 60_000;
 const decodeDpopPublicJwk = Schema.decodeUnknownEffect(DpopPublicJwk);
 
 export const layer = Layer.mergeAll(Digest.layerWebCrypto, Signature.layerWebCrypto).pipe(
@@ -143,6 +145,16 @@ const generateBrowserDpopKey = Effect.gen(function* () {
   };
 });
 
+/**
+ * Chromium replaces an IndexedDB store it cannot reopen, such as after a full disk, with an
+ * empty one. Every paired host knows this key, so the page that still holds it puts it back.
+ */
+const restoreMissingBrowserDpopKey = Effect.fn("dpop.restoreMissingKey")(function* (
+  key: BrowserDpopKey,
+) {
+  if ((yield* readStoredBrowserDpopKey()) === null) yield* writeStoredBrowserDpopKey(key);
+});
+
 /** The stored key, or a new one persisted on first use, as a DPoP proof key. */
 export const loadOrCreateProofKey = Effect.fn("dpop.loadOrCreateProofKey")(function* () {
   const signature = yield* Signature.Signature;
@@ -153,10 +165,18 @@ export const loadOrCreateProofKey = Effect.fn("dpop.loadOrCreateProofKey")(funct
     Signature.ecdsaP256,
     browserKey.privateKey,
   ).pipe(Effect.mapError((cause) => dpopError(msg("Could not load DPoP proof key."), cause)));
+  let checkedAt = yield* Clock.currentTimeMillis;
+  const keepStored = Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    if (now - checkedAt < DPOP_KEY_CHECK_INTERVAL_MS) return;
+    checkedAt = now;
+    yield* restoreMissingBrowserDpopKey(browserKey).pipe(Effect.ignore, Effect.forkDetach);
+  });
   return {
     publicJwk: browserKey.publicJwk,
     sign: (signingInput) =>
       signature.sign(privateKey, signingInput).pipe(
+        Effect.tap(() => keepStored),
         Effect.mapError(
           (cause) =>
             new DpopProof.DpopProofError({
