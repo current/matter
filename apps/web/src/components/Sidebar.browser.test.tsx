@@ -264,9 +264,10 @@ it("keeps unrelated projects filtered out when a thread outside the filter opens
   stack.defer(() => vi.mocked(useQuietThreadShells).mockRestore());
   stack.defer(() => vi.mocked(useThreadRouteTarget).mockRestore());
   const routeReveal = { observedKey: null, pendingKey: null };
+  // Matter's Sidebar hands its body the same props, so only a new object re-reads the mocked route.
   const sidebar = () => (
     <SidebarProvider>
-      <Sidebar routeReveal={routeReveal} />
+      <Sidebar routeReveal={{ ...routeReveal }} />
     </SidebarProvider>
   );
 
