@@ -19,15 +19,9 @@ set -eu
 
 repo="current/matter"
 base_url="${T3CODE_RELEASE_BASE_URL:-https://github.com/${repo}/releases/download}"
-<<<<<<< refs/up/ours
 t3_home="${T3CODE_HOME:-$HOME/.matter}"
-||||||| refs/up/base
-t3_home="${T3CODE_HOME:-$HOME/.t3}"
-=======
-t3_home="${T3CODE_HOME:-$HOME/.t3}"
 # A quoted value or a service file leaves `~` for us to expand, as the server does.
 case "$t3_home" in "~" | "~/"*) t3_home="$HOME${t3_home#"~"}" ;; esac
->>>>>>> refs/up/theirs
 case "$t3_home" in
   /*) ;;
   *)

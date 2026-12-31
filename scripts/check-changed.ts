@@ -384,126 +384,6 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
         break;
       }
     }
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-    return hash.digest("hex");
-  });
-  const inputSnapshot = Effect.gen(function* () {
-    const flags = ["--no-renames", "--no-ext-diff", "--no-textconv", base, "--"];
-    const raw = yield* git(root, ["diff", "--raw", "-z", "--no-abbrev", ...flags]);
-    // `-z` output is "<meta>\0<path>\0" per file, so splitting leaves one trailing "".
-    const records = raw.toString().split("\0");
-    const trailing = records.pop();
-    const paths = records.filter((_, i) => i % 2);
-    const regular =
-      /^:(?:100644|100755|000000) (?:100644|100755|000000) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
-    // Links, submodules, unmerged records and non-UTF8 paths still need the full patch.
-    const needsPatch =
-      trailing !== "" ||
-      records.length % 2 !== 0 ||
-      records.some((value, i) => (i % 2 ? value.includes("\uFFFD") : !regular.test(value)));
-    const tracked = needsPatch
-      ? yield* hashFiles(yield* changedFiles, yield* git(root, ["diff", "--binary", ...flags]))
-      : yield* hashFiles(paths, raw);
-    const ignored = yield* ignoredCheckInputs(root);
-    const byCategory = {
-      untracked: [...(yield* untrackedFiles)],
-      generated: [] as Array<string>,
-      declarations: [] as Array<string>,
-      env: [] as Array<string>,
-    };
-    for (const file of ignored) {
-      byCategory[classifyIgnoredInput(file)].push(file);
-    }
-    const categories: InputCategoryDigests = {
-      tracked,
-      untracked: yield* hashFiles(byCategory.untracked),
-      generated: yield* hashFiles(byCategory.generated),
-      declarations: yield* hashFiles(byCategory.declarations),
-      env: yield* hashFiles(byCategory.env),
-      install: yield* hashFiles(["node_modules/.modules.yaml", "node_modules/.pnpm/lock.yaml"]),
-    };
-    const keyHash = NodeCrypto.createHash("sha256");
-    // CI changes test behavior (vite.config.ts rejects .only under CI).
-    keyHash.update(`${process.version}\0${base}\0${ci}\0`);
-    for (const category of Object.keys(INPUT_CATEGORY_LABELS) as ReadonlyArray<InputCategory>) {
-      keyHash.update(`${category}:${categories[category]}\0`);
-    }
-    return { key: keyHash.digest("hex"), categories };
-  });
-  let snapshot = yield* inputSnapshot;
-  const cachePath = inRoot("node_modules/.cache/check-changed.json");
-  // A missing or unreadable cache is a miss, never a failure.
-  const cached = yield* fs
-    .readFileString(cachePath)
-    .pipe(Effect.flatMap(decodeCacheEntry), Effect.option);
-  if (Option.isSome(cached) && cached.value.key === snapshot.key) {
-    yield* Console.log("Nothing changed since the last passing run.\n");
-    for (const line of cached.value.summary) yield* Console.log(line);
-    yield* Console.log("  cache: hit");
-    return true;
-=======
-    return hash.digest("hex");
-  });
-  const inputSnapshot = Effect.gen(function* () {
-    const flags = ["--no-renames", "--no-ext-diff", "--no-textconv", base, "--"];
-    const raw = yield* git(root, ["diff", "--raw", "-z", "--no-abbrev", ...flags]);
-    // `-z` output is "<meta>\0<path>\0" per file, so splitting leaves one trailing "".
-    const records = raw.toString().split("\0");
-    const trailing = records.pop();
-    const paths = records.filter((_, i) => i % 2);
-    // Staging replaces Git's zero destination ID with a blob ID. Hash the modes
-    // and worktree bytes so staging an unchanged edit keeps the passing result.
-    const regular =
-      /^:((?:100644|100755|000000) (?:100644|100755|000000)) [a-f0-9]+ [a-f0-9]+ [AMD]$/;
-    const modes = records.filter((_, i) => i % 2 === 0).map((meta) => regular.exec(meta)?.[1]);
-    // Links, submodules, unmerged records and non-UTF8 paths still need the full patch.
-    const needsPatch =
-      trailing !== "" ||
-      records.length % 2 !== 0 ||
-      modes.includes(undefined) ||
-      paths.some((file) => file.includes("\uFFFD"));
-    const tracked = needsPatch
-      ? yield* hashFiles(yield* changedFiles, yield* git(root, ["diff", "--binary", ...flags]))
-      : yield* hashFiles(paths, Buffer.from(modes.join("\0")));
-    const ignored = yield* ignoredCheckInputs(root);
-    const byCategory = {
-      untracked: [...(yield* untrackedFiles)],
-      generated: [] as Array<string>,
-      declarations: [] as Array<string>,
-      env: [] as Array<string>,
-    };
-    for (const file of ignored) {
-      byCategory[classifyIgnoredInput(file)].push(file);
-    }
-    const categories: InputCategoryDigests = {
-      tracked,
-      untracked: yield* hashFiles(byCategory.untracked),
-      generated: yield* hashFiles(byCategory.generated),
-      declarations: yield* hashFiles(byCategory.declarations),
-      env: yield* hashFiles(byCategory.env),
-      install: yield* hashFiles(["node_modules/.modules.yaml", "node_modules/.pnpm/lock.yaml"]),
-    };
-    const keyHash = NodeCrypto.createHash("sha256");
-    // CI changes test behavior (vite.config.ts rejects .only under CI).
-    keyHash.update(`${process.version}\0${base}\0${ci}\0`);
-    for (const category of Object.keys(INPUT_CATEGORY_LABELS) as ReadonlyArray<InputCategory>) {
-      keyHash.update(`${category}:${categories[category]}\0`);
-    }
-    return { key: keyHash.digest("hex"), categories };
-  });
-  let snapshot = yield* inputSnapshot;
-  const cachePath = inRoot("node_modules/.cache/check-changed.json");
-  // A missing or unreadable cache is a miss, never a failure.
-  const cached = yield* fs
-    .readFileString(cachePath)
-    .pipe(Effect.flatMap(decodeCacheEntry), Effect.option);
-  if (Option.isSome(cached) && cached.value.key === snapshot.key) {
-    yield* Console.log("Nothing changed since the last passing run.\n");
-    for (const line of cached.value.summary) yield* Console.log(line);
-    yield* Console.log("  cache: hit");
-    return true;
->>>>>>> refs/up/theirs
   }
 
   const present = yield* Effect.filter(files, (file) => fs.exists(inRoot(file)));
@@ -740,12 +620,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
   // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
   // packages they depend on.
-  const i18nApps = [
-    { dir: "apps/web", sources: ["@t3tools/web"] },
-    // Nitro's strings live in mobile's catalogs: apps/mobile/gt.config.json scans its source.
-    { dir: "apps/mobile", sources: ["@t3tools/mobile", "@t3tools/mobile-nitro"] },
-    { dir: "apps/desktop", sources: ["@t3tools/desktop"] },
-  ].flatMap(({ dir, sources }) => (sources.some((name) => affected.includes(name)) ? [dir] : []));
+  const i18nApps = I18N_APPS.filter(({ reads }) => reads.some((name) => affected.includes(name)));
   // The affected packages include dependents, so a change is checked against its callers too.
   // A change that affects every package checks the whole workspace, root files included.
   const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
@@ -853,51 +728,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...(affected.includes("@t3tools/shared") || files.includes("scripts/generate-html-render.ts")
       ? [command("HTML preview assets", ["run", "html-render:generate", "--check"])]
       : []),
-<<<<<<< refs/up/ours
-    ...(runI18n
-      ? I18N_APPS.map(({ dir, reads }) =>
-          command(`i18n (${dir})`, ["exec", "node", "scripts/i18n-check.ts", dir], {
-            scope: dependencyScope(packages, reads),
-          }),
-        )
-||||||| refs/up/base
-    ...(runI18n ? [command("i18n", ["run", "i18n:check"])] : []),
-    ...(affected.includes("@t3tools/marketing")
-      ? [command("astro check", ["run", "--filter", "@t3tools/marketing", "typecheck"])]
-      : []),
-    // From the repo root, the root vite.config.ts hands each file to its package's config.
-    ...(vitestTests.length > 0
-      ? [
-          {
-            ...command(`test (${vitestTests.length} files)`, [
-              "test",
-              "run",
-              "--passWithNoTests",
-              ...vitestTests,
-            ]),
-            serial: true,
-          },
-        ]
-=======
-    ...(i18nApps.length > 0 ? [command("i18n", ["run", "i18n:check", ...i18nApps])] : []),
-    ...(affected.includes("@t3tools/marketing")
-      ? [command("astro check", ["run", "--filter", "@t3tools/marketing", "typecheck"])]
-      : []),
-    // From the repo root, the root vite.config.ts hands each file to its package's config.
-    ...(vitestTests.length > 0
-      ? [
-          {
-            ...command(`test (${vitestTests.length} files)`, [
-              "test",
-              "run",
-              "--passWithNoTests",
-              ...vitestTests,
-            ]),
-            serial: true,
-          },
-        ]
->>>>>>> refs/up/theirs
-      : []),
+    ...i18nApps.map(({ dir, reads }) =>
+      command(`i18n (${dir})`, ["exec", "node", "scripts/i18n-check.ts", dir], {
+        scope: dependencyScope(packages, reads),
+      }),
+    ),
     ...(nodeTests.length > 0
       ? [
           command(`node --test (${nodeTests.length} files)`, [

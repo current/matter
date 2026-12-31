@@ -246,6 +246,11 @@ describe("server state projection", () => {
       text: "Server update failed: Restart first.",
       moreInfoUrl: url,
     });
+    const matterUrl = "https://github.com/current/matter/blob/main/docs/user/updating.md";
+    expect(splitMoreInfoLink(`Restart first. More info: ${matterUrl}`)).toEqual({
+      text: "Restart first.",
+      moreInfoUrl: matterUrl,
+    });
     expect(splitMoreInfoLink("Server update failed: Disk full.")).toEqual({
       text: "Server update failed: Disk full.",
       moreInfoUrl: null,

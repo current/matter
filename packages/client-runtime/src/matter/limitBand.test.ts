@@ -101,6 +101,20 @@ describe("deriveMatterLimitBand", () => {
     expect(result).toMatchObject({ blocked: true, window: { id: "five_hour" } });
   });
 
+  it("warns without blocking when the account may go over its limit", () => {
+    const result = band([account("claudeAgent", [weekly(100, { overageAllowed: true })])]);
+    expect(result).toMatchObject({ blocked: false, window: { id: "seven_day" } });
+  });
+
+  it("offers an account in overage only once the current one is blocked", () => {
+    const overage = account("claude-alt-2", [weekly(100, { overageAllowed: true })]);
+    expect(band([account("claudeAgent", [weekly(96)]), overage])?.target).toBeNull();
+    expect(band([account("claudeAgent", [weekly(100)]), overage])?.target).toEqual({
+      ...selection,
+      instanceId: "claude-alt-2",
+    });
+  });
+
   it("ignores windows that already reset", () => {
     expect(
       band([account("claudeAgent", [weekly(100, { resetsAt: "2026-09-03T11:00:00.000Z" })])]),

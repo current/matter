@@ -622,7 +622,6 @@ it("checks changed source paths through the Windows launcher", () => {
   expect(result.stdout).toContain("fixture stderr: exec");
 });
 
-<<<<<<< refs/up/ours
 it("leaves an untracked nested worktree to its own checkout", () => {
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
@@ -676,12 +675,7 @@ it("lints an Astro component and runs knip when only it changed", () => {
   expect(calls.map(({ args }) => args)).toContainEqual(["run", "knip:check"]);
 });
 
-it.each(["install", "exec"])("reports a failing %s step with its output", (step) => {
-||||||| refs/up/base
-it.each(["exec"])("reports a failing %s step with its output", (step) => {
-=======
 it("reports a failing exec step with its output", () => {
->>>>>>> refs/up/theirs
   using project = launcherFixture();
   project.write(project.source, "export const value = 2;\n");
   project.write(
@@ -697,11 +691,10 @@ it("reports a failing exec step with its output", () => {
     "--ignore-scripts",
   ]);
   expect(install?.cwd).not.toBe(project.root);
-<<<<<<< refs/up/ours
-  expect(result.stdout + result.stderr).toContain(`fixture stdout: ${step}`);
-  expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
-  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  check");
-  if (step === "exec") expect(result.stdout).toContain("pass  unused patches");
+  expect(result.stdout + result.stderr).toContain("fixture stdout: exec");
+  expect(result.stdout + result.stderr).toContain("fixture stderr: exec");
+  expect(result.stdout).toContain("FAIL  check");
+  expect(result.stdout).toContain("pass  unused patches");
   const cached = JSON.parse(
     NodeFS.readFileSync(
       NodePath.join(project.root, "node_modules/.cache/check-changed-steps.json"),
@@ -709,25 +702,8 @@ it("reports a failing exec step with its output", () => {
     ),
   );
   const names = Object.values(cached).map((entry) => (entry as { name: string }).name);
-  expect(names).not.toContain(step === "install" ? "unused patches" : "check");
+  expect(names).not.toContain("check");
   expect(names).toContain("format");
-||||||| refs/up/base
-  expect(result.stdout + result.stderr).toContain(`fixture stdout: ${step}`);
-  expect(result.stdout + result.stderr).toContain(`fixture stderr: ${step}`);
-  expect(result.stdout).toContain(step === "install" ? "FAIL  unused patches" : "FAIL  check");
-  if (step === "exec") expect(result.stdout).toContain("pass  unused patches");
-  expect(
-    NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
-  ).toBe(false);
-=======
-  expect(result.stdout + result.stderr).toContain("fixture stdout: exec");
-  expect(result.stdout + result.stderr).toContain("fixture stderr: exec");
-  expect(result.stdout).toContain("FAIL  check");
-  expect(result.stdout).toContain("pass  unused patches");
-  expect(
-    NodeFS.existsSync(NodePath.join(project.root, "node_modules/.cache/check-changed.json")),
-  ).toBe(false);
->>>>>>> refs/up/theirs
 });
 
 it("reruns only the step that failed, then nothing once every step has passed", () => {

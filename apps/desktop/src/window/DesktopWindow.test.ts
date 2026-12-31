@@ -173,13 +173,7 @@ function makeFakeBrowserWindow() {
     reload: webContents.reload,
     reloadIgnoringCache: webContents.reloadIgnoringCache,
     toggleDevTools: webContents.toggleDevTools,
-<<<<<<< refs/up/ours
-    navigationHistory: webContents.navigationHistory,
     setBackgroundColor: window.setBackgroundColor,
-||||||| refs/up/base
-    navigationHistory: webContents.navigationHistory,
-=======
->>>>>>> refs/up/theirs
     setIgnoreMenuShortcuts: webContents.setIgnoreMenuShortcuts,
     send: webContents.send,
     setZoomLevel: webContents.setZoomLevel,
@@ -1310,7 +1304,6 @@ describe("DesktopWindow", () => {
     }),
   );
 
-<<<<<<< refs/up/ours
   it.effect(
     "gives opaque pop-outs theme-matched backgrounds instead of the transparent macOS backing",
     () =>
@@ -1392,8 +1385,8 @@ describe("DesktopWindow", () => {
           ]);
         }).pipe(Effect.provide(layer));
       }),
-||||||| refs/up/base
-=======
+  );
+
   it.effect("opens a thread pop-out beside the ones already open, inside the work area", () =>
     Effect.gen(function* () {
       const fakeWindow = makeFakeBrowserWindow();
@@ -1450,7 +1443,6 @@ describe("DesktopWindow", () => {
         assert.deepEqual(position(open(4)), { x: 0, y: 81 });
       }).pipe(Effect.provide(layer), Effect.scoped);
     }),
->>>>>>> refs/up/theirs
   );
 
   it.effect("handles the quit shortcut only from a focused Browser page", () =>
