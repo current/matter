@@ -2,13 +2,7 @@ import type { WrappedFamily, WrappedHistory, WrappedModel } from "@t3tools/contr
 import * as DateTime from "effect/DateTime";
 
 import { formatUsageDay } from "./usageFormat.ts";
-import {
-  COMPARED_FROM,
-  EVERYONE,
-  type EveryoneStat,
-  WRAPPED_UNTIL,
-  WRAPPED_YEAR,
-} from "./wrappedEveryone.ts";
+import { COMPARED_FROM, EVERYONE, WRAPPED_YEAR } from "./wrappedEveryone.ts";
 import type { WrappedMachines } from "./wrappedMachines.ts";
 
 const HOUR_MS = 3_600_000;
@@ -83,16 +77,8 @@ export interface WrappedTrend {
   readonly changedFrom: number | null;
 }
 
-/** One of the viewer's numbers against everyone else's, over the compared days. */
-export interface WrappedComparison {
-  readonly value: number;
-  /** The median of everyone else. */
-  readonly typical: number;
-  readonly topPercent: number;
-}
-
-/** Stats that can earn a place among everyone else. */
-export type WrappedRanking =
+/** What a title can say about the person's own last 30 days. */
+export type WrappedHighlight =
   | "agentsAtOnce"
   | "tasksHandedOff"
   | "agentMinutesPerPrompt"
@@ -102,7 +88,7 @@ export type WrappedRanking =
   | "weekendPrompts"
   | "phonePrompts";
 
-/** A job title for the person's year, from their rarest place or else from what they do most. */
+/** A job title for the person's year, from what stands out in their own numbers. */
 export type WrappedTitle =
   | "airTrafficController"
   | "middleManager"
@@ -115,15 +101,24 @@ export type WrappedTitle =
   | "freeAgent"
   | "regular";
 
-const RANKING_TITLE: Readonly<Record<WrappedRanking, WrappedTitle>> = {
-  agentsAtOnce: "airTrafficController",
-  tasksHandedOff: "middleManager",
-  agentMinutesPerPrompt: "absenteeBoss",
-  busiestDay: "speedrunner",
-  nightPrompts: "nightShift",
-  earlyPrompts: "openingShift",
-  weekendPrompts: "weekendWarrior",
-  phonePrompts: "remoteWorker",
+/**
+ * Each title, the number that earns it and the number that earns it outright. They are round ones
+ * that say a lot by themselves: Matter knows nobody else's numbers, so no title may compare.
+ */
+const HIGHLIGHTS: Readonly<
+  Record<
+    WrappedHighlight,
+    { readonly title: WrappedTitle; readonly from: number; readonly outright: number }
+  >
+> = {
+  agentsAtOnce: { title: "airTrafficController", from: 10, outright: 50 },
+  tasksHandedOff: { title: "middleManager", from: 200, outright: 4_000 },
+  agentMinutesPerPrompt: { title: "absenteeBoss", from: 20, outright: 200 },
+  busiestDay: { title: "speedrunner", from: 100, outright: 500 },
+  nightPrompts: { title: "nightShift", from: 0.25, outright: 0.75 },
+  earlyPrompts: { title: "openingShift", from: 0.25, outright: 0.75 },
+  weekendPrompts: { title: "weekendWarrior", from: 0.4, outright: 0.9 },
+  phonePrompts: { title: "remoteWorker", from: 0.3, outright: 0.9 },
 };
 
 /** With fewer prompts than this, the longest thread is an ordinary one. */
@@ -139,9 +134,6 @@ const QUICK_TRY_HOURS = 72;
 /** A person's year over all their machines. A part is missing when there is too little for it. */
 export interface WrappedReport {
   readonly year: number;
-  /** The days the comparisons cover, both included. */
-  readonly comparedFrom: string;
-  readonly comparedTo: string;
   readonly unit: WrappedUnit;
   /** The first day with a prompt; null without any. */
   readonly since: string | null;
@@ -173,14 +165,12 @@ export interface WrappedReport {
     /** The longest stretch with almost no prompts. It can wrap past midnight. */
     readonly quiet?: { readonly from: number; readonly length: number };
   };
-  /** The share of people who started later, from 0 to 100. */
-  readonly startedBeforePercent?: number;
-  /** Most agents working at the same moment in the compared days, ranked or not. */
+  /** Most agents working at the same moment in the last 30 days. */
   readonly peakAgents: number;
   /** That moment, and when each of those agents started and finished. */
   readonly peak?: { readonly at: number; readonly spans: ReadonlyArray<Span> };
-  /** Only places in the top 10%, rarest first. */
-  readonly rankings: ReadonlyArray<WrappedComparison & { readonly stat: WrappedRanking }>;
+  /** The number behind the title. Missing when the title only says how varied the year was. */
+  readonly highlight?: { readonly stat: WrappedHighlight; readonly value: number };
   /** The thread with the most prompts, and how many each of its days got. */
   readonly longestThread?: {
     readonly threadId: string;
@@ -216,9 +206,8 @@ export interface WrappedReport {
     readonly models: ReadonlyArray<{ readonly model: WrappedModel; readonly usd: number }>;
     /** Everything beyond the top 3 models (including unlisted models). */
     readonly restUsd: number;
-    /** What the compared days cost, and its place among everyone's T3 Code spend if in the top 10%. */
+    /** What the last 30 days cost. */
     readonly recentUsd: number;
-    readonly topPercent?: number;
     /** Single highest-spend day across all machines. */
     readonly peakDay?: { readonly day: string; readonly usd: number };
     /** Set when one family led prompts in the priced window while another took the majority of spend. */
@@ -292,49 +281,6 @@ const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
 /** 0 is Monday. */
 const weekday = (day: string) => (DateTime.getPartUtc(DateTime.makeUnsafe(day), "weekDay") + 6) % 7;
-
-/** The top percent a cutoff at `index` stands for: 50% at the first, 0.1% at the last. */
-const cutoffPercent = (index: number, count: number) => 50 * (0.1 / 50) ** (index / (count - 1));
-
-/**
- * The share of people who had started by each day since January 1. The table stops at the median,
- * so the later half is one straight line up to the day it was taken.
- */
-export function startedCurve(): ReadonlyArray<{ readonly day: number; readonly share: number }> {
-  const days = EVERYONE.started;
-  const byDay = new Map<number, number>();
-  for (const [index, day] of days.entries()) {
-    byDay.set(day, Math.max(byDay.get(day) ?? 0, cutoffPercent(index, days.length) / 100));
-  }
-  return [
-    { day: 0, share: 0 },
-    ...Array.from(byDay, ([day, share]) => ({ day, share })).sort((a, b) => a.day - b.day),
-    { day: daysBetween(`${WRAPPED_YEAR}-01-01`, WRAPPED_UNTIL.slice(0, 10)), share: 1 },
-  ];
-}
-
-/**
- * The top percent a value is in, or null below the median. Usage falls off on a curve, so between
- * two cutoffs it is read on a log scale; dates are read on a straight line.
- */
-function topPercent(
-  value: number,
-  cutoffs: ReadonlyArray<number>,
-  scale: "log" | "linear" = "log",
-): number | null {
-  const index = cutoffs.findLastIndex((cutoff) => value >= cutoff);
-  if (index < 0) return null;
-  const from = cutoffs[index]!;
-  // Cutoffs tie where many people share a value, and all of them are in the first one's percent.
-  if (value === from) return cutoffPercent(cutoffs.indexOf(from), cutoffs.length);
-  const to = cutoffs[index + 1];
-  const percent = cutoffPercent(index, cutoffs.length);
-  if (to === undefined) return percent;
-  const next = cutoffPercent(index + 1, cutoffs.length);
-  return scale === "linear"
-    ? percent + ((next - percent) * (value - from)) / (to - from)
-    : percent * (next / percent) ** (Math.log(value / from) / Math.log(to / from));
-}
 
 const periodStart = (day: string, unit: WrappedUnit) =>
   unit === "month" ? `${day.slice(0, 7)}-01` : unit === "week" ? addDays(day, -weekday(day)) : day;
@@ -805,13 +751,11 @@ function spendReport(
     (total, { dayMs, usd }) => (dayMs >= COMPARED_FROM_MS ? total + usd : total),
     0,
   );
-  const place = topPercent(recentUsd, EVERYONE.stats.spend);
 
   return {
     since: dayOf(sinceAt),
     until: Array.from(dailySpend.keys()).reduce((a, b) => (b > a ? b : a), dayOf(sinceAt)),
     recentUsd,
-    ...(place !== null && place <= 10 ? { topPercent: place } : {}),
     totalUsd,
     models: topModels,
     restUsd,
@@ -831,7 +775,7 @@ function supportedTimeZone(timeZone: string): string {
   }
 }
 
-/** One person's Wrapped from all their machines. Limits and places apply to the combined events. */
+/** One person's Wrapped from all their machines. Limits apply to the combined events. */
 export function buildWrappedReport(
   histories: ReadonlyArray<WrappedHistory>,
   systemTimeZone: string,
@@ -891,8 +835,6 @@ export function buildWrappedReport(
   const peakAgents = peak?.spans.length ?? 0;
   const base: WrappedReport = {
     year: WRAPPED_YEAR,
-    comparedFrom: COMPARED_FROM.slice(0, 10),
-    comparedTo: addDays(WRAPPED_UNTIL.slice(0, 10), -1),
     unit,
     since: first?.day ?? null,
     prompts: prompts.length,
@@ -902,75 +844,54 @@ export function buildWrappedReport(
       ([day, list]) => ({ day, prompts: list.length }),
     ),
     peakAgents,
-    rankings: [],
     title: "regular",
   };
   if (!first || prompts.length < WRAPPED_MIN_PROMPTS) return base;
 
   const periods = splitPeriods(prompts, unit);
-  const comparedFrom = Date.parse(COMPARED_FROM);
-  const compared = all.filter((prompt) => prompt.sentAt >= comparedFrom);
-  const startedPercent = topPercent(
-    -daysBetween(`${WRAPPED_YEAR}-01-01`, first.day),
-    EVERYONE.started.map((day) => -day),
-    "linear",
-  );
-
-  const rankings: Array<WrappedReport["rankings"][number]> = [];
-  const rank = (stat: WrappedRanking, key: EveryoneStat, value: number) => {
-    const cutoffs = EVERYONE.stats[key];
-    const percent = topPercent(value, cutoffs);
-    if (percent === null || percent > 10) return;
-    rankings.push({
-      stat,
-      value,
-      typical: cutoffs[0]!,
-      topPercent: percent,
-    });
+  const recent = all.filter((prompt) => prompt.sentAt >= COMPARED_FROM_MS);
+  const standouts: Array<NonNullable<WrappedReport["highlight"]>> = [];
+  const consider = (stat: WrappedHighlight, value: number) => {
+    if (value >= HIGHLIGHTS[stat].from) standouts.push({ stat, value });
   };
-  rank("agentsAtOnce", "agentsAtOnce", peakAgents);
-  rank(
+  consider("agentsAtOnce", peakAgents);
+  consider(
     "tasksHandedOff",
-    "handoffs",
-    history.tasks.filter((task) => task.endedAt >= comparedFrom).length,
+    history.tasks.filter((task) => task.endedAt >= COMPARED_FROM_MS).length,
   );
   const [busiest, second] = Array.from(
     Map.groupBy(
-      prompts.filter((prompt) => prompt.sentAt >= comparedFrom),
+      prompts.filter((prompt) => prompt.sentAt >= COMPARED_FROM_MS),
       (prompt) => prompt.day,
     ),
   ).sort((a, b) => b[1].length - a[1].length);
   // Two equal days have no busiest one.
   if (busiest && busiest[1].length !== second?.[1].length) {
-    rank("busiestDay", "busiestDay", busiest[1].length);
+    consider("busiestDay", busiest[1].length);
   }
   // Shares of a handful of prompts say nothing.
-  if (compared.length >= 50) {
-    const share = (matches: (prompt: (typeof compared)[number]) => boolean) =>
-      compared.filter(matches).length / compared.length;
+  if (recent.length >= 50) {
+    const share = (matches: (prompt: (typeof recent)[number]) => boolean) =>
+      recent.filter(matches).length / recent.length;
     const agentMinutes = history.turns.reduce(
       (total, turn) => total + Math.min(turn.endedAt - turn.startedAt, DAY_MS) / 60_000,
       0,
     );
-    rank("agentMinutesPerPrompt", "agentMinutesPerPrompt", agentMinutes / compared.length);
-    rank(
+    consider("agentMinutesPerPrompt", agentMinutes / recent.length);
+    consider(
       "nightPrompts",
-      "night",
       share(({ hour }) => hour < 5),
     );
-    rank(
+    consider(
       "earlyPrompts",
-      "early",
       share(({ hour }) => hour >= 5 && hour < 9),
     );
-    rank(
+    consider(
       "weekendPrompts",
-      "weekend",
       share(({ day }) => weekday(day) >= 5),
     );
-    rank(
+    consider(
       "phonePrompts",
-      "phone",
       share(({ fromPhone }) => fromPhone),
     );
   }
@@ -978,7 +899,14 @@ export function buildWrappedReport(
   const [longest] = Array.from(Map.groupBy(prompts, (prompt) => prompt.threadId)).sort(
     (a, b) => b[1].length - a[1].length,
   );
-  rankings.sort((a, b) => a.topPercent - b.topPercent);
+  const strength = ({ stat, value }: (typeof standouts)[number]) => {
+    const { from, outright } = HIGHLIGHTS[stat];
+    return Math.log(value / from) / Math.log(outright / from);
+  };
+  const highlight = standouts.reduce<(typeof standouts)[number] | undefined>(
+    (best, one) => (best === undefined || strength(one) > strength(best) ? one : best),
+    undefined,
+  );
   const runs = workingRuns(history.turns);
   const families = new Set(prompts.map((prompt) => prompt.family));
   const hours = hoursOfDay(prompts);
@@ -996,7 +924,7 @@ export function buildWrappedReport(
             ),
           }
         : undefined,
-    away: busiestBreak(compared, history.turns),
+    away: busiestBreak(recent, history.turns),
     workday: busiestWorkday(runs, dayOf),
     launches: launches(prompts),
     spend: spendReport(history.spend, history.spendByDay, history.spendSince, prompts, dayOf),
@@ -1005,16 +933,12 @@ export function buildWrappedReport(
     handoffs: handoffs(history.tasks, ownThreads),
     promptsPerDay: trend(periods, unit),
     hours,
-    startedBeforePercent:
-      startedPercent !== null && startedPercent <= 40
-        ? Math.floor(100 - startedPercent)
-        : undefined,
+    highlight,
   };
   return {
     ...base,
-    rankings,
-    title: rankings[0]
-      ? RANKING_TITLE[rankings[0].stat]
+    title: highlight
+      ? HIGHLIGHTS[highlight.stat].title
       : families.size >= 3
         ? "freeAgent"
         : "regular",

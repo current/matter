@@ -26245,6 +26245,7 @@
   "49c4cd88ca4d260a": "Ingen aktivitet i det här fönstret.",
   "0a492183a4c7bb3d": "Utan pris",
   "7853bd9e23f25bb6": "Totalt",
+  "b55238f53eb7ad95": "Wrapped 2026",
   "873ae13250e5bc5c": "Alla miljöer",
   "e051bdc6c63a0b4b": "Inga miljöer anslutna.",
   "b11af3f3da3d494e": "Summorna är ofullständiga medan valda miljöer genomsöks.",
@@ -31524,7 +31525,6 @@
       }
     ]
   ],
-  "e8afdedc9dbcecf9": ["Topp ", ["percent"]],
   "4806c59a46feca45": [
     [
       "count",
@@ -31704,7 +31704,6 @@
   "d641174cfa3ac0ec": "Resten",
   "da743582dbdae91f": "under en timme",
   "03076419aa017a3f": "Uppgifter som en modell lämnat till en annan",
-  "c75e2e07d7186eac": "Varje prick är 1 % av alla. De ljusa är din grupp.",
   "4dbec5d42198ff7f": [
     [
       "count",
@@ -31716,75 +31715,15 @@
     ]
   ],
   "fbf57f6361748ad7": [["prompts"], " promptar i år."],
-  "5f5259e48dd7d2ed": [
-    "Du körde ",
-    ["n"],
-    " agenter samtidigt, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "29cddb4ae5d7f777": [
-    "Dina agenter lämnade över ",
-    ["n"],
-    " uppgifter på en månad, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "e69c27fc8a0b4358": [
-    "Dina agenter jobbade ",
-    ["n"],
-    " minuter per prompt, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "05d92e2289e07ea9": [
-    "Du skickade ",
-    ["n"],
-    " promptar den ",
-    ["date"],
-    ", mer än ",
-    ["beat"],
-    " av alla användare under deras mest aktiva dag."
-  ],
-  "842205e26ceeb4d7": [
-    "Du skickade ",
-    ["n"],
-    " promptar på en dag, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "d9d3af624108ca66": [
-    ["share"],
-    " av dina promptar kom efter midnatt, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "e66b4b12de3aced4": [
-    ["share"],
-    " av dina promptar kom mellan 05 och 09, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "9795aa5688b8618d": [
-    ["share"],
-    " av dina promptar kom på helger, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "02db2d554b2f27d2": [
-    ["share"],
-    " av dina promptar kom från mobilen, mer än ",
-    ["beat"],
-    " av alla användare."
-  ],
-  "1b261e3e504c11a0": [
-    "Topp ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "ef8d58960e83d786": ["Du körde ", ["n"], " agenter samtidigt."],
+  "21c2c775e1828935": ["Dina agenter lämnade över ", ["n"], " uppgifter på en månad."],
+  "0fc381128bf48a4f": ["Dina agenter jobbade ", ["n"], " minuter per prompt."],
+  "4d86e8f88c0a23ed": ["Du skickade ", ["n"], " promptar den ", ["date"], "."],
+  "9fed4bd3c5807b02": ["Du skickade ", ["n"], " promptar på en dag."],
+  "e671e4a72ea235be": [["share"], " av dina promptar kom efter midnatt."],
+  "2281fb36669ad25a": [["share"], " av dina promptar kom mellan 05 och 09."],
+  "f17259730b886493": [["share"], " av dina promptar kom på helger."],
+  "cc3e17ada50ad5e5": [["share"], " av dina promptar kom från mobilen."],
   "11e403ef7282e9d9": [
     {
       "t": "Key",
@@ -31815,32 +31754,6 @@
     },
     "."
   ],
-  "dacdb3a8f6e5e704": [
-    "Du började före ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " av alla."
-  ],
-  "1819ecd71d2df58f": [
-    "Sedan dess har du skickat ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " prompter."
-  ],
-  "e2f5a3551c85ac34": "Du",
-  "1762ed01ba6c9d1e": "Hur många av dagens användare som redan var här",
   "e69a861076ada9c1": [
     "Du höll dig till ",
     {
@@ -32081,20 +31994,6 @@
     },
     "."
   ],
-  "43f77ac1986763a8": [
-    "Du använde mer än",
-    " ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "av alla i T3 Code."
-  ],
   "acd2a5f89f5a7877": [
     {
       "t": "Key",
@@ -32161,7 +32060,6 @@
     },
     ", inte vad du betalade."
   ],
-  "e76acdcc02588780": "Rankningen jämför bara kostnader i T3 Code.",
   "be1562800f695b94": [
     "Du testade ",
     {
@@ -32365,119 +32263,6 @@
     },
     "."
   ],
-  "8fa1adfbd06a75c5": [
-    "Dina agenter lämnade över ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " uppgifter"
-      ]
-    },
-    "."
-  ],
-  "01a5ea23ccd10a01": [
-    "En prompt ger dig ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " minuter"
-      ]
-    },
-    " agentarbete."
-  ],
-  "9525a26fea25c515": [
-    "Du skickade ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " prompter"
-      ]
-    },
-    " på en dag."
-  ],
-  "16f863befb5af11e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " av dina prompter kommer efter midnatt."
-  ],
-  "30fe715f91f90aba": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " av dina prompter kommer mellan 5 och 9."
-  ],
-  "a7ebbd3e4b1a8808": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " av dina prompter kommer på helgen."
-  ],
-  "403b366ff4a7a51e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " av dina prompter kommer från mobilen."
-  ],
-  "547d1e641f7936b3": [
-    "Normalt är ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "a0a0e1c0314f8362": "Alla i T3 Code",
-  "330a94b4122f5787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " till ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "44ea09150f95ebf8": [
     "Du hade ",
     {
@@ -32492,18 +32277,6 @@
       ]
     },
     " igång samtidigt."
-  ],
-  "b4ef37cf8f170158": [
-    "Normalt är ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "n"
-      }
-    },
-    "."
   ],
   "dfaf2477232415ba": [
     {

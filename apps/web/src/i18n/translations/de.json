@@ -26465,6 +26465,7 @@
   "49c4cd88ca4d260a": "Keine Aktivität in diesem Zeitraum.",
   "0a492183a4c7bb3d": "Ohne Preis",
   "7853bd9e23f25bb6": "Gesamt",
+  "b55238f53eb7ad95": "Wrapped 2026",
   "873ae13250e5bc5c": "Alle Umgebungen",
   "e051bdc6c63a0b4b": "Keine Umgebungen verbunden.",
   "b11af3f3da3d494e": "Die Summen sind unvollständig, während ausgewählte Umgebungen scannen.",
@@ -31753,7 +31754,6 @@
       }
     ]
   ],
-  "e8afdedc9dbcecf9": ["Top ", ["percent"]],
   "4806c59a46feca45": [
     [
       "count",
@@ -31937,7 +31937,6 @@
   "d641174cfa3ac0ec": "Der Rest",
   "da743582dbdae91f": "unter einer Stunde",
   "03076419aa017a3f": "Aufgaben, die ein Modell einem anderen übergeben hat",
-  "c75e2e07d7186eac": "Jeder Punkt steht für 1 % der Leute. Die hellen sind deine Gruppe.",
   "4dbec5d42198ff7f": [
     [
       "count",
@@ -31949,75 +31948,15 @@
     ]
   ],
   "fbf57f6361748ad7": [["prompts"], " Prompts in diesem Jahr."],
-  "5f5259e48dd7d2ed": [
-    "Du hast ",
-    ["n"],
-    " Agenten gleichzeitig genutzt, mehr als ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "29cddb4ae5d7f777": [
-    "Deine Agenten haben ",
-    ["n"],
-    " Aufgaben in einem Monat weitergegeben, mehr als ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "e69c27fc8a0b4358": [
-    "Deine Agenten arbeiteten ",
-    ["n"],
-    " Minuten pro Prompt, mehr als ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "05d92e2289e07ea9": [
-    "Du hast am ",
-    ["date"],
-    " ",
-    ["n"],
-    " Prompts gesendet, mehr als ",
-    ["beat"],
-    " aller Nutzer an ihrem aktivsten Tag."
-  ],
-  "842205e26ceeb4d7": [
-    "Du hast ",
-    ["n"],
-    " Prompts an einem Tag gesendet, mehr als ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "d9d3af624108ca66": [
-    ["share"],
-    " deiner Prompts kamen nach Mitternacht, mehr als bei ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "e66b4b12de3aced4": [
-    ["share"],
-    " deiner Prompts kamen zwischen 5 und 9 Uhr, mehr als bei ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "9795aa5688b8618d": [
-    ["share"],
-    " deiner Prompts kamen am Wochenende, mehr als bei ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "02db2d554b2f27d2": [
-    ["share"],
-    " deiner Prompts kamen vom Smartphone, mehr als bei ",
-    ["beat"],
-    " aller Nutzer."
-  ],
-  "1b261e3e504c11a0": [
-    "Top ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "ef8d58960e83d786": ["Du hast ", ["n"], " Agenten gleichzeitig genutzt."],
+  "21c2c775e1828935": ["Deine Agenten haben ", ["n"], " Aufgaben in einem Monat weitergegeben."],
+  "0fc381128bf48a4f": ["Deine Agenten arbeiteten ", ["n"], " Minuten pro Prompt."],
+  "4d86e8f88c0a23ed": ["Du hast am ", ["date"], " ", ["n"], " Prompts gesendet."],
+  "9fed4bd3c5807b02": ["Du hast ", ["n"], " Prompts an einem Tag gesendet."],
+  "e671e4a72ea235be": [["share"], " deiner Prompts kamen nach Mitternacht."],
+  "2281fb36669ad25a": [["share"], " deiner Prompts kamen zwischen 5 und 9 Uhr."],
+  "f17259730b886493": [["share"], " deiner Prompts kamen am Wochenende."],
+  "cc3e17ada50ad5e5": [["share"], " deiner Prompts kamen vom Smartphone."],
   "11e403ef7282e9d9": [
     {
       "t": "Key",
@@ -32048,32 +31987,6 @@
     },
     "."
   ],
-  "dacdb3a8f6e5e704": [
-    "Du warst vor ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " der Leute da."
-  ],
-  "1819ecd71d2df58f": [
-    "Seitdem hast du ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " Prompts gesendet."
-  ],
-  "e2f5a3551c85ac34": "Du",
-  "1762ed01ba6c9d1e": "Wie viele der heutigen Leute schon da waren",
   "e69a861076ada9c1": [
     "Du bist ",
     {
@@ -32314,20 +32227,6 @@
     },
     "."
   ],
-  "43f77ac1986763a8": [
-    "Du hast mehr ausgegeben als",
-    " ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "der Leute in T3 Code."
-  ],
   "acd2a5f89f5a7877": [
     "Am meisten hat",
     " ",
@@ -32394,7 +32293,6 @@
     },
     ", nicht das, was du bezahlt hast."
   ],
-  "e76acdcc02588780": "Die Rangliste vergleicht nur Ausgaben in T3 Code.",
   "be1562800f695b94": [
     "Du hast ",
     {
@@ -32598,119 +32496,6 @@
     },
     "."
   ],
-  "8fa1adfbd06a75c5": [
-    "Deine Agenten haben ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " Aufgaben"
-      ]
-    },
-    " übergeben."
-  ],
-  "01a5ea23ccd10a01": [
-    "Ein Prompt bringt dir ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " Minuten"
-      ]
-    },
-    " Agentenarbeit."
-  ],
-  "9525a26fea25c515": [
-    "Du hast ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " Prompts"
-      ]
-    },
-    " an einem Tag gesendet."
-  ],
-  "16f863befb5af11e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " deiner Prompts kommen nach Mitternacht."
-  ],
-  "30fe715f91f90aba": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " deiner Prompts kommen zwischen 5 und 9 Uhr."
-  ],
-  "a7ebbd3e4b1a8808": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " deiner Prompts kommen am Wochenende."
-  ],
-  "403b366ff4a7a51e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " deiner Prompts kommen vom Smartphone."
-  ],
-  "547d1e641f7936b3": [
-    "Üblich: ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "a0a0e1c0314f8362": "Alle in T3 Code",
-  "330a94b4122f5787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " bis ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "44ea09150f95ebf8": [
     "Bei dir liefen ",
     {
@@ -32725,18 +32510,6 @@
       ]
     },
     " gleichzeitig."
-  ],
-  "b4ef37cf8f170158": [
-    "Üblich: ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "n"
-      }
-    },
-    "."
   ],
   "dfaf2477232415ba": [
     {

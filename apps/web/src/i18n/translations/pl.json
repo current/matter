@@ -28346,6 +28346,7 @@
   "49c4cd88ca4d260a": "Brak aktywności w tym oknie.",
   "0a492183a4c7bb3d": "Bez ceny",
   "7853bd9e23f25bb6": "Razem",
+  "b55238f53eb7ad95": "Wrapped 2026",
   "873ae13250e5bc5c": "Wszystkie środowiska",
   "e051bdc6c63a0b4b": "Brak połączonych środowisk.",
   "b11af3f3da3d494e": "Sumy są częściowe, dopóki wybrane środowiska się skanują.",
@@ -33869,7 +33870,6 @@
       }
     ]
   ],
-  "e8afdedc9dbcecf9": ["Top ", ["percent"]],
   "4806c59a46feca45": [
     [
       "count",
@@ -34060,7 +34060,6 @@
   "d641174cfa3ac0ec": "Reszta",
   "da743582dbdae91f": "niecała godzina",
   "03076419aa017a3f": "Zadania przekazane między modelami",
-  "c75e2e07d7186eac": "Każda kropka to 1% osób. Jasne to Twoja grupa.",
   "4dbec5d42198ff7f": [
     [
       "count",
@@ -34074,69 +34073,15 @@
     ]
   ],
   "fbf57f6361748ad7": [["prompts"], " promptów w tym roku."],
-  "5f5259e48dd7d2ed": ["Uruchomiono ", ["n"], " agentów naraz, więcej niż ", ["beat"], " osób."],
-  "29cddb4ae5d7f777": [
-    "Twoi agenci przekazali ",
-    ["n"],
-    " zadań w miesiąc, więcej niż ",
-    ["beat"],
-    " osób."
-  ],
-  "e69c27fc8a0b4358": [
-    "Twoi agenci pracowali ",
-    ["n"],
-    " minut na prompt, więcej niż ",
-    ["beat"],
-    " osób."
-  ],
-  "05d92e2289e07ea9": [
-    "Wysłano ",
-    ["n"],
-    " promptów ",
-    ["date"],
-    ", więcej niż ",
-    ["beat"],
-    " osób w ich najbardziej intensywnym dniu."
-  ],
-  "842205e26ceeb4d7": [
-    "Wysłano ",
-    ["n"],
-    " promptów w jeden dzień, więcej niż ",
-    ["beat"],
-    " osób."
-  ],
-  "d9d3af624108ca66": [
-    ["share"],
-    " Twoich promptów wysłano po północy, więcej niż u ",
-    ["beat"],
-    " osób."
-  ],
-  "e66b4b12de3aced4": [
-    ["share"],
-    " Twoich promptów wysłano między 5 a 9 rano, więcej niż u ",
-    ["beat"],
-    " osób."
-  ],
-  "9795aa5688b8618d": [
-    ["share"],
-    " Twoich promptów wysłano w weekendy, więcej niż u ",
-    ["beat"],
-    " osób."
-  ],
-  "02db2d554b2f27d2": [
-    ["share"],
-    " Twoich promptów wysłano z telefonu, więcej niż u ",
-    ["beat"],
-    " osób."
-  ],
-  "1b261e3e504c11a0": [
-    "Top ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "ef8d58960e83d786": ["Uruchomiono ", ["n"], " agentów naraz."],
+  "21c2c775e1828935": ["Twoi agenci przekazali ", ["n"], " zadań w miesiąc."],
+  "0fc381128bf48a4f": ["Twoi agenci pracowali ", ["n"], " minut na prompt."],
+  "4d86e8f88c0a23ed": ["Wysłano ", ["n"], " promptów ", ["date"], "."],
+  "9fed4bd3c5807b02": ["Wysłano ", ["n"], " promptów w jeden dzień."],
+  "e671e4a72ea235be": [["share"], " Twoich promptów wysłano po północy."],
+  "2281fb36669ad25a": [["share"], " Twoich promptów wysłano między 5 a 9 rano."],
+  "f17259730b886493": [["share"], " Twoich promptów wysłano w weekendy."],
+  "cc3e17ada50ad5e5": [["share"], " Twoich promptów wysłano z telefonu."],
   "11e403ef7282e9d9": [
     {
       "t": "Key",
@@ -34169,32 +34114,6 @@
     },
     "."
   ],
-  "dacdb3a8f6e5e704": [
-    "Zacząłeś przed ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " osób."
-  ],
-  "1819ecd71d2df58f": [
-    "Od tego czasu wysłane prompty: ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "e2f5a3551c85ac34": "Ty",
-  "1762ed01ba6c9d1e": "Ile z dzisiejszych osób już tu było",
   "e69a861076ada9c1": [
     "Trzymasz się: ",
     {
@@ -34463,20 +34382,6 @@
     },
     "."
   ],
-  "43f77ac1986763a8": [
-    "Wydajesz więcej niż",
-    " ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "osób w T3 Code."
-  ],
   "acd2a5f89f5a7877": [
     "Najwięcej:",
     " ",
@@ -34543,7 +34448,6 @@
     },
     ", nie tyle, ile zapłacono."
   ],
-  "e76acdcc02588780": "Ranking porównuje tylko wydatki w T3 Code.",
   "be1562800f695b94": [
     "Pierwsza próba ",
     {
@@ -34751,117 +34655,6 @@
     },
     "."
   ],
-  "8fa1adfbd06a75c5": [
-    "Zadania przekazane przez agentów: ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        }
-      ]
-    },
-    "."
-  ],
-  "01a5ea23ccd10a01": [
-    "Jeden prompt to ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " min"
-      ]
-    },
-    " pracy agentów."
-  ],
-  "9525a26fea25c515": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        "Prompty: ",
-        {
-          "i": 2,
-          "v": "v"
-        }
-      ]
-    },
-    " jednego dnia."
-  ],
-  "16f863befb5af11e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " Twoich promptów powstaje po północy."
-  ],
-  "30fe715f91f90aba": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " Twoich promptów powstaje między 5:00 a 9:00."
-  ],
-  "a7ebbd3e4b1a8808": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " Twoich promptów powstaje w weekendy."
-  ],
-  "403b366ff4a7a51e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " Twoich promptów pochodzi z telefonu."
-  ],
-  "547d1e641f7936b3": [
-    "Typowo: ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "a0a0e1c0314f8362": "Wszyscy w T3 Code",
-  "330a94b4122f5787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " – ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "44ea09150f95ebf8": [
     "Agenci pracujący naraz: ",
     {
@@ -34873,18 +34666,6 @@
           "v": "v"
         }
       ]
-    },
-    "."
-  ],
-  "b4ef37cf8f170158": [
-    "Typowo: ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "n"
-      }
     },
     "."
   ],

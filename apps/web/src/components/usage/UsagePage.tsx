@@ -14,6 +14,8 @@ import {
   BotIcon,
   CircleAlertIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
+  GiftIcon,
   InfoIcon,
   ServerIcon,
   SlidersHorizontalIcon,
@@ -1162,6 +1164,18 @@ function UsageOverview({
           </div>
         )}
       </section>
+
+      <Link
+        to="/wrapped"
+        data-matter-usage-section="wrapped"
+        className="flex items-center gap-3 rounded-md py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <GiftIcon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+          <T>Wrapped 2026</T>
+        </span>
+        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
     </div>
   );
 }

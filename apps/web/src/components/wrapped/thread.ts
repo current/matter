@@ -1,13 +1,12 @@
 import type { WrappedReport } from "@t3tools/shared/wrappedReport";
 
+import { mix } from "./scene";
+
 /** How much of the room between two rows the thread fills. */
 const THICK = 0.62;
 const MOST_ROWS = 81;
-/** One day's prompts and the next day's, each followed by its color while another day is pointed at. */
-const TONES = [
-  ["#2A0B02", "#BE4114"],
-  ["#FFF3E2", "#F57D4F"],
-] as const;
+const GROUND = "#1C1C1F";
+const OTHER_DAY = "#77777D";
 
 /** A straight run or a bend, both ends in pixels since the start of the thread. */
 type Piece = { readonly from: number; readonly to: number; readonly right: boolean } & (
@@ -138,7 +137,10 @@ export function paintThread(
   ratio: number,
   at: number,
   pointed: number | null,
+  accent: string,
 ) {
+  // One day's prompts and the next day's, each followed by its color while another day is pointed at.
+  const tones = [accent, OTHER_DAY].map((color) => [color, mix(color, GROUND, 0.65)] as const);
   const { thick, corner, gap } = thread;
   const side = thick / 2 - corner;
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -146,7 +148,7 @@ export function paintThread(
   // A smaller block with a round line around it is a block with round corners, in a bend too.
   context.lineWidth = corner * 2;
   context.lineJoin = "round";
-  for (const [tone, colors] of TONES.entries()) {
+  for (const [tone, colors] of tones.entries()) {
     for (const [faded, color] of colors.entries()) {
       context.beginPath();
       for (const { day, from, to } of thread.blocks) {

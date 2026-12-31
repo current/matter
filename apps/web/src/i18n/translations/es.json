@@ -26469,6 +26469,7 @@
   "49c4cd88ca4d260a": "No hay actividad en esta ventana.",
   "0a492183a4c7bb3d": "Sin precio",
   "7853bd9e23f25bb6": "Total",
+  "b55238f53eb7ad95": "Wrapped 2026",
   "873ae13250e5bc5c": "Todos los entornos",
   "e051bdc6c63a0b4b": "No hay entornos conectados.",
   "b11af3f3da3d494e": "Los totales son parciales mientras se escanean los entornos seleccionados.",
@@ -31848,7 +31849,6 @@
       }
     ]
   ],
-  "e8afdedc9dbcecf9": ["Top ", ["percent"]],
   "4806c59a46feca45": [
     [
       "count",
@@ -32033,7 +32033,6 @@
   "d641174cfa3ac0ec": "El resto",
   "da743582dbdae91f": "menos de una hora",
   "03076419aa017a3f": "Tareas que cada modelo pasó a otro",
-  "c75e2e07d7186eac": "Cada punto es el 1 % de las personas. Los brillantes son tu grupo.",
   "4dbec5d42198ff7f": [
     [
       "count",
@@ -32045,79 +32044,15 @@
     ]
   ],
   "fbf57f6361748ad7": [["prompts"], " prompts este año."],
-  "5f5259e48dd7d2ed": [
-    "Ejecutaste ",
-    ["n"],
-    " agentes a la vez, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "29cddb4ae5d7f777": [
-    "Tus agentes pasaron ",
-    ["n"],
-    " tareas en un mes, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "e69c27fc8a0b4358": [
-    "Tus agentes trabajaron ",
-    ["n"],
-    " minutos por prompt, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "05d92e2289e07ea9": [
-    "Enviaste ",
-    ["n"],
-    " prompts el ",
-    ["date"],
-    ", más que el ",
-    ["beat"],
-    " de la gente en su día más activo."
-  ],
-  "842205e26ceeb4d7": [
-    "Enviaste ",
-    ["n"],
-    " prompts en un día, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "d9d3af624108ca66": [
-    "El ",
-    ["share"],
-    " de tus prompts fue después de medianoche, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "e66b4b12de3aced4": [
-    "El ",
-    ["share"],
-    " de tus prompts fue entre las 5 y las 9 AM, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "9795aa5688b8618d": [
-    "El ",
-    ["share"],
-    " de tus prompts fue en fines de semana, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "02db2d554b2f27d2": [
-    "El ",
-    ["share"],
-    " de tus prompts fue desde el teléfono, más que el ",
-    ["beat"],
-    " de la gente."
-  ],
-  "1b261e3e504c11a0": [
-    "Top ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "ef8d58960e83d786": ["Ejecutaste ", ["n"], " agentes a la vez."],
+  "21c2c775e1828935": ["Tus agentes pasaron ", ["n"], " tareas en un mes."],
+  "0fc381128bf48a4f": ["Tus agentes trabajaron ", ["n"], " minutos por prompt."],
+  "4d86e8f88c0a23ed": ["Enviaste ", ["n"], " prompts el ", ["date"], "."],
+  "9fed4bd3c5807b02": ["Enviaste ", ["n"], " prompts en un día."],
+  "e671e4a72ea235be": ["El ", ["share"], " de tus prompts fue después de medianoche."],
+  "2281fb36669ad25a": ["El ", ["share"], " de tus prompts fue entre las 5 y las 9 AM."],
+  "f17259730b886493": ["El ", ["share"], " de tus prompts fue en fines de semana."],
+  "cc3e17ada50ad5e5": ["El ", ["share"], " de tus prompts fue desde el teléfono."],
   "11e403ef7282e9d9": [
     {
       "t": "Key",
@@ -32148,32 +32083,6 @@
     },
     "."
   ],
-  "dacdb3a8f6e5e704": [
-    "Empezaste antes que el ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de la gente."
-  ],
-  "1819ecd71d2df58f": [
-    "Desde entonces has enviado ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " prompts."
-  ],
-  "e2f5a3551c85ac34": "Tú",
-  "1762ed01ba6c9d1e": "Cuánta gente de hoy ya estaba aquí",
   "e69a861076ada9c1": [
     "Te quedaste con ",
     {
@@ -32420,20 +32329,6 @@
     },
     "."
   ],
-  "43f77ac1986763a8": [
-    "Gastaste más que el",
-    " ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "de la gente en T3 Code."
-  ],
   "acd2a5f89f5a7877": [
     {
       "t": "Key",
@@ -32500,7 +32395,6 @@
     },
     ", no lo que pagaste."
   ],
-  "e76acdcc02588780": "La clasificación solo compara lo gastado en T3 Code.",
   "be1562800f695b94": [
     "Probaste ",
     {
@@ -32705,123 +32599,6 @@
     },
     "."
   ],
-  "8fa1adfbd06a75c5": [
-    "Tus agentes delegaron ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " tareas"
-      ]
-    },
-    "."
-  ],
-  "01a5ea23ccd10a01": [
-    "Un prompt te da ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " minutos"
-      ]
-    },
-    " de trabajo de agentes."
-  ],
-  "9525a26fea25c515": [
-    "Enviaste ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " prompts"
-      ]
-    },
-    " en un solo día."
-  ],
-  "16f863befb5af11e": [
-    "El ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de tus prompts llega después de medianoche."
-  ],
-  "30fe715f91f90aba": [
-    "El ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de tus prompts llega entre las 5 y las 9."
-  ],
-  "a7ebbd3e4b1a8808": [
-    "El ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de tus prompts llega en fin de semana."
-  ],
-  "403b366ff4a7a51e": [
-    "El ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de tus prompts llega desde el móvil."
-  ],
-  "547d1e641f7936b3": [
-    "Lo normal es ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "a0a0e1c0314f8362": "Todo el mundo en T3 Code",
-  "330a94b4122f5787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " – ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "44ea09150f95ebf8": [
     "Tuviste ",
     {
@@ -32836,18 +32613,6 @@
       ]
     },
     " a la vez."
-  ],
-  "b4ef37cf8f170158": [
-    "Lo normal es ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "n"
-      }
-    },
-    "."
   ],
   "dfaf2477232415ba": [
     {

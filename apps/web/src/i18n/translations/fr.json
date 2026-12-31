@@ -26521,6 +26521,7 @@
   "49c4cd88ca4d260a": "Aucune activité dans cette fenêtre.",
   "0a492183a4c7bb3d": "Sans prix",
   "7853bd9e23f25bb6": "Total",
+  "b55238f53eb7ad95": "Wrapped 2026",
   "873ae13250e5bc5c": "Tous les environnements",
   "e051bdc6c63a0b4b": "Aucun environnement connecté.",
   "b11af3f3da3d494e": "Les totaux sont partiels pendant l’analyse des environnements sélectionnés.",
@@ -31885,7 +31886,6 @@
       }
     ]
   ],
-  "e8afdedc9dbcecf9": ["Top ", ["percent"]],
   "4806c59a46feca45": [
     [
       "count",
@@ -32070,7 +32070,6 @@
   "d641174cfa3ac0ec": "Le reste",
   "da743582dbdae91f": "moins d’une heure",
   "03076419aa017a3f": "Tâches confiées par un modèle à un autre",
-  "c75e2e07d7186eac": "Chaque point représente 1 % des gens. Les points clairs sont votre groupe.",
   "4dbec5d42198ff7f": [
     [
       "count",
@@ -32082,75 +32081,15 @@
     ]
   ],
   "fbf57f6361748ad7": [["prompts"], " prompts cette année."],
-  "5f5259e48dd7d2ed": [
-    "Vous avez lancé ",
-    ["n"],
-    " agents à la fois, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "29cddb4ae5d7f777": [
-    "Vos agents ont transmis ",
-    ["n"],
-    " tâches en un mois, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "e69c27fc8a0b4358": [
-    "Vos agents ont travaillé ",
-    ["n"],
-    " minutes par prompt, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "05d92e2289e07ea9": [
-    "Vous avez envoyé ",
-    ["n"],
-    " prompts le ",
-    ["date"],
-    ", plus que ",
-    ["beat"],
-    " des gens lors de leur journée record."
-  ],
-  "842205e26ceeb4d7": [
-    "Vous avez envoyé ",
-    ["n"],
-    " prompts en une journée, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "d9d3af624108ca66": [
-    ["share"],
-    " de vos prompts sont partis après minuit, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "e66b4b12de3aced4": [
-    ["share"],
-    " de vos prompts sont partis entre 5 h et 9 h, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "9795aa5688b8618d": [
-    ["share"],
-    " de vos prompts sont partis le week-end, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "02db2d554b2f27d2": [
-    ["share"],
-    " de vos prompts sont partis d’un téléphone, plus que ",
-    ["beat"],
-    " des gens."
-  ],
-  "1b261e3e504c11a0": [
-    "Top ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "."
-  ],
+  "ef8d58960e83d786": ["Vous avez lancé ", ["n"], " agents à la fois."],
+  "21c2c775e1828935": ["Vos agents ont transmis ", ["n"], " tâches en un mois."],
+  "0fc381128bf48a4f": ["Vos agents ont travaillé ", ["n"], " minutes par prompt."],
+  "4d86e8f88c0a23ed": ["Vous avez envoyé ", ["n"], " prompts le ", ["date"], "."],
+  "9fed4bd3c5807b02": ["Vous avez envoyé ", ["n"], " prompts en une journée."],
+  "e671e4a72ea235be": [["share"], " de vos prompts sont partis après minuit."],
+  "2281fb36669ad25a": [["share"], " de vos prompts sont partis entre 5 h et 9 h."],
+  "f17259730b886493": [["share"], " de vos prompts sont partis le week-end."],
+  "cc3e17ada50ad5e5": [["share"], " de vos prompts sont partis d’un téléphone."],
   "11e403ef7282e9d9": [
     {
       "t": "Key",
@@ -32181,32 +32120,6 @@
     },
     "."
   ],
-  "dacdb3a8f6e5e704": [
-    "Vous avez commencé avant ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " des gens."
-  ],
-  "1819ecd71d2df58f": [
-    "Vous avez envoyé ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " prompts depuis."
-  ],
-  "e2f5a3551c85ac34": "Vous",
-  "1762ed01ba6c9d1e": "Part des gens d’aujourd’hui déjà présents",
   "e69a861076ada9c1": [
     "Vous êtes resté fidèle à ",
     {
@@ -32448,20 +32361,6 @@
     },
     "."
   ],
-  "43f77ac1986763a8": [
-    "Vous avez dépensé plus que",
-    " ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " ",
-    "des gens dans T3 Code."
-  ],
   "acd2a5f89f5a7877": [
     {
       "t": "Key",
@@ -32526,7 +32425,6 @@
     },
     ", pas ce que vous avez payé."
   ],
-  "e76acdcc02588780": "Le classement compare seulement les dépenses dans T3 Code.",
   "be1562800f695b94": [
     "Vous avez essayé ",
     {
@@ -32731,119 +32629,6 @@
     },
     "."
   ],
-  "8fa1adfbd06a75c5": [
-    "Vos agents ont délégué ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " tâches"
-      ]
-    },
-    "."
-  ],
-  "01a5ea23ccd10a01": [
-    "Un prompt vous donne ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " minutes"
-      ]
-    },
-    " de travail d’agent."
-  ],
-  "9525a26fea25c515": [
-    "Vous avez envoyé ",
-    {
-      "t": "Key",
-      "i": 1,
-      "c": [
-        {
-          "i": 2,
-          "v": "v"
-        },
-        " prompts"
-      ]
-    },
-    " en un jour."
-  ],
-  "16f863befb5af11e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de vos prompts arrivent après minuit."
-  ],
-  "30fe715f91f90aba": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de vos prompts arrivent entre 5 h et 9 h."
-  ],
-  "a7ebbd3e4b1a8808": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de vos prompts arrivent le week-end."
-  ],
-  "403b366ff4a7a51e": [
-    {
-      "t": "Key",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    " de vos prompts viennent de votre téléphone."
-  ],
-  "547d1e641f7936b3": [
-    "La norme : ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "a0a0e1c0314f8362": "Tout le monde dans T3 Code",
-  "330a94b4122f5787": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " – ",
-    {
-      "i": 2,
-      "v": "v"
-    }
-  ],
   "44ea09150f95ebf8": [
     "Vous aviez ",
     {
@@ -32858,18 +32643,6 @@
       ]
     },
     " actifs à la fois."
-  ],
-  "b4ef37cf8f170158": [
-    "La norme : ",
-    {
-      "t": "b",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "n"
-      }
-    },
-    "."
   ],
   "dfaf2477232415ba": [
     {

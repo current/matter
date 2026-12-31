@@ -321,8 +321,8 @@ export function CardStage({
     <div className="hz-themes" role="group" aria-label={gt`Card frame`}>
       {(
         [
-          ["dark", "#0B0D12", gt({ context: "share card colour" })`Dark`],
-          ["light", "#F4F2EC", gt({ context: "share card colour" })`Light`],
+          ["dark", "#161618", gt({ context: "share card colour" })`Dark`],
+          ["light", "#F5F5F6", gt({ context: "share card colour" })`Light`],
         ] as const
       ).map(([id, swatch, label]) => (
         <button

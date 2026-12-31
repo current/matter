@@ -384,6 +384,19 @@ html[data-matter-native] [data-matter-usage-section="breakdown"] {
   order: 6;
   gap: 8px;
 }
+/* One row on a card of its own: the way to the year in review. */
+html[data-matter-native] [data-matter-usage-section="wrapped"] {
+  order: 7;
+  padding: 11px var(--mla-usage-inset);
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-usage-section="wrapped"]:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, var(--mla-card));
+}
 /* Its segmented control is taller than the label, so the label would sit further from the
    table than the other labels from their groups. */
 html[data-matter-native] [data-matter-usage-section="breakdown"] > :first-child > :last-child {

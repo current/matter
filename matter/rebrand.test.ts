@@ -967,4 +967,12 @@ describe("matter/rebrand desktop copy", () => {
     });
     expect(desktopDe[desktopStartKey]).toBe("Matter konnte nicht starten");
   });
+
+  it("has renamed the phones' Wrapped bundle, which no build plugin reads", () => {
+    const bundle = NodePath.join(
+      REPO_ROOT,
+      "apps/mobile/src/features/wrapped/wrappedWebBundle.generated.json",
+    );
+    expect(NodeFS.readFileSync(bundle, "utf8")).not.toContain("T3 Code");
+  });
 });

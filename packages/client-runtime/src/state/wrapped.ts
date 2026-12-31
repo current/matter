@@ -65,11 +65,11 @@ export interface EnvironmentWrappedStatus {
 
 /** The phones' start page. It is a slide, so it has one look in light and dark mode. */
 export const WRAPPED_START = {
-  bg: "#D5C4FF",
-  water: "#C6B1FA",
-  ink: "#1C1036",
-  dim: "rgba(28,16,54,0.68)",
-  accent: "#3B1A9E",
+  bg: "#F5F5F6",
+  water: "#E4E4E6",
+  ink: "#1A1A1C",
+  dim: "rgba(26,26,28,0.68)",
+  accent: "#1A1A1C",
 } as const;
 
 export const T3_WORDMARK_PATH =

@@ -9,12 +9,13 @@ import {
   fit,
   inkBounds,
   measure,
+  mix,
   type Mark,
   type Prim,
   formatHourLabel,
   type Rect,
   type Scene,
-  T3_MARK,
+  MATTER_MARK,
   text,
 } from "./scene";
 import * as format from "./format";
@@ -27,7 +28,6 @@ export interface ShareCardCopy {
   readonly longestThread: string;
   readonly threads: string;
   readonly agents: string;
-  readonly agentsRank: string | null;
   readonly activeDays: string;
   readonly wrapped: string;
   readonly workdayHours: string;
@@ -36,8 +36,34 @@ export interface ShareCardCopy {
 
 const SANS_TRACK = -0.05;
 const NAME_TRACK = -0.045;
-/** Inter's capitals as a part of the font size, to set "Code" as tall as the T3 beside it. */
-const CAP_HEIGHT = 0.727;
+/**
+ * The card in Matter's own greys, so the models' colours are the only ones on it. `solid` is the
+ * one tile that stands out, for the busiest hour.
+ */
+const PALETTE = {
+  light: {
+    page: "#EBEBEC",
+    tile: "#FFFFFF",
+    raised: "#F5F5F6",
+    solid: "#1A1A1C",
+    ink: "#1A1A1C",
+    dim: "rgba(26,26,28,.68)",
+    onSolid: "#EDEDEF",
+    onSolidDim: "rgba(237,237,239,.72)",
+    empty: "rgba(26,26,28,.08)",
+  },
+  dark: {
+    page: "#0E0E10",
+    tile: "#1C1C1F",
+    raised: "#262629",
+    solid: "#EDEDEF",
+    ink: "#EDEDEF",
+    dim: "rgba(237,237,239,.7)",
+    onSolid: "#1A1A1C",
+    onSolidDim: "rgba(26,26,28,.72)",
+    empty: "rgba(237,237,239,.1)",
+  },
+} as const;
 
 /** The image people post. It names public models only: no projects, computers or money. */
 export function buildShareCard(
@@ -51,6 +77,10 @@ export function buildShareCard(
   const gap = 14;
   const pad = port ? 38 : 34;
   const o: Prim[] = [];
+  const colors = PALETTE[frame];
+  const isDark = frame === "dark";
+  const own = report.mainModel?.ranking[0]?.model.family;
+  const accent = own === undefined || own === "other" ? colors.ink : familyColor(own, isDark);
   const tile = (R: Rect, fill: string) =>
     o.push({ k: "rect", x: R.x, y: R.y, w: R.w, h: R.h, r, fill });
   const ink = (x: number, s: string, size: number, weight: number) =>
@@ -82,29 +112,38 @@ export function buildShareCard(
     w: W,
     h: H,
     r: 0,
-    fill: frame === "light" ? "#F4F2EC" : "#07080B",
+    fill: colors.page,
   });
 
   /* The name along the top, so a stranger knows what the numbers are about. */
   const band = port ? 92 : 72;
   const capH = port ? 45 : 36;
-  const nameInk = frame === "light" ? "#0B0D12" : "#F4EFE6";
-  const nameDim = frame === "light" ? "rgba(11,13,18,.62)" : "rgba(244,239,230,.66)";
-  const nameSize = capH / CAP_HEIGHT;
+  const nameSize = capH / (inkBounds("M", 100, 600).ascent / 100);
   const nameBase = edge + (band - capH) / 2 - 7 + capH;
-  const markScale = capH / T3_MARK.h;
-  const codeX = edge + 8 + T3_MARK.w * markScale + capH * 0.3;
+  // The mark is a solid shape, so it stands a little taller than the capitals beside it.
+  const markH = capH * 1.36;
+  const markScale = markH / MATTER_MARK.h;
   o.push({
     k: "mark",
-    mark: T3_MARK,
+    mark: MATTER_MARK,
     x: edge + 8,
-    y: nameBase - capH,
+    y: nameBase - (capH + markH) / 2,
     scale: markScale,
-    fill: nameInk,
+    fill: colors.ink,
   });
-  o.push(text(codeX, nameBase, "Code", nameSize, 600, nameInk, { track: NAME_TRACK }));
   o.push(
-    text(W - edge - 8, nameBase, copy.wrapped, port ? 40 : 34, 600, nameDim, {
+    text(
+      edge + 8 + MATTER_MARK.w * markScale + capH * 0.38,
+      nameBase,
+      "Matter",
+      nameSize,
+      600,
+      colors.ink,
+      { track: NAME_TRACK },
+    ),
+  );
+  o.push(
+    text(W - edge - 8, nameBase, copy.wrapped, port ? 40 : 34, 600, colors.dim, {
       anchor: "end",
       track: -0.035,
     }),
@@ -114,7 +153,7 @@ export function buildShareCard(
   const hero: Rect = port
     ? { x: edge, y: edge + band, w: W - edge * 2, h: 600 }
     : { x: edge, y: edge + band, w: 790, h: H - edge * 2 - band };
-  tile(hero, "#13161F");
+  tile(hero, colors.tile);
   const heroW = hero.w - pad * 2;
   const top = report.mainModel?.ranking[0];
   const title = top?.model.name ?? format.count(report.prompts, copy.locale);
@@ -134,10 +173,10 @@ export function buildShareCard(
     top ? copy.mainModel : copy.prompts,
     30,
     600,
-    "rgba(244,239,230,.72)",
+    colors.dim,
     heroW,
   );
-  const titleColor = top ? familyColor(top.model.family, true) : "#F4EFE6";
+  const titleColor = top ? familyColor(top.model.family, isDark) : colors.ink;
   if (logo)
     drawLogo(logo, hero.x + pad, titleBase - titleSize * 0.745, titleSize * 0.76, titleColor);
   write(
@@ -151,7 +190,7 @@ export function buildShareCard(
     SANS_TRACK,
   );
   if (top) {
-    write(hero.x + pad, titleBase + below + 46, copy.mainModelDays, 34, 600, "#F4EFE6", heroW);
+    write(hero.x + pad, titleBase + below + 46, copy.mainModelDays, 34, 600, colors.ink, heroW);
   }
   const chartTop = titleBase + (top ? below + 88 : 56);
   const chartBottom = hero.y + hero.h - pad - 34;
@@ -164,10 +203,8 @@ export function buildShareCard(
       const label = familyName(family);
       const width = 35 + measure(label, 25, 600, -0.02);
       if (lx + width > hero.x + pad + heroW) break;
-      drawLogo(mark, lx, chartTop - 1, 26, familyColor(family, true));
-      o.push(
-        text(lx + 35, chartTop + 21, label, 25, 600, "rgba(244,239,230,.86)", { track: -0.02 }),
-      );
+      drawLogo(mark, lx, chartTop - 1, 26, familyColor(family, isDark));
+      o.push(text(lx + 35, chartTop + 21, label, 25, 600, colors.ink, { track: -0.02 }));
       lx += width + 30;
     }
     const y0 = chartTop + 44;
@@ -189,7 +226,7 @@ export function buildShareCard(
             w: step - 8,
             h: Math.max(1, height - 4),
             r: 7,
-            fill: familyColor(family, true),
+            fill: familyColor(family, isDark),
           });
         }
       }
@@ -199,7 +236,7 @@ export function buildShareCard(
             ? format.shortMonth(start, copy.locale)
             : format.shortDay(start, copy.locale);
         o.push(
-          text(x + (step - 8) / 2, chartBottom + 34, label, 22, 600, "rgba(244,239,230,.66)", {
+          text(x + (step - 8) / 2, chartBottom + 34, label, 22, 600, colors.dim, {
             anchor: "middle",
             track: -0.01,
           }),
@@ -219,7 +256,7 @@ export function buildShareCard(
         w: Math.max(2, step - 6),
         h: height,
         r: 6,
-        fill: "#F08A5D",
+        fill: accent,
       });
     });
   }
@@ -250,48 +287,42 @@ export function buildShareCard(
   const agents: Rect = { x: right.x, y: row(0), w: workday ? half * 1.12 : right.w, h: rowH };
   stat(
     agents,
-    "#153CC6",
+    colors.raised,
     format.count(Math.max(1, report.peakAgents), copy.locale),
     copy.agents,
-    "#FFFFFF",
-    "rgba(255,255,255,.86)",
+    colors.ink,
+    colors.dim,
   );
-  if (copy.agentsRank) {
-    const size = fit(copy.agentsRank, 38, 700, -0.03, agents.w * 0.42);
-    o.push(
-      text(agents.x + agents.w - pad, agents.y + pad + 28, copy.agentsRank, size, 700, "#7DE3FF", {
-        anchor: "end",
-        track: -0.03,
-      }),
-    );
-  }
   if (workday) {
     const x = agents.x + agents.w + gap;
     stat(
       { x, y: row(0), w: right.x + right.w - x, h: rowH },
-      "#FFB8DA",
+      colors.tile,
       format.count(Math.round(workday.agentHours), copy.locale),
       copy.workdayHours,
-      "#2B0A1E",
-      "rgba(43,10,30,.78)",
+      colors.ink,
+      colors.dim,
     );
   }
 
   /* The busiest hour, and a bar for each hour of the day. */
   if (hours) {
     const R: Rect = { x: right.x, y: row(1), w: right.w, h: rowH };
-    tile(R, "#DDFB4B");
+    tile(R, colors.solid);
     const value = formatHourLabel(hours.busiest, copy.locale);
     const wordsW = right.w * 0.32;
     const size = fit(value, 104, 700, SANS_TRACK, wordsW);
     const hourCap = inkBounds("0", size, 700).ascent;
     const hourBase = R.y + (rowH - hourCap - 48) / 2 + hourCap;
-    write(R.x + pad, hourBase, value, size, 700, "#111214", wordsW, SANS_TRACK);
-    write(R.x + pad, hourBase + 46, copy.busiestHour, 30, 600, "rgba(17,18,20,.72)", wordsW);
+    write(R.x + pad, hourBase, value, size, 700, colors.onSolid, wordsW, SANS_TRACK);
+    write(R.x + pad, hourBase + 46, copy.busiestHour, 30, 600, colors.onSolidDim, wordsW);
     const x0 = R.x + pad + wordsW + 34;
     const step = (R.x + R.w - pad - x0 + 5) / 24;
     const room = rowH - 52;
     const most = Math.max(...hours.prompts);
+    // This tile is light in the dark card and dark in the light one.
+    const busiest =
+      own === undefined || own === "other" ? colors.onSolid : familyColor(own, !isDark);
     hours.prompts.forEach((prompts, hour) => {
       const height = Math.max(5, (prompts / most) * room);
       o.push({
@@ -301,7 +332,7 @@ export function buildShareCard(
         w: step - 5,
         h: height,
         r: 4,
-        fill: hour === hours.busiest ? "#3D1BA8" : "rgba(17,18,20,.82)",
+        fill: hour === hours.busiest ? busiest : colors.onSolidDim,
       });
     });
   }
@@ -316,11 +347,11 @@ export function buildShareCard(
   if (!counted) {
     stat(
       { x: right.x, y: row(rows - 2), w: secondStat ? half : right.w, h: rowH },
-      "#B81D0C",
+      colors.tile,
       format.count(report.prompts, copy.locale),
       copy.prompts,
-      "#FFF6EC",
-      "rgba(255,246,236,.88)",
+      colors.ink,
+      colors.dim,
     );
   }
   if (secondStat) {
@@ -331,29 +362,29 @@ export function buildShareCard(
         w: counted ? right.w : half,
         h: rowH,
       },
-      "#CFF3E1",
+      colors.raised,
       format.count(secondStat.value, copy.locale),
       secondStat.label,
-      "#04261C",
-      "rgba(4,38,28,.76)",
+      colors.ink,
+      colors.dim,
     );
   }
 
   /* A square for every day since the first prompt, darker on busier ones. */
   const days: Rect = { x: right.x, y: row(rows - 1), w: right.w, h: rowH };
-  tile(days, "#FFF3E2");
+  tile(days, colors.tile);
   const total = format.count(report.daily.length, copy.locale);
   const totalSize = fit(total, 104, 700, SANS_TRACK, right.w * 0.26);
   const cap = inkBounds("0", totalSize, 700).ascent;
   const base = days.y + (rowH - cap - 48) / 2 + cap;
-  write(days.x + pad, base, total, totalSize, 700, "#191412", right.w * 0.26, SANS_TRACK);
+  write(days.x + pad, base, total, totalSize, 700, colors.ink, right.w * 0.26, SANS_TRACK);
   const unitSize = write(
     days.x + pad,
     base + 46,
     copy.activeDays,
     30,
     600,
-    "rgba(25,20,18,.74)",
+    colors.dim,
     right.w * 0.26,
   );
   const first = report.daily[0];
@@ -373,7 +404,7 @@ export function buildShareCard(
     const top = days.y + (rowH - pitch * 7) / 2;
     const sorted = report.daily.map(({ prompts }) => prompts).sort((x, y) => x - y);
     const byDay = new Map(report.daily.map(({ day, prompts }) => [dayOf(day), prompts]));
-    const shades = ["#FFC98A", "#FB923C", "#DC4A0B", "#7C2408"];
+    const shades = [0.7, 0.45, 0.2, 0].map((part) => mix(accent, colors.tile, part));
     for (let index = 0; index < columns * 7; index += 1) {
       const prompts = byDay.get(monday + index);
       const rank = prompts === undefined ? 0 : sorted.findLastIndex((x) => x <= prompts) + 1;
@@ -386,7 +417,7 @@ export function buildShareCard(
         r: pitch * 0.2,
         fill:
           rank === 0
-            ? "rgba(25,20,18,.08)"
+            ? colors.empty
             : shades[Math.min(3, Math.ceil((rank / sorted.length) * 4) - 1)]!,
       });
     }
