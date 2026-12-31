@@ -829,6 +829,7 @@ it.layer(testLayer)("OpenCode2 adapter", (it) => {
           ? [
               ...reqData("session.get", { sessionID: SESSION }, sessionInfo()),
               ...openRequests(),
+              ...activeSeq(),
               ...req("session.update", { sessionID: SESSION, permissions }),
             ]
           : reqData(

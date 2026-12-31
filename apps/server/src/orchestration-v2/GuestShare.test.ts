@@ -162,10 +162,10 @@ it.effect("lists a shared thread, used or not, until its link expires or is clos
     const inADay = Effect.map(DateTime.now, (now) =>
       DateTime.formatIso(DateTime.add(now, { hours: 24 })),
     );
-    const listed = { threadId, shareId, title: "Review me", expiresAt: yield* inADay };
-    assert.deepEqual(yield* listGuestShares(), [{ ...listed, guestName: null }]);
+    const listed = { threadId, shareId, title: "Review me", expiresAt: null };
+    // A link without an end is listed until it is closed.
     yield* TestClock.adjust("24 hours");
-    assert.deepEqual(yield* listGuestShares(), []);
+    assert.deepEqual(yield* listGuestShares(), [{ ...listed, guestName: null }]);
 
     const reopened = GuestShareId.make("share:two");
     const expiresAt = yield* inADay;
@@ -184,9 +184,16 @@ it.effect("lists a shared thread, used or not, until its link expires or is clos
       shareId: reopened,
       guestName: "Sam",
     });
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.redeem",
+      commandId: CommandId.make("redeem-reopened-2"),
+      threadId,
+      shareId: reopened,
+      guestName: "Alex",
+    });
     yield* TestClock.adjust("23 hours");
     assert.deepEqual(yield* listGuestShares(), [
-      { ...listed, shareId: reopened, guestName: "Sam", expiresAt },
+      { ...listed, shareId: reopened, guestName: "Sam, Alex", expiresAt },
     ]);
     yield* orchestrator.dispatch({
       type: "thread.guest-share.close",
@@ -201,6 +208,18 @@ it.effect("lists a shared thread, used or not, until its link expires or is clos
       threadId,
       shareId: reopened,
     });
+    assert.deepEqual(yield* listGuestShares(), []);
+
+    yield* orchestrator.dispatch({
+      type: "thread.guest-share.open",
+      commandId: CommandId.make("open-expiring"),
+      threadId,
+      shareId: GuestShareId.make("share:three"),
+      host: "env.t3.test",
+      expiresAt: yield* inADay,
+    });
+    assert.lengthOf(yield* listGuestShares(), 1);
+    yield* TestClock.adjust("24 hours");
     assert.deepEqual(yield* listGuestShares(), []);
   }).pipe(Effect.provide(layerTest)),
 );
