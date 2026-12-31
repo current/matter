@@ -13,20 +13,7 @@ import * as Command from "effect/cli/Command";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-<<<<<<< refs/up/ours
-const requested = process.argv.slice(2);
-const APPS = requested.length > 0 ? requested : ["apps/web", "apps/mobile", "apps/desktop"];
-const root = NodePath.resolve(import.meta.dirname, "..");
-let failed = false;
-let drifted = false;
-||||||| refs/up/base
-const APPS = ["apps/web", "apps/mobile", "apps/desktop"];
-const root = NodePath.resolve(import.meta.dirname, "..");
-let failed = false;
-let drifted = false;
-=======
 const APPS = ["apps/web", "apps/mobile", "apps/desktop"] as const;
->>>>>>> refs/up/theirs
 
 export const checkCatalogs = Effect.fn("i18nCheck")(function* (apps: ReadonlyArray<string>) {
   const fs = yield* FileSystem.FileSystem;

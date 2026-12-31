@@ -33,23 +33,11 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("installer chan
         url.pathname === "/current/matter/releases/latest" &&
         request.headers.accept === "application/json"
           ? { tag_name: "v1.2.3" }
-<<<<<<< refs/up/ours
           : url.pathname === "/repos/current/matter/releases"
-            ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
-                url.searchParams.get("page") ?? ""
-              ]
-||||||| refs/up/base
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
-            ? { "1": nightlies, "2": [{ tag_name: `v${version}` }, { tag_name: "v1.2.3" }] }[
-                url.searchParams.get("page") ?? ""
-              ]
-=======
-          : url.pathname === "/repos/pingdotgg/t3code/releases"
             ? {
                 "1": nightlies,
                 "2": [{ tag_name: "v1.2.4-preview.20261019.50" }, { tag_name: "v1.2.3" }],
               }[url.searchParams.get("page") ?? ""]
->>>>>>> refs/up/theirs
             : undefined;
       if (body === undefined) response.statusCode = 404;
       response.end(JSON.stringify(body ?? []));

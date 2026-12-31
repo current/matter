@@ -195,12 +195,7 @@ const checkForUpdatesMenuItem = (services: MenuServices) =>
     const selectedAction = yield* Deferred.make<string>();
     const applicationMenuTemplate =
       yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
-    yield* configureMenu(
-      selectedAction,
-      applicationMenuTemplate,
-      { platform: "darwin" },
-      services,
-    );
+    yield* configureMenu(selectedAction, applicationMenuTemplate, { platform: "darwin" }, services);
 
     const appMenu = (yield* Deferred.await(applicationMenuTemplate))[0];
     if (!Array.isArray(appMenu?.submenu)) {
@@ -210,31 +205,11 @@ const checkForUpdatesMenuItem = (services: MenuServices) =>
     if (typeof click !== "function") {
       throw new Error("Expected Check for Updates... menu item to have a click handler.");
     }
-<<<<<<< refs/up/ours
-
-    // Every stub completes synchronously, so the menu action has finished when click returns.
-    checkForUpdates.click(
-      {} as Electron.MenuItem,
-      {} as Electron.BrowserWindow,
-      {} as KeyboardEvent,
-    );
-    return { action: selectedAction, dialog: shownMessageBox };
-||||||| refs/up/base
-
-    // Every stub completes synchronously, so the menu action has finished when click returns.
-    checkForUpdates.click(
-      {} as Electron.MenuItem,
-      {} as Electron.BrowserWindow,
-      {} as KeyboardEvent,
-    );
-    const dialog = yield* Deferred.poll(shownMessageBox);
-    if (Option.isNone(dialog)) {
-      throw new Error("Check for Updates... finished without showing any dialog.");
-    }
-    return yield* dialog.value;
-=======
-    return () => click({} as Electron.MenuItem, {} as Electron.BrowserWindow, {} as KeyboardEvent);
->>>>>>> refs/up/theirs
+    return {
+      action: selectedAction,
+      click: () =>
+        click({} as Electron.MenuItem, {} as Electron.BrowserWindow, {} as KeyboardEvent),
+    };
   });
 
 const pressPasteAsText = (
@@ -432,60 +407,26 @@ describe("DesktopApplicationMenu", () => {
     }),
   );
 
-<<<<<<< refs/up/ours
-  it.effect("opens the update dialog for the update the menu check found", () =>
-||||||| refs/up/base
-  it.effect("tells the user which update the menu check found", () =>
-=======
-  it.effect("answers repeated clicks once a running check ends, and again during a download", () =>
->>>>>>> refs/up/theirs
+  it.effect("opens the update dialog once a running check has found an update", () =>
     Effect.gen(function* () {
-<<<<<<< refs/up/ours
-      const { action, dialog } = yield* checkForUpdatesFromMacMenu({
-        status: "available",
-        availableVersion: "0.1.7",
-||||||| refs/up/base
-      const dialog = yield* checkForUpdatesFromMacMenu({
-        status: "available",
-        availableVersion: "0.1.7",
-=======
       const shown = yield* Queue.unbounded<Electron.MessageBoxOptions>();
-      const downloadStarted = yield* Deferred.make<void>();
       let state = updateState({ status: "checking" });
-      const click = yield* checkForUpdatesMenuItem({
+      const { action, click } = yield* checkForUpdatesMenuItem({
         showMessageBox: (options) => Queue.offer(shown, options).pipe(Effect.as(0)),
         updates: {
           getState: Effect.sync(() => state),
           check: () => Effect.sync(() => ({ checked: false, state })),
-          download: Effect.suspend(() => {
-            state = updateState({ status: "downloading", availableVersion: "0.1.7" });
-            return Deferred.succeed(downloadStarted, undefined).pipe(Effect.andThen(Effect.never));
-          }),
         },
->>>>>>> refs/up/theirs
       });
-<<<<<<< refs/up/ours
-      assert.equal(yield* Deferred.await(action), "matter-update");
-      assert.isTrue(Option.isNone(yield* Deferred.poll(dialog)));
-||||||| refs/up/base
-      assert.include(`${dialog.title ?? ""} ${dialog.message} ${dialog.detail ?? ""}`, "0.1.7");
-=======
 
       click();
       click();
       yield* TestClock.adjust("5 seconds");
-      assert.equal(yield* Queue.size(shown), 0);
+      assert.isFalse(yield* Deferred.isDone(action));
       state = updateState({ status: "available", availableVersion: "0.1.7" });
       yield* TestClock.adjust("1 second");
-      assert.equal(yield* Queue.size(shown), 1);
-      const offer = yield* Queue.take(shown);
-      assert.include(`${offer.title ?? ""} ${offer.message} ${offer.detail ?? ""}`, "0.1.7");
-
-      yield* Deferred.await(downloadStarted);
-      click();
-      assert.equal((yield* Queue.take(shown)).title, "Update downloading");
+      assert.equal(yield* Deferred.await(action), "matter-update");
       assert.equal(yield* Queue.size(shown), 0);
->>>>>>> refs/up/theirs
     }),
   );
 });

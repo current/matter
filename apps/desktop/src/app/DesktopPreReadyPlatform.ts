@@ -257,6 +257,8 @@ export const make = Effect.gen(function* () {
                   NodePath.posix.resolve(
                     resolveDesktopBaseDir({
                       homeDirectory,
+                      isDevelopment: linux.isDevelopment,
+                      platform,
                       joinPath: NodePath.posix.join,
                       t3Home: linuxDesktopEntryConfig.t3Home,
                     }),

@@ -218,13 +218,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
         assert.equal(yield* homeFor("/tmp/t3-dev"), path.resolve("/tmp/t3-dev"));
         // An explicit live home would put state in its userdata; left implicit it goes to dev.
         assert.equal(yield* homeFor("~/.t3"), undefined);
-<<<<<<< refs/up/ours
         assert.equal(yield* homeFor("~/.matter"), undefined);
         assert.equal(yield* homeFor("~/.antimatter"), undefined);
-||||||| refs/up/base
-=======
         assert.equal(yield* homeFor("~/.t3/"), undefined);
->>>>>>> refs/up/theirs
         assert.equal(yield* homeFor("/home/dev/.t3/"), undefined);
       }),
     );
