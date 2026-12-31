@@ -424,6 +424,45 @@ describe("MatterQuestionsCard", () => {
     expect(onAdvance).not.toHaveBeenCalled();
   });
 
+  it("takes no more picks than the agent allows, by click or key", async () => {
+    const prompt: PendingUserInput = {
+      ...defaultPrompt,
+      questions: [
+        {
+          id: "checks",
+          header: "Checks",
+          question: "Which checks?",
+          options: ["Types", "Lint", "Tests"].map((label) => ({ label, description: "" })),
+          multiSelect: true,
+          maxSelections: 2,
+        },
+      ],
+    };
+    await using screen = await render(
+      <Harness prompt={prompt} onSubmit={vi.fn()} onDismiss={vi.fn()} />,
+    );
+    const pressed = (name: string) =>
+      screen.getByRole("button", { name }).element().getAttribute("aria-pressed");
+    await expect.element(screen.getByText("Select up to 2")).toBeVisible();
+    await screen.getByRole("button", { name: "Types" }).click();
+    await screen.getByRole("button", { name: "Lint" }).click();
+    await screen.getByRole("button", { name: "Tests" }).click();
+    await userEvent.keyboard("3");
+    expect([pressed("Types"), pressed("Lint"), pressed("Tests")]).toEqual([
+      "true",
+      "true",
+      "false",
+    ]);
+
+    await screen.getByRole("button", { name: "Types" }).click();
+    await screen.getByRole("button", { name: "Tests" }).click();
+    expect([pressed("Types"), pressed("Lint"), pressed("Tests")]).toEqual([
+      "false",
+      "true",
+      "true",
+    ]);
+  });
+
   it("submits or continues multi-select on Enter and ignores repeated keydown events", async () => {
     await using screen = await render(
       <Harness onSubmit={vi.fn()} onDismiss={vi.fn()} initialIndex={1} />,
