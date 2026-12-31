@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
 import { resolveEnvironmentMachineKind, type ServerProvider } from "@t3tools/contracts/server";
@@ -629,7 +630,10 @@ function TimelineRowView({
     item.ref,
     !leaving && state.tone === "running" && !cloud && !preparing,
   );
-  const quietFor = quietSince === null ? null : compactAge(quietSince, nowMs);
+  const quietFor =
+    quietSince === null
+      ? null
+      : compactAge(quietSince, toServerClock(item.ref.environmentId, nowMs));
   const subagentCount =
     state.tone === "running" || state.tone === "background" ? subagentsRunning : 0;
   // A quiet run's count stays in its summary: "+3" after No activity reads as activity.

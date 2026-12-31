@@ -11,6 +11,7 @@ import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
+import { toServerClock } from "../clock.ts";
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
@@ -1028,8 +1029,10 @@ export function timelineRowState(
     readonly nowMs: number;
   },
 ): MatterTimelineRowState {
+  // The machine stamped these times, so its own clock ages them.
+  const nowMs = toServerClock(item.ref.environmentId, options.nowMs);
   // How long a request has waited, from the thread's last activity.
-  const waited = compactAge(item.activityAt, options.nowMs);
+  const waited = compactAge(item.activityAt, nowMs);
   if (item.attention === "needs") {
     return { tone: "needs", kind: item.needsKind ?? "request", age: waited };
   }
@@ -1042,13 +1045,13 @@ export function timelineRowState(
   if (item.attention === "running") {
     return {
       tone: item.waitsOnBackground ? "background" : "running",
-      elapsed: compactAge(item.runningSince ?? item.activityAt, options.nowMs),
+      elapsed: compactAge(item.runningSince ?? item.activityAt, nowMs),
     };
   }
-  if (item.failed) return { tone: "failed", age: compactAge(item.activityAt, options.nowMs) };
+  if (item.failed) return { tone: "failed", age: compactAge(item.activityAt, nowMs) };
   return {
     tone: "idle",
-    age: compactAge(options.sort === "created" ? item.createdAt : item.activityAt, options.nowMs),
+    age: compactAge(options.sort === "created" ? item.createdAt : item.activityAt, nowMs),
   };
 }
 

@@ -81,6 +81,17 @@ const OLD_WORDS = [
 const OTHER_SENSES =
   /Umgebungsvariable\p{L}*|Argumente und Umgebung|variables? de entorno|argumentos y su entorno|variables? d’environnement|arguments et son environnement|環境変数|引数と環境|환경\s*변수|인수와 환경|zmienn\p{L}* środowiskow\p{L}*|argumenty i środowisko|variáve(?:l|is) de ambiente|argumentos e o ambiente|переменн\p{L}* окружения|аргументы и окружение|miljövariab\p{L}*|argument och miljö|环境变量|参数和环境/giu;
 
+describe("Wrapped", () => {
+  it("is always Matter Wrapped, in every place upstream names it", () => {
+    expect(rebrandCopy("Open Wrapped 2026")).toBe("Open Matter Wrapped 2026");
+    expect(rebrandCopy("Open your T3 Code Wrapped 2026")).toBe("Open your Matter Wrapped 2026");
+    expect(rebrandCopy(rebrandCopy("Wrapped 2026"))).toBe("Matter Wrapped 2026");
+    expect(rebrandCatalogText("Dein T3 Code Wrapped 2026 öffnen")).toBe(
+      "Dein Matter Wrapped 2026 öffnen",
+    );
+  });
+});
+
 describe("matter/rebrand", () => {
   it("rewrites before GT's compiler, whose transform is ordered pre and hashes message templates", () => {
     const plugin = matterRebrandPlugin();
@@ -389,7 +400,7 @@ describe("matter/rebrand", () => {
       expect(shown.split("\n")).toHaveLength(code.split("\n").length);
       return shown.replace(/\s+/g, " ");
     };
-    const linking = source("cloud/linkEnvironment.ts");
+    const linking = source("../../../packages/client-runtime/src/cloudLink.ts");
     expect(linking).not.toMatch(/relay client[^"]*\."/i);
     const remove = source("components/clerk/RemoveT3ConnectEnvironmentDialog.tsx");
     expect(remove).toContain("keeps its place there. Remove it in");

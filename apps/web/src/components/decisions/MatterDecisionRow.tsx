@@ -107,7 +107,6 @@ export function MatterDecisionRow({
       <label key={o.id} className="flex items-center gap-2 rounded-md p-1 hover:bg-muted">
         {multi ? (
           <Checkbox
-            variant="contrast"
             checked={picked.includes(o.id)}
             onCheckedChange={(checked) =>
               setPicked(checked ? [...picked, o.id] : picked.filter((id) => id !== o.id))

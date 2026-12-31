@@ -40,6 +40,7 @@ export const VoiceWave = memo(function VoiceWave({
   useEffect(() => {
     input.current = { state, level, still, dark };
     player.current?.wake();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new size clears the canvas, so a settled wave draws its frame again
   }, [state, level, still, dark, width, height]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- drives the WebGL canvas while mounted

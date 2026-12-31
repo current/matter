@@ -1,3 +1,4 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { SHORT_PROVIDER_NAME } from "../../matterProviderNames";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
@@ -87,7 +88,11 @@ export interface MatterRowStatus {
 export function subagentStatus(child: MatterThreadItem, nowMs: number): MatterRowStatus {
   if (child.attention === "needs") return { tone: "needs", age: null };
   if (child.attention === "running") {
-    return { tone: "running", age: compactAge(child.runningSince ?? child.activityAt, nowMs) };
+    const since = child.runningSince ?? child.activityAt;
+    return {
+      tone: "running",
+      age: compactAge(since, toServerClock(child.ref.environmentId, nowMs)),
+    };
   }
   if (child.failed) return { tone: "failed", age: null };
   return { tone: "done", age: null };

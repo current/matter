@@ -118,6 +118,8 @@ function timelineCtx(options?: {
     onRespondToApproval: undefined,
     citationRequest: null,
     onReplyToResponse: undefined,
+    onCiteAssistantText: undefined,
+    onAskAssistantTextInSideChat: undefined,
     listRef: { current: null },
     timestampFormat: options?.timestampFormat ?? "24-hour",
     routeThreadKey: `${ENVIRONMENT}:${THREAD}`,
