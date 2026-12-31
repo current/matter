@@ -3147,55 +3147,18 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
           if (rawText.trim() === "/compress" && turnInput.message.attachments.length === 0) {
             return { message: "/compress", prompt: undefined, runtimeInstructions: undefined };
           }
-<<<<<<< refs/up/ours
 
           const promptText = yield* providerMessageTextWithAttachmentPaths({
             text: bot
               ? rawText
-              : yield* resolveCursorSkillText(rawText, turnInput.runtimePolicy.cwd ?? undefined),
+              : yield* resolveCursorSkillText(
+                  rawText,
+                  turnInput.runtimePolicy.cwd ?? undefined,
+                  turnInput.inlineContextLength,
+                ),
             attachments: turnInput.message.attachments,
             resolveAttachmentPath: host.resolveAttachmentPath,
             resolveExtractedTextPath: host.resolveExtractedTextPath,
-||||||| refs/up/base
-          const newText = t3OrchestrationPrompt({
-            prompt: yield* providerMessageTextWithAttachmentPaths({
-              text: yield* resolveCursorSkillText(
-                rawText,
-                turnInput.runtimePolicy.cwd ?? undefined,
-              ),
-              attachments: turnInput.message.attachments,
-              resolveAttachmentPath: host.resolveAttachmentPath,
-              resolveExtractedTextPath: host.resolveExtractedTextPath,
-            }),
-            hasT3Mcp: mcpServers !== undefined,
-            hasDeviceTools,
-            hasBrowserTools,
-            orchestrationDelivered: delivered.orchestration,
-            deviceInstructionsDelivered: delivered.device,
-            browserInstructionsDelivered: delivered.browser,
-            providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
-            providerInstructionsDelivered: delivered.backgroundWait,
-=======
-          const newText = t3OrchestrationPrompt({
-            prompt: yield* providerMessageTextWithAttachmentPaths({
-              text: yield* resolveCursorSkillText(
-                rawText,
-                turnInput.runtimePolicy.cwd ?? undefined,
-                turnInput.inlineContextLength,
-              ),
-              attachments: turnInput.message.attachments,
-              resolveAttachmentPath: host.resolveAttachmentPath,
-              resolveExtractedTextPath: host.resolveExtractedTextPath,
-            }),
-            hasT3Mcp: mcpServers !== undefined,
-            hasDeviceTools,
-            hasBrowserTools,
-            orchestrationDelivered: delivered.orchestration,
-            deviceInstructionsDelivered: delivered.device,
-            browserInstructionsDelivered: delivered.browser,
-            providerInstructions: CURSOR_BACKGROUND_WAIT_INSTRUCTIONS,
-            providerInstructionsDelivered: delivered.backgroundWait,
->>>>>>> refs/up/theirs
           });
           const newText = bot
             ? promptText
@@ -3297,13 +3260,8 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               reportLaunch: true,
             });
-<<<<<<< refs/up/ours
-            const { mcpSession } = agent;
-||||||| refs/up/base
-            const mcpSession = yield* mcpSessions.read(turnInput.threadId);
-=======
             const mcpSession = yield* McpProviderSession.withCommandsOnFirstUse(
-              yield* mcpSessions.read(turnInput.threadId),
+              agent.mcpSession,
               {
                 agent: "cursor",
                 cwd: turnInput.runtimePolicy.cwd ?? process.cwd(),
@@ -3312,7 +3270,6 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
                 },
               },
             );
->>>>>>> refs/up/theirs
             const known = yield* Ref.get(told);
             // A conversation this process has not sent to was told on its first run.
             const delivered =

@@ -1,11 +1,7 @@
-<<<<<<< refs/up/ours
-import { restrictNativeTools, botPrompt } from "@t3tools/provider-core/server/botPolicy";
-||||||| refs/up/base
-=======
 // oxlint-disable effecttsgo/node-builtin-import -- Pure synchronous hashing keeps delivery records small without a runtime dependency.
 import { LISTENER_OWNER_ENV, listenerOwner } from "@t3tools/provider-core/server/listenerOwner";
 import * as NodeCrypto from "node:crypto";
->>>>>>> refs/up/theirs
+import { restrictNativeTools, botPrompt } from "@t3tools/provider-core/server/botPolicy";
 import { makeVoiceDecoder, hasM4aHeader } from "@t3tools/shared/m4a";
 import { encodeSpeechWav } from "@t3tools/shared/speech";
 import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
@@ -266,67 +262,28 @@ function mergeAcpAppContext(
 const sendPromptWhenIdle = Effect.fnUntraced(function* <A>(
   turn: Pick<ActiveAcpTurn, "interrupted" | "finalized" | "lastProgressAt">,
   prompt: () => Effect.Effect<A, EffectAcpErrors.AcpError>,
-<<<<<<< refs/up/ours
-  superseded: () => boolean = () => false,
-  // agy rejects a steer while its prompt waits on a question or approval; it goes out once answered.
-  awaitingAnswer: () => boolean = () => false,
-): Effect.Effect<A, EffectAcpErrors.AcpError> {
-||||||| refs/up/base
-  superseded: () => boolean = () => false,
-): Effect.Effect<A, EffectAcpErrors.AcpError> {
-=======
   retryLimitPaused: Effect.Effect<boolean>,
   superseded: () => boolean,
+  // agy rejects a steer while its prompt waits on a question or approval; it goes out once answered.
+  awaitingAnswer: () => boolean = () => false,
 ): Effect.fn.Return<A, EffectAcpErrors.AcpError> {
->>>>>>> refs/up/theirs
   // A Stop or a prompt-steer can land during the wait, so both are rechecked before each resend.
   const stopped = () => turn.interrupted || turn.finalized || superseded();
-<<<<<<< refs/up/ours
-  const resendWhenIdle = (
-    error: EffectAcpErrors.AcpError,
-  ): Effect.Effect<A, EffectAcpErrors.AcpError> =>
-    Effect.sleep(ACP_BUSY_PROMPT_RETRY_INTERVAL).pipe(
-      Effect.andThen(
-        Effect.suspend(() =>
-          stopped()
-            ? Effect.fail(error)
-            : awaitingAnswer()
-              ? resendWhenIdle(error)
-              : sendPromptWhenIdle(turn, prompt, superseded, awaitingAnswer),
-        ),
-      ),
-    );
-  return prompt().pipe(
-    Effect.catchIf(
-      (error) =>
-        !stopped() &&
-        (isAgentBusyPromptError(error) || (error._tag === "AcpRequestError" && awaitingAnswer())),
-      resendWhenIdle,
-    ),
-  );
-}
-||||||| refs/up/base
-  return prompt().pipe(
-    Effect.catchIf(
-      (error) => isAgentBusyPromptError(error) && !stopped(),
-      (error) =>
-        Effect.sleep(ACP_BUSY_PROMPT_RETRY_INTERVAL).pipe(
-          Effect.andThen(
-            Effect.suspend(() =>
-              stopped() ? Effect.fail(error) : sendPromptWhenIdle(turn, prompt, superseded),
-            ),
-          ),
-        ),
-    ),
-  );
-}
-=======
   let quietRetries = 0;
   let progressAt = turn.lastProgressAt;
   while (true) {
     const sent = yield* Effect.result(prompt());
     if (Result.isSuccess(sent)) return sent.success;
-    if (!isAgentBusyPromptError(sent.failure) || stopped()) return yield* sent.failure;
+    if (stopped()) return yield* sent.failure;
+    if (sent.failure._tag === "AcpRequestError" && awaitingAnswer()) {
+      while (awaitingAnswer()) {
+        yield* Effect.sleep(ACP_BUSY_PROMPT_RETRY_INTERVAL);
+        if (stopped()) return yield* sent.failure;
+      }
+      quietRetries = 0;
+      continue;
+    }
+    if (!isAgentBusyPromptError(sent.failure)) return yield* sent.failure;
     if (turn.lastProgressAt !== progressAt || (yield* retryLimitPaused)) {
       quietRetries = 0;
       progressAt = turn.lastProgressAt;
@@ -337,7 +294,6 @@ const sendPromptWhenIdle = Effect.fnUntraced(function* <A>(
     if (stopped()) return yield* sent.failure;
   }
 });
->>>>>>> refs/up/theirs
 
 /**
  * Emit first chunks and segment-close events immediately; coalesce later chunks into full-text snapshots.
@@ -367,15 +323,9 @@ const ACP_PROMPT_ACTIVITY_UPDATES: ReadonlySet<string> = new Set([
   "compaction_summary_chunk",
 ]);
 
-<<<<<<< refs/up/ours
-export interface AcpAdapterRuntimeInput extends AcpSessionRuntime.AcpSessionActivationOptions {
-||||||| refs/up/base
-export interface AcpAdapterRuntimeInput {
-=======
 const NATIVE_GOAL_TERMINAL_MARKER = /<!--\s*GOAL_(?:COMPLETE|CANCELLED)\s*-->/;
 
-export interface AcpAdapterRuntimeInput {
->>>>>>> refs/up/theirs
+export interface AcpAdapterRuntimeInput extends AcpSessionRuntime.AcpSessionActivationOptions {
   readonly cwd: string;
   readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   readonly sessionProfile?: ProviderAdapter.ProviderSessionProfile;
@@ -1516,7 +1466,6 @@ function acpMcpActivation(context: AcpMcpContext) {
   };
 }
 
-<<<<<<< refs/up/ours
 const THOUGHT_LEVEL_OPTION_ALIASES: ReadonlySet<string> = new Set([
   "thought_level",
   "thinking_level",
@@ -1633,12 +1582,14 @@ export function resolveAcpConfigOptionSelection(
     ...(mappedFromId === undefined ? {} : { mappedFromId }),
   };
 }
-||||||| refs/up/base
-=======
+
 /** One prompt's copy of an instruction block. The latest prompt to carry a block owns its record. */
 interface AcpInstructionDelivery {
   readonly digest: string;
   landed: boolean;
+  /** What this process sent, for the changes a session with its own system prompt is told. */
+  readonly state?: T3AcpInstructionState;
+  readonly text?: string;
 }
 
 interface AcpDeliveredInstructions {
@@ -1660,7 +1611,6 @@ const instructionStateDigest = (state: T3AcpInstructionState) => {
   }
   return digest;
 };
->>>>>>> refs/up/theirs
 
 function nativeThreadId(
   driver: ProviderDriverKind,
@@ -3250,17 +3200,11 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
       function* (input: ProviderAdapter.ProviderAdapterOpenSessionInput) {
         // The workspace's own variables, such as the GitHub login for its repository, reach every
         // process the session starts: the agent, and the terminals it asks for.
-<<<<<<< refs/up/ours
         const restricted = restrictNativeTools(input.runtimePolicy);
         const workspaceEnvironment = restricted
           ? {}
           : ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy);
-||||||| refs/up/base
-        const workspaceEnvironment = ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy);
-=======
-        const workspaceEnvironment = ProviderAdapter.runtimePolicyEnvironment(input.runtimePolicy);
         const sessionCwd = input.runtimePolicy.cwd ?? process.cwd();
->>>>>>> refs/up/theirs
         const readSessionMcpContext = (threadId: ThreadId | null) =>
           Object.keys(workspaceEnvironment).length === 0
             ? readMcpContext(threadId, sessionCwd, workspaceEnvironment)
@@ -3650,9 +3594,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
         const configuredRuntimeMode = yield* Ref.make<
           ProviderAdapter.ProviderAdapterRuntimePolicy["runtimeMode"] | null
         >(null);
-<<<<<<< refs/up/ours
-        const promptInstructionStates = yield* Ref.make(new Map<string, T3AcpInstructionState>());
-        const promptRuntimeInstructions = yield* Ref.make(new Map<string, string>());
         let sessionSystemPromptContext: {
           readonly interactionMode: ProviderInteractionMode;
           readonly hasT3Mcp: boolean;
@@ -3663,10 +3604,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           hasT3Mcp: false,
           hasDeviceTools: false,
           workspaceText: buildWorkspaceInstructions(input.runtimePolicy),
-||||||| refs/up/base
-        const promptInstructionStates = yield* Ref.make(new Map<string, T3AcpInstructionState>());
-        const promptRuntimeInstructions = yield* Ref.make(new Map<string, string>());
-=======
+        };
         const deliveredInstructions = yield* Ref.make(new Map<string, AcpDeliveredInstructions>());
         // Sessions whose persisted record was read. After that only this adapter's own record counts.
         const restoredInstructionSessions = new Set<string>();
@@ -3698,7 +3636,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             hashedRuntimeInstructions = { text, digest: instructionDigest(text) };
           }
           return hashedRuntimeInstructions.digest;
->>>>>>> refs/up/theirs
         };
         const deliveredAppContext = yield* Ref.make(new Map<string, ReadonlyMap<string, string>>());
         // Unique markers keep delayed prompt completions from clearing later compactions.
@@ -12899,9 +12836,13 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             deliveredContext,
             isNativeSlashCommand,
           );
-<<<<<<< refs/up/ours
           const botSystemPrompt = botPrompt(turnInput.runtimePolicy, mcpSession);
           const isBotSession = botSystemPrompt !== undefined;
+          const previousInstructionState = hasInstructions
+            ? instructionState
+            : delivered?.instructions?.landed === true
+              ? delivered.instructions.state
+              : undefined;
           const text =
             isBotSession || isNativeSlashCommand
               ? messageText
@@ -12913,39 +12854,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     : { previousState: previousInstructionState }),
                   ...(systemPromptState === undefined ? {} : { systemPromptState }),
                 });
-          const lastRuntimeInstructions = (yield* Ref.get(promptRuntimeInstructions)).get(
-            sessionId,
-||||||| refs/up/base
-          const text = isNativeSlashCommand
-            ? messageText
-            : t3AcpPromptWithInstructions({
-                prompt: messageText,
-                state: instructionState,
-                ...(previousInstructionState === undefined || compactionMarker !== undefined
-                  ? {}
-                  : { previousState: previousInstructionState }),
-              });
-          const sessionSetup = yield* Ref.get(activeSessionSetup);
-          // The live value includes the agent's default; only the spec's category is named as effort.
-          const thoughtLevel = (yield* runtime.getConfigOptions).find(
-            (option) => option.type === "select" && option.category === "thought_level",
-=======
-          const text = isNativeSlashCommand
-            ? messageText
-            : t3AcpPromptWithInstructions({
-                prompt: messageText,
-                state: instructionState,
-                ...(!hasInstructions || compactionMarker !== undefined
-                  ? {}
-                  : { previousState: instructionState }),
-              });
-          const sessionSetup = yield* Ref.get(activeSessionSetup);
-          // The live value includes the agent's default; only the spec's category is named as effort.
-          const thoughtLevel = (yield* runtime.getConfigOptions).find(
-            (option) => option.type === "select" && option.category === "thought_level",
->>>>>>> refs/up/theirs
           );
-<<<<<<< refs/up/ours
           let runtimeInstructions: string;
           if (isBotSession) {
             runtimeInstructions = carriesSystemInstructions ? "" : (botSystemPrompt ?? "");
@@ -12957,7 +12866,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             const workspaceDelta = acpWorkspaceInstructionsUpdate({
               workspace: buildWorkspaceInstructions(turnInput.runtimePolicy),
               systemPromptWorkspace: sessionSystemPromptContext.workspaceText,
-              lastRuntimeInstructions,
+              lastRuntimeInstructions:
+                delivered?.runtimeInstructions?.landed === true
+                  ? delivered.runtimeInstructions.text
+                  : undefined,
             });
             runtimeInstructions = [feedback, workspaceDelta]
               .filter((part) => part.length > 0)
@@ -12979,46 +12891,14 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                 flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,
             });
           }
-||||||| refs/up/base
-          const runtimeInstructions = buildRuntimeInstructions({
-            agentFeedback: instructionState.hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
-            harness: flavor.runtimeHarness ?? driver,
-            model: turnInput.modelSelection.model,
-            reasoningEffort:
-              thoughtLevel?.type === "select" ? thoughtLevel.currentValue : undefined,
-            runtimePolicy: turnInput.runtimePolicy,
-            pullRequestLinking:
-              sessionSetup === null ||
-              flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,
-          });
-=======
-          const runtimeInstructions = buildRuntimeInstructions({
-            agentFeedback: instructionState.hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
-            harness: flavor.runtimeHarness ?? driver,
-            model: turnInput.modelSelection.model,
-            reasoningEffort:
-              thoughtLevel?.type === "select" ? thoughtLevel.currentValue : undefined,
-            runtimePolicy: turnInput.runtimePolicy,
-            pullRequestLinking:
-              sessionSetup === null ||
-              flavor.sessionCarriesPullRequestLinking?.(sessionSetup.initializeResult) !== true,
-          });
           const runtimeInstructionsDigest = runtimeInstructionDigest(runtimeInstructions);
->>>>>>> refs/up/theirs
           // The agent keeps its own history, so resend only after compaction or when the text changes.
           const sendRuntimeInstructions =
             !isNativeSlashCommand &&
-<<<<<<< refs/up/ours
             runtimeInstructions.length > 0 &&
-            (compactionMarker !== undefined || lastRuntimeInstructions !== runtimeInstructions);
-||||||| refs/up/base
-            (compactionMarker !== undefined ||
-              (yield* Ref.get(promptRuntimeInstructions)).get(sessionId) !== runtimeInstructions);
-=======
             (compactionMarker !== undefined ||
               delivered?.runtimeInstructions?.landed !== true ||
               delivered.runtimeInstructions.digest !== runtimeInstructionsDigest);
->>>>>>> refs/up/theirs
           const promptText = flavor.buildAttachmentPrompt ? trimMessageText(text) : text;
           const prompt: Array<EffectAcpSchema.ContentBlock> =
             promptText.length > 0 ? [{ type: "text", text: promptText }] : [];
@@ -13043,9 +12923,21 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const sentInstructions: AcpDeliveredInstructions = {
             ...(text === messageText
               ? {}
-              : { instructions: { digest: instructionsDigest, landed: false } }),
+              : {
+                  instructions: {
+                    digest: instructionsDigest,
+                    landed: false,
+                    state: instructionState,
+                  },
+                }),
             ...(sendRuntimeInstructions
-              ? { runtimeInstructions: { digest: runtimeInstructionsDigest, landed: false } }
+              ? {
+                  runtimeInstructions: {
+                    digest: runtimeInstructionsDigest,
+                    landed: false,
+                    text: runtimeInstructions,
+                  },
+                }
               : {}),
           };
           yield* Ref.update(deliveredInstructions, (current) =>

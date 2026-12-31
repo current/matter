@@ -690,7 +690,6 @@ it.live(
     ),
 );
 
-<<<<<<< refs/up/ours
 it.live.each(["message", "send-now"] as const)(
   "a %s after Stop during the worktree checkout prepares the worktree again and starts",
   (resumeWith) =>
@@ -836,8 +835,12 @@ it.live("a message to another provider after Stop during setup waits, so nothing
             [stopped!.userMessageId, "interrupted"],
             ["go-ahead", "queued"],
           ],
-||||||| refs/up/base
-=======
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
+);
+
 it.live.each([
   // The agent already works in the worktree, so its packages must still finish installing.
   {
@@ -917,7 +920,6 @@ it.live.each([
             keepsWorktree: thread.worktreePath !== null,
           },
           expected,
->>>>>>> refs/up/theirs
         );
       }).pipe(Effect.provide(fixture.layer));
     }),
