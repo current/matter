@@ -12854,7 +12854,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     : { previousState: previousInstructionState }),
                   ...(systemPromptState === undefined ? {} : { systemPromptState }),
                 });
-          );
           let runtimeInstructions: string;
           if (isBotSession) {
             runtimeInstructions = carriesSystemInstructions ? "" : (botSystemPrompt ?? "");
