@@ -400,31 +400,36 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       ),
     ),
     // The answer started its run on the other machine. Only this side can record it as a task.
-    ({ threadId, requestId }, environmentId, answered) =>
+    ({ action, threadId, requestId }, environmentId, send) =>
       Effect.gen(function* () {
-        if (
-          !("started" in answered) ||
-          answered.started === undefined ||
-          threadId === undefined ||
-          requestId === undefined
-        )
-          return answered;
-        const { runId, status, message } = answered.started;
+        if (action !== "respond" || threadId === undefined || requestId === undefined)
+          return yield* send;
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const remote = yield* RemoteDelegation.RemoteDelegation;
-        const { taskId } = yield* remote.followUp(
+        // Matter: the answer's run counts as launching there until it is recorded here.
+        return yield* remote.whileSendingThere(
           scope,
           environmentId,
-          { message, answeredRequestId: requestId },
-          {
-            threadId,
-            messageId: MessageId.make(`async-answer:${requestId}`),
-            runId,
-            status,
-            delivery: status === "queued" ? "queued" : "started",
-          },
+          threadId,
+          Effect.gen(function* () {
+            const answered = yield* send;
+            if (!("started" in answered) || answered.started === undefined) return answered;
+            const { runId, status, message } = answered.started;
+            const { taskId } = yield* remote.followUp(
+              scope,
+              environmentId,
+              { message, answeredRequestId: requestId },
+              {
+                threadId,
+                messageId: MessageId.make(`async-answer:${requestId}`),
+                runId,
+                status,
+                delivery: status === "queued" ? "queued" : "started",
+              },
+            );
+            return { sequence: answered.sequence, ...(taskId === undefined ? {} : { taskId }) };
+          }),
         );
-        return { sequence: answered.sequence, ...(taskId === undefined ? {} : { taskId }) };
       }),
   ),
   t3_submit_output: McpToolAccess.actsAsCaller((input) =>
