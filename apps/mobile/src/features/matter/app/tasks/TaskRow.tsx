@@ -50,6 +50,7 @@ const CHECK_PADDING_RIGHT = 12;
 const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], MatterState | "done" | "rest">> = {
   needs: "needs",
   plan: "needs",
+  blocked: "needs",
   failed: "failed",
   running: "running",
   done: "done",

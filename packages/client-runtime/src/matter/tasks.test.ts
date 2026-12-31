@@ -108,6 +108,7 @@ describe("linked thread state", () => {
     expect(taskThreadState(shell("working"), statusOf)).toBe("running");
     expect(taskThreadState(shell("preparing"), statusOf)).toBe("running");
     expect(taskThreadState(shell("failed"), statusOf)).toBe("failed");
+    expect(taskThreadState(shell("blocked"), statusOf)).toBe("blocked");
     expect(taskThreadState(shell("ready"), statusOf)).toBe("done");
     expect(taskThreadState(shell("offline"), statusOf)).toBe("idle");
   });

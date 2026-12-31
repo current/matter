@@ -89,6 +89,8 @@ export interface IslandUserInputQuestion {
   readonly header: string;
   readonly question: string;
   readonly multiSelect: boolean;
+  /** The most options a multi-select takes. */
+  readonly maxSelections?: number | undefined;
   readonly allowCustomAnswer: boolean;
   readonly options: ReadonlyArray<IslandUserInputOption>;
 }
@@ -153,7 +155,7 @@ export interface IslandThread {
   /** Driver kind (`claudeAgent`, `codex`, …); null when unknown. */
   readonly providerKind: string | null;
   readonly providerName: string | null;
-  readonly status: "running" | "needs-you" | "done" | "failed" | "limited";
+  readonly status: "running" | "needs-you" | "done" | "failed" | "limited" | "blocked";
   /** The live phase while running; `input` while it needs the user. */
   readonly phase: IslandPhase | null;
   /** The phase in the user's language ("Editing", "Needs your input"). */

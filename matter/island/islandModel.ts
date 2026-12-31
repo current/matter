@@ -87,7 +87,7 @@ export interface IslandShellGeometry {
 export interface IslandRow {
   readonly thread: IslandThread;
   readonly requests: ReadonlyArray<IslandRequest>;
-  readonly state: "needs-you" | "running" | "done" | "failed" | "limited";
+  readonly state: "needs-you" | "running" | "done" | "failed" | "limited" | "blocked";
 }
 
 /**
@@ -157,7 +157,7 @@ export function islandModelRuntime() {
       const requests = thread.requests.filter(
         (request) => !(answered && answered.has(requestId(request))),
       );
-      if (thread.status === "done" || thread.status === "failed" || thread.status === "limited") {
+      if (thread.status === "done" || endedBadly(thread.status)) {
         finished.push({ thread, requests: [], state: thread.status });
       } else if (requests.length > 0) {
         needs.push({ thread, requests, state: "needs-you" });
@@ -206,6 +206,10 @@ export function islandModelRuntime() {
     };
   }
 
+  function endedBadly(status: IslandRow["state"]): boolean {
+    return status === "failed" || status === "limited" || status === "blocked";
+  }
+
   /**
    * One glance at the notch: the user talking beats everything, then whatever needs the user,
    * then a failure not yet seen, then running work, then a ✓ for 4 s after a run finishes.
@@ -223,7 +227,7 @@ export function islandModelRuntime() {
     if (needs.length > 0) {
       return compact("needs-you", needs[0]!.thread, { count: needs.length, phase: "input" });
     }
-    const failed = all.find((row) => row.state === "failed" || row.state === "limited");
+    const failed = all.find((row) => endedBadly(row.state));
     if (failed) return compact("failed", failed.thread, { count: 1 });
     const running = all.filter((row) => row.state === "running");
     if (running.length > 0) {
@@ -276,7 +280,7 @@ export function islandModelRuntime() {
       for (const request of thread.requests) {
         offer("req:" + requestId(request), "needs-you", thread.key);
       }
-      if (thread.status === "done" || thread.status === "failed" || thread.status === "limited") {
+      if (thread.status === "done" || endedBadly(thread.status)) {
         offer(
           "end:" + thread.key + ":" + (thread.finishedAt || 0),
           thread.status === "done" ? "done" : "failed",

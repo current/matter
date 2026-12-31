@@ -80,6 +80,7 @@ const STATUS_RANK: Record<IslandThread["status"], number> = {
   done: 2,
   failed: 2,
   limited: 2,
+  blocked: 2,
 };
 
 /** Needs-you first, then running, then finished; newest first within each. */

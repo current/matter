@@ -364,7 +364,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .sub .ph { flex: 0 1 auto; min-width: 0; }
   .sub .detail { flex: 0 1 auto; min-width: 0; color: color-mix(in srgb, var(--muted) 80%, transparent); }
   .sub .ph .needs-you { color: var(--amber); }
-  .sub .ph .failed, .sub .ph .limited { color: var(--red); }
+  .sub .ph .failed, .sub .ph .limited, .sub .ph .blocked { color: var(--red); }
   .sub .ph .done { color: var(--green); }
   .side { flex: none; align-self: flex-start; padding-top: 1px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
   .time { font-size: 11.5px; font-variant-numeric: tabular-nums; color: var(--subtle); }
@@ -400,6 +400,8 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   .option { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 6px 10px 6px 8px; border-radius: 10px; text-align: left;
     border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.04); }
   .option:hover { background: var(--surface); }
+  .option:disabled { opacity: 0.45; }
+  .option:disabled:hover { background: none; }
   .option.is-picked { background: var(--surface-hover); }
   .option .letter { width: 20px; height: 20px; border-radius: 5px; flex: none; display: inline-flex; align-items: center;
     justify-content: center; font-size: 11px; font-weight: 650; background: var(--surface); color: var(--muted); }
@@ -1020,7 +1022,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
       detail = !request ? "" : request.kind === "approval" ? request.title : request.kind === "question" ? "Question" : "Plan ready";
     } else if (event.kind === "failed") {
       left = '<span class="bang">!</span>';
-      right = '<span class="hud-label red">' + (thread.status === "limited" ? "Usage limit" : "Failed") + "</span>";
+      right = '<span class="hud-label red">' + (thread.status === "limited" ? "Usage limit" : thread.status === "blocked" ? "Blocked" : "Failed") + "</span>";
     } else if (event.kind === "done") {
       left = '<span class="ok">' + ICONS.check + "</span>";
       right = '<span class="hud-label green">Done</span>';
@@ -1369,6 +1371,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (row.state === "done") return { label: "Done", phase: null, detail: "", live: false, tone: "done" };
     if (row.state === "failed") return { label: "Failed", phase: null, detail: "", live: false, tone: "failed" };
     if (row.state === "limited") return { label: "Usage limit", phase: null, detail: "", live: false, tone: "limited" };
+    if (row.state === "blocked") return { label: "Blocked", phase: null, detail: "", live: false, tone: "blocked" };
     if (row.state === "needs-you") {
       const first = row.requests[0];
       // The open card already says what is asked.
@@ -1396,7 +1399,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
   function updateRowSide(entry, row) {
     const t = row.thread;
     const sideEl = entry.sideEl;
-    if (row.state === "done" || row.state === "failed" || row.state === "limited") {
+    if (row.state === "done" || row.state === "failed" || row.state === "limited" || row.state === "blocked") {
       const key = "dismiss:" + t.key;
       if (entry.sideKey !== key) {
         entry.sideKey = key;
@@ -1613,17 +1616,23 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     return (Array.isArray(picked) ? picked.length > 0 : picked !== undefined) || state.custom.trim().length > 0;
   }
 
+  // As many options as a multi-select takes; dropping one makes room again.
+  function picksFull(q, picked) {
+    return q.multiSelect && q.maxSelections !== undefined && Array.isArray(picked) && picked.length >= q.maxSelections;
+  }
+
   function questionCard(row, input) {
     const state = questionState(input);
     const q = input.questions[state.index] || input.questions[0];
     if (!q) return "";
     const picked = state.answers[q.id];
     const pickedSet = new Set(Array.isArray(picked) ? picked : picked ? [picked] : []);
+    const full = picksFull(q, picked);
     let html = subagentNote(row, input, "") + '<div class="q-text" title="' + esc(q.question) + '">' + esc(q.question) +
       (input.questions.length > 1 ? '<span class="q-step">' + (state.index + 1) + "/" + input.questions.length + "</span>" : "") + "</div>";
     html += '<div class="options">' + q.options.map((option, i) =>
-      '<button class="option' + (pickedSet.has(option.value) ? " is-picked" : "") + '" data-action="pick-option" data-value="' + esc(option.value) + '">' +
-      '<span class="letter">' + String.fromCharCode(65 + i) + "</span><span><div>" + esc(option.label) + "</div>" +
+      '<button class="option' + (pickedSet.has(option.value) ? " is-picked" : "") + '" data-action="pick-option" data-value="' + esc(option.value) + '"' +
+      (full && !pickedSet.has(option.value) ? " disabled" : "") + '>' + '<span class="letter">' + String.fromCharCode(65 + i) + "</span><span><div>" + esc(option.label) + "</div>" +
       (option.description ? '<div class="desc">' + esc(option.description) + "</div>" : "") + "</span></button>").join("") + "</div>";
     if (q.allowCustomAnswer) html += '<input class="custom" id="custom-answer" placeholder="Something else…" value="' + esc(state.custom) + '" />';
     const last = state.index >= input.questions.length - 1;
@@ -2437,6 +2446,7 @@ export function buildIslandHtml(botFaces: readonly string[] = []): string {
     if (!q) return;
     if (q.multiSelect) {
       const current = Array.isArray(state.answers[q.id]) ? state.answers[q.id] : [];
+      if (!current.includes(value) && picksFull(q, current)) return;
       state.answers[q.id] = current.includes(value) ? current.filter((v) => v !== value) : current.concat([value]);
     } else {
       state.answers[q.id] = value;

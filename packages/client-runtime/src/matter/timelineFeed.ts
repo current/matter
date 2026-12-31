@@ -16,11 +16,17 @@ import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import { effectiveSnoozed } from "../state/threadSettled.ts";
 import { sortPinnedThreadsByOrderKey } from "../state/threadSort.ts";
+import {
+  resolveThreadListRowStatus,
+  resolveThreadRequest,
+  type ThreadListRowStatusInput,
+} from "../state/threadStatus.ts";
 import { resolveThreadCurrentPullRequestLink } from "../threadPullRequests.ts";
 
 /** Where a thread sits in the attention order, most urgent first. */
 export type MatterThreadAttention = "needs" | "running" | "review" | "idle";
-export type MatterNeedsKind = "approval" | "input" | "request" | "limited";
+/** "blocked": the last run ended on something the agent was not allowed to do. */
+export type MatterNeedsKind = "approval" | "input" | "request" | "limited" | "blocked";
 export const MATTER_TIMELINE_SORTS = ["updated", "created", "name"] as const;
 export type MatterTimelineSort = (typeof MATTER_TIMELINE_SORTS)[number];
 /** What the sections between Pinned and Snoozed stand for. */
@@ -55,6 +61,10 @@ export interface MatterThreadItem {
   readonly projectKey: string | null;
   readonly projectName: string | null;
   readonly attention: MatterThreadAttention;
+  /**
+   * What it waits on. "blocked" is the exception: there is nothing to answer, so it comes with
+   * `attention: "review"` and behaves as a failed run does, gone once the chat is opened.
+   */
   readonly needsKind: MatterNeedsKind | null;
   readonly failed: boolean;
   readonly unread: boolean;
@@ -151,7 +161,7 @@ export function withMachinesAway<T extends MatterThreadItem>(
     return {
       ...item,
       attention: live ? (item.unread ? "review" : "idle") : item.attention,
-      needsKind: null,
+      needsKind: stoppedBlocked(item) ? item.needsKind : null,
       runningSince: null,
       waitsOnBackground: false,
       decisions: 0,
@@ -180,6 +190,7 @@ export type MatterRowStatusInput =
   | "offline"
   | "approval"
   | "action"
+  | "blocked"
   | "input"
   | "request"
   | "limited"
@@ -188,6 +199,20 @@ export type MatterRowStatusInput =
   | "waiting"
   | "failed"
   | "ready";
+
+/**
+ * A client's row status, with the run that ended on a blocked action told apart: upstream says
+ * "action" for it too, though nothing in that chat waits for an answer.
+ */
+export function matterRowStatus(thread: ThreadListRowStatusInput): MatterRowStatusInput {
+  const status = resolveThreadListRowStatus(thread);
+  return status === "action" && resolveThreadRequest(thread) === null ? "blocked" : status;
+}
+
+/** Whether its last run ended on something the agent was not allowed to do. */
+export function stoppedBlocked(item: Pick<MatterThreadItem, "needsKind">): boolean {
+  return item.needsKind === "blocked";
+}
 
 /**
  * The client-neutral part of a sidebar item. Each client passes its own row status and unread
@@ -235,6 +260,10 @@ export function buildMatterThreadItem(
           : unread
             ? "review"
             : "idle";
+      break;
+    case "blocked":
+      attention = "review";
+      needsKind = "blocked";
       break;
     case "failed":
       attention = "review";
@@ -528,8 +557,8 @@ function runningAt(item: MatterThreadItem): number {
 
 /**
  * Whether a thread waits on the user: its own request, a subagent's, an Orchestrate lead's
- * decision, or a failed run nobody has looked at yet. Opening a failed thread reads it, which
- * drops it back to its day.
+ * decision, or a failed or blocked run nobody has looked at yet. Opening such a thread reads it,
+ * which drops it back to its day.
  */
 export function timelineRaisesHand(
   item: MatterThreadItem,
@@ -538,7 +567,11 @@ export function timelineRaisesHand(
   if (item.attention === "needs" || needsChildParents.has(item.key)) return true;
   if ((item.decisions ?? 0) > 0) return true;
   return (
-    item.failed && item.unread && !item.suppressUnreadAttention && !item.settled && !item.snoozed
+    (item.failed || stoppedBlocked(item)) &&
+    item.unread &&
+    !item.suppressUnreadAttention &&
+    !item.settled &&
+    !item.snoozed
   );
 }
 
@@ -649,6 +682,7 @@ export function timelineRowDensity(
     section.kind === "project" &&
     item.attention !== "running" &&
     !item.failed &&
+    !stoppedBlocked(item) &&
     item.branch === null &&
     item.worktreePath === null &&
     item.pullRequest === null
@@ -1037,9 +1071,9 @@ export function timelineRowState(
     return { tone: "needs", kind: item.needsKind ?? "request", age: waited };
   }
   if (options.childNeedsYou) return { tone: "needs", kind: "subagent", age: waited };
-  // A real request or an unread failure keeps its own word; decisions come after them.
+  // A real request, an unread failure or a block keeps its own word; decisions come after them.
   const decisions = item.decisions ?? 0;
-  if (decisions > 0 && !(item.failed && item.unread)) {
+  if (decisions > 0 && !((item.failed || stoppedBlocked(item)) && item.unread)) {
     return { tone: "needs", kind: "decision", age: waited, count: decisions };
   }
   if (item.attention === "running") {
@@ -1048,6 +1082,7 @@ export function timelineRowState(
       elapsed: compactAge(item.runningSince ?? item.activityAt, nowMs),
     };
   }
+  if (stoppedBlocked(item)) return { tone: "needs", kind: "blocked", age: waited };
   if (item.failed) return { tone: "failed", age: compactAge(item.activityAt, nowMs) };
   return {
     tone: "idle",
@@ -1189,6 +1224,7 @@ export function withInboxDecisions<T extends MatterThreadItem>(
         (d) =>
           d.source.kind === "failed_run" ||
           (!item.failed &&
+            !stoppedBlocked(item) &&
             item.attention === "review" &&
             (d.source.kind === "prose_decision" || d.source.kind === "merge_settle")),
       )
