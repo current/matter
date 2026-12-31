@@ -176,16 +176,14 @@ export const isOnPaidOverage = (
   !exhaustedUsageWindow(provider, now, model) &&
   exhaustedUsageWindow(provider, now, model, true) !== undefined;
 
-/** Matter: whether work may go to this account by itself while it bills per use. */
-export const mayPayPerUse = (
-  settings: Pick<
-    ServerSettings,
-    "mattrDelegationAllowPayPerUse" | "mattrDelegationAllowedPayPerUseInstanceIds"
-  >,
+/**
+ * Matter: whether work may go to this account by itself while it is on paid overage. Only the
+ * user's own tick counts: `mattrDelegationAllowPayPerUse` is on in installs that never asked.
+ */
+export const mayUsePaidOverage = (
+  settings: Pick<ServerSettings, "mattrDelegationAllowedPayPerUseInstanceIds">,
   instanceId: ProviderInstanceId,
-): boolean =>
-  settings.mattrDelegationAllowPayPerUse ||
-  settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(instanceId);
+): boolean => settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(instanceId);
 
 interface AccountChoiceInput {
   readonly providers: readonly ServerProvider[];
@@ -251,11 +249,11 @@ export function availableAccountSelection(
       ),
   );
   if (included || !stopped) return included ?? null;
-  // Paid overage only for an account that has stopped, and only where the user lets work pay per
-  // use, or for an offer the user presses.
+  // Paid overage only for an account that has stopped, and only onto one the user ticked, or for
+  // an offer the user presses.
   return (
     candidates.find(
-      ({ instanceId }) => input.offersOverage === true || mayPayPerUse(settings, instanceId),
+      ({ instanceId }) => input.offersOverage === true || mayUsePaidOverage(settings, instanceId),
     ) ?? null
   );
 }

@@ -5,7 +5,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
-import { mayPayPerUse } from "@t3tools/shared/usageLimits";
+import { mayUsePaidOverage } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -153,7 +153,7 @@ const make = Effect.gen(function* () {
       excludedInstanceIds: settings.value.fallbackExcludedInstanceIds,
       unreadableInstanceIds,
       tier: input.tier,
-      mayPayPerUse: (instanceId) => mayPayPerUse(settings.value, instanceId),
+      mayUsePaidOverage: (instanceId) => mayUsePaidOverage(settings.value, instanceId),
       nowMs: DateTime.toEpochMillis(yield* DateTime.now),
     });
   });

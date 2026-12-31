@@ -68,13 +68,21 @@ describe("delegation pool", () => {
         ],
       },
     });
-    const settings = DEFAULT_SERVER_SETTINGS;
     expect(isPayPerUseProvider(copilot, now)).toBe(true);
-    expect(isInMatterDelegationPool(settings, copilot, now)).toBe(false);
-    const ticked = { ...settings, ...matterDelegationPoolPatch(settings, copilot, true, now) };
-    expect(isInMatterDelegationPool(ticked, copilot, now)).toBe(true);
     expect(isPayPerUseProvider(copilot, later)).toBe(false);
-    expect(isInMatterDelegationPool(settings, copilot, later)).toBe(true);
+    for (const settings of [
+      DEFAULT_SERVER_SETTINGS,
+      { ...DEFAULT_SERVER_SETTINGS, mattrDelegationAllowPayPerUse: true },
+    ]) {
+      expect(isInMatterDelegationPool(settings, copilot, now)).toBe(false);
+      expect(isInMatterDelegationPool(settings, copilot, later)).toBe(true);
+      const ticked = { ...settings, ...matterDelegationPoolPatch(settings, copilot, true, now) };
+      expect(isInMatterDelegationPool(ticked, copilot, now)).toBe(true);
+      // Unticking also takes back what the tick let account switching and predictions spend.
+      const unticked = { ...ticked, ...matterDelegationPoolPatch(ticked, copilot, false, now) };
+      expect(isInMatterDelegationPool(unticked, copilot, now)).toBe(false);
+      expect(unticked.mattrDelegationAllowedPayPerUseInstanceIds).toEqual([]);
+    }
   });
 
   it("keeps it in where the install already allowed it", () => {

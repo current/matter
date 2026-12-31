@@ -131,7 +131,7 @@ describe("Matter delegation policy", () => {
     }
   });
 
-  it("refuses an account past its included usage until the user allows it", () => {
+  it("refuses an account past its included usage until the user ticks it", () => {
     const copilotId = ProviderInstanceId.make("githubCopilot");
     const copilot = (usedPercent: number) =>
       provider(copilotId, {
@@ -142,17 +142,15 @@ describe("Matter delegation policy", () => {
           ],
         },
       });
-    const settings = DEFAULT_SERVER_SETTINGS;
-    assert.isFalse(matterDelegationNeedsOptIn(settings, copilot(99), claudeMain, now));
-    assert.isTrue(matterDelegationNeedsOptIn(settings, copilot(100), claudeMain, now));
-    assert.isFalse(matterDelegationNeedsOptIn(settings, copilot(100), copilotId, now));
-    for (const allowed of [
-      { mattrDelegationAllowPayPerUse: true },
-      { mattrDelegationAllowedPayPerUseInstanceIds: [copilotId] },
-    ])
-      assert.isFalse(
-        matterDelegationNeedsOptIn({ ...settings, ...allowed }, copilot(100), claudeMain, now),
-      );
+    // An install that keeps pay-per-use accounts allowed has not agreed to paid overage.
+    const settings = { ...DEFAULT_SERVER_SETTINGS, mattrDelegationAllowPayPerUse: true };
+    for (const install of [settings, DEFAULT_SERVER_SETTINGS]) {
+      assert.isFalse(matterDelegationNeedsOptIn(install, copilot(99), claudeMain, now));
+      assert.isTrue(matterDelegationNeedsOptIn(install, copilot(100), claudeMain, now));
+      assert.isFalse(matterDelegationNeedsOptIn(install, copilot(100), copilotId, now));
+      const ticked = { ...install, mattrDelegationAllowedPayPerUseInstanceIds: [copilotId] };
+      assert.isFalse(matterDelegationNeedsOptIn(ticked, copilot(100), claudeMain, now));
+    }
     // The session's pool outlives the month, so it stays listed there.
     assert.include(
       matterDelegationPool([provider(claudeMain), copilot(100)], settings).pool,

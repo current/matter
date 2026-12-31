@@ -50,13 +50,13 @@ export function predictionRoutes(input: {
   readonly unreadableInstanceIds?: ReadonlySet<ProviderInstanceId> | undefined;
   readonly tier?: PredictionRouteTier | undefined;
   /** Accounts that may go past their included usage for this; none when left out. */
-  readonly mayPayPerUse?: (instanceId: ProviderInstanceId) => boolean;
+  readonly mayUsePaidOverage?: (instanceId: ProviderInstanceId) => boolean;
   readonly nowMs: number;
 }): ReadonlyArray<PredictionRoute> {
   const fast = input.tier === "fast";
   const hasUsage = (provider: ServerProvider, model: string | undefined) =>
     usable(provider, input.nowMs, model) &&
-    (input.mayPayPerUse?.(provider.instanceId) === true ||
+    (input.mayUsePaidOverage?.(provider.instanceId) === true ||
       !isOnPaidOverage(provider, input.nowMs, model ?? null));
   const claudeModel = fast ? FAST_CLAUDE_MODEL : PREDICTION_CLAUDE_MODEL;
   const excluded = new Set<string>(input.excludedInstanceIds);
