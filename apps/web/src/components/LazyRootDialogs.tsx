@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { lazy, Suspense, useEffect } from "react";
 
 import { onDemand, useLoadedAfterFirstScreen } from "../lib/matterOnDemand";
+import { closeThreadWorkspaceDialog, threadWorkspaceDialogAtom } from "../state/threadWorkspace";
 import { finishCustomSnooze, useCustomSnoozeRequest } from "./customSnoozeDialogStore";
 import { DialogWindow } from "./DialogWindow";
 import { mcpAppDialogRequestAtom } from "./mcp/useInAnotherAppDialogStore";
@@ -49,4 +50,25 @@ export function UseInAnotherAppDialogHost() {
       <LazyUseInAnotherAppDialog requested={request.environmentId} />
     </Suspense>
   );
+}
+
+const ThreadWorkspaceDialog = onDemand(() =>
+  import("./chat/ThreadWorkspaceDialog").then((module) => module.ThreadWorkspaceDialogHost),
+);
+
+/** Its project picker brings the virtual list library. */
+export function ThreadWorkspaceDialogHost() {
+  const request = useAtomValue(threadWorkspaceDialogAtom);
+  return request === null ? null : (
+    <ThreadWorkspaceDialog onUnavailable={() => closeThreadWorkspaceDialog(request)} />
+  );
+}
+
+const ProjectCloneToasts = onDemand(() =>
+  import("./ProjectCloneToastCoordinator").then((module) => module.ProjectCloneToastCoordinator),
+);
+
+/** Removing a cloned project reads its drafts, which brings the Markdown reader. */
+export function ProjectCloneToastCoordinator() {
+  return useLoadedAfterFirstScreen(ProjectCloneToasts) ? <ProjectCloneToasts /> : null;
 }
