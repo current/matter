@@ -5,8 +5,8 @@ import {
 import {
   type AuthPairingCredentialResult,
   AuthStandardClientScopes,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";

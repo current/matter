@@ -1,5 +1,6 @@
-import type { OrchestrationV2ProjectedTurnItem, ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
 import * as Linking from "expo-linking";
 import { useEffect } from "react";
 import { AppState, Platform } from "react-native";

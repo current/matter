@@ -1,5 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { AuthOrchestrationReadScope, type ScopedThreadRef } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { type ComponentProps, useLayoutEffect, useState } from "react";
 import { useIncrementalTimelineEntries } from "../../hooks/useIncrementalTimelineEntries";

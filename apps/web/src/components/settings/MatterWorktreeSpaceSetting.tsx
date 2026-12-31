@@ -3,7 +3,7 @@ import {
   worktreesLeft,
   worktreeSpaceBytes,
 } from "@t3tools/client-runtime/matter/worktree-space";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

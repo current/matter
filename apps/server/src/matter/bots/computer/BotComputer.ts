@@ -1,17 +1,18 @@
 // oxlint-disable effecttsgo/node-builtin-import -- The desktop runs beside the host's browser profiles.
 import * as NodePath from "node:path";
 import * as NodeCrypto from "node:crypto";
-import {
-  EnvironmentId,
-  type MatterBot,
-  type MatterBotComputerSleepReason,
-  type MatterBotComputerThumbnail,
-  type MatterBotDesktopAction,
-  type MatterDesktopArchiveRequest,
-  type MatterDesktopDeleteRequest,
-  type MatterDesktopTransfer,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotComputerSleepReason,
+  MatterBotComputerThumbnail,
+} from "@t3tools/contracts/matterBotComputerSteps";
+import type {
+  MatterBot,
+  MatterBotDesktopAction,
+  MatterDesktopArchiveRequest,
+  MatterDesktopDeleteRequest,
+  MatterDesktopTransfer,
+} from "@t3tools/contracts/matterNativeBots";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -23,7 +24,8 @@ import * as Option from "effect/Option";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import type { Page } from "playwright-core";
 import type { AuthenticatedSession } from "../../../auth/EnvironmentAuth.ts";

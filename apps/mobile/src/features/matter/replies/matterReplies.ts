@@ -8,11 +8,13 @@ import {
 import type {
   EnvironmentId,
   MessageId,
-  OrchestrationMessageContext,
-  ResponseContextRecord,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+} from "@t3tools/contracts/composerContext";
 import { useSyncExternalStore } from "react";
 
 import { requestThreadMessageJump } from "../../threads/threadMessageJump";

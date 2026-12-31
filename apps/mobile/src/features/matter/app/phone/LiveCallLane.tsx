@@ -1,4 +1,5 @@
-import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";

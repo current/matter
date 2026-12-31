@@ -1,4 +1,4 @@
-import type { AddonEntry } from "@t3tools/contracts";
+import type { AddonEntry } from "@t3tools/contracts/matterAddons";
 import { useSyncExternalStore } from "react";
 
 import { getAddonStoreState, subscribeAddonStore } from "./addonStore";

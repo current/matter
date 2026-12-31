@@ -3,7 +3,7 @@ import {
   toolGroupAction,
   type ToolGroupAction,
 } from "@t3tools/client-runtime/work-log/presentation";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { resolveT3McpToolDefinition } from "@t3tools/shared/t3McpToolPresentation";
 import type { SFSymbol, SymbolWeight } from "expo-symbols";
 

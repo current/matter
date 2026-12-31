@@ -1,4 +1,4 @@
-import { type MatterBotMemoryFile, type MatterBotRecallHit } from "@t3tools/contracts";
+import type { MatterBotMemoryFile, MatterBotRecallHit } from "@t3tools/contracts/matterNativeBots";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

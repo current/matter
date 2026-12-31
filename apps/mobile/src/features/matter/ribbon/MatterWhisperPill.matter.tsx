@@ -4,13 +4,12 @@ import {
   type MatterWhisperRow,
   type MatterWhisperSegmentKind,
 } from "@t3tools/client-runtime/matter/whisper";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2Subagent,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { Fragment, type ReactNode } from "react";

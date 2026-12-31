@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { expect, it } from "vite-plus/test";
 import { DESIGN_BREAKPOINT_TARGET_ATTRIBUTE, designFrameAtWidth } from "./designBreakpoints";
 import {

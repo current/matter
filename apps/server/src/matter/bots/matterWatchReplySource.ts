@@ -1,14 +1,14 @@
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import {
   isMatterBotDirectChat,
-  matterBotMainThreadId,
-  type MessageId,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2RunAttemptJson,
   OrchestrationV2RunJson,
   OrchestrationV2TurnItemJson,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

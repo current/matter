@@ -5,7 +5,7 @@ import { rebrandTimelineServerText } from "@t3tools/client-runtime/matter/timeli
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { resumeThread } from "@t3tools/client-runtime/state/resume-thread";
 import { canRetryFailure } from "@t3tools/client-runtime/state/thread-execution";
-import { isMatterBotFamilyThread } from "@t3tools/contracts";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useState } from "react";
 import { Keyboard, StyleSheet, View } from "react-native";

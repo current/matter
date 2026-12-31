@@ -1,10 +1,10 @@
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   MAX_MATTER_DELEGATION_PER_ACCOUNT,
   resolveProjectProviderInstanceEnabled,
-  type ProviderInstanceId,
-  type ServerProvider,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { isPayPerUseProvider, payPerUseNeedsOptIn } from "@t3tools/shared/matterUsagePace";
 
 export { isPayPerUseProvider };

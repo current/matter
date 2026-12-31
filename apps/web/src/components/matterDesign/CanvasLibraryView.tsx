@@ -1,12 +1,11 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasFolder,
   CanvasListInput,
   CanvasListResult,
   CanvasResourceUpdateInput,
   CanvasWorkSummary,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages, plural, part } from "gt-react";
 import {

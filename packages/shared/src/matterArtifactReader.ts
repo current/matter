@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import { parseMarkdownWithMath } from "./markdownMath.ts";
 import { prepareReaderFrame } from "./matterArtifactDocument.ts";
 import { foldArtifactMedia } from "./matterArtifactMedia.ts";

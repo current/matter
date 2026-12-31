@@ -1,11 +1,11 @@
-import { isClaudeCodeDriver } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
 import type {
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2RemoteTaskChild,
   OrchestrationV2Subagent,
-  ProviderDriverKind,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 
 import { formatSubagentDisplayTitle } from "../state/subagentDisplay.ts";

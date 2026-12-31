@@ -4,7 +4,7 @@ import {
   type CanvasTokenMode,
   type CanvasTokenOperation,
   type CanvasWork,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { designTokenModes } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, plural, part } from "gt-react";
 import { MoonIcon, Settings2Icon, StarIcon, SunIcon, Trash2Icon } from "lucide-react";

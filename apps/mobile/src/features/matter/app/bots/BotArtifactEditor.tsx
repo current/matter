@@ -4,7 +4,7 @@ import type {
   NativeStackHeaderItem,
   NativeStackHeaderItemMenuAction,
 } from "@react-navigation/native-stack";
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
   artifactClient,
   latestArtifact,

@@ -1,9 +1,7 @@
 // oxlint-disable effecttsgo/global-fetch -- The bridge's connect callback runs outside Effect, from the helper's hotkey.
-import {
-  isModifierPairShortcut,
-  MatterGlobalVoiceCommand,
-  PRIMARY_LOCAL_ENVIRONMENT_ID,
-} from "@t3tools/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts/ipc";
+import { MatterGlobalVoiceCommand } from "@t3tools/contracts/matterGlobalVoice";
+import { isModifierPairShortcut } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

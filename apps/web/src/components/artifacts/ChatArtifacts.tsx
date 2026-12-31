@@ -1,5 +1,6 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { EnvironmentId, MatterChatArtifact } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import { useGT } from "gt-react";
 import { FolderOpenIcon } from "lucide-react";
 import {

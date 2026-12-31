@@ -9,7 +9,8 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { peerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
-import { AuthAccessReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthAccessReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 import { useCallback, useContext, useState } from "react";

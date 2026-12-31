@@ -1,16 +1,14 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import {
-  type MatterBotArtifactDetail,
   matterBotMainThreadId,
   type MatterBotScratchpadItem,
   type MatterBotWithActivity,
-  ProjectId,
-  ProviderInstanceId,
-  type ScheduledTask,
-  ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { BotArchive } from "./matterBotArchive";

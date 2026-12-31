@@ -4,18 +4,11 @@ import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  matterBotMainThreadId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  ThreadId,
-  type MatterBot,
-  type MatterRoutineTriggerInput,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { MatterRoutineTriggerInput } from "@t3tools/contracts/matterRoutineTriggers";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

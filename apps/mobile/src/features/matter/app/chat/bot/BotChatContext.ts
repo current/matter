@@ -1,6 +1,6 @@
 import { matterBotChatTheme } from "@t3tools/client-runtime/matter/bot-avatar";
 import { useColorScheme } from "react-native";
-import type { MatterBotAvatar } from "@t3tools/contracts";
+import type { MatterBotAvatar } from "@t3tools/contracts/matterNativeBots";
 import { createContext, use, useMemo } from "react";
 
 /** The bot a chat belongs to, which its transcript, status line and composer speak as. */

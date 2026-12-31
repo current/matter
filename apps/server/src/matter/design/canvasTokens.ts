@@ -9,8 +9,8 @@ import {
   type CanvasTokenLibrary,
   type CanvasTokenMode,
   type CanvasWork,
-  type DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designTokenCycles,
   designTokenModes,

@@ -1,4 +1,4 @@
-import type { PhoneFunnelStatus } from "@t3tools/contracts";
+import type { PhoneFunnelStatus } from "@t3tools/contracts/matterPhone";
 
 /**
  * The Tailscale Funnel the provider reaches the phone listener through. Matter only ever

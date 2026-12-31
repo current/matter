@@ -1,5 +1,5 @@
 import { MATTER_INTERACTION_MODES } from "@t3tools/client-runtime/matter/interaction-mode";
-import type { ProviderInteractionMode } from "@t3tools/contracts";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { useGT, useMessages } from "gt-react-native";
 import { Pressable, View } from "react-native";
 

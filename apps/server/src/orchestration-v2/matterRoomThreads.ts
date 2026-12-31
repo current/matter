@@ -1,17 +1,20 @@
+import type { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type CommandId,
-  IDLE_COMPACTION_TEXT,
-  isMatterRoomThread,
   MATTER_ROOM_THREAD_PREFIX,
+  matterRoomThreadBinding,
+} from "@t3tools/contracts/matterBotRooms";
+import {
   MatterBotTopicCreateRequest,
   matterBotMainThreadId,
-  matterRoomThreadBinding,
+} from "@t3tools/contracts/matterNativeBots";
+import {
+  IDLE_COMPACTION_TEXT,
+  isMatterRoomThread,
   type OrchestrationV2AppThread,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 

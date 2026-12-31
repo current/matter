@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 
 import { environmentCatalog } from "../../../../connection/catalog";

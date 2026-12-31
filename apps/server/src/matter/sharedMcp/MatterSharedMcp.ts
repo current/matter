@@ -8,15 +8,14 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
 
+import { mcpServerVariableRecord, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_SHARED_MCP_PATH_PREFIX,
   type MatterSharedMcpScope,
-  mcpServerVariableRecord,
-  type ProviderDriverKind,
-  type ResolvedMcpServer,
-  type ServerSettings,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterSharedMcp";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
 import { sharedMcpScope } from "@t3tools/shared/matterSharedMcp";
 import * as Context from "effect/Context";

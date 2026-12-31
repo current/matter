@@ -22,13 +22,13 @@ import {
   type CardTone,
   type WeatherGlyph,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import type {
-  EnvironmentId,
-  MatterBotArtifact,
   MatterBotFlightEnd,
   MatterBotTableColumn,
   MatterBotWeatherCondition,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import * as Clipboard from "expo-clipboard";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, part, plural } from "gt-react-native";

@@ -12,7 +12,7 @@ import type {
   AsidePendingQuestion,
   AsideSession,
   AsideTranscriptImage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 

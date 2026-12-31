@@ -1,4 +1,4 @@
-import { isDesignFrameLiveUrl } from "@t3tools/contracts";
+import { isDesignFrameLiveUrl } from "@t3tools/contracts/matterDesign/designLiveUrl";
 
 const BARE_HOST = /^(?:\[[0-9a-f:]+\]|[a-z0-9-]+(?:\.[a-z0-9-]+)*)(?::\d{1,5})?(?:[/?#]|$)/i;
 const LOCAL_HOST =

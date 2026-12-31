@@ -3,7 +3,7 @@ import type {
   PreviewSnapshot,
   PreviewSnapshotElement,
   PreviewSnapshotNode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/previewSnapshot";
 
 /**
  * "Snapshot to canvas": the page script that reads the preview's visible DOM. It is embedded with

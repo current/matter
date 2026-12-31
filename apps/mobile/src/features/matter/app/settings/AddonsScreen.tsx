@@ -5,11 +5,8 @@ import {
   offeredAddonEntries,
 } from "@t3tools/client-runtime/matter/addon-catalog";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
-import {
-  AuthSettingsWriteScope,
-  type AddonEntry,
-  type AddonListResponse,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { AddonEntry, AddonListResponse } from "@t3tools/contracts/matterAddons";
 import { useIsFocused } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState, useSyncExternalStore } from "react";

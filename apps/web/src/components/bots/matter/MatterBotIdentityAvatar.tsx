@@ -1,9 +1,9 @@
 import { defaultMatterBotAvatar } from "@t3tools/client-runtime/matter/bot-avatar";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import {
   MatterBotActivity,
   MatterBotAvatar as MatterBotAvatarSchema,
-  type BotIdentity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import type { BotAvatarProps } from "../BotAvatarRenderer";

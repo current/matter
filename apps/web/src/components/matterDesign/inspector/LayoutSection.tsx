@@ -1,10 +1,10 @@
+import type { CanvasFrameLayoutPatch } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   DESIGN_FRAME_MAX_HEIGHT,
   DESIGN_FRAME_MAX_WIDTH,
   DESIGN_FRAME_MIN_SIZE,
-  type CanvasFrameLayoutPatch,
   type DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { useLayoutEffect, useState } from "react";
 import { selectionKey } from "../canvasStores";
 import { useCanvasLiveGeometry } from "../editor/canvasLiveGeometry";

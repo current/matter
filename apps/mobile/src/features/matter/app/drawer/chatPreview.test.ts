@@ -1,5 +1,5 @@
 import type { MatterTimelineRowState } from "@t3tools/client-runtime/matter/timeline-feed";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { mSource as m } from "gt-react-native";

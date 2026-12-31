@@ -1,5 +1,6 @@
 import { pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
-import type { MatterBotArtifact, MatterChatArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 
 type Section = "pinned" | "today" | "yesterday" | "week" | "earlier";
 

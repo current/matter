@@ -1,11 +1,10 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import { ConnectionCard } from "../rakazo/ConnectionCard";
+import { AuthSettingsWriteScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import {
-  AuthSettingsWriteScope,
-  AuthProvidersManageScope,
   matterBotMcpPreset,
   matterBotPresetNeedsClient,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotMcpPresets";
 import { useEnvironmentScope } from "../../../../state/session";
 import { useMatterApiConfig } from "../../../../addons/matterApi";
 import { usePresetConnect } from "../MatterBotPresetApps";

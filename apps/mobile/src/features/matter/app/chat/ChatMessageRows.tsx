@@ -11,13 +11,13 @@ import type { SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt"
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { approvedPlanMarkdown } from "@t3tools/client-runtime/matter/plan-approval";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
-import type { MessageId, TurnItemId } from "@t3tools/contracts";
+import type { MessageId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
 import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import {
   Fragment,

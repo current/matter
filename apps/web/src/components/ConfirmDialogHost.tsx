@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from "./ui/alert-dialog";
 import { Button } from "./ui/button";
+import { ScrollArea } from "./ui/scroll-area";
 import type { MessageResolver } from "../i18n/messages";
 
 type ConfirmationCopy = {
@@ -66,6 +67,7 @@ export function ConfirmDialogHost() {
   const confirmLabel = (state.status !== "idle" && state.confirmLabel) || m(msg("Confirm"));
   const confirmVariant = state.status === "idle" ? "default" : state.variant;
   const focusConfirm = state.status !== "idle" && state.initialFocus === "confirm";
+  const details = state.status === "idle" ? null : state.details;
   const onCancel = () => queue.respond(state, false);
   const onConfirm = () => queue.respond(state, true);
 
@@ -79,8 +81,16 @@ export function ConfirmDialogHost() {
         if (!open) queue.completeClose(state);
       }}
     >
+<<<<<<< refs/up/ours
       <AlertDialogPopup data-matter-alert="">
         <AlertDialogHeader>
+||||||| refs/up/base
+      <AlertDialogPopup>
+        <AlertDialogHeader>
+=======
+      <AlertDialogPopup>
+        <AlertDialogHeader className={details ? "shrink-0" : undefined}>
+>>>>>>> refs/up/theirs
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           {copy.description ? (
             <AlertDialogDescription className="whitespace-pre-line">
@@ -88,6 +98,11 @@ export function ConfirmDialogHost() {
             </AlertDialogDescription>
           ) : null}
         </AlertDialogHeader>
+        {details ? (
+          <ScrollArea scrollFade>
+            <div className="px-6 pb-4">{details}</div>
+          </ScrollArea>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogClose render={<Button variant="outline" />}>
             <T>Cancel</T>

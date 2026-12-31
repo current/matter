@@ -5,7 +5,7 @@ import {
   type AsideLaunchChoices,
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideEffort } from "@t3tools/contracts";
+import type { AsideEffort } from "@t3tools/contracts/matterAside";
 import { msg, type Msg, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { Fragment } from "react";

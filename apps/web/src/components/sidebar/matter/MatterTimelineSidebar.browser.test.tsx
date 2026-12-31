@@ -1,20 +1,13 @@
 import { act, render } from "../../../../test/render";
-import {
-  EnvironmentId,
-  MATTER_ADDON_MANIFESTS,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type AddonEntry,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry } from "@t3tools/contracts/matterAddons";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
 } from "@t3tools/shared/keybindings";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

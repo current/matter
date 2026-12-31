@@ -2,7 +2,9 @@ import "~/index.css";
 import "../../../../../matter/design.css";
 import "../../../../../matter/design-chat.css";
 
-import { EnvironmentId, ThreadId, type CanvasAsset, type DesignFrame } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasAsset } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";

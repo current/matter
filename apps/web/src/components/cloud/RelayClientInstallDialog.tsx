@@ -1,6 +1,6 @@
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
-import type { RelayClientInstallProgressStage } from "@t3tools/contracts";
+import type { RelayClientInstallProgressStage } from "@t3tools/contracts/relayClient";
 
 import {
   completeRelayClientInstallDialogClose,

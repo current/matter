@@ -9,15 +9,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { GuestShareId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   guestShareParticipants,
-  type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { type ReactNode, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -61,6 +62,7 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
   }
 }
 
+<<<<<<< refs/up/ours
 export interface GuestShareSummary {
   readonly participants: ReadonlyArray<string>;
   /** What its guests may do, whether earlier messages are hidden, and when it ends. */
@@ -71,9 +73,65 @@ export interface GuestShareSummary {
 /** The thread's guest link in words for its owner; null without one. */
 export function useGuestShareSummary(threadRef: ScopedThreadRef | null): GuestShareSummary | null {
   const m = useMessages();
+||||||| refs/up/base
+/**
+ * Owner controls for a guest link, above the composer: who the link is for and a way to stop
+ * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`. Waiting
+ * messages show in the feed, see `ThreadGuestPendingMessage`.
+ */
+export function ThreadGuestShareBar(props: {
+  readonly threadRef: ScopedThreadRef | null;
+  readonly canOperateThread: boolean;
+}) {
+  const m = useMessages();
+  const { threadRef } = props;
+=======
+/** Asks, then ends the thread's guest link. */
+export function useStopGuestSharing(onStopped?: (threadRef: ScopedThreadRef) => void) {
+  const gt = useGT();
+  const m = useMessages();
+  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const [busy, setBusy] = useState(false);
+  const stopSharing = ({ environmentId, threadId }: ScopedThreadRef, shareId: GuestShareId) =>
+    Dialog.confirm({
+      title: gt`Stop sharing?`,
+      message: gt`The guest loses access and the link stops working.`,
+      confirmText: gt`Stop sharing`,
+      destructive: true,
+      onConfirm: () => {
+        if (busy) return;
+        setBusy(true);
+        void closeGuestShare({ environmentId, input: { threadId, shareId } }).then((result) => {
+          setBusy(false);
+          if (result._tag === "Success") onStopped?.({ environmentId, threadId });
+          alertOnFailure(gt`Could not stop sharing`, result, m);
+        });
+      },
+    });
+  return { stopSharing, busy };
+}
+
+/**
+ * Owner controls for a guest link, above the composer: who the link is for and a way to stop
+ * sharing. Links are created from the thread's menu, see `ThreadGuestShareSheet`. Waiting
+ * messages show in the feed, see `ThreadGuestPendingMessage`.
+ */
+export function ThreadGuestShareBar(props: {
+  readonly threadRef: ScopedThreadRef | null;
+  readonly canOperateThread: boolean;
+}) {
+  const { threadRef } = props;
+>>>>>>> refs/up/theirs
   const gt = useGT();
   const locale = useFormattingLocale();
   const share = useThreadGuestShare(threadRef);
+<<<<<<< refs/up/ours
+||||||| refs/up/base
+  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const [busy, setBusy] = useState(false);
+=======
+  const { stopSharing, busy } = useStopGuestSharing();
+>>>>>>> refs/up/theirs
   // The server keeps an expired link so waiting messages stay resolvable; the label flips when
   // it expires.
   const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
@@ -94,6 +152,7 @@ export function useGuestShareSummary(threadRef: ScopedThreadRef | null): GuestSh
   };
 }
 
+<<<<<<< refs/up/ours
 /** One or two guests by name, more as the first and a count; empty before anyone joined. */
 export function guestNamesText(names: ReadonlyArray<string>): string {
   return names.length > 2 ? `${names[0]} + ${names.length - 1}` : names.join(", ");
@@ -144,13 +203,47 @@ export function ThreadGuestShareBar(props: {
   const who =
     guestNamesText(share.participants) ||
     gt({ context: "thread share indicator in header" })`Shared`;
+||||||| refs/up/base
+  const disabled = busy || !props.canOperateThread;
+  const stopSharing = () =>
+    Dialog.confirm({
+      title: gt`Stop sharing?`,
+      message: gt`The guest loses access and the link stops working.`,
+      confirmText: gt`Stop sharing`,
+      destructive: true,
+      onConfirm: () => {
+        if (disabled) return;
+        setBusy(true);
+        void closeGuestShare({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId },
+        }).then((result) => {
+          setBusy(false);
+          alertOnFailure(gt`Could not stop sharing`, result, m);
+        });
+      },
+    });
+
+=======
+>>>>>>> refs/up/theirs
   return (
     <View className="flex-row items-center gap-2 px-4 pb-2">
       <SymbolView name="person.2" size={12} tintColorClassName="accent-foreground-muted" />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
         {[share.expired ? gt`Guest link expired` : who, share.detail].filter(Boolean).join(" · ")}
       </Text>
+<<<<<<< refs/up/ours
       <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stop} />
+||||||| refs/up/base
+      <Button label={gt`Stop sharing`} tone="text" disabled={disabled} onPress={stopSharing} />
+=======
+      <Button
+        label={gt`Stop sharing`}
+        tone="text"
+        disabled={busy || !props.canOperateThread}
+        onPress={() => stopSharing(threadRef, share.id)}
+      />
+>>>>>>> refs/up/theirs
     </View>
   );
 }

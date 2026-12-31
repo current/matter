@@ -1,4 +1,7 @@
-import { CANVAS_PAGE_ICONS, type CanvasPageIcon } from "@t3tools/contracts";
+import {
+  CANVAS_PAGE_ICONS,
+  type CanvasPageIcon,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type { useGT } from "gt-react";
 import {
   ArchiveIcon,

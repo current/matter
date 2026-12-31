@@ -1,4 +1,4 @@
-import type { SystemPermission } from "@t3tools/contracts";
+import type { SystemPermission } from "@t3tools/contracts/ipc";
 
 const pane = (anchor: string) =>
   `x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?${anchor}`;

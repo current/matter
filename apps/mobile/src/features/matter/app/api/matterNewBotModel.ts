@@ -1,14 +1,14 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MatterBot,
   MatterBotHostStatus,
-  type EnvironmentId,
   MatterCreatedWithDefault,
   MatterNewBotModel,
   type MatterBotCreateRequest,
   type MatterCreateWithDefault,
   type MatterNewBotModelReview,
   type MatterSetNewBotModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import {
   matchesNewBot,
   matchesNewBotPreference,

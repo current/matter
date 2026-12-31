@@ -1,14 +1,13 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MatterBotCard } from "@t3tools/contracts/matterBotCards";
 import {
-  MatterBotCard,
   MatterBotInboxReply,
   MatterBotInboxSnooze,
   MatterBotNotifyLevel,
-  matterBotFamilyBotId,
-  matterBotMainThreadId,
-  type EnvironmentId,
   type MatterBotInbox,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotInbox";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

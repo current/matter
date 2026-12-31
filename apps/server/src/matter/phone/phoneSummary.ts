@@ -1,4 +1,4 @@
-import type { PhoneCall, PhoneCallOutcome } from "@t3tools/contracts";
+import type { PhoneCall, PhoneCallOutcome } from "@t3tools/contracts/matterPhone";
 
 import type { Fetch } from "./laml.ts";
 

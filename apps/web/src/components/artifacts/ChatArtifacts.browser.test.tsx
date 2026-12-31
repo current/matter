@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  RunId,
-  ThreadId,
-  TurnItemId,
-  type MatterChatArtifact,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

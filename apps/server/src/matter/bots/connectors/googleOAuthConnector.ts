@@ -1,6 +1,9 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch -- Google OAuth and REST transport, with authenticated encryption for the file-backed store.
 import * as NodeCrypto from "node:crypto";
-import type { MatterBotGoogleGrant, MatterBotConnectionTool } from "@t3tools/contracts";
+import type {
+  MatterBotGoogleGrant,
+  MatterBotConnectionTool,
+} from "@t3tools/contracts/matterBotConnections";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

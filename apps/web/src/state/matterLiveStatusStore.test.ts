@@ -1,13 +1,11 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   MATTER_LIVE_STATUS_EVENTS_PATH,
   MATTER_LIVE_STATUS_PATH,
-  RunId,
-  ThreadId,
   type MatterLiveStatusEntry,
   type MatterLiveStatusEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterLiveStatus";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import * as matterApi from "../addons/matterApi";

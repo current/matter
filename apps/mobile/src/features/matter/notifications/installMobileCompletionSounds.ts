@@ -3,13 +3,12 @@ import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isMatterBotFamilyThread,
   isProviderNativeSubagentThread,
-  type EnvironmentId,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as Option from "effect/Option";
 import { AppState } from "react-native";

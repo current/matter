@@ -1,13 +1,13 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthSessionId,
   MATTER_BOT_MAX_ARTIFACTS,
   MatterBotArtifactDetail,
   MatterBotArtifactShareResult,
   MatterBotTrashedArtifact,
-  type MatterBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { artifactControls } from "@t3tools/shared/matterArtifactJsx";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

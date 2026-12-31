@@ -1,13 +1,15 @@
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
-  type MatterBotWithActivity,
-  type MatterBotScratchpadItem,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotWithActivity,
+  MatterBotScratchpadItem,
+} from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { expect, it } from "vite-plus/test";
 
 import { createBotTransfer, type TransferCheckpoint, type TransferStep } from "./botTransfer.ts";

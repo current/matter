@@ -1,6 +1,7 @@
 import { matterErrorText } from "../../../addons/matterErrorText";
 import { ClipboardApiUnavailableError } from "../../../hooks/useCopyToClipboard";
-import type { CanvasExportEntry, CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasExportEntry, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import type { CanvasCodeFlavor } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
   designFrameTokenMode,

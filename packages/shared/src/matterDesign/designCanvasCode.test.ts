@@ -1,4 +1,5 @@
-import type { CanvasWork, DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { transformWithOxc } from "vite-plus";
 import { describe, expect, it } from "vite-plus/test";
 import { type CanvasCodeFlavor, canvasNodeToReact } from "./designCanvasCode.ts";

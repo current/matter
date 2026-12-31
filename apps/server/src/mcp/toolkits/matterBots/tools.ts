@@ -1,38 +1,37 @@
 import { SearchHistory, ReadHistory, HistoryMessage } from "../../../matter/bots/botHistory.ts";
+import { MessageId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
-  MatterBot,
-  MatterBotScratchpadItem,
-  MatterBotScratchpadCreateRequest,
-  MatterBotPeerIntent,
-  MatterBotUpdateRequest,
-  MatterBotReplyMode,
-  MatterBotAssignment,
-  MessageId,
-  MatterBotDesktopAction,
-  MatterBotDesktopProgram,
   MatterBotArtifact,
   MATTER_ARTIFACT_PAGE_RULES,
   MATTER_ARTIFACT_REVISION_RULES,
   MatterBotArtifactToolCreate,
   MatterBotArtifactDetail,
   MatterBotArtifactToolUpdate,
+} from "@t3tools/contracts/matterBotArtifacts";
+import { MatterBotCardRef } from "@t3tools/contracts/matterBotCards";
+import { MatterBotRoom, MatterBotRoomMessage } from "@t3tools/contracts/matterBotRooms";
+import {
+  MatterBot,
+  MatterBotScratchpadItem,
+  MatterBotScratchpadCreateRequest,
+  MatterBotUpdateRequest,
+  MatterBotReplyMode,
+  MatterBotAssignment,
+  MatterBotDesktopAction,
+  MatterBotDesktopProgram,
   MatterBotWithActivity,
   MatterBotCreateRequest,
   MatterBotMemoryFile,
   MatterBotRecallHit,
-  MatterBotCardRef,
   MatterBotMessageRequest,
   MatterBotMessageResult,
   MatterBotRememberRequest,
   MatterBotRememberResult,
-  MatterRoutineTriggerInput,
-  MatterBotRoom,
-  MatterBotRoomMessage,
-  OrchestratorMcpFailure,
-  ScheduledTask,
-  ScheduledTaskUpsertSchedule,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { MatterRoutineTriggerInput } from "@t3tools/contracts/matterRoutineTriggers";
+import { MatterBotPeerIntent } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { ScheduledTask, ScheduledTaskUpsertSchedule } from "@t3tools/contracts/scheduledTask";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
@@ -44,7 +43,9 @@ import { PreviewBrowser } from "../../../preview/PreviewBrowser.ts";
 import { DocumentText } from "../../../provider/DocumentText.ts";
 import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";
 import { McpAttachmentInput } from "../attachment/input.ts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import { BotComputer } from "../../../matter/bots/computer/BotComputer.ts";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";

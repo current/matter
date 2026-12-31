@@ -6,10 +6,10 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  EnvironmentId,
-  matterBotMainThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";

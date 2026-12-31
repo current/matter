@@ -1,12 +1,12 @@
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   isMatterReminderTime,
   matterBotMainThreadId,
   MatterBotReminders,
   type MatterBot,
   type MatterBotReminderRequest,
-} from "@t3tools/contracts";
-import type { AtomRegistry } from "effect/reactivity";
+} from "@t3tools/contracts/matterNativeBots";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 
 import { matterApiConfigFor, matterApiFetch } from "../../../addons/matterApi";

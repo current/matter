@@ -1,5 +1,6 @@
 import type { EnvironmentThreadStructure } from "@t3tools/client-runtime/state/models";
-import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { resolveT3McpToolId } from "@t3tools/shared/t3McpToolPresentation";
 
 /** The run, when it is live and has used the browser (`preview_open`, `preview_act` or `preview_navigate`). */

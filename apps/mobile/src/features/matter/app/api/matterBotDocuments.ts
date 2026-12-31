@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  type EnvironmentId,
   MatterBotComputerState,
-  type ScopedThreadRef,
-  type MatterDesktopFile,
   MatterDesktopFilename,
   MatterDesktopDocuments,
   MatterDesktopTransfer,
   MATTER_DESKTOP_FILE_BYTES,
-} from "@t3tools/contracts";
+  type MatterDesktopFile,
+} from "@t3tools/contracts/matterNativeBots";
 import {
   DOCUMENT_ARCHIVE_MIME,
   documentArchiveName,

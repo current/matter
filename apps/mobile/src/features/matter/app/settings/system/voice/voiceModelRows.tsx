@@ -1,4 +1,4 @@
-import type { EnvironmentSpeechModel } from "@t3tools/contracts";
+import type { EnvironmentSpeechModel } from "@t3tools/contracts/speech";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
 import { T, useGT, useLocale, Var, plural, part, n } from "gt-react-native";
 import type { ReactNode } from "react";

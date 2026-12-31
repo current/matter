@@ -1,4 +1,4 @@
-import type { DesignLayerTree } from "@t3tools/contracts";
+import type { DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 import { expect, it } from "vite-plus/test";
 import {
   attachDesignFrameRenderer,

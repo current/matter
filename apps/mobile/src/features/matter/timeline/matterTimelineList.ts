@@ -20,7 +20,7 @@ import {
   type MatterTimelineSectionKind,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";
 import {

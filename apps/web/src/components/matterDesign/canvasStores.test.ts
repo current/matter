@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type CanvasStreamEvent } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasStreamEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import {
   FRAME_ACTIVITY_KEY,

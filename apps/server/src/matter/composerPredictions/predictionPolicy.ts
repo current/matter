@@ -1,10 +1,10 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
   type OrchestrationV2ThreadProjection,
-  type ProviderInstanceId,
-  type RunId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 
 import { buildPredictionTranscript, type PredictionMessage } from "./predictionText.ts";

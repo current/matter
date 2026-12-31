@@ -1,13 +1,8 @@
 import { describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  McpServerName,
-  ProviderInstanceId,
-  ProviderSessionId,
-  type ResolvedMcpServer,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { McpServerName, type ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+import { EnvironmentId, ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { AcpScript, makeAcpContractDriver } from "@t3tools/provider-acp/testing";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { FxSettings } from "@t3tools/provider-fx/settings";

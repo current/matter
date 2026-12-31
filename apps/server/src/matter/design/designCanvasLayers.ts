@@ -19,7 +19,7 @@ import {
   type DesignLayerDuplicate,
   type DesignLayerEdit,
   type DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_HTML_TAGS,
   DESIGN_LAYER_ATTRIBUTE,

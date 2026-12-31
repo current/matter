@@ -6,7 +6,7 @@ import {
   pullRequestRepositoryNames,
 } from "@t3tools/client-runtime/matter/pull-request-row";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
-import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts";
+import type { PullRequestInvolvement, PullRequestListState } from "@t3tools/contracts/pullRequest";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useState } from "react";
 

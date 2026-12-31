@@ -1,14 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
+import { CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  CommandId,
   DEFAULT_SERVER_SETTINGS,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Run,
   type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

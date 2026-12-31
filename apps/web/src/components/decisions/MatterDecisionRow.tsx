@@ -1,7 +1,8 @@
 import { decisionHeading } from "./decisionCopy";
 import { DecisionVisuals } from "./DecisionVisuals";
 import { DecisionPlanActions } from "./DecisionPlanActions";
-import type { EnvironmentId, MatterDecision, MatterDecisionAction } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision, MatterDecisionAction } from "@t3tools/contracts/matterDecisions";
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { Button } from "../ui/button";

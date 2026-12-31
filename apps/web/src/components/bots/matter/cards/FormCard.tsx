@@ -1,4 +1,4 @@
-import type { MatterBotFormField } from "@t3tools/contracts";
+import type { MatterBotFormField } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

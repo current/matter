@@ -1,14 +1,13 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   MATTER_LIVE_STATUS_EVENTS_PATH,
   MATTER_LIVE_STATUS_PATH,
   MatterLiveStatusEvent,
   MatterLiveStatusSnapshot,
-  type EnvironmentId,
   type MatterLiveStatusEntry,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterLiveStatus";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";

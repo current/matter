@@ -2,7 +2,7 @@ import type {
   MatterBotSlackChannel,
   MatterBotSlackStatus,
   MatterBotSlackTokensRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotSlack";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 

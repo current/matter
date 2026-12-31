@@ -6,7 +6,8 @@ import {
   MATTER_MORE_MENU_ID,
   withMatterMarkRead,
 } from "@t3tools/client-runtime/matter/thread-menu";
-import { AuthOrchestrationOperateScope, type ContextMenuItem } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";

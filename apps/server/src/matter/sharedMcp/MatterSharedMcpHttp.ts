@@ -1,7 +1,7 @@
 // /mcp/shared/<name>: MCP Streamable HTTP in front of a shared stdio server (MatterSharedMcp).
 // Answers are plain JSON; there is no server-sent stream, so progress and list-changed
 // notifications don't reach the agent.
-import { MATTER_SHARED_MCP_PATH_PREFIX } from "@t3tools/contracts";
+import { MATTER_SHARED_MCP_PATH_PREFIX } from "@t3tools/contracts/matterSharedMcp";
 import { resolveAgentTools } from "../../mcp/resolveAgentTools.ts";
 import { sharedMcpScope } from "@t3tools/shared/matterSharedMcp";
 import * as ByteSize from "effect/ByteSize";
@@ -9,12 +9,10 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { parseBearerToken } from "../../auth/EnvironmentAuth.ts";
 import { readBody } from "../../bots/matterHttp.ts";

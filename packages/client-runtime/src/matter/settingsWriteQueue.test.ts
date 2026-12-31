@@ -1,9 +1,5 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type ProjectId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { resolveMobileSettingsTargets, type ScopedSettingsEnvironment } from "./scopedSettings.ts";

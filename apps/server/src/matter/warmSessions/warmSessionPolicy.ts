@@ -1,4 +1,4 @@
-import type { HostPressureLevel } from "@t3tools/contracts";
+import type { HostPressureLevel } from "@t3tools/contracts/resourceTelemetry";
 
 /**
  * Idle Claude sessions stay open this long, so a reply to a recent chat skips Claude's cold start

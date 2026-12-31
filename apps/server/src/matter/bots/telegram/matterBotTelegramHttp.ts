@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter, HttpServerRequest } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import { catchAuthErrors, INVALID_REQUEST, json, readBody } from "../../../bots/matterHttp.ts";
 import { makeChannelSettingsRoutes } from "../channels/matterBotChannelHttp.ts";
 import * as Telegram from "./MatterBotTelegramService.ts";

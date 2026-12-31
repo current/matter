@@ -1,4 +1,4 @@
-import { MATTER_DESKTOP_FILE_BYTES } from "@t3tools/contracts";
+import { MATTER_DESKTOP_FILE_BYTES } from "@t3tools/contracts/matterNativeBots";
 import { expect, it, vi } from "vite-plus/test";
 import {
   batchFiles,

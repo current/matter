@@ -9,14 +9,13 @@ import {
   matterOrchestratorSummaries,
 } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   MatterOrchestratorThreadState,
   MatterOrchestratorThreadsResponse,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/matterOrchestrator";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 

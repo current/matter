@@ -1,6 +1,7 @@
 import { threadSelectionKey } from "@t3tools/client-runtime/state/thread-selection";
 import { useIsFocused } from "@react-navigation/native";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useGT } from "gt-react-native";
 import { Fragment, use, useEffectEvent, useLayoutEffect, useMemo } from "react";

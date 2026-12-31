@@ -1,15 +1,15 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   MATTER_DESKTOP_FILE_BYTES,
   MatterBotComputerState,
   MatterDesktopFilename,
   MatterDesktopTransfer,
   matterBotMainThreadId,
-  type AssetResource,
   type MatterBotWithActivity,
   type MatterDesktopFile,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import {
   DOCUMENT_ARCHIVE_MIME,
   documentArchiveName,

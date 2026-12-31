@@ -16,14 +16,11 @@ import {
 import { planPinnedReorder } from "@t3tools/client-runtime/state/thread-sort";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import {
-  AuthOrchestrationOperateScope,
-  matterBotMainThreadId,
-  type EnvironmentId,
-  type ProviderDriverKind,
-  type ResolvedKeybindingsConfig,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";

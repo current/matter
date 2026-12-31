@@ -1,5 +1,5 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
-import type { CanvasAsset, CanvasWork } from "@t3tools/contracts";
+import type { CanvasAsset, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   bytesSource,

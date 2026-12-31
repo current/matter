@@ -1,8 +1,8 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   THREAD_JUMP_KEYBINDING_COMMANDS,
   type KeybindingCommand,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/keybindings";
 import { useEffect, useEffectEvent } from "react";
 
 import { isCommandPaletteOpen } from "../../../commandPaletteBus";

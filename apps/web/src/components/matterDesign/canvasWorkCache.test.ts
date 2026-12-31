@@ -1,4 +1,5 @@
-import type { CanvasChangedEvent, CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasChangedEvent, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

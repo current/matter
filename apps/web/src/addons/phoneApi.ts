@@ -6,7 +6,7 @@ import {
   type PhoneFunnelStatus,
   type PhoneSettingsPatch,
   type PhoneSettingsResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiFetch, matterApiRequest, type MatterApiConfig } from "./matterApi";

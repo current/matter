@@ -1,4 +1,6 @@
-import { EnvironmentId, matterBotMainThreadId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Hex from "effect/encoding/Hex";
 import { expect, it, vi } from "vite-plus/test";
 

@@ -1,10 +1,10 @@
 import { linkedChatsWarning } from "@t3tools/client-runtime/matter/linked-chats";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { m } from "../../i18n/messages.ts";

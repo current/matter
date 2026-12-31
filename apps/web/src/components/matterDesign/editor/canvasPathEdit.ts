@@ -1,7 +1,7 @@
 // Path edit mode: which `<path>` of an inline SVG layer the pen overlay edits, how a double-click
 // or Enter picks it, and the layer edit that saves a changed path (refitting a drawn path's SVG).
 
-import type { DesignFrame, DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { create } from "zustand";
 import type { CanvasEditorApi } from "./CanvasEditorContext";

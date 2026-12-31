@@ -2,7 +2,7 @@ import type {
   ServerProvider,
   ServerProviderSkill,
   ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 
 /**
  * A session has the repository's own skills and what claude.ai syncs to the account. Skills that

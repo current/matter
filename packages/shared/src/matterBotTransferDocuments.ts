@@ -7,7 +7,7 @@ import {
   MatterDesktopTransfer,
   type MatterBot,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Base64 from "effect/encoding/Base64";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

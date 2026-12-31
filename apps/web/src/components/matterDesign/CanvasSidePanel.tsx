@@ -1,5 +1,5 @@
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 

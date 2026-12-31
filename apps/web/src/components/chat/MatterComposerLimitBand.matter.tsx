@@ -1,15 +1,11 @@
 import { deriveMatterLimitBand } from "@t3tools/client-runtime/matter/limit-band";
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ModelSelection,
-  PROVIDER_DISPLAY_NAMES,
-  type ProjectId,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
-import type { TimestampFormat } from "@t3tools/contracts/settings";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings, TimestampFormat } from "@t3tools/contracts/settings";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useLocale } from "gt-react";
 import { XIcon } from "lucide-react";

@@ -3,9 +3,8 @@ import {
   MatterRoutineGmailQuery,
   type MatterRoutineTrigger,
   type MatterRoutineWatchTrigger,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
 import * as SecureRandom from "effect/crypto/SecureRandom";

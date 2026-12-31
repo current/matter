@@ -1,4 +1,4 @@
-import type { MatterBotActivity } from "@t3tools/contracts";
+import type { MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { StyleSheet, useColorScheme, View } from "react-native";

@@ -1,6 +1,6 @@
 import { matterAskCounts } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Pressable, StyleSheet, View } from "react-native";

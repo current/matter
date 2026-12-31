@@ -2,13 +2,13 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasCommentChangeInput,
   CanvasCommentThread,
   CanvasWork,
-  DesignFrame,
-} from "@t3tools/contracts";
-import { ThreadId } from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useRef, useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";

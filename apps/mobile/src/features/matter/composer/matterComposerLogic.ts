@@ -10,11 +10,9 @@ import {
   type MatterPlanImplementation,
 } from "@t3tools/client-runtime/matter/interaction-mode";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type {
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";

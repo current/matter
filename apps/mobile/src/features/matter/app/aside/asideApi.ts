@@ -6,6 +6,7 @@ import {
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   ASIDE_HTTP_ROUTES,
   AsideOptionsResponse,
@@ -15,13 +16,12 @@ import {
   type AsideSendRequest,
   type AsideSessionActionRequest,
   type AsideSessionsResponse,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { File, Paths } from "expo-file-system";
 import { fetch as expoFetch } from "expo/fetch";
 

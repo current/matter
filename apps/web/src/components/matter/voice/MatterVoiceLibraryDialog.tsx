@@ -6,8 +6,8 @@ import {
   type MatterVoiceLibrarySort,
   type MatterVoiceLibraryVoice,
   type MatterVoiceList,
-} from "@t3tools/contracts";
-import { Schema } from "effect";
+} from "@t3tools/contracts/matterVoice";
+import * as Schema from "effect/Schema";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { CheckIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";

@@ -1,4 +1,4 @@
-import type { MatterRoutineWatchExtract } from "@t3tools/contracts";
+import type { MatterRoutineWatchExtract } from "@t3tools/contracts/matterRoutineTriggers";
 import { parse, type DefaultTreeAdapterTypes } from "parse5";
 
 type Node = DefaultTreeAdapterTypes.Node;

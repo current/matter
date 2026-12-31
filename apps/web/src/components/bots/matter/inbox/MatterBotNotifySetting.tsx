@@ -1,4 +1,5 @@
-import type { EnvironmentId, MatterBotNotifyLevel } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotNotifyLevel } from "@t3tools/contracts/matterBotInbox";
 import { useGT } from "gt-react";
 
 import { SettingsRow, SettingsSection } from "../../../settings/settingsLayout";

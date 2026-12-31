@@ -1,9 +1,9 @@
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import {
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
-  OrchestratorMcpFailure,
   type MatterBotEmailDraftAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import type * as Api from "../../../matter/bots/email/AgentMailApi.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";

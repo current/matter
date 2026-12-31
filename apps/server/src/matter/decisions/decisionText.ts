@@ -1,4 +1,4 @@
-import type { MatterDecision } from "@t3tools/contracts";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import * as Schema from "effect/Schema";
 import type { MatterOneShotTask } from "../composerPredictions/MatterPredictionRunner.ts";
 import { directQuestion, type Passage } from "./decisionPolicy.ts";

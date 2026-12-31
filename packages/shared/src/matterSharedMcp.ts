@@ -1,4 +1,5 @@
-import type { McpServerTransport, MatterSharedMcpScope } from "@t3tools/contracts";
+import type { McpServerTransport } from "@t3tools/contracts/agentTools";
+import type { MatterSharedMcpScope } from "@t3tools/contracts/matterSharedMcp";
 
 type StdioTransport = Extract<McpServerTransport, { readonly type: "stdio" }>;
 

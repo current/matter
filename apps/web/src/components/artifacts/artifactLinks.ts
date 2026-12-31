@@ -1,4 +1,4 @@
-import { MatterArtifactSlug } from "@t3tools/contracts";
+import { MatterArtifactSlug } from "@t3tools/contracts/matterArtifactLinks";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

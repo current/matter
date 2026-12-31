@@ -1,14 +1,12 @@
+import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  CommandId,
   isLiveSubagentShell,
   isMatterBotDirectChat,
-  MatterBot,
-  ModelSelection,
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

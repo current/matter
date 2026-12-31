@@ -1,6 +1,6 @@
 // ChartBlockView adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import { botChartPlot } from "@t3tools/client-runtime/matter/bot-cards";
-import type { MatterBotChartPayload } from "@t3tools/contracts";
+import type { MatterBotChartPayload } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { Button } from "../../../ui/button";

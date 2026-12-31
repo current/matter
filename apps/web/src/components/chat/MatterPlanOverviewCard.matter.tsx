@@ -3,7 +3,8 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, PlanId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { DownloadIcon, ListChecksIcon, Maximize2Icon, XIcon } from "lucide-react";
 import { useGT } from "gt-react";

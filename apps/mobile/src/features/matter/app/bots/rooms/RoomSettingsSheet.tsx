@@ -5,7 +5,8 @@ import {
 } from "@t3tools/client-runtime/matter/room-discussions";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { type EnvironmentId, type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type MatterBotRoom, matterBotRoomDefault } from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 

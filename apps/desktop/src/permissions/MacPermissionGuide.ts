@@ -1,4 +1,4 @@
-import type { SystemPermission } from "@t3tools/contracts";
+import type { SystemPermission } from "@t3tools/contracts/ipc";
 import { msg } from "gt-i18n";
 
 import { m } from "../i18n/messages.ts";

@@ -7,13 +7,13 @@ import {
   mcpConnectedPrompt,
 } from "../turns/hiddenTurns.ts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  MessageId,
   matterBotCardActions,
   matterBotCardReceiptId,
   matterBotCardRuleOffers,
-  type MatterBot,
+  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
+  matterBotEmailDraftSupports,
   type MatterBotCard,
   type MatterBotCardActionRequest,
   type MatterBotCardContent,
@@ -23,10 +23,8 @@ import {
   type MatterBotCardResult,
   type MatterBotRule,
   type MatterBotEmailDraftAttachment,
-  type ThreadId,
-  MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
-  matterBotEmailDraftSupports,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

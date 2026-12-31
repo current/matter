@@ -1,4 +1,5 @@
-import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react";
 import { FrameIcon, LayersIcon, XIcon } from "lucide-react";
 import { useEffect } from "react";

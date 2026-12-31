@@ -18,7 +18,7 @@ import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { BACKGROUND_WORK_TOOLTIP } from "./threadDetailsPanelStyles";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
 import {
@@ -32,7 +32,19 @@ import { sliceThoughtPreviewSource } from "./TimelineWorkEntryRow.logic";
 import * as DateTime from "effect/DateTime";
 import { TimelineRowCtx } from "./timelineRowContext";
 import { OwnerMessageAuthorContext } from "./TimelineRowParts";
-import { RUN_STOPPED_BY_USER_REASON } from "@t3tools/contracts";
+import type { ThreadId, EnvironmentId, NodeId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  RUN_STOPPED_BY_USER_REASON,
+  type OrchestrationV2ModelSwitch,
+  type OrchestrationV2Notification,
+  type OrchestrationV2ThreadReference,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { WorkLogButton, WorkLogRow } from "./WorkLog";
 import {
   resolveHandoffEndpoints,
@@ -44,21 +56,6 @@ import {
   formatSubagentDisplayTitle,
   subagentCardDetail,
 } from "@t3tools/client-runtime/state/subagent-display";
-import {
-  ProviderDriverKind,
-  type OrchestrationV2ModelSwitch,
-  type OrchestrationV2Notification,
-  type OrchestrationV2ThreadReference,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2RemoteTaskChild,
-  type OrchestrationV2Subagent,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-  type EnvironmentId,
-  type NodeId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import {
   BotIcon,
@@ -456,8 +453,26 @@ export function SubagentNotificationLink(props: {
   const gt = useGT();
   const m = useMessages();
   const agent = useAtomValue(
+<<<<<<< refs/up/ours
     environmentThreadDetails.threadAtom(props.parentRef),
     (thread) => thread && notificationSubagent(props.source, thread.projection.subagents),
+||||||| refs/up/base
+    environmentThreadDetails.threadAtom(props.parentRef),
+    (thread) =>
+      thread?.projection.subagents.find((agent) =>
+        props.taskIds === undefined
+          ? agent.childThreadId === props.childThreadId
+          : props.taskIds.includes(agent.id),
+      ) ?? null,
+=======
+    environmentThreadDetails.threadOutlineAtom(props.parentRef),
+    (thread) =>
+      thread?.projection.subagents.find((agent) =>
+        props.taskIds === undefined
+          ? agent.childThreadId === props.childThreadId
+          : props.taskIds.includes(agent.id),
+      ) ?? null,
+>>>>>>> refs/up/theirs
   );
   if (!agent) return props.fallback;
   const childThreadId = agent.childThreadId ?? notificationChildThreadId(props.source) ?? null;
@@ -572,7 +587,7 @@ function SubagentTimelineLink(props: {
   };
 }) {
   const agent = useAtomValue(
-    environmentThreadDetails.threadAtom(props.parentRef),
+    environmentThreadDetails.threadOutlineAtom(props.parentRef),
     (thread) => thread?.projection.subagents.find((agent) => agent.id === props.subagentId) ?? null,
   );
   const remote = props.remote ?? agent?.remoteChild;
@@ -613,7 +628,14 @@ function SubagentTimelineLink(props: {
       {...props}
       threadId={threadId}
       remote={remote}
-      elapsed={agent ? <AgentElapsed agent={projectedSubagentsToRuntime([agent])[0]!} /> : null}
+      elapsed={
+        agent ? (
+          <AgentElapsed
+            environmentId={props.parentRef.environmentId}
+            agent={projectedSubagentsToRuntime([agent])[0]!}
+          />
+        ) : null
+      }
       model={agent?.executedModel ?? agent?.model ?? null}
       modelSelection={agent?.modelSelection}
       status={liveStatus}
@@ -674,7 +696,7 @@ function SubagentTimelineLink(props: {
           </span>
           {timing.startedAt ? (
             <span className="min-w-8 shrink-0 text-end text-xs font-normal text-muted-foreground/70 tabular-nums">
-              <AgentElapsed agent={timing} compact />
+              <AgentElapsed environmentId={props.parentRef.environmentId} agent={timing} compact />
             </span>
           ) : null}
         </TooltipTrigger>
@@ -742,7 +764,7 @@ function SubagentTimelineLink(props: {
           </>
         ) : (
           <>
-            <AgentElapsed agent={timing} />
+            <AgentElapsed environmentId={props.parentRef.environmentId} agent={timing} />
             {failed ? (
               <XIcon aria-hidden className="size-3.5 text-destructive" />
             ) : liveStatus === "completed" ? (
@@ -921,11 +943,10 @@ export function PendingMergeBackRow() {
   );
 }
 
-export function HandoffRow(props: {
+function HandoffRow(props: {
   readonly environmentId: EnvironmentId;
   readonly endpoints: HandoffEndpoints;
   readonly providers: ReadonlyArray<ServerProvider>;
-  readonly pending?: boolean;
   readonly failed?: boolean;
 }) {
   const gt = useGT();
@@ -935,8 +956,14 @@ export function HandoffRow(props: {
   const entries = settings ? applyProviderInstanceSettings(derived, settings, null) : derived;
   return (
     <TimelineSystemDivider
+<<<<<<< refs/up/ours
       isRow={!props.pending}
       label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
+||||||| refs/up/base
+      label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
+=======
+      label={gt`Context handoff`}
+>>>>>>> refs/up/theirs
       icon={ArrowRightLeftIcon}
       centerDetail
       tone={props.failed ? "danger" : "neutral"}

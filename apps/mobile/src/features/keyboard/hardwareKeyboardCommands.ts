@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type ThreadJumpKeybindingCommand } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadJumpKeybindingCommand } from "@t3tools/contracts/keybindings";
 import { use, useEffect } from "react";
 
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
@@ -19,7 +20,12 @@ export type HardwareKeyboardCommand =
   | "copyThreadReference"
   | "toggleSidebar"
   | "cycleHost"
+<<<<<<< refs/up/ours
   | "nextAttention"
+||||||| refs/up/base
+=======
+  | "arrangeThreads"
+>>>>>>> refs/up/theirs
   // Native key capture reports the jump modifier held alone, and let go.
   | "threadJumpHold"
   | "threadJumpRelease";
@@ -94,7 +100,7 @@ export function parseActiveThreadPath(pathname: string): {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
 } | null {
-  const match = /^\/threads\/([^/]+)\/([^/]+)(?:\/|$)/.exec(pathname);
+  const match = /^\/threads\/([^/]+)\/([^/?]+)(?:[/?]|$)/.exec(pathname);
   if (!match?.[1] || !match[2]) return null;
   try {
     return {

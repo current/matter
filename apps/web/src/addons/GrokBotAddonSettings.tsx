@@ -4,7 +4,7 @@ import {
   grokBotCdpPortFromConfig,
   grokBotLaunchCommand,
   type AddonRuntimeStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
 import { T, useGT, useMessages } from "gt-react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useState } from "react";

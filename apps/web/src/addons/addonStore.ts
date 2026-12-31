@@ -1,7 +1,5 @@
 import {
-  ASIDE_ADDON_ID,
   MATTER_ADDON_MANIFESTS,
-  MATTER_PHONE_ADDON_ID,
   type AddonConfig,
   type AddonConfigResponse,
   type AddonEntry,
@@ -9,7 +7,9 @@ import {
   type AddonListResponse,
   type AddonManifest,
   type AddonRuntimeStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
+import { MATTER_PHONE_ADDON_ID } from "@t3tools/contracts/matterPhone";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";
 

@@ -3,7 +3,11 @@
 // the first time. While a pan or zoom is in progress the camera lives outside React
 // (createLiveCamera) and is committed once the gesture settles.
 
-import { CANVAS_DEFAULT_VIEWPORT, type CanvasPage, type DesignViewport } from "@t3tools/contracts";
+import {
+  CANVAS_DEFAULT_VIEWPORT,
+  type CanvasPage,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 import { clampZoom } from "~/components/matterDesign/lib/designCanvas";
 
 const STORAGE_KEY = "mattr:design-cameras:v1";

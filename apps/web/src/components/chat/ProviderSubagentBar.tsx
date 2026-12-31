@@ -1,8 +1,10 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   formatProviderSubagentStatus,
   type ProviderSubagentStatus,
 } from "@t3tools/client-runtime/state/thread-execution";
-import { isOrchestrationV2WorkActive } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -23,11 +25,12 @@ export function ProviderSubagentBar(props: {
   readonly showInstanceBadge: boolean;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
+  readonly environmentId: EnvironmentId;
   readonly status: ProviderSubagentStatus | null;
   readonly onOpenParent: (() => void) | null;
   readonly actions?: ReactNode;
 }) {
-  const { status } = props;
+  const { environmentId, status } = props;
   const gt = useGT();
   const messages = useMessages();
   const live = status !== null && isOrchestrationV2WorkActive(status.status);
@@ -80,6 +83,7 @@ export function ProviderSubagentBar(props: {
           <span className="shrink-0 text-muted-foreground">{props.effortLabel}</span>
         )}
       </ReadOnlyComposerLead>
+<<<<<<< refs/up/ours
       <ReadOnlyComposerStatus data-matter-status={status?.status ?? "pending"} aria-hidden>
         <MatterLiveText
           text={
@@ -98,6 +102,24 @@ export function ProviderSubagentBar(props: {
           />
         ) : null}
       </ReadOnlyComposerStatus>
+||||||| refs/up/base
+      <ReadOnlyComposerStatus
+        ref={tickTextContent(
+          (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
+          live,
+        )}
+        aria-hidden
+      />
+=======
+      <ReadOnlyComposerStatus
+        ref={tickTextContent(
+          (nowMs) =>
+            formatProviderSubagentStatus(status, toServerClock(environmentId, nowMs), messages),
+          live,
+        )}
+        aria-hidden
+      />
+>>>>>>> refs/up/theirs
     </ReadOnlyComposerBar>
   );
 }

@@ -2,23 +2,27 @@
 import * as NodeCrypto from "node:crypto";
 import {
   CommandId,
-  isMatterBotDirectChat,
+  MessageId,
+  type EnvironmentId,
+  type ProjectId,
+  type RunId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   MATTER_BOT_ASSIGNMENT_INTRO,
   matterBotMainThreadId,
   MatterBotMessageRequest,
-  MessageId,
-  resolveProjectProviderInstanceEnabled,
-  type EnvironmentId,
   type MatterBot,
   type MatterBotAssignment,
-  type ModelSelection,
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  isMatterBotDirectChat,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
-  type ProjectId,
-  type ProviderInstanceId,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";

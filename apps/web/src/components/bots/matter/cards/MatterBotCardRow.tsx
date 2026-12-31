@@ -1,4 +1,5 @@
-import type { MatterBotCardRef, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { MatterBotCardRef } from "@t3tools/contracts/matterBotCards";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { useGT } from "gt-react";
 import { useEffect } from "react";
 

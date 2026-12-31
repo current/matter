@@ -1,4 +1,4 @@
-import { isThreadMoveMessage } from "@t3tools/contracts";
+import { isThreadMoveMessage } from "@t3tools/contracts/orchestratorMcp";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 
 import {

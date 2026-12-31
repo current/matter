@@ -1,7 +1,8 @@
 import { voiceModeKeys, type VoiceModeKeys } from "@t3tools/client-runtime/matter/voice-runtime";
 import { setCloudSpeechKey } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import { AuthSettingsWriteScope, MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts/readAloud";
 import { isMacPlatform } from "../lib/utils";
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";

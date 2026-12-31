@@ -1,4 +1,8 @@
-import { MatterBot, MatterBotArtifact, type MatterBotArtifactDetail } from "@t3tools/contracts";
+import {
+  MatterBotArtifact,
+  type MatterBotArtifactDetail,
+} from "@t3tools/contracts/matterBotArtifacts";
+import { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import {
   artifactPdfName,
   PDF_MIME,

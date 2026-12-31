@@ -1,4 +1,5 @@
-import { MATTER_BOT_CALENDAR_CONNECT_SERVER, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { MATTER_BOT_CALENDAR_CONNECT_SERVER } from "@t3tools/contracts/matterBotCalendar";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import {

@@ -1,5 +1,6 @@
 import { BOT_INBOX_PATH as BASE, decodeBotInbox } from "@t3tools/client-runtime/matter/bot-inbox";
-import type { EnvironmentId, MatterBotInbox, MatterBotNotifyLevel } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotInbox, MatterBotNotifyLevel } from "@t3tools/contracts/matterBotInbox";
 import { useSyncExternalStore } from "react";
 
 import { matterApiFetch, type MatterApiConfig } from "../../../../addons/matterApi";

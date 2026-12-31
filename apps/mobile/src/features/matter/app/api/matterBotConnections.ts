@@ -1,24 +1,26 @@
 import { botAppMatcher, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   isHostManagedBotConnection,
-  type EnvironmentId,
-  type MatterBotApiInstall,
-  type MatterBotPresetInstall,
-  type MatterBotConnection,
-  type MatterBotConnectionTool,
   MatterBotConnectionHealth,
   MatterBotConnectionSaved,
   MatterBotConnectionsState,
   MatterBotConnectionPreview,
+  MatterBotGoogleStartResult,
+  type MatterBotApiInstall,
+  type MatterBotConnection,
+  type MatterBotConnectionTool,
+  type MatterBotGoogleCallback,
+  type MatterBotGoogleGrant,
+  type MatterBotToolMode,
+} from "@t3tools/contracts/matterBotConnections";
+import {
   type MatterBotGmailAccess,
   MatterBotGmailConnect,
   MatterBotGmailDiscovery,
   MatterBotGmailState,
-  type MatterBotGoogleCallback,
-  type MatterBotGoogleGrant,
-  MatterBotGoogleStartResult,
-  type MatterBotToolMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotGmail";
+import type { MatterBotPresetInstall } from "@t3tools/contracts/matterBotMcpPresets";
 import { isValidBotConnectionServer } from "@t3tools/shared/matterBotConnections";
 import * as Schema from "effect/Schema";
 

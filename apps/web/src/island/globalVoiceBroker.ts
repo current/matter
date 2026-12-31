@@ -3,7 +3,7 @@ import {
   type MatterGlobalVoiceActionRequest as Request,
   type MatterGlobalVoiceHostEvent as Event,
   type MatterGlobalVoiceDestination as Destination,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
 import * as Schema from "effect/Schema";
 import { msg, getMessages } from "gt-react";
 import { rankVoiceTargets, voiceName } from "@t3tools/client-runtime/matter/global-voice";

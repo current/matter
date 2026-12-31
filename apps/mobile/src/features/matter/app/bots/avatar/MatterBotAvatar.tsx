@@ -1,5 +1,8 @@
 import { NavigationContext } from "@react-navigation/native";
-import type { MatterBotActivity, MatterBotAvatar as Value } from "@t3tools/contracts";
+import type {
+  MatterBotActivity,
+  MatterBotAvatar as Value,
+} from "@t3tools/contracts/matterNativeBots";
 import {
   avatarHash,
   createBotSim,

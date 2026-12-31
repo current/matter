@@ -1,13 +1,9 @@
 import { newBotProjects } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterBotWithActivity,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useLayoutEffect, useRef, useState } from "react";

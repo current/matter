@@ -2,7 +2,10 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { CanvasAssetUpload, CanvasFontCatalog } from "@t3tools/contracts";
+import type {
+  CanvasAssetUpload,
+  CanvasFontCatalog,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";

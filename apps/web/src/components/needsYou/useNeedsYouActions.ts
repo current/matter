@@ -1,5 +1,5 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { MessageId } from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
 import { linkOptions, useNavigate } from "@tanstack/react-router";
 
 import { randomUUID } from "../../lib/utils";

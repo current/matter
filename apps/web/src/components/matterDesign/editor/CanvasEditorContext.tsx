@@ -1,11 +1,10 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasPage, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type {
-  CanvasPage,
-  CanvasWork,
   DesignFrame,
   DesignLayerEdit,
   DesignViewport,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   createContext,
   useContext,

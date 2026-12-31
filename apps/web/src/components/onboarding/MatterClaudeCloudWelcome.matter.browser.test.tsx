@@ -1,15 +1,11 @@
 import { RegistryContext } from "@effect/atom-react";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  MATTER_ADDON_MANIFESTS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type AddonEntry,
-  type ClaudeCloudOffloadPolicy,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry } from "@t3tools/contracts/matterAddons";
+import type { ClaudeCloudOffloadPolicy } from "@t3tools/contracts/matterClaudeCloud";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

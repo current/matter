@@ -1,14 +1,14 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
   matterBotCardActions,
   matterBotCardRuleOffers,
   matterBotEmailDraftSupports,
-  type EnvironmentId,
   type MatterBotCardOf,
   type MatterBotEmailDraftAttachment,
   type MatterBotRuleRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react-native";
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, TextInput, View, useColorScheme } from "react-native";

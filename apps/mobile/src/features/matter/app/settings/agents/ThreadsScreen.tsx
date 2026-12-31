@@ -1,12 +1,12 @@
 import { useDevicePreferences } from "../appearance/useDevicePreferences";
+import type { ThreadEnvMode } from "@t3tools/contracts/environment";
 import {
   DEFAULT_SERVER_SETTINGS,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   type ProjectScopedServerSettingKey,
   type ResponseStreamingMode,
-  type ThreadEnvMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { msg, useGT, useMessages, plural, part, type Msg } from "gt-react-native";
 

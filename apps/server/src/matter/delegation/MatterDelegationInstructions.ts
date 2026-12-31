@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { setAddonRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

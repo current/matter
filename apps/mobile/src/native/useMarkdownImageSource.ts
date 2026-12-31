@@ -7,9 +7,8 @@ import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime"
 import {
   AssetWorkspaceAssetNotFoundError,
   AssetWorkspaceContextNotFoundError,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/assets";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import { MarkdownImageFailure } from "./markdownImageFailure";
 import type { MarkdownImageSourceResolver } from "./SelectableMarkdownText.types";

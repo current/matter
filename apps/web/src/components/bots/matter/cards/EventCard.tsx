@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import type { MatterBotEventPayload } from "@t3tools/contracts";
+import type { MatterBotEventPayload } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { useState } from "react";
 

@@ -3,7 +3,7 @@ import {
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
   MatterBotArtifactCreateRequest,
   MatterBotArtifactDetail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import * as Schema from "effect/Schema";
 import { foldArtifactMedia } from "./matterArtifactMedia.ts";
 import { readTableDocument } from "./matterArtifactTable.ts";

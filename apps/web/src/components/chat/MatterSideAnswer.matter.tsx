@@ -1,7 +1,8 @@
 import { readSideAnswer } from "@t3tools/client-runtime/matter/side-answer";
 import { useAtomValue } from "@effect/atom-react";
-import type { MessageId, ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as Atom from "effect/reactivity/Atom";
 import { T, Var } from "gt-react";
 import { MessageCircleIcon } from "lucide-react";
 

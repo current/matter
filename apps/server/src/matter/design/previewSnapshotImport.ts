@@ -1,11 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Content-addressed asset IDs and frame IDs.
 import * as NodeCrypto from "node:crypto";
-import {
-  DESIGN_CANVAS_MAX_FRAMES,
-  type CanvasAssetUpload,
-  type CanvasImportSnapshotInput,
-  type CanvasImportSnapshotResult,
-} from "@t3tools/contracts";
+import type { CanvasAssetUpload } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { DESIGN_CANVAS_MAX_FRAMES } from "@t3tools/contracts/matterDesign/designCanvas";
+import type {
+  CanvasImportSnapshotInput,
+  CanvasImportSnapshotResult,
+} from "@t3tools/contracts/matterDesign/previewSnapshot";
 
 import { canvasImageDimensions } from "./canvasAssets.ts";
 import { addDeclaredFonts, frameStyles } from "./canvasFontAutoAdd.ts";

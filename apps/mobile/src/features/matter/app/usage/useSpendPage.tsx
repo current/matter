@@ -1,6 +1,7 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
-import type { EnvironmentId, UsageProviderKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import { toggleUsageProvider } from "@t3tools/client-runtime/state/usage";
 import { usageProgress } from "@t3tools/client-runtime/state/usage-progress";
 import {

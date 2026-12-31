@@ -1,10 +1,10 @@
+import { ProviderInstanceConfigMap } from "@t3tools/contracts/providerInstance";
 import {
   DEFAULT_SERVER_SETTINGS,
-  isSecretReference,
-  ProviderInstanceConfigMap,
   ServerSettingsPatch,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { isSecretReference } from "@t3tools/contracts/settingsSecretValue";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";

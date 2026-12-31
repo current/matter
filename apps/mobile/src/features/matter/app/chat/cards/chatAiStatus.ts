@@ -10,7 +10,7 @@ import type {
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2RuntimeRequest,
   OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 const LIVE: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);

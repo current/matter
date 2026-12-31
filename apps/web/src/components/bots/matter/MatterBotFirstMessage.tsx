@@ -4,15 +4,14 @@ import {
   defaultBotInstructions,
   type BotRole,
 } from "@t3tools/client-runtime/matter/bot-presets";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ThreadId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
 import {
-  AuthOrchestrationOperateScope,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   matterBotMainThreadId,
-  type ThreadId,
-  type EnvironmentId,
   type MatterBotActivity,
   type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { Link, useSearch } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import {

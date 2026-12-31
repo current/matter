@@ -1,11 +1,11 @@
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
 import {
-  isMatterBotDirectChat,
-  matterBotMainThreadId,
   MatterRoutineInputFiles,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   type ScheduledTaskWithInputsUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";

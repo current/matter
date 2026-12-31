@@ -4,7 +4,8 @@ import {
   isAsideUnread,
   type AsideSessionGroup,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideChild, AsideSession, ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { AsideChild, AsideSession } from "@t3tools/contracts/matterAside";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { GlobeIcon } from "lucide-react";

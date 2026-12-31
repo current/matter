@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { memo, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";

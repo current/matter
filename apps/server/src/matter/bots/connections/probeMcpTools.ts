@@ -1,12 +1,14 @@
 // oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-fetch, effecttsgo/global-timers -- A short-lived promise-based MCP client: spawn a stdio server or POST to an HTTP one.
 import * as NodeChildProcess from "node:child_process";
 import {
-  MatterBotConnectionListFailure,
-  MatterBotConnectionTool,
   mcpServerVariableRecord,
   type McpServerTransport,
   type ResolvedMcpServer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentTools";
+import {
+  MatterBotConnectionListFailure,
+  MatterBotConnectionTool,
+} from "@t3tools/contracts/matterBotConnections";
 import { connectorMessage } from "../connectors/connectorFailure.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { responsePayloads } from "@t3tools/shared/mcpResponsePayloads";

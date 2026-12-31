@@ -1,30 +1,29 @@
 import { voiceSpeech } from "../matter/voiceRuntime/voiceSpeech.ts";
 import { RemoteDelegation } from "../peer/RemoteDelegation.ts";
 import { authenticate, readBody } from "../bots/matterHttp.ts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
+import type {
+  EnvironmentAuthInvalidError,
+  EnvironmentInternalError,
+} from "@t3tools/contracts/environmentHttp";
+import { MatterGlobalVoiceActionRequest } from "@t3tools/contracts/matterGlobalVoice";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  MatterGlobalVoiceActionRequest,
   MATTER_VOICE_CHAT_PATH,
-  MATTER_VOICE_ENDPOINTS,
   MATTER_VOICE_LIBRARY_PATH,
   MATTER_VOICE_VOICES_PATH,
   MatterVoiceChatRequest,
-  type EnvironmentAuthInvalidError,
-  type EnvironmentInternalError,
-  type EnvironmentScopeRequiredError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterVoice";
+import { MATTER_VOICE_ENDPOINTS } from "@t3tools/contracts/matterVoiceSession";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import type {
   VoiceAssistantTurnRequest,

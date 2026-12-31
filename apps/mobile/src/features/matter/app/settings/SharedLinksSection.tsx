@@ -4,16 +4,15 @@ import {
   hostedStorageNote,
   sharedItemText,
 } from "@t3tools/client-runtime/matter/share-hosting";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { MatterArtifactLinkHost } from "@t3tools/contracts/matterArtifactLinks";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  isManagedSettingPath,
   MATTER_ARTIFACT_SHARES_PATH,
-  type EnvironmentId,
-  type MatterArtifactLinkHost,
   MatterArtifactSharedList,
   type MatterArtifactSharedItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

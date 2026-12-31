@@ -5,7 +5,7 @@ import {
   type BotIdentity,
   type BotPendingRequest,
   type BotProviderCapabilities,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

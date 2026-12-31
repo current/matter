@@ -1,6 +1,7 @@
 import type { ChatScrollView } from "../../chat/chatScrollView";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBot, MatterBotRoomMessage } from "@t3tools/contracts";
+import type { MatterBotRoomMessage } from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PinIcon, PinOffIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";

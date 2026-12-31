@@ -1,10 +1,10 @@
 import {
   MatterBotCardContent,
   MatterBotChartPayload,
-  OrchestratorMcpFailure,
-  type MatterBot,
   type MatterBotCard,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";

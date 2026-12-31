@@ -1,9 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  isManagedSettingPath,
-  type EnvironmentId,
-  type ServerSettingsPatch,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ServerSettingsPatch } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 

@@ -4,7 +4,9 @@ import {
   newBotProvidersForCwd,
   switchBotModelSelection,
 } from "@t3tools/client-runtime/matter/new-bot-models";
-import type { EnvironmentId, MatterBot, ModelSelection, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { createModelSelection } from "@t3tools/shared/model";
 
 import { useEnvironmentSettings } from "../../../hooks/useSettings";

@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, ScheduledTaskId, type ScheduledTask } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { expect, it, vi } from "vite-plus/test";
 
 const state = vi.hoisted(() => ({ allowed: true, toggle: vi.fn(), run: vi.fn() }));
@@ -32,7 +33,7 @@ import { act, render as renderUi } from "../../../test/render";
 import { toastManager } from "../ui/toast";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 const environmentId = EnvironmentId.make("remote");
 const threadId = ThreadId.make("thread");
 const task = {

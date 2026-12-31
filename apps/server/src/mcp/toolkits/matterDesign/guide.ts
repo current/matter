@@ -1,4 +1,7 @@
-import { DESIGN_CANVAS_MAX_LAYERS, DESIGN_CANVAS_MAX_SOURCE_BYTES } from "@t3tools/contracts";
+import {
+  DESIGN_CANVAS_MAX_LAYERS,
+  DESIGN_CANVAS_MAX_SOURCE_BYTES,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_SHADER_FRAME,
   DESIGN_SHADER_SIZING_PARAMS,

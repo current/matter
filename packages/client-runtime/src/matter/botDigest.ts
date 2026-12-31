@@ -1,8 +1,6 @@
-import {
-  MATTER_ROOM_THREAD_PREFIX,
-  matterBotFamilyBotId,
-  matterBotMainThreadId,
-} from "@t3tools/contracts";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 
 import type { EnvironmentThreadShell } from "../state/shell.ts";
 import { hasUnseenCompletion } from "../state/threadStatus.ts";

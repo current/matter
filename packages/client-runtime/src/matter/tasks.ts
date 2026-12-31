@@ -4,11 +4,10 @@ import type {
   MatterTaskMove,
   MatterTaskStatus,
   MatterTaskThreadRef,
-  ModelSelection,
-  ProviderOptionChoice,
-  ServerProvider,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
+import type { ProviderOptionChoice } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 
 import { isReasoningSelect } from "../modelTraits.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";

@@ -1,4 +1,4 @@
-import { type OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { VoiceRelayOutcome } from "../../../island/voiceThreadRelay";

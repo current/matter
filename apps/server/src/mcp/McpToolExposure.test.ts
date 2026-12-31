@@ -1,9 +1,10 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { hostManagedBotTool } from "@t3tools/provider-core/server/botPolicy";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 
 import type { McpCapability, McpInvocationScope } from "./McpInvocationContext.ts";
 import * as McpToolExposure from "./McpToolExposure.ts";

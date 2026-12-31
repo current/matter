@@ -1,4 +1,4 @@
-import type { OrchestrationV2TurnItem as Item } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem as Item } from "@t3tools/contracts/orchestrationV2";
 import {
   cleanIntentLabel,
   conciseLivePhrase,

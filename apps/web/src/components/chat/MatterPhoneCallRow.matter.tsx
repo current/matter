@@ -1,4 +1,5 @@
-import { formatPhoneNumber, type PhoneCall, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { formatPhoneNumber, type PhoneCall } from "@t3tools/contracts/matterPhone";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, ChevronUpIcon, PhoneIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";

@@ -4,18 +4,20 @@ import {
   CommandId,
   EnvironmentId,
   EventId,
-  matterBotMainThreadId,
   MessageId,
   NodeId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
   ProviderThreadId,
   RunAttemptId,
   RunId,
-  ScheduledTask,
   ScheduledTaskId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

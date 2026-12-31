@@ -6,8 +6,8 @@ import type {
   CanvasChangedEvent,
   CanvasEditLayersInput,
   CanvasWork,
-  DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useImperativeHandle } from "react";
 import { userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";

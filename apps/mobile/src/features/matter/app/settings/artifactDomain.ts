@@ -1,4 +1,4 @@
-import { MatterArtifactShareOrigin } from "@t3tools/contracts";
+import { MatterArtifactShareOrigin } from "@t3tools/contracts/matterArtifactLinks";
 import * as Schema from "effect/Schema";
 
 const validOrigin = Schema.is(MatterArtifactShareOrigin);

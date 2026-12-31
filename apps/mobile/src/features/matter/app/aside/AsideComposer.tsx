@@ -1,5 +1,5 @@
 import { asideSendMode, type AsideActivity } from "@t3tools/client-runtime/matter/aside";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Pressable, StyleSheet, TextInput, useColorScheme, View } from "react-native";

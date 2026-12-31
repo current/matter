@@ -3,11 +3,13 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
   MATTER_DESKTOP_FILE_BYTES,
-  type EnvironmentId,
   type MatterBot,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 import type { MatterApiConfig } from "../../../addons/matterApi";

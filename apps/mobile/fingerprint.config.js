@@ -22,11 +22,21 @@ module.exports = {
       filePath: "../../native/apple-speech/AppleSpeechEngine.swift",
       reasons: ["appleSpeech"],
     },
+<<<<<<< refs/up/ours
     // Voice Mode's Live Activity sources, compiled into the app and its extension, not the pod.
     ...["ios-shared", "ios-app", "ios-widget"].map((dir) => ({
       type: /** @type {const} */ ("dir"),
       filePath: `modules/t3-voice-runtime/${dir}`,
       reasons: ["voiceLiveActivity"],
     })),
+||||||| refs/up/base
+=======
+    // Read by withAndroidBaselineProfile at prebuild, so Expo doesn't see it as a plugin source.
+    {
+      type: "file",
+      filePath: "plugins/android-baseline-prof.txt",
+      reasons: ["androidBaselineProfile"],
+    },
+>>>>>>> refs/up/theirs
   ],
 };

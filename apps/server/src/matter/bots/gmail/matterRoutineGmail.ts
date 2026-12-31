@@ -1,4 +1,7 @@
-import { MATTER_WATCH_MIN_INTERVAL_MS, type MatterRoutineGmailTrigger } from "@t3tools/contracts";
+import {
+  MATTER_WATCH_MIN_INTERVAL_MS,
+  type MatterRoutineGmailTrigger,
+} from "@t3tools/contracts/matterRoutineTriggers";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

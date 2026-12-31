@@ -2,25 +2,18 @@
 import { stripNoResponseReply } from "./turns/silentReply.ts";
 import * as NodeCrypto from "node:crypto";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
+import { CommandId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
 import {
-  CommandId,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   matterBotRoomDefault,
   matterBotRoomMentions,
-  isMatterBotDirectChat,
-  isMatterRoomThread,
-  matterBotMainThreadId,
   matterRoomThreadBinding,
   matterRoomThreadId,
-  MessageId,
-  RunId,
-  ThreadId,
-  type ChatFileAttachment,
-  type MatterBot,
+  MatterBotRoomAttachments,
   type MatterBotDiscussionCreateRequest,
   type MatterBotRoom,
-  MatterBotRoomAttachments,
   type MatterBotRoomContextRequest,
   type MatterBotRoomControlRequest,
   type MatterBotRoomCreateRequest,
@@ -30,8 +23,13 @@ import {
   type MatterBotRoomMessage,
   type MatterBotRoomState,
   type MatterBotRoomUpdateRequest,
+} from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import {
+  isMatterBotDirectChat,
+  isMatterRoomThread,
   type OrchestrationV2Run,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";

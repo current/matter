@@ -2,7 +2,7 @@ import {
   connectBotPreset,
   type BotPresetStep,
 } from "@t3tools/client-runtime/matter/bot-app-search";
-import type { MatterBotMcpPreset } from "@t3tools/contracts";
+import type { MatterBotMcpPreset } from "@t3tools/contracts/matterBotMcpPresets";
 import { useGT } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";

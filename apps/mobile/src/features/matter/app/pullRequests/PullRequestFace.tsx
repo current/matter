@@ -1,4 +1,4 @@
-import type { PullRequestActor } from "@t3tools/contracts";
+import type { PullRequestActor } from "@t3tools/contracts/pullRequest";
 import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 

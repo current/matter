@@ -1,4 +1,5 @@
-import { MatterRoutineIncident, type ScheduledTask } from "@t3tools/contracts";
+import { MatterRoutineIncident } from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

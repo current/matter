@@ -3,7 +3,8 @@ import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
-import { HttpServerResponse, type HttpServerRequest } from "effect/http";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import type * as HttpServerRequest from "effect/http/HttpServerRequest";
 import type { BotBrowser, BotPointer } from "./BotBrowser.ts";
 
 const decode = new TextDecoder("utf-8", { fatal: true });

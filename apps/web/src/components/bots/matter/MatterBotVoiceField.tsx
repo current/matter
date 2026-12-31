@@ -2,7 +2,7 @@ import {
   MATTER_VOICE_VOICES_PATH,
   type MatterVoiceList,
   type MatterVoiceOption,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterVoice";
 import { T, useGT } from "gt-react";
 import { PauseIcon, Volume2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";

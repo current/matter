@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { PaletteIcon } from "lucide-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ComponentProps, ReactNode } from "react";
 
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";

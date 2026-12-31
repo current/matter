@@ -3,7 +3,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   MatterDesktopFilename,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import { zipSync } from "fflate";

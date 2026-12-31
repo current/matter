@@ -1,11 +1,10 @@
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import {
-  EnvironmentId,
-  ThreadId,
-  type CanvasCommentMessage,
-  type CanvasCommentThread,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CanvasCommentMessage,
+  CanvasCommentThread,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useGT } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";

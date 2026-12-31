@@ -9,7 +9,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, PlanId } from "@t3tools/contracts";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { useGT } from "gt-react-native";
 import { useRef, useState, type ReactNode } from "react";

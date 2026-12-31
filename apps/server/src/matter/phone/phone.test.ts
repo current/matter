@@ -1,4 +1,4 @@
-import { checkPhoneNumber } from "@t3tools/contracts";
+import { checkPhoneNumber } from "@t3tools/contracts/matterPhone";
 import { describe, expect, it } from "@effect/vitest";
 
 import { fallbackOutcome, nextCallStatus, transferStateFor } from "./callState.ts";

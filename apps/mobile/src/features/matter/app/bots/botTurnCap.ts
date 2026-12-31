@@ -1,4 +1,4 @@
-import type { MatterBot, MatterBotHealth } from "@t3tools/contracts";
+import type { MatterBot, MatterBotHealth } from "@t3tools/contracts/matterNativeBots";
 
 // Only an empty field removes a cap. An invalid edit must never become an unlimited bot.
 export function parseTurnCap(text: string) {

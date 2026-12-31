@@ -1,6 +1,6 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
 import type { ReactNode } from "react";
-import { matterBotMcpPreset } from "@t3tools/contracts";
+import { matterBotMcpPreset } from "@t3tools/contracts/matterBotMcpPresets";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { RemoteImage } from "../cards/botResultParts";
 

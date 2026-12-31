@@ -1,4 +1,4 @@
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { Link } from "@tanstack/react-router";
 import { T } from "gt-react";
 import { ArrowUpLeftIcon, UsersIcon } from "lucide-react";

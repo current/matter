@@ -1,9 +1,9 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   matterBotMainThreadId,
   MatterBotAssignments,
   type MatterBotAssignment,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 type Source = ScopedThreadRef & { readonly botId: string; readonly session: string };

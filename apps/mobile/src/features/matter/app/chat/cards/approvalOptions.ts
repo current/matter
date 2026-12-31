@@ -2,7 +2,7 @@ import type {
   ProviderApprovalDecision,
   ProviderApprovalOption,
   ProviderRequestKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";

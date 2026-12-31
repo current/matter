@@ -9,7 +9,8 @@ import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients"
 import { formatSelectedEffort } from "@t3tools/client-runtime/state/thread-execution";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import type { VoiceInputState } from "@t3tools/client-runtime/voice-input";
-import type { ModelSelection, ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { formatModelSlugName } from "@t3tools/shared/model";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { msg } from "gt-react-native";

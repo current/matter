@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { voiceInputBlocksSubmission } from "@t3tools/client-runtime/voice-input";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { useMessages } from "gt-react-native";
 import { useId, useLayoutEffect, useRef } from "react";

@@ -1,13 +1,12 @@
 import { type T3ImportOffer, t3ImportOffer } from "@t3tools/client-runtime/matter/t3-import";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
   MATTER_T3_IMPORT_PATH,
   MatterT3ImportResult,
   MatterT3ImportStatus,
   T3_CODE_NAME,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterT3Import";
 import * as Schema from "effect/Schema";
 import { part, plural, T, useGT } from "gt-react";
 import { ArrowRightLeftIcon } from "lucide-react";

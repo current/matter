@@ -10,12 +10,12 @@ import {
 import { roomGroups } from "@t3tools/client-runtime/matter/room-discussions";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   matterBotRoleKey,
-  type EnvironmentId,
   type MatterBotActivity,
   type MatterBotAvatar,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 
 import type { MachineBot } from "../api/matterBots";
 import type { MachineRoom } from "../api/matterBotRooms";

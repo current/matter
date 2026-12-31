@@ -4,7 +4,7 @@ import {
   matterToolName,
   type BotToolPolicy,
 } from "@t3tools/provider-core/server/botPolicy";
-import type { RuntimeMode } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type * as EffectAcpSchema from "effect-acp/compat";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

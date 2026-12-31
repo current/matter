@@ -1,15 +1,14 @@
 // oxlint-disable effecttsgo/global-date -- Timeline sections follow the device's local calendar days, outside an Effect runtime.
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import {
   isMatterBotTopicThreadId,
-  matterBotFamilyBotId,
   matterBotMainThreadId,
-  type EnvironmentId,
-  type MatterDecision,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderInteractionMode,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";

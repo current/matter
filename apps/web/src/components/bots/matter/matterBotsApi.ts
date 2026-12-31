@@ -1,27 +1,31 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  MatterBotTemplateApplied,
+  MatterBotTemplateExport,
+  type MatterBotTemplateApply,
+} from "@t3tools/contracts/matterBotTemplates";
 import {
   MatterBotVoiceRefusal,
   MatterBotAssignments,
   MatterBotTopics,
   MatterBotTopicModels,
   MatterBotTopicModelsResult,
+  MatterBotMemoryFile,
+  MatterBotFleetHealthResponse,
+  MatterBotHostStatus,
+  MatterNewBotModel,
+  MatterCreatedWithDefault,
   type MatterBotApplyTopicModels,
-  type ThreadId,
   type MatterBotTopicCreateRequest,
-  ScopedThreadRef,
   type MatterBotVoiceWait,
   type MatterBotCreateRequest,
-  MatterBotMemoryFile,
   type MatterBotMemoryOwnerScope,
   type MatterBotMemoryWriteRequest,
   type MatterBotRecallHit,
   type MatterBotScratchpadCreateRequest,
   type MatterBotScratchpadItem,
-  MatterBotFleetHealthResponse,
-  type ScheduledTask,
   type MatterBotRestoreRequest,
-  MatterBotHostStatus,
-  MatterNewBotModel,
-  MatterCreatedWithDefault,
   type MatterNewBotModelReview,
   type MatterSetNewBotModel,
   type MatterCreateWithDefault,
@@ -29,10 +33,8 @@ import {
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
   type MatterBot,
-  MatterBotTemplateApplied,
-  MatterBotTemplateExport,
-  type MatterBotTemplateApply,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

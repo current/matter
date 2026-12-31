@@ -3,10 +3,12 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { botDayDueCount } from "@t3tools/client-runtime/matter/bot-health";
 import { buildBotDayBrief, type BotDayRow } from "@t3tools/client-runtime/matter/bot-watch";
-import { MatterBot, MatterTaskListResponse, type ScheduledTask } from "@t3tools/contracts";
+import { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { MatterTaskListResponse } from "@t3tools/contracts/matterTasks";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import {
   CalendarDaysIcon,

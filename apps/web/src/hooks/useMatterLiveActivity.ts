@@ -5,9 +5,9 @@ import {
   type LiveActivityQuality,
   type LiveActivitySummary,
 } from "@t3tools/client-runtime/matter/live-activity-summary";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMessages } from "gt-react";
 
 import { matterApiConfigFor } from "../addons/matterApi";

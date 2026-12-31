@@ -1,4 +1,4 @@
-import type { MatterReactionEmoji } from "@t3tools/contracts";
+import type { MatterReactionEmoji } from "@t3tools/contracts/matterBotReactions";
 import { requireNativeView } from "expo";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";

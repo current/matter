@@ -6,6 +6,7 @@ import {
 import {
   createCloudAccountService,
   ManagedRelay,
+  type ManagedRelaySessionInput,
   setManagedRelaySession,
 } from "@t3tools/client-runtime/relay";
 import {
@@ -45,11 +46,13 @@ export function deactivateCloudRelayAccount(): void {
 export function activateCloudRelayAccount(
   accountId: string,
   tokenProvider: () => Promise<string | null>,
+  readSignIn?: ManagedRelaySessionInput["readSignIn"],
 ): void {
   setAgentAwarenessRelayTokenProvider(tokenProvider, accountId);
   setManagedRelaySession(appAtomRegistry, {
     accountId,
     readClerkToken: tokenProvider,
+    ...(readSignIn ? { readSignIn } : {}),
   });
 }
 
@@ -65,6 +68,14 @@ function clerkTokenReader(clerk: ClerkInstance): () => Promise<string | null> {
     }
   };
 }
+
+/** The plain session token only says who is signed in. Fresh, so a sign-out elsewhere shows. */
+const signInReader = (clerk: ClerkInstance) => () => {
+  const { session } = clerk;
+  return session
+    ? { id: session.id, readToken: () => session.getToken({ skipCache: true }) }
+    : null;
+};
 
 const cleanUpCloudAccount = async (
   clerk: ClerkInstance,
@@ -117,8 +128,14 @@ export const cloudAccountService = createCloudAccountService<ClerkInstance>({
     await restoreCloudComposerDrafts(accountId);
   },
   activate: ({ source, accountId, isAccountTransition }) => {
+<<<<<<< refs/up/ours
     clearConnectSignInEnded();
     activateCloudRelayAccount(accountId, clerkTokenReader(source));
+||||||| refs/up/base
+    activateCloudRelayAccount(accountId, clerkTokenReader(source));
+=======
+    activateCloudRelayAccount(accountId, clerkTokenReader(source), signInReader(source));
+>>>>>>> refs/up/theirs
     // Issued after cleanup so the sheet never lists the previous account's environments.
     if (isAccountTransition) requestConnectOnboarding(accountId);
   },

@@ -4,7 +4,7 @@ import {
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2RunAttempt,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 type Attempt = Pick<OrchestrationV2RunAttempt, "id" | "rootNodeId" | "providerThreadId">;
 type Turn = Pick<

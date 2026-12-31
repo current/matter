@@ -1,4 +1,5 @@
-import { MAX_WEBHOOK_FILTERS, type EnvironmentId, type ScheduledTask } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MAX_WEBHOOK_FILTERS, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

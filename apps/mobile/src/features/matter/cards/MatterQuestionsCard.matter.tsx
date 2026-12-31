@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   markdownProseDirection,
   textDirection,

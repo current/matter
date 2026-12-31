@@ -3,7 +3,7 @@ import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { appAtomRegistry } from "../rpc/atomRegistry";

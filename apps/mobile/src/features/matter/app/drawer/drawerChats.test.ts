@@ -1,5 +1,5 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { workingSubagentCounts } from "../chats/chatsTimeline";

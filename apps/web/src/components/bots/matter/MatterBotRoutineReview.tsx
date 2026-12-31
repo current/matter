@@ -1,11 +1,8 @@
-import {
-  AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type MatterBot,
-  type MatterRoutineWatchState,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { MatterRoutineWatchState } from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useNavigate } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";

@@ -8,7 +8,7 @@ import {
   type CanvasExportEntry,
   type CanvasExportFormat,
   type CanvasVideoFormat,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 
 export type CanvasExportUnit = "x" | "w" | "h" | "p";
 export type CanvasExportQuality = NonNullable<CanvasExportEntry["quality"]>;

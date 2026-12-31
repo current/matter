@@ -2,15 +2,11 @@
 import * as NodeCrypto from "node:crypto";
 import { expect, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import {
-  AuthSessionId,
-  MatterDesktopDocuments,
-  matterBotMainThreadId,
-  EnvironmentId,
-  ProviderInstanceId,
-  type AuthClientSession,
-  type PeerLink,
-} from "@t3tools/contracts";
+import type { AuthClientSession } from "@t3tools/contracts/auth";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterDesktopDocuments, matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { PeerLink } from "@t3tools/contracts/peerLink";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { readDocumentArchiveResponse } from "@t3tools/shared/matterDocumentArchive";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -23,7 +19,8 @@ import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
-import { FetchHttpClient, HttpRouter } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as TestClock from "effect/testing/TestClock";
 import type { BrowserContext, Page } from "playwright-core";

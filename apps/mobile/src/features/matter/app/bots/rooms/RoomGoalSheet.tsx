@@ -1,12 +1,12 @@
 import { roomDisplayTitle } from "@t3tools/client-runtime/matter/room-discussions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_ROOM_GOAL_MAX_LENGTH,
-  type EnvironmentId,
   type MatterBotRoomDetail,
   type MatterBotRoomGoalRequest,
   type MatterBotRoomMessage,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput } from "react-native";

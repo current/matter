@@ -1,5 +1,7 @@
-import type { OrchestrationV2ProviderFailureClass } from "@t3tools/contracts";
-import { WORKSPACE_MISSING_ERROR_CODE } from "@t3tools/contracts";
+import {
+  type OrchestrationV2ProviderFailureClass,
+  WORKSPACE_MISSING_ERROR_CODE,
+} from "@t3tools/contracts/orchestrationV2";
 import { type M, msg } from "gt-i18n";
 
 export interface RunFailure {

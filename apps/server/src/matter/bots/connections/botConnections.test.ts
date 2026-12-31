@@ -3,7 +3,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { ServerConfig } from "../../../config.ts";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { FetchHttpClient, HttpRouter } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { EnvironmentAuth } from "../../../auth/EnvironmentAuth.ts";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import { ProviderSessionManagerV2 } from "../../../orchestration-v2/ProviderSessionManager.ts";
@@ -19,18 +20,17 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
 import { afterAll, assert, describe, it } from "@effect/vitest";
+import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
 import {
   AuthSessionId,
   EnvironmentId,
-  matterBotTopicThreadId,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   ThreadId,
-  type MatterBot,
-  type MatterBotConnection,
-  type ResolvedMcpServer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterBotConnection } from "@t3tools/contracts/matterBotConnections";
+import { matterBotTopicThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";

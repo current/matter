@@ -3,7 +3,8 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";

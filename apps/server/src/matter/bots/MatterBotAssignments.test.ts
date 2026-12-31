@@ -3,26 +3,30 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  MatterBotAssignment,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   RuntimeRequestId,
   ScheduledTaskId,
   TurnItemId,
-  type MatterBot,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2TurnItem,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  MatterBotAssignment,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
+  type MatterBot,
+} from "@t3tools/contracts/matterNativeBots";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

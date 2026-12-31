@@ -1,10 +1,6 @@
-import {
-  EnvironmentId,
-  type MatterTask,
-  type MatterTaskThreadRef,
-  OrchestratorMcpFailure,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterTask, MatterTaskThreadRef } from "@t3tools/contracts/matterTasks";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import * as MatterTasksService from "../../../matter/tasks/MatterTasksService.ts";

@@ -3,7 +3,7 @@ import {
   readBotTemplate,
   type MatterBotTemplate,
 } from "@t3tools/client-runtime/matter/bot-templates";
-import { MATTER_BOT_TEMPLATE_MAX_BYTES } from "@t3tools/contracts";
+import { MATTER_BOT_TEMPLATE_MAX_BYTES } from "@t3tools/contracts/matterBotTemplates";
 import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";

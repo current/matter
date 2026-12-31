@@ -1,5 +1,6 @@
 import { backgroundCompactionDescription } from "@t3tools/client-runtime/contract-labels";
-import { AuthSettingsWriteScope, isManagedSettingPath } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useEnvironments } from "../../../../../state/environments";

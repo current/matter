@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
-import { matterBotMainThreadId } from "@t3tools/contracts";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";

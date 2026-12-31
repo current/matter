@@ -1,16 +1,16 @@
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  matterRoomThreadBinding,
+  type MatterBotRoom,
+  type MatterBotRoomDelivery,
+} from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
 import {
   isMatterBotDirectChat,
   isMatterRoomThread,
-  matterBotMainThreadId,
-  matterRoomThreadBinding,
-  ThreadId,
-  type EnvironmentId,
-  type MatterBot,
-  type MatterBotRoom,
-  type MatterBotRoomDelivery,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 /** Older hosts and already dispatched work may still target Main. Never infer a missing target. */
 export function roomDeliveryThreadId(

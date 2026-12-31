@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { MatterBotTopics, MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotTopics, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 
 import { isBotConversation } from "./botTopics";
 

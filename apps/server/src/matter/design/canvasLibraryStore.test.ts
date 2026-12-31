@@ -3,10 +3,9 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CanvasPageChangeInput,
-  ProjectId,
-  ThreadId,
   type CanvasAssetUpload,
   type CanvasChangedEvent,
   type CanvasCommentAuthor,
@@ -15,10 +14,12 @@ import {
   type CanvasEditLayersInput,
   type CanvasStreamEvent,
   type CanvasWork,
-  type DesignFrame,
-  type DesignFramePutInput,
-} from "@t3tools/contracts";
-import { Schema } from "effect";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type {
+  DesignFrame,
+  DesignFramePutInput,
+} from "@t3tools/contracts/matterDesign/designCanvas";
+import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   applyDesignLayerEdits,

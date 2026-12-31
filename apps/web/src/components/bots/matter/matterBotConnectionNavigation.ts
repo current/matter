@@ -1,4 +1,6 @@
-import { EnvironmentId, MatterBot, MatterBotConnection } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterBotConnection } from "@t3tools/contracts/matterBotConnections";
+import { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { linkOptions, type HistoryState } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 

@@ -1,23 +1,24 @@
+import { CommandId, EventId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CLAUDE_CLOUD_DRIVER_KIND,
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
-  claudeCloudInstanceId,
   type ClaudeCloudOpenRequest,
   type ClaudeCloudRemoteSession,
-  CommandId,
-  DEFAULT_MODEL,
-  DEFAULT_MODEL_BY_PROVIDER,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  EventId,
-  isRuntimeModeAbove,
-  MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ProviderThread,
-  type ProviderInstanceId,
-  ProviderDriverKind,
-  ThreadId,
   type TrackedClaudeCloudSession,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import {
+  CLAUDE_CLOUD_DRIVER_KIND,
+  claudeCloudInstanceId,
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import { DEFAULT_MODEL, DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ProviderThread,
+} from "@t3tools/contracts/orchestrationV2";
+import { type ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  isRuntimeModeAbove,
+} from "@t3tools/contracts/providerPolicy";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import * as Clock from "effect/Clock";

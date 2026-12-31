@@ -9,7 +9,8 @@ import {
   type AsideLaunchOptions,
 } from "@t3tools/client-runtime/matter/aside";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
-import type { AsideEffort, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AsideEffort } from "@t3tools/contracts/matterAside";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, TextInput, useWindowDimensions, View } from "react-native";

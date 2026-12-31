@@ -1,9 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type AddonListResponse,
-  type MatterBotGrants,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { AddonListResponse } from "@t3tools/contracts/matterAddons";
+import type { MatterBotGrants } from "@t3tools/contracts/matterNativeBots";
 import { visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";

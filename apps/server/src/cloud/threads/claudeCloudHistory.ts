@@ -1,15 +1,16 @@
-import {
-  CLAUDE_CLOUD_DRIVER_KIND,
-  type ClaudeCloudPermissionMode,
-  type ClaudeCloudRemoteSession,
-  EventId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2TurnItem,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ThreadId,
-  type TrackedClaudeCloudSession,
-} from "@t3tools/contracts";
+import { EventId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ClaudeCloudPermissionMode,
+  ClaudeCloudRemoteSession,
+  TrackedClaudeCloudSession,
+} from "@t3tools/contracts/matterClaudeCloud";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as NodeCrypto from "node:crypto"; // oxlint-disable-line effecttsgo/node-builtin-import -- the id must be the same after every restart, which Effect's random ids are not
 
 import { mapClaudeCloudEvents } from "../claudeCloudTranscript.ts";

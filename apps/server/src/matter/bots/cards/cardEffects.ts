@@ -1,10 +1,10 @@
 import {
   CommandId,
   EnvironmentId,
-  MatterBotCreateRequest,
   ThreadId,
   TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { MatterBotCreateRequest } from "@t3tools/contracts/matterNativeBots";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

@@ -2,7 +2,7 @@ import type {
   MatterBotRoomDeliveryState,
   MatterBotRoomGoal,
   MatterBotRoomGoalRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 

@@ -1,5 +1,6 @@
 import { TransferCheckpoint } from "@t3tools/client-runtime/matter/bot-transfer";
-import { EnvironmentId, matterBotMainThreadId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import { writeFileAtomically } from "../../../../lib/atomic-file";

@@ -1,5 +1,9 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
-import type { CanvasFontCatalog, CanvasFontFamily, CanvasWork } from "@t3tools/contracts";
+import type {
+  CanvasFontCatalog,
+  CanvasFontFamily,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { CheckIcon, SearchIcon, StarIcon } from "lucide-react";

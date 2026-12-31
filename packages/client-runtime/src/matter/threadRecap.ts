@@ -3,7 +3,7 @@ import type {
   MatterThreadRecapContent,
   MatterThreadRecapErrorCode,
   MatterThreadRecapResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterThreadRecap";
 
 /**
  * Matter thread recap rules shared by web's dialog and mobile's sheet. Opening the recap is the

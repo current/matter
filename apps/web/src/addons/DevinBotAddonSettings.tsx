@@ -4,7 +4,7 @@ import {
   devinBotCdpPortFromConfig,
   devinBotLaunchCommand,
   type AddonRuntimeStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
 import { T, useGT } from "gt-react";
 import { CheckIcon, CopyIcon, ShieldAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";

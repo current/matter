@@ -1,10 +1,10 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import {
   isDeliveredProviderTurn,
   type OrchestrationV2ProviderTurn,
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type { ThreadCheckpointSummary } from "../state/threadCheckpoints.ts";

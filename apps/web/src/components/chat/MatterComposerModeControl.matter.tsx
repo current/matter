@@ -1,5 +1,5 @@
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import type { ProviderInteractionMode } from "@t3tools/contracts";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import {
   ChevronUpIcon,

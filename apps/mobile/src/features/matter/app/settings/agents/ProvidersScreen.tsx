@@ -1,8 +1,6 @@
-import {
-  AuthProvidersManageScope,
-  isManagedDriverAllowed,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
 

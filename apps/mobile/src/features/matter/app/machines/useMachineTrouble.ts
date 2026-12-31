@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { hostPressureTitle } from "@t3tools/client-runtime/host-pressure-dismissals";
 import { msg, useMessages } from "gt-react-native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { workspaceConnections } from "../../../../state/workspace";
 import { strainedMachinesTitle, useStrainedMachines } from "../../../home/HostPressurePill";

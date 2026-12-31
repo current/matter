@@ -143,20 +143,19 @@ describe("DesktopAppIdentity", () => {
     ),
   );
 
-  it.effect.each([{ stage: "Beta", environment: {} }])(
-    "uses a valid native User-Agent product name for $stage",
-    ({ stage, environment }) => {
-      const calls: ElectronAppCalls = {
-        setAboutPanelOptions: [],
-        setDockIcon: [],
-        setName: [],
-      };
+  it.effect("uses the Beta runtime name and About panel title", () => {
+    const calls: ElectronAppCalls = {
+      setAboutPanelOptions: [],
+      setDockIcon: [],
+      setName: [],
+    };
 
-      return withIdentity(
-        Effect.gen(function* () {
-          const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
-          yield* identity.configure;
+    return withIdentity(
+      Effect.gen(function* () {
+        const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
+        yield* identity.configure;
 
+<<<<<<< refs/up/ours
           const runtimeName = calls.setName[0];
           assert.isDefined(runtimeName);
           assert.deepEqual(calls.setDockIcon, []);
@@ -168,4 +167,23 @@ describe("DesktopAppIdentity", () => {
       );
     },
   );
+||||||| refs/up/base
+          const runtimeName = calls.setName[0];
+          assert.isDefined(runtimeName);
+          assert.equal(runtimeName, `T3 Code ${stage}`);
+          assert.match(runtimeName.replaceAll(" ", ""), /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/);
+          assert.equal(calls.setAboutPanelOptions[0]?.applicationName, `T3 Code (${stage})`);
+        }),
+        { calls, environment },
+      );
+    },
+  );
+=======
+        assert.strictEqual(calls.setName[0], "T3 Code Beta");
+        assert.strictEqual(calls.setAboutPanelOptions[0]?.applicationName, "T3 Code (Beta)");
+      }),
+      { calls },
+    );
+  });
+>>>>>>> refs/up/theirs
 });

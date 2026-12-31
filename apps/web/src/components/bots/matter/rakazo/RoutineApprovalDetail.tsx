@@ -1,5 +1,5 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
-import type { MatterBotCardPreviewRow } from "@t3tools/contracts";
+import type { MatterBotCardPreviewRow } from "@t3tools/contracts/matterBotCards";
 
 export function RoutineApprovalDetail({ rows }: { rows: readonly MatterBotCardPreviewRow[] }) {
   return (

@@ -6,19 +6,19 @@ import {
   type BotHealthProblem,
 } from "@t3tools/client-runtime/matter/bot-health";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import {
-  ScheduledTaskId,
-  type EnvironmentId,
-  type MatterBotFleetHealthResponse,
-  type MatterBotHealth,
-  type MatterRetiredBot,
-} from "@t3tools/contracts";
+import { ScheduledTaskId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotFleetHealthResponse,
+  MatterBotHealth,
+  MatterRetiredBot,
+} from "@t3tools/contracts/matterNativeBots";
 import { Link } from "@tanstack/react-router";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";

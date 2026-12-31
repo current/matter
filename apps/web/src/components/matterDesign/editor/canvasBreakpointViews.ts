@@ -2,7 +2,10 @@
 // that width, in a row to its right (widest first). They are views, not frames: they move with
 // the frame, cull like frames and select layers of the frame itself.
 
-import type { DesignFrame, DesignFrameBreakpoint } from "@t3tools/contracts";
+import type {
+  DesignFrame,
+  DesignFrameBreakpoint,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { designFrameHeightAt } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 
 /** Where a breakpoint view of a frame registers its DOM (the frame itself registers its ID). */

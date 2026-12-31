@@ -1,10 +1,7 @@
-import {
-  guestShareAccess,
-  type GuestShareView,
-  type GuestThreadModel,
-  type OrchestrationV2AppThread,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { guestShareAccess } from "@t3tools/contracts/guestShare";
+import type { GuestShareView, GuestThreadModel } from "@t3tools/contracts/guestStream";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { BLIND_GUEST_TITLE } from "../matter/guests/blindGuestView.ts";
 

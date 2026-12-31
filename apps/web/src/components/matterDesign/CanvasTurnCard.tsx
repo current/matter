@@ -1,5 +1,6 @@
 import { matterErrorText } from "../../addons/matterErrorText";
-import type { RunId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { designWorkTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, useLocale, plural, part } from "gt-react";
 import { RotateCcwIcon } from "lucide-react";

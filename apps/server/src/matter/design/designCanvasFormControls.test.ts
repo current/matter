@@ -1,4 +1,8 @@
-import type { DesignFrame, DesignLayer, DesignLayerTree } from "@t3tools/contracts";
+import type {
+  DesignFrame,
+  DesignLayer,
+  DesignLayerTree,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designLayerSubtree,
   serializeDesignLayers,

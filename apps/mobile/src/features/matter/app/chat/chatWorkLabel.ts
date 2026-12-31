@@ -3,7 +3,7 @@ import type {
   WorkLogPresentationEntry,
   WorkLogToolLifecycleStatus,
 } from "@t3tools/client-runtime/work-log/presentation";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-react-native";
 

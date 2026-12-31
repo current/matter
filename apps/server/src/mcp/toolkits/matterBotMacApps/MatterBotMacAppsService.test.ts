@@ -1,8 +1,10 @@
 import * as NodeVM from "node:vm";
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { McpServer, Tool } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
+import * as Tool from "effect/ai/Tool";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

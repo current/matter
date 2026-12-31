@@ -1,10 +1,7 @@
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentId,
-  matterBotMainThreadId,
-  matterRoomThreadBinding,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadBinding } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 
 import { useQuietThreadShell } from "../../../../../state/entities";
 import { useEnvironmentScope } from "../../../../../state/session";

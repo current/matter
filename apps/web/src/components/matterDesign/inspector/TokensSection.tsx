@@ -4,14 +4,14 @@ import {
   type CanvasToken,
   type CanvasTokenKind,
   type CanvasTokenMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   designTokenModes,
   designWorkTokens,
   inferDesignTokenKind,
   resolveDesignToken,
 } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { msg, useGT, useMessages } from "gt-react";
 import { DownloadIcon, LayersIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";

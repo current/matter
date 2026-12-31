@@ -1,7 +1,7 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  isLiveSubagentShell,
-  isMatterBotDirectChat,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type MatterBot,
@@ -9,9 +9,8 @@ import {
   type MatterBotTopic,
   type MatterBotTopicCreateRequest,
   type MatterBotTopics,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { isLiveSubagentShell, isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
 import { createModelSelection, draftModelPickMatchesThread } from "@t3tools/shared/model";
 import type { ComposerThreadDraftState } from "../../../composerDraftStore";
 import { draftModelSelectionApplies, threadHasStarted } from "../../../lib/chatThreadActions";

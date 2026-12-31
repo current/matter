@@ -1,4 +1,4 @@
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { msg } from "gt-react";
 import { mSource as m } from "gt-react";
 import { ensureLocalApi } from "~/localApi";

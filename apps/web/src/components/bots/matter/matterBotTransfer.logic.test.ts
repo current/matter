@@ -1,13 +1,12 @@
 import {
   EnvironmentId,
-  type MatterBotWithActivity,
   ProjectId,
-  ProviderInstanceId,
-  type ScheduledTask,
   ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { expect, it, vi } from "vite-plus/test";
 
 import { readLocalStorageValue, writeLocalStorageValue } from "../../../hooks/useLocalStorage";

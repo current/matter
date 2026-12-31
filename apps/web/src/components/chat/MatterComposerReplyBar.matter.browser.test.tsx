@@ -2,7 +2,7 @@ import "~/index.css";
 import "../../../../../matter/composer.css";
 
 import { createMemoryHistory } from "@tanstack/react-router";
-import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type * as Context from "effect/Context";
 import { describe, expect, it, vi } from "vite-plus/test";

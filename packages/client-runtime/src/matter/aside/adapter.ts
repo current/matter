@@ -6,8 +6,8 @@ import {
   type AsideLaunchRequest,
   type AsideOptionsResponse,
   type AsideTranscriptImage,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * Turns the Aside routes' answers into what Matter's timeline, sidebar and launch form read:

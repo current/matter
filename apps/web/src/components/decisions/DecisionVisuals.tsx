@@ -1,4 +1,5 @@
-import type { EnvironmentId, MatterDecision } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import { useGT, plural, part as gtPart } from "gt-react";
 import { ChevronDownIcon, ImageIcon } from "lucide-react";
 import { useState } from "react";

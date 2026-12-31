@@ -1,5 +1,5 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
-import type { MatterBotProduct } from "@t3tools/contracts";
+import type { MatterBotProduct } from "@t3tools/contracts/matterBotCards";
 import { formatPrice } from "@t3tools/client-runtime/matter/bot-cards";
 import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
 import { useGT } from "gt-react";

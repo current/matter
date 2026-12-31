@@ -3,7 +3,9 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { ThreadId, type CanvasWork, type DesignFrame } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { afterEach, expect, it } from "@effect/vitest";
 import { makeCanvasTurnHistory } from "./canvasTurnHistory.ts";
 

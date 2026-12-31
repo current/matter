@@ -1,8 +1,8 @@
 import type {
   MatterArtifactHosting,
   MatterArtifactLinkHost,
-  MatterArtifactSharedItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterArtifactLinks";
+import type { MatterArtifactSharedItem } from "@t3tools/contracts/matterChatArtifacts";
 import { type M, msg } from "gt-i18n";
 
 import { guestLinkEndsText } from "./guestLinkEnd.ts";

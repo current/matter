@@ -1,4 +1,5 @@
-import { getProviderAttachmentLimitError, MATTER_ROOM_FILE_LIMIT } from "@t3tools/contracts";
+import { getProviderAttachmentLimitError } from "@t3tools/contracts/chatAttachment";
+import { MATTER_ROOM_FILE_LIMIT } from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";

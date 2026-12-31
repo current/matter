@@ -1,4 +1,4 @@
-import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

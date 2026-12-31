@@ -3,10 +3,12 @@ import type {
   CanvasExportEntry,
   CanvasFrameLayoutPatch,
   CanvasPage,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type {
   DesignFrame,
   DesignLayerEdit,
   DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   applyDesignLayerEdits,
   declaredStyles,

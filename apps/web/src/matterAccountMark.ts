@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 import { msg, type Msg } from "gt-react";
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 
 import { useLocalStorage } from "./hooks/useLocalStorage";

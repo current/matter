@@ -1,4 +1,4 @@
-import type { BotActivityState, BotIdentity } from "@t3tools/contracts";
+import type { BotActivityState, BotIdentity } from "@t3tools/contracts/matterBots";
 import { BotIcon } from "lucide-react";
 import { Suspense, createElement, lazy, type ComponentType } from "react";
 

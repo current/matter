@@ -1,10 +1,7 @@
-import {
-  type MatterBot,
-  type ThreadId,
-  type MatterBotCardContent,
-  MatterBotCardRef,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type MatterBotCardContent, MatterBotCardRef } from "@t3tools/contracts/matterBotCards";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

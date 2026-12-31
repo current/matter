@@ -3,7 +3,7 @@ import {
   DEFAULT_THREAD_SWIPES,
   THREAD_SWIPE_ACTIONS,
 } from "@t3tools/client-runtime/state/thread-list";
-import type { SidebarProjectGroupingMode } from "@t3tools/contracts";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 
 import { isDuoDevice } from "../../../../../lib/device-type";

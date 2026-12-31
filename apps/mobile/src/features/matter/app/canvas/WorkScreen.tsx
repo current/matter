@@ -1,7 +1,8 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import type { CanvasPage, CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasPage, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { part, plural, useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";

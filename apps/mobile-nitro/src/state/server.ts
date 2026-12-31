@@ -9,14 +9,11 @@ import {
   sessionDeniesScope,
   sessionHasScope,
 } from "@t3tools/client-runtime/state/session";
-import {
-  type AuthEnvironmentScope,
-  type AuthSessionState,
-  type EnvironmentId,
-  type ScheduledTaskId,
-  type ScheduledTaskListResult,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import type { AuthEnvironmentScope, AuthSessionState } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTaskListResult } from "@t3tools/contracts/scheduledTask";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../connection/runtime.ts";
 import { appAtomRegistry } from "./registry.ts";
@@ -63,6 +60,27 @@ export function useEnvironmentScope(
     (result) => sessionHasScope(result, scope),
   );
 }
+
+const environmentsWithScopeAtom = Atom.family((key: string) => {
+  const [scope, ...ids] = JSON.parse(key) as [AuthEnvironmentScope, ...EnvironmentId[]];
+  return Atom.make(
+    (get): ReadonlySet<EnvironmentId> =>
+      new Set(
+        ids.filter((id) => sessionHasScope(get(environmentSession.sessionStateAtom(id)), scope)),
+      ),
+  ).pipe(Atom.withLabel(`nitro:environments-with-scope:${key}`));
+});
+
+/** The environments where this session holds `scope`, once each host has answered. */
+export const useEnvironmentsWithScope = (
+  environments: ReadonlyArray<{ readonly environmentId: EnvironmentId }>,
+  scope: AuthEnvironmentScope,
+): ReadonlySet<EnvironmentId> =>
+  useAtomValue(
+    environmentsWithScopeAtom(
+      JSON.stringify([scope, ...environments.map(({ environmentId }) => environmentId)]),
+    ),
+  );
 
 /** Unlike `!useEnvironmentScope`, stays false until the host has answered without the scope. */
 export function useEnvironmentScopeDenied(

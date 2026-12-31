@@ -1,10 +1,10 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- Settings pages run the queue outside an Effect runtime.
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProjectScopedServerSettingKey,
   ServerSettings,
   ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 import {
   planMobileScopedSettingsClear,

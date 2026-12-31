@@ -1,4 +1,5 @@
-import type { MatterRoutineWatchState, ScheduledTask } from "@t3tools/contracts";
+import type { MatterRoutineWatchState } from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { T, useGT, useMessages } from "gt-react";
 import type { ComponentType, ReactNode } from "react";
 

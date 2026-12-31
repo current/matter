@@ -2,7 +2,7 @@
 // tool draws, or any pasted icon). Written as SVG presentation attributes on each shape, as SVG
 // files carry them; a CSS declaration of the same property on a shape is dropped so it shows.
 
-import type { DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { useGT } from "gt-react";
 import { SquareIcon } from "lucide-react";

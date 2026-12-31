@@ -2,7 +2,7 @@ import type {
   PreviewSnapshot,
   PreviewSnapshotElement,
   PreviewSnapshotNode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/previewSnapshot";
 import {
   PREVIEW_SNAPSHOT_CAPTURE_DEFAULTS,
   capturePreviewSnapshotInPage,

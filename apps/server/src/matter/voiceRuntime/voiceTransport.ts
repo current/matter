@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/crypto-random-uuid -- Socket leases expire independently of the disconnected request scope.
-import type { MatterVoiceResume } from "@t3tools/contracts";
+import type { MatterVoiceResume } from "@t3tools/contracts/matterVoiceSession";
 import type { VoiceRuntimeServerMessage } from "../../../../../matter/voice-assistant/runtimeProtocol.ts";
 import { encodeTurnAudio } from "../../../../../matter/voice-assistant/runtimeProtocol.ts";
 import { VoiceWork } from "./voiceWork.ts";

@@ -1,4 +1,4 @@
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import {
   artifactShareOrigin,
   artifactShareUrlForSlug,

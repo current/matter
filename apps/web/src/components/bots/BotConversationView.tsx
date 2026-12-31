@@ -1,5 +1,5 @@
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import type {
-  AddonRuntimeStatus,
   BotAttachment,
   BotConversation,
   BotConversationListResponse,
@@ -8,7 +8,7 @@ import type {
   BotMessagesPage,
   BotPendingRequest,
   BotProviderDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import { Link } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages } from "gt-react";

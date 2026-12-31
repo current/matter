@@ -9,7 +9,7 @@ import {
   MatterGlobalVoiceStart,
   MatterGlobalVoicePresentation,
   type MatterGlobalVoiceHostEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
 import * as Schema from "effect/Schema";
 import { expect, it, vi } from "vite-plus/test";
 import { DEFAULT_ISLAND_SETTINGS } from "../../../../matter/island/types.ts";

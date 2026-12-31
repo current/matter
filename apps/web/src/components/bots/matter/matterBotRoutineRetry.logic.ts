@@ -1,14 +1,13 @@
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
 import {
-  AuthOrchestrationOperateScope,
-  matterBotMainThreadId,
   MatterRoutineRetryResponse,
-  type MatterBot,
   type MatterRoutineRetryRequest,
   type MatterRoutineWatchState,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as Schema from "effect/Schema";
 
 import { matterApiConfigFor, matterApiFetch } from "../../../addons/matterApi";

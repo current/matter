@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Due dates are local calendar days.
-import { EnvironmentId, ThreadId, type MatterTask, type RunId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

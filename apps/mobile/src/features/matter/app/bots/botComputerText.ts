@@ -1,4 +1,4 @@
-import { isMatterComputerText } from "@t3tools/contracts";
+import { isMatterComputerText } from "@t3tools/contracts/matterNativeBots";
 import * as Clipboard from "expo-clipboard";
 
 import { uuidv4 } from "../../../../lib/uuid";

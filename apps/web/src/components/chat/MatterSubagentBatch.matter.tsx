@@ -5,7 +5,7 @@ import {
   formatSubagentDisplayTitle,
   summarizeSubagentStatuses,
 } from "@t3tools/client-runtime/state/subagent-display";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { memo, use, useRef, useState } from "react";

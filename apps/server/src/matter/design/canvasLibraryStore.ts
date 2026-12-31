@@ -2,7 +2,9 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CANVAS_DEFAULT_VIEWPORT,
   CANVAS_MAX_ASSET_BYTES,
@@ -41,9 +43,8 @@ import {
   type CanvasWork,
   type CanvasWorkCover,
   type CanvasWorkSummary,
-  type DesignFrame,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designFontFamily,
   serializeDesignLayers,

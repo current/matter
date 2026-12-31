@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { codexFeedbackNotice } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, UsageLimitsReport } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import { formatDateTimeShort } from "@t3tools/shared/usageFormat";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import type { SFSymbol } from "expo-symbols";

@@ -2,14 +2,14 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { UploadChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   MatterTaskInteractionMode,
   MatterTaskWorkspaceMode,
-  ModelSelection,
-  RuntimeMode,
-  ScopedThreadRef,
-  UploadChatAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { msg } from "gt-react";
 
 import { mSource as m } from "gt-react";

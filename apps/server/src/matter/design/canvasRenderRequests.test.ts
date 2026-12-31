@@ -1,4 +1,4 @@
-import type { CanvasStreamEvent } from "@t3tools/contracts";
+import type { CanvasStreamEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { afterEach, expect, it, vi } from "@effect/vitest";
 import {
   hasCanvasRenderClient,

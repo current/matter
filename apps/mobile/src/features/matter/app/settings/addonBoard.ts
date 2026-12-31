@@ -1,4 +1,4 @@
-import type { AddonEntry, AddonListResponse } from "@t3tools/contracts";
+import type { AddonEntry, AddonListResponse } from "@t3tools/contracts/matterAddons";
 
 export interface AddonBoardView {
   readonly addons: ReadonlyArray<AddonEntry> | null;

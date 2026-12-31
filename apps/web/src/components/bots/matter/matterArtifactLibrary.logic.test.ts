@@ -1,5 +1,5 @@
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import { expect, it } from "vite-plus/test";
 
 import { artifactLibraryRows, type ArtifactOrder } from "./matterArtifactLibrary.logic";

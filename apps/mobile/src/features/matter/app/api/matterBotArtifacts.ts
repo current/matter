@@ -1,7 +1,5 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
-  type ThreadId,
-  MatterBot,
   MatterBotArtifact,
   MatterBotArtifactDetail,
   MatterBotArtifactShareResult,
@@ -11,7 +9,8 @@ import {
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactShareRequest,
   type MatterBotArtifactOperatorUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
+import { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import {

@@ -1,10 +1,9 @@
 import {
-  matterBotRoleKey,
   NO_BOT_PROVIDER_CAPABILITIES,
   type BotIdentity,
-  type MatterBotActivity,
   type BotActivityState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
+import { matterBotRoleKey, type MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as Equal from "effect/Equal";
 import * as Effect from "effect/Effect";

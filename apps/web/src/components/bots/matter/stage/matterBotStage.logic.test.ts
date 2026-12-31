@@ -1,4 +1,4 @@
-import type { MatterBotComputerStep } from "@t3tools/contracts";
+import type { MatterBotComputerStep } from "@t3tools/contracts/matterBotComputerSteps";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

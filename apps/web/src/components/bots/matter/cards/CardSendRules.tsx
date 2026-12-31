@@ -1,10 +1,10 @@
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
   matterBotCardRuleOffers,
-  type EnvironmentId,
   type MatterBotCardOf,
   type MatterBotRuleRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { Link } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { useState } from "react";

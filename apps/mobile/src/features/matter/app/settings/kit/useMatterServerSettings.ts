@@ -3,13 +3,13 @@ import {
   settingsTargetsKey,
   settingsWithWrites,
 } from "@t3tools/client-runtime/matter/settings-write-queue";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import {
-  AuthSettingsWriteScope,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { useGT, useMessages } from "gt-react-native";
 import { useState, useSyncExternalStore } from "react";
 

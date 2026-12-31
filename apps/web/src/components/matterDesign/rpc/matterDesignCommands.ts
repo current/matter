@@ -3,8 +3,12 @@ import {
   createEnvironmentSubscriptionAtomFamily,
 } from "@t3tools/client-runtime/state/runtime";
 import { subscribe } from "@t3tools/client-runtime/rpc";
-import { DESIGN_CANVAS_DISABLED_CODE, MATTER_DESIGN_WS_METHODS } from "@t3tools/contracts";
-import type { CanvasStreamEvent, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  DESIGN_CANVAS_DISABLED_CODE,
+  type CanvasStreamEvent,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { MATTER_DESIGN_WS_METHODS } from "@t3tools/contracts/matterDesign/matterDesignRpc";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";

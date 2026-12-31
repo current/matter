@@ -1,4 +1,7 @@
-import type { CanvasExportEntry, CanvasVideoFormat } from "@t3tools/contracts";
+import type {
+  CanvasExportEntry,
+  CanvasVideoFormat,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 
 import { drawTarget, type CanvasExportTarget } from "./canvasExport";

@@ -1,4 +1,4 @@
-import type { MatterBotComparisonOption } from "@t3tools/contracts";
+import type { MatterBotComparisonOption } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { CheckIcon, MinusIcon, PlusIcon } from "lucide-react";
 

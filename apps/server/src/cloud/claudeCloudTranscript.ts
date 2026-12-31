@@ -1,19 +1,20 @@
 import {
-  CLAUDE_CLOUD_THREAD_ID_PREFIX,
   MessageId,
   NodeId,
-  type OrchestrationV2PlanStep,
-  type OrchestrationV2ProviderFailure,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2TurnItemStatus,
-  type OrchestrationV2WebSearchResult,
   PlanId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { CLAUDE_CLOUD_THREAD_ID_PREFIX } from "@t3tools/contracts/matterClaudeCloud";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2ProviderFailure,
+  OrchestrationV2TurnItem,
+  OrchestrationV2TurnItemStatus,
+  OrchestrationV2WebSearchResult,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import {
   dynamicToolTitle,

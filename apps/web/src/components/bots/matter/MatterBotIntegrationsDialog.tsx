@@ -14,14 +14,18 @@ import {
   AuthOrchestrationOperateScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  type MatterBotApiInstall,
-  type MatterBotConnection,
-  type MatterBotGoogleGrant,
+} from "@t3tools/contracts/auth";
+import type {
+  MatterBotApiInstall,
+  MatterBotConnection,
+  MatterBotGoogleGrant,
+} from "@t3tools/contracts/matterBotConnections";
+import {
   type MatterBotMcpPreset,
-  type MatterBotWithActivity,
   matterBotMcpPreset,
   parseBotPresetServer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotMcpPresets";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";

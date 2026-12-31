@@ -1,5 +1,5 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { PullRequestDetail } from "@t3tools/contracts";
+import { PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import * as Schema from "effect/Schema";
 
 // Upstream's code, apart from pullRequestDetail.logic: the app's shared pull request state reads it

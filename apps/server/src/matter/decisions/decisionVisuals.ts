@@ -1,4 +1,5 @@
-import { OrchestrationV2TurnItemJson, type MatterDecision } from "@t3tools/contracts";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
+import { OrchestrationV2TurnItemJson } from "@t3tools/contracts/orchestrationV2";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  MatterBot,
   MatterBotRoomDetail,
   MatterBotRoomGoalRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import type { RoomDraftContext, RoomPost } from "../../api/matterBotRooms";
 import { roomDraftRouting } from "./roomText";
 

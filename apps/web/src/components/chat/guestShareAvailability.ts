@@ -1,11 +1,8 @@
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
-import {
-  AuthOrchestrationOperateScope,
-  AuthRelayReadScope,
-  type EnvironmentId,
-  type GuestShareAccess,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope, AuthRelayReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GuestShareAccess } from "@t3tools/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { environmentIdsKey } from "~/state/environmentAtomList";

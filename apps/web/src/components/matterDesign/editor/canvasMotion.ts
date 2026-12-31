@@ -2,7 +2,7 @@
 // hover styles preview. Frame views apply it to their roots (see `watchCanvasFrameMotion`); the
 // toolbar's motion controls drive it. Rest (no entry) is the default: nothing animates.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useEffect, useLayoutEffect } from "react";
 import { create } from "zustand";
 import {

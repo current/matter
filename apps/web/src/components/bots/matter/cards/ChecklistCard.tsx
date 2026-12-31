@@ -1,4 +1,4 @@
-import type { MatterBotChecklistItemState } from "@t3tools/contracts";
+import type { MatterBotChecklistItemState } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 
 import type { BotCardViewProps } from "./botCardParts";

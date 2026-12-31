@@ -7,7 +7,7 @@ import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Schedule from "effect/Schedule";
 import * as Socket from "effect/socket/Socket";
-import { NodeSocket } from "@effect/platform-node";
+import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import {
   chunkMarkdown,
   makeChannelCore,

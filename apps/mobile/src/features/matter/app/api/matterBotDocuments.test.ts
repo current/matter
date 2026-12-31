@@ -1,9 +1,9 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   MATTER_DESKTOP_FILE_BYTES,
   matterBotMainThreadId,
   matterBotTopicThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { documentArchiveBytes } from "@t3tools/shared/matterDocumentArchive";
 import { describe, expect, it, vi } from "vite-plus/test";
 

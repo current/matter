@@ -3,7 +3,7 @@ import {
   taskThreadState as taskThreadStateFor,
 } from "@t3tools/client-runtime/matter/tasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { MatterTask } from "@t3tools/contracts";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
 
 import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
 

@@ -1,4 +1,4 @@
-import { MATTER_GLOBAL_VOICE_FIXTURES } from "@t3tools/contracts";
+import { MATTER_GLOBAL_VOICE_FIXTURES } from "@t3tools/contracts/matterGlobalVoice";
 import type { BrowserWindow } from "electron";
 import { focusIslandWithoutActivating } from "./IslandMacPanel.ts";
 import { describe, expect, it } from "vite-plus/test";

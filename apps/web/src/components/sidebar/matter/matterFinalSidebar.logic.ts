@@ -4,12 +4,10 @@ import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-b
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
-import { claudeCloudAccountInstanceId } from "@t3tools/contracts";
-import type {
-  ProviderDriverKind,
-  ServerProvider,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import type { MatterThreadItem } from "./matterSidebar.logic";
 

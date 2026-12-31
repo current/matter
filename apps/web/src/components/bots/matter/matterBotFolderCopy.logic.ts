@@ -1,4 +1,7 @@
-import { MATTER_DESKTOP_FILE_BYTES, MatterDesktopDocuments } from "@t3tools/contracts";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
+  MatterDesktopDocuments,
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import { matterApiRequest } from "../../../addons/matterApi";
 import { readDocumentSource, validDocumentName } from "./matterBotDocuments.logic";

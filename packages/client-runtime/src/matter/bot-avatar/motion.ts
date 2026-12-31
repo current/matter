@@ -1,4 +1,4 @@
-import type { MatterBotActivity } from "@t3tools/contracts";
+import type { MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import type { MatterAiStatusPhase } from "../aiStatus.ts";
 export const avatarStates = [
   "idle",

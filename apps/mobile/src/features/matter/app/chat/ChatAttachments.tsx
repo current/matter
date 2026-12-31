@@ -1,5 +1,6 @@
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import type { ChatAttachment, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
 import { imageMimeType } from "@t3tools/shared/image";
 import { Image as ExpoImage } from "expo-image";
 import { useGT, useMessages } from "gt-react-native";

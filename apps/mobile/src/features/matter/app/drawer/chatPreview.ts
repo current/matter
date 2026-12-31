@@ -6,7 +6,7 @@ import type {
   MatterTimelineRowState,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 /** A chat's latest finished reply, as one line, and the run it ended. */
 export interface LatestReply {

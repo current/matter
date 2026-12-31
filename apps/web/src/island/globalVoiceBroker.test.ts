@@ -2,11 +2,9 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { makeThreadFixture } from "../test-fixtures";
 import { liveVoiceTargets } from "./globalVoiceTargets";
 import { voiceAccelerator, voiceShortcutLabel } from "./globalVoiceShortcut";
-import {
-  EnvironmentId,
-  MATTER_GLOBAL_VOICE_FIXTURES as fixture,
-  matterBotMainThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_GLOBAL_VOICE_FIXTURES as fixture } from "@t3tools/contracts/matterGlobalVoice";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { DEFAULT_ISLAND_SETTINGS } from "../../../../matter/island/types";
 import { globalVoiceBroker, routeGlobalVoice } from "./globalVoiceBroker";

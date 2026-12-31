@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_SHADER_TAG } from "@t3tools/shared/matterDesign/designCanvasShaders";
 
 import {

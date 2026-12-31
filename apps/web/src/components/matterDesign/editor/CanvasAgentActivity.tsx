@@ -3,7 +3,7 @@
 // elsewhere, and per-layer reveal flashes drawn outside React. Reduced motion, or the canvas's
 // "Reduce agent animations", shows them still and skips the flashes.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   memo,
   useEffect,

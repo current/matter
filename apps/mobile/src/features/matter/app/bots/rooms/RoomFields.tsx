@@ -3,9 +3,9 @@ import { labelsHidden } from "@expo/ui/swift-ui/modifiers";
 import {
   MATTER_BOT_ROOM_MAX_MEMBERS,
   MATTER_BOT_ROOM_MIN_MEMBERS,
-  type MatterBotWithActivity,
   matterBotRoomDefault,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { PlatformColor, Pressable, StyleSheet, useColorScheme, View } from "react-native";
 

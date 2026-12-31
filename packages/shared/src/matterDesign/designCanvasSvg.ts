@@ -2,7 +2,7 @@
 // and again by the renderer before anything reaches the DOM. Per-SVG ID scopes keep one SVG's
 // gradients and clip paths out of reach of every other layer.
 
-import type { DesignLayerTree } from "@t3tools/contracts";
+import type { DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 
 export const DESIGN_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 

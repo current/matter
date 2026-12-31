@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { childThreadApprovalsAtom } from "../../../../../state/threads";
 import { ApprovalPanel } from "./ApprovalPanel";

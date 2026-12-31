@@ -11,14 +11,11 @@ import {
   declinePendingApprovals,
   sendApprovalFeedback,
 } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  AuthOrchestrationOperateScope,
-  clampManagedRuntimeMode,
-  type EnvironmentId,
-  type RuntimeMode,
-  type ThreadId,
-  type UsageLimitsReport,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { useNavigation } from "@react-navigation/native";

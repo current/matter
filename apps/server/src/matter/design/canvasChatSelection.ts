@@ -1,5 +1,9 @@
 // oxlint-disable effecttsgo/global-date -- An in-memory selection with a wall-clock TTL.
-import type { CanvasChatSelectionInput, CanvasWork, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CanvasChatSelectionInput,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 
 const SELECTION_TTL_MS = 30 * 60 * 1000;
 const selections = new Map<string, CanvasChatSelectionInput & { updatedAt: number }>();

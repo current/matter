@@ -1,7 +1,7 @@
 import "~/index.css";
 import "../../../../../matter/questions-plan.css";
 
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,

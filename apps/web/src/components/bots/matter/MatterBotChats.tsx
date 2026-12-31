@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomMount } from "@effect/atom-react";
-import type { MatterBotWithActivity, ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext, useState } from "react";
 
 import type { MatterApiConfig } from "../../../addons/matterApi";

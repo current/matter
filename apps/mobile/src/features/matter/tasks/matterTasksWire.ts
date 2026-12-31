@@ -1,4 +1,8 @@
-import { MatterTaskListResponse, MatterTaskResponse, type MatterTask } from "@t3tools/contracts";
+import {
+  MatterTaskListResponse,
+  MatterTaskResponse,
+  type MatterTask,
+} from "@t3tools/contracts/matterTasks";
 import * as Schema from "effect/Schema";
 
 class MatterTasksApiError extends Schema.TaggedError<MatterTasksApiError>()("MatterTasksApiError", {

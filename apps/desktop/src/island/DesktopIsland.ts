@@ -4,7 +4,7 @@ import {
   avatarTree,
   type SvgNode,
 } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { MatterGlobalVoicePresentation } from "@t3tools/contracts";
+import type { MatterGlobalVoicePresentation } from "@t3tools/contracts/matterGlobalVoice";
 import {
   globalVoiceSessionView,
   withVoiceWorkTitle,

@@ -1,10 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { use, useState, type ReactNode } from "react";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { appAtomRegistry } from "../../rpc/atomRegistry";

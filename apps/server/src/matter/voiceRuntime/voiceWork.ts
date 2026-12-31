@@ -1,4 +1,4 @@
-import type { MatterVoiceWork } from "@t3tools/contracts";
+import type { MatterVoiceWork } from "@t3tools/contracts/matterVoiceSession";
 import { voiceSpeech } from "./voiceSpeech.ts";
 
 type Status = MatterVoiceWork["status"];

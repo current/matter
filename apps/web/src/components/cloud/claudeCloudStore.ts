@@ -1,4 +1,7 @@
-import type { ClaudeCloudAccountProblemNote, ClaudeCloudRemoteSession } from "@t3tools/contracts";
+import type {
+  ClaudeCloudAccountProblemNote,
+  ClaudeCloudRemoteSession,
+} from "@t3tools/contracts/matterClaudeCloud";
 import { useSyncExternalStore } from "react";
 
 import { fetchClaudeCloudRemoteSessions } from "../../addons/claudeCloudApi";

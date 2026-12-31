@@ -34,7 +34,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { SettingsDestinations } from "./SettingsDestinations";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { MatterPanelAnimationsSetting } from "./MatterPanelAnimationsSetting";
 import { MatterAccountMarkSetting } from "./MatterAccountMarkSetting";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
@@ -112,6 +112,7 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
 };
 
 export function AppearanceSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const {
     appearanceMode,
@@ -174,6 +175,7 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+<<<<<<< refs/up/ours
       <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
         <ThemeLibrary
           appearanceMode={appearanceMode}
@@ -233,10 +235,42 @@ export function AppearanceSettingsPanel() {
                 />
               </div>
             }
+||||||| refs/up/base
+      <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
+        <div id={searchableSetting("theme").id}>
+          <ThemeLibrary
+            appearanceMode={appearanceMode}
+            customThemes={customThemes}
+            initialAppearance={resolvedTheme}
+            refreshTheme={refreshTheme}
+            isImportOpen={isImportThemeOpen}
+            setAppearanceMode={setAppearanceMode}
+            setTheme={setTheme}
+            setThemeHalf={setThemeHalf}
+            theme={theme}
+            themeHalves={themeHalves}
+            onImportOpenChange={setIsImportThemeOpen}
+=======
+      <SettingsSection {...subsection("appearance")} variant="plain" hideTitle>
+        <div id={searchableSetting("theme").id}>
+          <ThemeLibrary
+            appearanceMode={appearanceMode}
+            customThemes={customThemes}
+            initialAppearance={resolvedTheme}
+            refreshTheme={refreshTheme}
+            isImportOpen={isImportThemeOpen}
+            setAppearanceMode={setAppearanceMode}
+            setTheme={setTheme}
+            setThemeHalf={setThemeHalf}
+            theme={theme}
+            themeHalves={themeHalves}
+            onImportOpenChange={setIsImportThemeOpen}
+>>>>>>> refs/up/theirs
           />
         </ThemeLibrary>
       </SettingsSection>
 
+<<<<<<< refs/up/ours
       <InterfaceTextSection />
 
       <MatterWindowSettings />
@@ -255,6 +289,85 @@ export function AppearanceSettingsPanel() {
                   ariaLabel={gt`Reset glass opacity to default`}
                   onClick={() =>
                     updateSettings({ glassOpacity: DEFAULT_UNIFIED_SETTINGS.glassOpacity })
+||||||| refs/up/base
+      <SettingsSection id="appearance-interface" title={gt`Interface`}>
+        <SettingsRow
+          {...searchableSetting("setting-appearance-contrast")}
+          description={gt`Adjust the contrast of colors and borders across the interface.`}
+          resetAction={
+            settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset contrast to default`}
+                onClick={() =>
+                  updateSettings({
+                    appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="flex w-full items-center gap-3 sm:w-52">
+              <output
+                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                htmlFor="appearance-contrast"
+              >
+                {settings.appearanceContrast}%
+              </output>
+              <input
+                aria-label={gt`Contrast`}
+                className="settings-slider min-w-0 flex-1"
+                id="appearance-contrast"
+                max={MAX_APPEARANCE_CONTRAST}
+                min={MIN_APPEARANCE_CONTRAST}
+                onChange={(event) => {
+                  const appearanceContrast = Number(event.currentTarget.value);
+                  if (
+                    Number.isInteger(appearanceContrast) &&
+                    appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
+                    appearanceContrast <= MAX_APPEARANCE_CONTRAST
+                  ) {
+                    updateSettings({ appearanceContrast });
+=======
+      <SettingsSection {...subsection("appearance-interface")}>
+        <SettingsRow
+          {...searchableSetting("setting-appearance-contrast")}
+          description={gt`Adjust the contrast of colors and borders across the interface.`}
+          resetAction={
+            settings.appearanceContrast !== DEFAULT_UNIFIED_SETTINGS.appearanceContrast ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset contrast to default`}
+                onClick={() =>
+                  updateSettings({
+                    appearanceContrast: DEFAULT_UNIFIED_SETTINGS.appearanceContrast,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <div className="flex w-full items-center gap-3 sm:w-52">
+              <output
+                className="min-w-12 rounded-md bg-muted px-2 py-1 text-center font-mono text-xs font-medium tabular-nums text-foreground"
+                htmlFor="appearance-contrast"
+              >
+                {settings.appearanceContrast}%
+              </output>
+              <input
+                aria-label={gt`Contrast`}
+                className="settings-slider min-w-0 flex-1"
+                id="appearance-contrast"
+                max={MAX_APPEARANCE_CONTRAST}
+                min={MIN_APPEARANCE_CONTRAST}
+                onChange={(event) => {
+                  const appearanceContrast = Number(event.currentTarget.value);
+                  if (
+                    Number.isInteger(appearanceContrast) &&
+                    appearanceContrast >= MIN_APPEARANCE_CONTRAST &&
+                    appearanceContrast <= MAX_APPEARANCE_CONTRAST
+                  ) {
+                    updateSettings({ appearanceContrast });
+>>>>>>> refs/up/theirs
                   }
                 />
               ) : null

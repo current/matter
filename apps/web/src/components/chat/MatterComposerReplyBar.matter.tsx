@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type {
-  MessageId,
-  ResponseContextRecord,
-  ScopedThreadRef,
-  TurnItemId,
-} from "@t3tools/contracts";
+import type { MessageId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRouter } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ReplyIcon, XIcon } from "lucide-react";

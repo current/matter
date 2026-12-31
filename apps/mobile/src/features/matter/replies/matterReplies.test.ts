@@ -1,4 +1,4 @@
-import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 

@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import { createContext, use } from "react";
 import {

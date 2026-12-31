@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused, usePreventRemove } from "@react-navigation/native";
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";

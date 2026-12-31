@@ -1,15 +1,14 @@
 import * as DateTime from "effect/DateTime";
+import type { EnvironmentId, NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
 import {
+  canStopNativeSubagent,
   isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type NodeId,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItemStatus,
-  type ThreadId,
-  isClaudeCodeDriver,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { copySorted } from "@t3tools/shared/Array";
 
 import { resolveLinkedThreadOpen } from "../linkedThread.ts";
@@ -263,6 +262,7 @@ export function resolveSubagentStopTarget(
       input: { threadId: subagent.threadId, subagentId: subagent.id },
     };
   }
+<<<<<<< refs/up/ours
   if (
     subagent.origin === "provider_native" &&
     isClaudeCodeDriver(subagent.driver) &&
@@ -270,6 +270,17 @@ export function resolveSubagentStopTarget(
     subagent.nativeTaskRef?.strength === "strong" &&
     subagent.nativeTaskRef.nativeId !== null
   ) {
+||||||| refs/up/base
+  if (
+    subagent.origin === "provider_native" &&
+    subagent.driver === "claudeAgent" &&
+    subagent.runId !== null &&
+    subagent.nativeTaskRef?.strength === "strong" &&
+    subagent.nativeTaskRef.nativeId !== null
+  ) {
+=======
+  if (canStopNativeSubagent(subagent)) {
+>>>>>>> refs/up/theirs
     return {
       kind: "subagent" as const,
       input: { threadId: subagent.threadId, subagentId: subagent.id },

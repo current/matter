@@ -3,7 +3,7 @@ import {
   addonStatusLabel,
   offeredAddonEntries,
 } from "@t3tools/client-runtime/matter/addon-catalog";
-import type { AddonEntry } from "@t3tools/contracts";
+import type { AddonEntry } from "@t3tools/contracts/matterAddons";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 

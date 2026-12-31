@@ -2,16 +2,18 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import {
   ClaudeCloudArchiveRequest,
   ClaudeCloudOpenRequest,
-  type ClaudeCloudErrorCode,
   ClaudeCloudSettingsPatch,
-  ProjectId,
-} from "@t3tools/contracts";
+  type ClaudeCloudErrorCode,
+} from "@t3tools/contracts/matterClaudeCloud";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import {
   authenticate,

@@ -17,11 +17,13 @@ import {
   type CanvasTokenLibrary,
   type CanvasWork,
   type CanvasWorkSummary,
-  type DesignFrame,
-  type DesignLayer,
-  type DesignLayerAppliedEdit,
-  type DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type {
+  DesignFrame,
+  DesignLayer,
+  DesignLayerAppliedEdit,
+  DesignLayerTree,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designBreakpointStyleAttribute,

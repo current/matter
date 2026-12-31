@@ -1,4 +1,4 @@
-import type { AsideStatusResponse } from "@t3tools/contracts";
+import type { AsideStatusResponse } from "@t3tools/contracts/matterAside";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";

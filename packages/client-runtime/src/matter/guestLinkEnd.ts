@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-date -- The end is shown in local time, outside an Effect runtime.
-import type { GuestShareDays, ThreadGuestShare } from "@t3tools/contracts";
+import type { GuestShareDays, ThreadGuestShare } from "@t3tools/contracts/guestShare";
 import { type M, msg } from "gt-i18n";
 
 /** How long a new guest link can last; null until the owner stops sharing. */

@@ -1,4 +1,7 @@
-import type { MatterBotConnection, MatterBotConnectionServer } from "@t3tools/contracts";
+import type {
+  MatterBotConnection,
+  MatterBotConnectionServer,
+} from "@t3tools/contracts/matterBotConnections";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

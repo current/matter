@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 

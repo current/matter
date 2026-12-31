@@ -1,5 +1,6 @@
 import type { NavigationState } from "@react-navigation/native";
-import { matterBotFamilyBotId, ThreadId, type EnvironmentId } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * Where Voice Mode may run. A session opened on a chat (an agent's or a bot's) belongs to that

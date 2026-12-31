@@ -1,5 +1,5 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, plural, part } from "gt-react";

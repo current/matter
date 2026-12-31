@@ -2,15 +2,15 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import {
-  ProjectId,
-  ThreadId,
-  type CanvasChangedEvent,
-  type CanvasStreamEvent,
-  type CanvasSubmitRenderInput,
-} from "@t3tools/contracts";
-import { Context, Schema } from "effect";
-import { Tool } from "effect/ai";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CanvasChangedEvent,
+  CanvasStreamEvent,
+  CanvasSubmitRenderInput,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import * as Context from "effect/Context";
+import * as Schema from "effect/Schema";
+import * as Tool from "effect/ai/Tool";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { setCanvasChatSelection } from "../../../matter/design/canvasChatSelection.ts";

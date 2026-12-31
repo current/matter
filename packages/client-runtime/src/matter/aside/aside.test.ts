@@ -1,10 +1,6 @@
-import {
-  MessageId,
-  ThreadId,
-  TurnItemId,
-  type AsideSession,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { AsideSession } from "@t3tools/contracts/matterAside";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

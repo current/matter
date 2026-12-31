@@ -6,9 +6,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  isMatterBotDirectChat,
-  matterBotMainThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 

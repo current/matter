@@ -4,7 +4,7 @@ import {
   voiceModeWorks,
   type VoiceModeKeys,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { matterInterfaceShowing, useMatterInterface } from "../matterInterfaceStore";

@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterOrchestratorAsk,
   MatterOrchestratorAskState,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterOrchestrator";
 import {
   type MatterAskGroups,
   matterAskFirstLine,

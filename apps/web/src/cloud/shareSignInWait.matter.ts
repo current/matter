@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 /** The computer a person pressed Sign in for. Signing in can close the dialog that asked. */
 let waitingFor: EnvironmentId | null = null;

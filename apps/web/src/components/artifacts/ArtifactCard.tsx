@@ -1,4 +1,4 @@
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import { useGT } from "gt-react";
 import { AppWindowIcon, CodeXmlIcon, FileTextIcon, LayoutDashboardIcon } from "lucide-react";
 import type { ReactNode } from "react";

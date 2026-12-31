@@ -8,8 +8,8 @@ import {
   MATTER_RECAP_POINT_MAX_LENGTH,
   MATTER_RECAP_STATE_MAX_LENGTH,
   type MatterThreadRecapContent,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterThreadRecap";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 import type { MatterOneShotTask } from "../composerPredictions/MatterPredictionRunner.ts";
 import {

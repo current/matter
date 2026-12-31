@@ -1,9 +1,9 @@
 import type { LegendListRef } from "@legendapp/list/react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import * as Effect from "effect/Effect";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react";
 import { useRef, type ReactNode } from "react";
 

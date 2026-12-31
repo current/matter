@@ -3,7 +3,8 @@ import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
-import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AsideSession } from "@t3tools/contracts/matterAside";
 import { useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Keyboard, StyleSheet, View, type LayoutChangeEvent } from "react-native";

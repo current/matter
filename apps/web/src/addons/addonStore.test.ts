@@ -1,6 +1,10 @@
 import { offeredAddonEntries } from "@t3tools/client-runtime/matter/addon-catalog";
-import type { AddonEntry, AddonListResponse } from "@t3tools/contracts";
-import { MATTER_ADDON_MANIFESTS, MATTER_HELD_BACK_ADDON_IDS } from "@t3tools/contracts";
+import {
+  type AddonEntry,
+  type AddonListResponse,
+  MATTER_ADDON_MANIFESTS,
+  MATTER_HELD_BACK_ADDON_IDS,
+} from "@t3tools/contracts/matterAddons";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

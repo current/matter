@@ -1,10 +1,10 @@
 import { RegistryContext } from "@effect/atom-react";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
   MATTER_REACTION_EMOJI,
   type MatterMessageReaction,
   type MatterReactionEmoji,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotReactions";
 import { useGT } from "gt-react";
 import { SmilePlusIcon } from "lucide-react";
 import { useContext, useLayoutEffect, useRef, useState } from "react";

@@ -1,11 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Keep only a fingerprint of the original room input during file preparation.
 import * as NodeCrypto from "node:crypto";
+import { CommandId, type TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadBinding } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import {
-  CommandId,
   isMatterBotDirectChat,
   isMatterRoomThread,
-  matterRoomThreadBinding,
-  matterBotMainThreadId,
   OrchestrationV2AppThreadJson,
   OrchestrationV2ConversationMessageJson,
   OrchestrationV2RunJson,
@@ -13,8 +13,7 @@ import {
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   type OrchestrationV2TurnItem,
-  type TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

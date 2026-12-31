@@ -1,17 +1,17 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   MatterBotEmailDraftPayload,
   matterBotEmailDraftSupports,
   MatterBotMessageDraftPayload,
-  type MatterBot,
   type MatterBotCard,
   type MatterBotCardActionName,
   type MatterBotCardActionRequest,
   type MatterBotCardOf,
   type MatterBotCardResult,
   type MatterBotRuleChannel,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Email from "../email/MatterBotEmailService.ts";

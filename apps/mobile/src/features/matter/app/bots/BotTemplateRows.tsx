@@ -3,7 +3,7 @@ import {
   botTemplateScheduleParts,
   type MatterBotTemplate,
 } from "@t3tools/client-runtime/matter/bot-templates";
-import type { MatterBotTemplateSchedule } from "@t3tools/contracts";
+import type { MatterBotTemplateSchedule } from "@t3tools/contracts/matterBotTemplates";
 import { useGT } from "gt-react-native";
 
 import { MRow, MSection } from "../ui/MList";

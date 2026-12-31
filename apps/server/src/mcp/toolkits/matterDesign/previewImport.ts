@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, PreviewSnapshot } from "@t3tools/contracts";
+import { PreviewSnapshot } from "@t3tools/contracts/matterDesign/previewSnapshot";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   PREVIEW_SNAPSHOT_CHUNK_CHARS,
   previewSnapshotChunkExpression,

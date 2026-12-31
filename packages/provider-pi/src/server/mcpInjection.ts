@@ -1,6 +1,6 @@
 import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 import { botPrompt, restrictNativeTools } from "@t3tools/provider-core/server/botPolicy";
-import { trimUnescapedCliArgEdges } from "@t3tools/contracts";
+import { trimUnescapedCliArgEdges } from "@t3tools/contracts/baseSchemas";
 import { tokenizeCliArgs } from "@t3tools/shared/cliArgs";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

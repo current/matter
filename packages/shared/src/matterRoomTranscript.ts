@@ -1,4 +1,4 @@
-import type { MatterBotRoom, MatterBotRoomMessage } from "@t3tools/contracts";
+import type { MatterBotRoom, MatterBotRoomMessage } from "@t3tools/contracts/matterBotRooms";
 import * as DateTime from "effect/DateTime";
 
 import {

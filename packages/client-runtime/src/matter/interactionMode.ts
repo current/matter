@@ -1,11 +1,9 @@
-import {
-  parseGoalCommand,
-  type PlanId,
-  type ProviderDriverKind,
-  type ProviderInteractionMode,
-  type ServerProvider,
-  isClaudeCodeDriver,
-} from "@t3tools/contracts";
+import type { PlanId } from "@t3tools/contracts/baseSchemas";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { parseGoalCommand } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { compareSemverVersions } from "@t3tools/shared/semver";
 
 import type { EnvironmentThreadShell, ThreadStructure } from "../state/shell.ts";

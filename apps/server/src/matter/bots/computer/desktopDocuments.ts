@@ -11,7 +11,7 @@ import {
   type MatterDesktopDocuments,
   type MatterDesktopFile,
   type MatterDesktopTransfer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import {
   DOCUMENT_ARCHIVE_MAX_BYTES,
   documentArchiveBytes,

@@ -1,13 +1,12 @@
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { MatterBotCard } from "@t3tools/contracts/matterBotCards";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   MatterBotInboxSnoozeRequest,
   MatterBotNotifyRequest,
   matterBotCardWaitsOnUser,
-  type MatterBotCard,
   type MatterBotInbox,
   type MatterBotNotifyLevel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotInbox";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -15,7 +14,7 @@ import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 import {
   authenticate,
   catchAuthErrors,

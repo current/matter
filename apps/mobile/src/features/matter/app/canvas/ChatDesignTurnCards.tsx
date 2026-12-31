@@ -1,14 +1,13 @@
 import { useFocusEffect } from "@react-navigation/native";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasTurnActivity,
   CanvasWork,
   CanvasWorkSummary,
-  DesignFrame,
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { part, plural, useGT } from "gt-react-native";
 import { use, useCallback, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";

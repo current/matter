@@ -1,12 +1,12 @@
 // A frame's breakpoints (narrower widths it also renders at, shown beside it on the canvas), and
 // the overrides the selected layer or frame has at the breakpoint being edited.
 
+import type { CanvasFrameLayoutPatch } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   DESIGN_FRAME_MAX_BREAKPOINTS,
   DESIGN_FRAME_MIN_SIZE,
-  type CanvasFrameLayoutPatch,
   type DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_BREAKPOINT_PRESETS,
   designBreakpointStyleAttribute,

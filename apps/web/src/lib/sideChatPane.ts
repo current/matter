@@ -3,11 +3,9 @@ import {
   resolveSideThreadOpenTarget,
   type SideThreadOpenIntent,
 } from "@t3tools/client-runtime/side-thread";
-import type {
-  OrchestrationV2ThreadShell,
-  ScopedThreadRef,
-  SideThreadOpenTarget,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { SideThreadOpenTarget } from "@t3tools/contracts/settings";
 
 import type { ToolCallDiffTarget } from "../diffPanelStore";
 import type { LinkedThreadTarget } from "@t3tools/client-runtime/linked-thread";
@@ -21,7 +19,7 @@ import { readThreadShell } from "../state/entities";
 import { getClientSettings } from "../hooks/useSettings";
 import { linkedThreadRouteParams } from "../linkedThreadSurface";
 import { isElementOfAnyWindow } from "./ownerWindow";
-import { rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
+import { openPanelInPlace, rightPanelHostRef, useRightPanelStore } from "../rightPanelStore";
 import { isThreadPoppedOut } from "../threadPopoutStore";
 
 /** Whether an event started in the side chat pane (`data-side-chat-pane`), which the main chat ignores. */
@@ -49,7 +47,9 @@ export interface SideChatParentPanel {
  */
 export function resolveThreadOpenRoute(
   threadRef: ScopedThreadRef,
-  thread: Pick<OrchestrationV2ThreadShell, "lineage"> | null,
+  thread: {
+    readonly lineage: Pick<OrchestrationV2ThreadShell["lineage"], "sideChat" | "parentThreadId">;
+  } | null,
   fromPopout: boolean,
 ): ScopedThreadRef {
   const parentThreadId = thread?.lineage.sideChat === true ? thread.lineage.parentThreadId : null;
@@ -58,7 +58,8 @@ export function resolveThreadOpenRoute(
   if (isThreadPoppedOut(parentRef) || (fromPopout && isThreadPoppedOut(threadRef))) {
     return threadRef;
   }
-  useRightPanelStore.getState().openThread(parentRef, threadRef.threadId);
+  // The caller goes to the parent itself.
+  openPanelInPlace(() => useRightPanelStore.getState().openThread(parentRef, threadRef.threadId));
   return parentRef;
 }
 

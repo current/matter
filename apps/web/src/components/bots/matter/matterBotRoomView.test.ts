@@ -9,8 +9,6 @@ import { VoiceInputController } from "@t3tools/client-runtime/voice-input";
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import {
   EnvironmentId,
-  matterBotMainThreadId,
-  matterRoomThreadId,
   ProjectId,
   MessageId,
   NodeId,
@@ -18,10 +16,14 @@ import {
   RunId,
   RuntimeRequestId,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  matterRoomThreadId,
   type MatterBotRoom,
   type MatterBotRoomDetail,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { buildUserMessageReplyRecord } from "../../chat/matterMessageReply.matter";

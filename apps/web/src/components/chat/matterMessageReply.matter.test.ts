@@ -1,11 +1,5 @@
-import {
-  ComposerContextId,
-  EnvironmentId,
-  MessageId,
-  OrchestrationMessageContext,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId, OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import {
   formatComposerContextReference,
   projectComposerContextForProvider,

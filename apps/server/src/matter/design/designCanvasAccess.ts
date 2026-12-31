@@ -1,8 +1,8 @@
 import {
   DESIGN_CANVAS_DISABLED_CODE,
   DESIGN_CANVAS_DISABLED_MESSAGE,
-  MatterDesignRpcError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { MatterDesignRpcError } from "@t3tools/contracts/matterDesign/matterDesignRpc";
 
 export const MATTER_DESIGN_ADDON_ID = "matter-design";
 

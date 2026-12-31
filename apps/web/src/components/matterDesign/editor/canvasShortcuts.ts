@@ -2,7 +2,7 @@
 // key events the canvas may handle, and the guide of documented presses tooltips read.
 
 import { msg } from "gt-react";
-import type { KeybindingShortcut } from "@t3tools/contracts";
+import type { KeybindingShortcut } from "@t3tools/contracts/keybindings";
 import { formatShortcutLabel } from "~/keybindings";
 import { isMacPlatform } from "~/lib/utils";
 import type { CanvasTool } from "../canvasStores";

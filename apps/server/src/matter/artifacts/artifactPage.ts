@@ -1,10 +1,10 @@
 import {
   exceedsMatterArtifactLimit,
   MATTER_ARTIFACT_MAX_BYTES,
-  OrchestratorMcpFailure,
   type MatterBotArtifact,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { foldArtifactMedia, unfoldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

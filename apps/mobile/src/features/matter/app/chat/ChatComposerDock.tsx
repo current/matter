@@ -2,7 +2,7 @@ import { isQueuedChatSend } from "@t3tools/client-runtime/matter/chat-scroll";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { acknowledgedThreadMessagesAtom } from "../../../../state/acknowledged-thread-messages";
 import { useThreadOutboxMessages } from "../../../../state/use-thread-outbox";
 import { useChatCreationDetail } from "./chatCreation";
@@ -13,11 +13,9 @@ import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerL
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  AuthOrchestrationOperateScope,
-  isProviderNativeSubagentThread,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {

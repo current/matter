@@ -5,17 +5,19 @@ import {
   AuthProvidersManageScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import {
   MATTER_BOT_PER_TOOL_DRIVERS,
-  PROVIDER_DISPLAY_NAMES,
   isHostManagedBotConnection,
-  parseBotPresetServer,
   type MatterBotConnection,
   type MatterBotConnectionSaved,
   type MatterBotConnectionServer,
   type MatterBotConnectionTool,
   type MatterBotToolMode,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotConnections";
+import { parseBotPresetServer } from "@t3tools/contracts/matterBotMcpPresets";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { describeBotConnection } from "@t3tools/shared/matterBotConnections";
 import { botMcpProviderInfo } from "@t3tools/shared/matterBotGrantsCopy";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";

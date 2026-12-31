@@ -2,7 +2,8 @@
 // exactly once however it ends (Enter, Esc, blur, click away), typing and styling as one step. Focus
 // moving to the inspector keeps the edit open so the inspector can style the selected range.
 
-import type { CanvasWork, DesignFrame, DesignLayerEdit } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useEffect, useRef } from "react";
 import { isMacPlatform } from "~/lib/utils";
 import { selectionKey } from "../canvasStores";

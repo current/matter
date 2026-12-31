@@ -5,7 +5,7 @@ import {
   parseMatterCloudChatMarks,
   type MatterCloudChatMarks,
 } from "@t3tools/client-runtime/matter/cloud-chats";
-import type { ClaudeCloudRemoteSession } from "@t3tools/contracts";
+import type { ClaudeCloudRemoteSession } from "@t3tools/contracts/matterClaudeCloud";
 
 import { openClaudeCloudSession, settle } from "../../addons/claudeCloudApi";
 import type { MatterApiConfig } from "../../addons/matterApi";

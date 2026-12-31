@@ -1,10 +1,10 @@
 import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import type {
-  MatterBot,
   MatterRoutineEventTrigger,
   MatterRoutineGmailTrigger,
-  ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { msg, type M } from "gt-react-native";
 
 import type { useScheduledTaskThread } from "../../../settings/scheduled-task-editor";

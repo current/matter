@@ -1,4 +1,4 @@
-import { MatterBotApiInstall } from "@t3tools/contracts";
+import { MatterBotApiInstall } from "@t3tools/contracts/matterBotConnections";
 import * as Semaphore from "effect/Semaphore";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

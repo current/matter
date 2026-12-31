@@ -1,7 +1,8 @@
 import "../../../index.css";
 import "../../../../../../matter/design.css";
 
-import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

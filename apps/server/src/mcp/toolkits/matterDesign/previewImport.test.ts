@@ -1,6 +1,6 @@
 import * as NodeVM from "node:vm";
 import { it } from "@effect/vitest";
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { previewSnapshotStashExpression } from "@t3tools/shared/matterDesign/previewSnapshotCapture";
 import * as Effect from "effect/Effect";
 import { expect } from "vite-plus/test";

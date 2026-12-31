@@ -8,8 +8,8 @@ import {
   AuthAccessWriteScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
-  type RelayClientInstallProgressStage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { RelayClientInstallProgressStage } from "@t3tools/contracts/relayClient";
 import { isRelayUrlMismatch } from "@t3tools/shared/relayUrl";
 import { CheckIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";

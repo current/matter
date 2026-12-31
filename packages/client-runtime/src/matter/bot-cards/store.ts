@@ -7,7 +7,7 @@ import type {
   MatterBotCard,
   MatterBotCardActionRequest,
   MatterBotCardEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 
 export interface BotCardView {
   readonly card: MatterBotCard | null;

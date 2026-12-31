@@ -1,12 +1,12 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasPage,
   CanvasTurnActivity,
   CanvasWork,
   CanvasWorkSummary,
-  DesignFrame,
-  OrchestrationV2ProjectedTurnItem,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 
 const DESIGN_TOOL_NAME =
   /^(?:(?:mcp__t3[-_]?code(?:[-_]direct)?__|(?:t3[-_]?code(?:[-_]direct)?)(?:[.:/]|\s*·\s*))?design_[a-z_]+)(?:\s+(?:complete|completed))?$/i;

@@ -1,4 +1,8 @@
-import type { PhoneCallOutcome, PhoneCallStatus, PhoneTransferState } from "@t3tools/contracts";
+import type {
+  PhoneCallOutcome,
+  PhoneCallStatus,
+  PhoneTransferState,
+} from "@t3tools/contracts/matterPhone";
 
 /** What moves a call along: the provider's status callbacks, the media stream and the agent. */
 export type PhoneCallEvent =

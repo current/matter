@@ -1,11 +1,10 @@
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterMessageReaction } from "@t3tools/contracts/matterBotReactions";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  MatterMessageReaction,
   MatterBotRoomGoal,
   MatterBotRoomMessage,
   type MatterBotRoomGoalRequest,
-  type EnvironmentId,
   type MatterBotDiscussionCreateRequest,
   type MatterBotRoom,
   type MatterBotRoomReplyRequest,
@@ -14,7 +13,7 @@ import {
   type MatterBotRoomCreateRequest,
   type MatterBotRoomDetail,
   type MatterBotRoomUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
 import * as Schema from "effect/Schema";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 

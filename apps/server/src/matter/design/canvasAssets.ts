@@ -1,7 +1,10 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Promise-based workspace import, ported from Synara Design.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import type { CanvasAssetUpload, CanvasImportImageInput } from "@t3tools/contracts";
+import type {
+  CanvasAssetUpload,
+  CanvasImportImageInput,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { pngDimensions } from "./pngHeader.ts";
 import { jpegDimensions } from "./jpegHeader.ts";
 import { readAuthorizedFileBytes } from "./readAuthorizedFileBytes.ts";

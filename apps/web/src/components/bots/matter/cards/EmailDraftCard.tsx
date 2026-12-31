@@ -14,7 +14,7 @@ import {
   matterBotEmailDraftSupports,
   type MatterBotCardDraftEdit,
   type MatterBotEmailDraftAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { Maximize2Icon, PaperclipIcon } from "lucide-react";
 import { useId, useRef, useState, type MouseEvent, type ReactNode } from "react";

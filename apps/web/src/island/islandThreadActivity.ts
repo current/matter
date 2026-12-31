@@ -3,12 +3,12 @@ import {
   deriveMatterAiStatusPhaseFrom,
   type MatterAiStatusRow,
 } from "@t3tools/client-runtime/matter/ai-status";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterLiveStatusEntry } from "@t3tools/contracts/matterLiveStatus";
 import type {
-  MatterLiveStatusEntry,
   OrchestrationV2AppThreadLineage,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import {

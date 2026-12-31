@@ -1,4 +1,5 @@
-import { type MatterUnusedWorktree, ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterUnusedWorktree } from "@t3tools/contracts/matterWorktreeSpace";
 import { mSource } from "gt-i18n";
 import { expect, it } from "vite-plus/test";
 

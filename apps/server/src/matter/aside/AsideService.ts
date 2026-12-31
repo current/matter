@@ -1,11 +1,13 @@
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import {
   ASIDE_ADDON_ID,
   ASIDE_HTTP_ROUTES,
-  type AsideChild,
   AsideEffort,
-  type AsideOptionsResponse,
   AsidePermission,
   AsideSpeed,
+  AsideSessionStatus,
+  type AsideChild,
+  type AsideOptionsResponse,
   type AsideErrorCode,
   type AsideLaunchRequest,
   type AsideLaunchResponse,
@@ -13,12 +15,10 @@ import {
   type AsideSession,
   type AsideSessionActionRequest,
   type AsideSessionModel,
-  AsideSessionStatus,
   type AsideSettingsPatch,
   type AsideStatusResponse,
-  type AddonRuntimeStatus,
   type AsideTranscriptResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

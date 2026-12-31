@@ -1,12 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  type MatterBotArtifact,
-  type MatterBotArtifactDetail,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactDetail,
+} from "@t3tools/contracts/matterBotArtifacts";
 import type { ArtifactReview } from "@t3tools/shared/matterArtifactComparison";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react";
 import { useContext, useLayoutEffect, useRef, useState, type RefObject } from "react";
 

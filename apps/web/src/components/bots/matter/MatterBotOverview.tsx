@@ -6,12 +6,9 @@ import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-ru
 import { runOutcomeText } from "@t3tools/client-runtime/state/thread-activity-announcement";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
-import {
-  AuthOrchestrationReadScope,
-  type MatterBotActivity,
-  type MatterBotWithActivity,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { MatterBotActivity, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import { useGT, useMessages } from "gt-react";
 import {

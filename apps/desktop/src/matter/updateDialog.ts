@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 
 /** The page opens its update dialog for this menu action (MatterUpdateHost.tsx). */
 export const MATTER_UPDATE_ACTION = "matter-update";

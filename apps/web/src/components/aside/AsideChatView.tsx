@@ -6,7 +6,8 @@ import {
   formatAsideModelLabel,
   isAsideEffort,
 } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId, ThreadId, type AsideSession } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AsideSession } from "@t3tools/contracts/matterAside";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";

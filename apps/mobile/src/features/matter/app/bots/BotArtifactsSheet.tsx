@@ -1,7 +1,10 @@
 import type { StaticScreenProps } from "@react-navigation/native";
 import { artifactScreenOptions } from "./ArtifactHeader";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactCreateRequest,
+} from "@t3tools/contracts/matterBotArtifacts";
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";

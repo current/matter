@@ -2,7 +2,8 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import { PreviewSnapshot, type CanvasAssetUpload } from "@t3tools/contracts";
+import type { CanvasAssetUpload } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { PreviewSnapshot } from "@t3tools/contracts/matterDesign/previewSnapshot";
 import { serializeDesignLayers } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import * as Schema from "effect/Schema";
 import { afterEach, beforeEach, expect, it } from "vite-plus/test";

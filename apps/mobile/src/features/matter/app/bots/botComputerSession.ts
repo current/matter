@@ -1,4 +1,4 @@
-import type { MatterBotComputerState } from "@t3tools/contracts";
+import type { MatterBotComputerState } from "@t3tools/contracts/matterNativeBots";
 
 import { createBotComputerText, type PhoneTarget, type PhoneTextIO } from "./botComputerText";
 

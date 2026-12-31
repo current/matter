@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { environmentCatalog } from "../../../../connection/catalog";

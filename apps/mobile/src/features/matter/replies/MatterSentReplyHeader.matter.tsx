@@ -2,7 +2,7 @@ import {
   extractReplyExcerpt,
   resolveReplyRole,
 } from "@t3tools/client-runtime/matter/message-reply";
-import type { OrchestrationMessageContext } from "@t3tools/contracts";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
 import { useGT } from "gt-react-native";
 import { Pressable } from "react-native";
 

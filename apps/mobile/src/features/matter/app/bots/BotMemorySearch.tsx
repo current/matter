@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterBotMemoryOwnerScope,
   MatterBotRecallHit,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenLinkedChat } from "../navigation/useOpenChat";
 import { MButton } from "../ui/MButton";

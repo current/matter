@@ -3,7 +3,7 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
-import { CANVAS_DEFAULT_VIEWPORT } from "@t3tools/contracts";
+import { CANVAS_DEFAULT_VIEWPORT } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { page } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";
 

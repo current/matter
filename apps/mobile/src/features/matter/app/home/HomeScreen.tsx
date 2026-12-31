@@ -1,12 +1,11 @@
 import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
 import {
-  EnvironmentId,
   isMatterBotTopicThreadId,
-  MATTER_ROOM_THREAD_PREFIX,
   matterBotMainThreadId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import {
   createContext,
   use,

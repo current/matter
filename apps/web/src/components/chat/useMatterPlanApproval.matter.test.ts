@@ -1,12 +1,7 @@
-import {
-  EnvironmentId,
-  NodeId,
-  PlanId,
-  ThreadId,
-  type OrchestrationV2PlanArtifact,
-} from "@t3tools/contracts";
+import { EnvironmentId, NodeId, PlanId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2PlanArtifact } from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import { useComposerDraftStore } from "../../composerDraftStore";

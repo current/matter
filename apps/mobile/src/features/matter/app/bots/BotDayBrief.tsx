@@ -3,14 +3,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import { botDayDueCount } from "@t3tools/client-runtime/matter/bot-health";
 import { buildBotDayBrief, type BotDayRow } from "@t3tools/client-runtime/matter/bot-watch";
-import {
-  AuthOrchestrationReadScope,
-  MatterBotWithActivity,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 

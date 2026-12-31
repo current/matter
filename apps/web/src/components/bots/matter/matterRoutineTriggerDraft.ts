@@ -1,12 +1,12 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   isMatterRoutineGmailQuery,
   MATTER_WATCH_DEFAULT_INTERVAL_MS,
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineEventType,
   type MatterRoutineTriggerInput,
-  type ProjectId,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { msg, type Msg } from "gt-react";
 
 /** How a bot routine starts: the upstream schedule, a watched page or a Matter event. */

@@ -1,4 +1,5 @@
-import { EnvironmentId, PlanId, ProviderDriverKind, RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, PlanId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { DraftId, useComposerDraftStore } from "../../composerDraftStore";

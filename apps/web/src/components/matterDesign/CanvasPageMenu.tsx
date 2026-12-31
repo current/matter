@@ -1,4 +1,4 @@
-import type { CanvasWork } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useGT } from "gt-react";
 
 import { showCanvasPageMenu } from "./canvasPageContextMenu";

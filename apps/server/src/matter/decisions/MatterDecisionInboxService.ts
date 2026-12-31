@@ -1,12 +1,6 @@
 import { readOnly } from "@t3tools/shared/nodeSqliteClient";
-import {
-  CommandId,
-  MatterDecision,
-  type MatterDecisionAction,
-  MessageId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MatterDecision, type MatterDecisionAction } from "@t3tools/contracts/matterDecisions";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

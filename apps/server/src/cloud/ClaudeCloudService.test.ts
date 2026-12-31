@@ -1,17 +1,16 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest";
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import {
   CLAUDE_CLOUD_ADDON_ID,
-  type HostPowerSnapshot,
-  type ManagedPolicySummary,
-  type Project,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
   type TrackedClaudeCloudSession,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import type { Project } from "@t3tools/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

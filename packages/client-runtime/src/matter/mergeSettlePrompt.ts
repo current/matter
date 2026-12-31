@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "../state/models.ts";
 import { resolveThreadCurrentPullRequestLink } from "../threadPullRequests.ts";
-import type { ServerSettings } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 export const MATTER_MERGE_SETTLE_PROMPT_STORAGE_KEY = "mattr:merge-settle-prompt:v1";

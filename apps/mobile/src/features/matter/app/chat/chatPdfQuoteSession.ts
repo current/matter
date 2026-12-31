@@ -2,9 +2,9 @@ import {
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   type ChatAttachment,
   type ChatFileAttachment,
-  type OrchestrationV2Run,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import { SKILL_MENTION_PATTERN } from "@t3tools/shared/composerInlineTokens";
 import { File } from "expo-file-system";
 import { msg } from "gt-react-native";

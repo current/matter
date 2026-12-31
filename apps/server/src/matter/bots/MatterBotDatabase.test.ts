@@ -4,17 +4,15 @@ import { noteReplyElsewhere, routineContext, recentChat } from "./turns/routineC
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
-  DEFAULT_SERVER_SETTINGS,
-  matterBotMainThreadId,
-  type MatterBot,
-  type OrchestrationV2Run,
   EnvironmentId,
-  ProviderDriverKind,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { ProviderRegistry } from "../../provider/ProviderRegistry.ts";

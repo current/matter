@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { ProviderApprovalDecision, ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../../../../state/atom-registry";
 

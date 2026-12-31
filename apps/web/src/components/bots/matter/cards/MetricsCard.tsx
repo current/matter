@@ -1,4 +1,4 @@
-import type { MatterBotMetric } from "@t3tools/contracts";
+import type { MatterBotMetric } from "@t3tools/contracts/matterBotCards";
 import { sparklinePoints } from "@t3tools/client-runtime/matter/bot-cards";
 import { useGT } from "gt-react";
 import { ArrowDownIcon, ArrowUpIcon, MinusIcon } from "lucide-react";

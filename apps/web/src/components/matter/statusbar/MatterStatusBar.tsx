@@ -11,7 +11,9 @@ import {
   latestProviderTurnTokenUsage,
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
-import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";

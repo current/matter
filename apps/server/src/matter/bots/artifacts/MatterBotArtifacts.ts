@@ -15,7 +15,7 @@ import {
   type MatterBotArtifactTurn,
   type MatterBotArtifactOperatorUpdateRequest,
   type MatterBotTrashedArtifact,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 import * as Context from "effect/Context";

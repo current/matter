@@ -2,7 +2,7 @@ import {
   parseMatterBotCardReceiptId,
   type MatterBotCard,
   type MatterBotCardActionName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react-native";
 import { StyleSheet, View } from "react-native";
 

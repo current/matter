@@ -1,14 +1,10 @@
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/client-runtime/matter/plan-approval";
-import {
-  EnvironmentId,
-  MessageId,
-  NodeId,
-  PlanId,
-  ThreadId,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, MessageId, NodeId, PlanId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

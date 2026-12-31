@@ -1,11 +1,10 @@
-import {
-  claudeCloudAccountInstanceId,
-  type ClaudeCloudOpenRequest,
-  type ClaudeCloudRemoteSession,
-  ProviderInstanceId,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ClaudeCloudOpenRequest,
+  ClaudeCloudRemoteSession,
+} from "@t3tools/contracts/matterClaudeCloud";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

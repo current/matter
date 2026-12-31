@@ -1,4 +1,8 @@
-import type { DesignFrame, DesignFrameBreakpoint, DesignLayerTree } from "@t3tools/contracts";
+import type {
+  DesignFrame,
+  DesignFrameBreakpoint,
+  DesignLayerTree,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designBreakpointWidthOfAttribute,
   designFrameHeightAt,

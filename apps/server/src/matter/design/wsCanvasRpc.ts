@@ -1,21 +1,23 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasHandoffInput } from "@t3tools/contracts/matterDesign/canvasHandoff";
+import type {
+  CanvasAddFontInput,
+  CanvasAssetInput,
+  CanvasChatSelectionInput,
+  CanvasCopyAssetsInput,
+  CanvasImportImageInput,
+  CanvasImportProjectTokensInput,
+  CanvasSetTokensInput,
+  CanvasStreamEvent,
+  CanvasSubmitRenderInput,
+  CanvasTurnActivityInput,
+  CanvasWorkInput,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
-  type CanvasAddFontInput,
-  type CanvasAssetInput,
-  type CanvasHandoffInput,
-  type CanvasChatSelectionInput,
-  type CanvasCopyAssetsInput,
-  type CanvasImportImageInput,
-  type CanvasImportProjectTokensInput,
-  type CanvasImportSnapshotInput,
-  type CanvasSetTokensInput,
-  type CanvasStreamEvent,
-  type CanvasSubmitRenderInput,
-  type CanvasTurnActivityInput,
-  type CanvasWorkInput,
   MATTER_DESIGN_WS_METHODS,
   MatterDesignRpcError,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/matterDesignRpc";
+import type { CanvasImportSnapshotInput } from "@t3tools/contracts/matterDesign/previewSnapshot";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";

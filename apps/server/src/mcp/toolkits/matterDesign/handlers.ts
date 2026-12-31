@@ -1,4 +1,5 @@
-import { DESIGN_CANVAS_DISABLED_MESSAGE, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { DESIGN_CANVAS_DISABLED_MESSAGE } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

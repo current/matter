@@ -34,7 +34,8 @@ import {
   type VoiceRelayRequest,
   type VoiceThreadRelay,
 } from "./voiceThreadRelay";
-import { EnvironmentId, ThreadId, type MatterVoiceChatResult } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterVoiceChatResult } from "@t3tools/contracts/matterVoice";
 import { DEFAULT_VOICE_ASSISTANT_SETTINGS } from "../../../../matter/voice-assistant/types";
 
 vi.mock("../speech/matterAudioCues", () => ({ playMatterAudioCue: vi.fn() }));

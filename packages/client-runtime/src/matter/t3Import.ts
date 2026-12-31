@@ -1,4 +1,4 @@
-import type { MatterT3ImportStatus } from "@t3tools/contracts";
+import type { MatterT3ImportStatus } from "@t3tools/contracts/matterT3Import";
 
 export type T3ImportOffer =
   | { readonly kind: "ready"; readonly projectCount: number; readonly chatCount: number }

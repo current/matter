@@ -1,4 +1,5 @@
-import type { DesignFrame, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { memo, useLayoutEffect, useRef } from "react";
 import { useGT } from "gt-react";
 import type { DesignRenderContext } from "~/components/matterDesign/lib/designCanvas";

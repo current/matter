@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 const { fetchWithProof } = vi.hoisted(() => ({ fetchWithProof: vi.fn() }));
 vi.mock("./matterProofFetch", () => ({ fetchWithProof }));
 
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { matterBotsApi } from "../components/bots/matter/matterBotsApi";
 import {
   MATTER_READ_TIMEOUT_MS,

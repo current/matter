@@ -2,12 +2,9 @@ import type {
   EnvironmentThreadShell,
   EnvironmentThreadOutline,
 } from "@t3tools/client-runtime/state/models";
-import {
-  AuthOrchestrationReadScope,
-  MatterBot,
-  matterBotMainThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { MatterBot, matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";

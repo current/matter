@@ -4,12 +4,12 @@ import * as Effect from "effect/Effect";
 
 import * as Schema from "effect/Schema";
 import * as Option from "effect/Option";
-import { McpSchema } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
 import { MatterBotService } from "../../../matter/bots/MatterBotService.ts";
 import { MatterBotCardService } from "../../../matter/bots/cards/MatterBotCardService.ts";
 import { CardSendFailed } from "../../../matter/bots/cards/cardActions.ts";
 import { makeRegistry, unavailable } from "../../../matter/bots/connectors/connectorRegistry.ts";
-import { MatterBotCardContent } from "@t3tools/contracts";
+import { MatterBotCardContent } from "@t3tools/contracts/matterBotCards";
 import {
   makeSecrets,
   SecretRequest,

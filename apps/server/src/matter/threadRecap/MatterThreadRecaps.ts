@@ -1,10 +1,10 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MatterThreadRecap,
   MatterThreadRecapErrorCode,
   type MatterThreadRecapResponse,
-  type OrchestrationV2TurnItem,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterThreadRecap";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

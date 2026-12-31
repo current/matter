@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mup*` classes come from the fork stylesheet matter/timeline-sidebar.css, which loads outside Tailwind. */
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { remainingPercent, usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useGT, useLocale } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";

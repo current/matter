@@ -1,4 +1,4 @@
-import type { CanvasAsset } from "@t3tools/contracts";
+import type { CanvasAsset } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useEffect, useState } from "react";
 import {
   acquireAssetUrl,

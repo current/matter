@@ -1,8 +1,6 @@
-import type {
-  MatterBotConnectionTool,
-  MatterBotCard,
-  OrchestrationV2Run,
-} from "@t3tools/contracts";
+import type { MatterBotCard } from "@t3tools/contracts/matterBotCards";
+import type { MatterBotConnectionTool } from "@t3tools/contracts/matterBotConnections";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";

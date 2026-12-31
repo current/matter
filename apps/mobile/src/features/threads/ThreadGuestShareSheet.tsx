@@ -17,15 +17,14 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   GUEST_SHARE_DEFAULT_DAYS,
-  type GuestShareAccess,
   GuestShareCreateError,
+  type GuestShareAccess,
   type GuestShareDays,
   type ThreadGuestShare,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/guestShare";
 import { msg, T, useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";

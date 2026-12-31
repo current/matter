@@ -3,7 +3,7 @@ import type {
   MatterBotMemoryFile,
   MatterBotMemoryOwnerScope,
   MatterBotRecallHit,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useGT, useMessages, part, plural } from "gt-react";
 import {

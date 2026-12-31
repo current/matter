@@ -43,6 +43,7 @@ import {
   isAdvancedTypographyTarget,
   revealSettingsSearchTarget,
   useSearchableSetting,
+  useSettingsSubsection,
 } from "./settingsSearch";
 
 let fontDefaultFamilies: { readonly sans: string | null; readonly code: string | null } | undefined;
@@ -396,8 +397,18 @@ function SimpleFontRows() {
   );
 }
 
+<<<<<<< refs/up/ours
 export function FontDetailsSection() {
   const gt = useGT();
+||||||| refs/up/base
+export function TypographySection() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+=======
+export function TypographySection() {
+  const subsection = useSettingsSubsection();
+  const searchableSetting = useSearchableSetting();
+>>>>>>> refs/up/theirs
   const [advanced, setAdvanced] = useLocalStorage(
     TYPOGRAPHY_ADVANCED_STORAGE_KEY,
     false,
@@ -414,7 +425,13 @@ export function FontDetailsSection() {
   const showAdvanced =
     advanced || (searchTargetId !== null && isAdvancedTypographyTarget(searchTargetId));
   return (
+<<<<<<< refs/up/ours
     <SettingsSection title={gt`Fonts`}>
+||||||| refs/up/base
+    <SettingsSection id="typography" title={gt`Typography`}>
+=======
+    <SettingsSection {...subsection("typography")}>
+>>>>>>> refs/up/theirs
       {showAdvanced ? <FontSettingsGroup /> : <SimpleFontRows />}
       <WordWrapRow />
       <SeparateFontsRow checked={showAdvanced} onCheckedChange={setAdvanced} />

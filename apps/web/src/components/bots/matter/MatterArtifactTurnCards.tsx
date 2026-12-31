@@ -1,5 +1,8 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBotArtifact, MatterBotArtifactTurn } from "@t3tools/contracts";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactTurn,
+} from "@t3tools/contracts/matterBotArtifacts";
 import { useGT } from "gt-react";
 import { createContext, use } from "react";
 

@@ -1,12 +1,12 @@
 // A frame's layout grid as geometry: stretched column and row bands, the edges moves and resizes
 // snap to, and the grid ⇧G gives a frame that has none.
 
+import type { CanvasFrameLayoutPatch } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type {
-  CanvasFrameLayoutPatch,
   DesignFrame,
   DesignLayoutGrid,
   DesignLayoutGridTrack,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import type { CanvasEditorApi } from "./CanvasEditorContext";
 import type { ResizeHandle } from "./canvasGestures";
 import type { Point, WorldRect } from "./canvasMeasure";

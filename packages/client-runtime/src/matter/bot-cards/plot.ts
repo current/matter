@@ -1,4 +1,4 @@
-import type { MatterBotChartPayload } from "@t3tools/contracts";
+import type { MatterBotChartPayload } from "@t3tools/contracts/matterBotCards";
 
 function slicePath(start: number, end: number, hole: number) {
   const point = (angle: number, radius: number) =>

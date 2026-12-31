@@ -1,5 +1,5 @@
 diff --git a/android/src/main/java/com/reactnativekeyboardcontroller/listeners/KeyboardAnimationCallback.kt b/android/src/main/java/com/reactnativekeyboardcontroller/listeners/KeyboardAnimationCallback.kt
-index 6eb3817789f89c684d4b5e1830b21a9cc4b2ba03..315bcd3d281a61620901e31660ca7c016fa49841 100644
+index 6eb3817789f89c684d4b5e1830b21a9cc4b2ba03..a7c73d1e0f81cf2e01e2c048783360095ef3b80e 100644
 --- a/android/src/main/java/com/reactnativekeyboardcontroller/listeners/KeyboardAnimationCallback.kt
 +++ b/android/src/main/java/com/reactnativekeyboardcontroller/listeners/KeyboardAnimationCallback.kt
 @@ -66,6 +66,7 @@ class KeyboardAnimationCallback(
@@ -10,6 +10,24 @@ index 6eb3817789f89c684d4b5e1830b21a9cc4b2ba03..315bcd3d281a61620901e31660ca7c01
    private var isKeyboardVisible = false
    private var isTransitioning = false
    private var duration = 0
+@@ -96,7 +97,7 @@ class KeyboardAnimationCallback(
+               eventPropagationView.id,
+               KeyboardTransitionEvent.Start,
+               this.persistentKeyboardHeight,
+-              1.0,
++              restingProgress(this.persistentKeyboardHeight),
+               0,
+               viewTagFocused,
+             ),
+@@ -108,7 +109,7 @@ class KeyboardAnimationCallback(
+               eventPropagationView.id,
+               KeyboardTransitionEvent.End,
+               this.persistentKeyboardHeight,
+-              1.0,
++              restingProgress(this.persistentKeyboardHeight),
+               0,
+               viewTagFocused,
+             ),
 @@ -176,7 +177,10 @@ class KeyboardAnimationCallback(
      // always verify insets, because sometimes default lifecycle methods may not be invoked
      // (when we press "Share" on Android 16, when Modal closes keyboard, when permission Alert presented etc.)
@@ -22,6 +40,53 @@ index 6eb3817789f89c684d4b5e1830b21a9cc4b2ba03..315bcd3d281a61620901e31660ca7c01
        Logger.w(
          TAG,
          "detected desynchronized state - force updating it: $newHeight",
+@@ -239,7 +243,7 @@ class KeyboardAnimationCallback(
+     pendingStartEvent =
+       PendingKeyboardStartEvent(
+         keyboardHeight,
+-        if (!isKeyboardVisible) 0.0 else 1.0,
++        restingProgress(keyboardHeight),
+         duration,
+         viewTagFocused,
+       )
+@@ -353,7 +357,7 @@ class KeyboardAnimationCallback(
+             eventPropagationView.id,
+             KeyboardTransitionEvent.End,
+             keyboardHeight,
+-            if (!isKeyboardVisible) 0.0 else 1.0,
++            restingProgress(keyboardHeight),
+             duration,
+             viewTagFocused,
+           ),
+@@ -404,7 +408,7 @@ class KeyboardAnimationCallback(
+           eventPropagationView.id,
+           eventName,
+           keyboardHeight,
+-          if (!isKeyboardVisible) 0.0 else 1.0,
++          restingProgress(keyboardHeight),
+           duration,
+           viewTagFocused,
+         ),
+@@ -439,7 +443,7 @@ class KeyboardAnimationCallback(
+           eventPropagationView.id,
+           eventName,
+           keyboardHeight,
+-          1.0,
++          restingProgress(keyboardHeight),
+           0,
+           viewTagFocused,
+         ),
+@@ -451,6 +455,10 @@ class KeyboardAnimationCallback(
+     this.persistentKeyboardHeight = keyboardHeight
+   }
+ 
++  // A floating IME, or one hidden behind a hardware keyboard, is visible with a zero bottom inset.
++  // It covers nothing, so views must not apply the offset they use above an open keyboard.
++  private fun restingProgress(height: Double): Double = if (isKeyboardVisible && height > 0.0) 1.0 else 0.0
++
+   private fun isKeyboardVisible(): Boolean {
+     val insets = ViewCompat.getRootWindowInsets(view)
+ 
 diff --git a/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift b/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift
 index cdbd63359be9c04fbb0cb30b3cbd1e399bb72d9a..8deb03f69f72d16ae2c8f7a0aae859a7cb29b62f 100644
 --- a/ios/observers/movement/observer/KeyboardMovementObserver+Lifecycle.swift
@@ -261,7 +326,7 @@ diff --git a/ios/views/KeyboardControllerView.mm b/ios/views/KeyboardControllerV
 index 0beddab68a51996c6e109c60b711418a171be2f1..c30193bf12ce128cef2f29ac771d053078da195d 100644
 --- a/ios/views/KeyboardControllerView.mm
 +++ b/ios/views/KeyboardControllerView.mm
-@@ -244,6 +244,7 @@ - (void)layoutSubviews
+@@ -244,6 +244,7 @@ using namespace facebook::react;
    }
  
    _lastScreenSize = screenSize;

@@ -8,7 +8,7 @@ import {
   type MatterBotAvatarColor,
   type MatterBotAvatarShapeKey,
 } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts";
+import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts/matterNativeBots";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 
 import { ColorSwatch } from "../../settings/MatterAppearanceControls";

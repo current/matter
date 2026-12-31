@@ -1,4 +1,4 @@
-import type { MatterBotTrashedArtifact } from "@t3tools/contracts";
+import type { MatterBotTrashedArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import { T, useGT } from "gt-react";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";

@@ -1,4 +1,4 @@
-import type { OrchestrationV2UserMessageInputIntent } from "@t3tools/contracts";
+import type { OrchestrationV2UserMessageInputIntent } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * What a steer's sender can truthfully be told. Only Claude reports reads: it holds a steer

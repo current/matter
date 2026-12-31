@@ -4,8 +4,10 @@ import {
 } from "@t3tools/client-runtime/connection";
 import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
-import { EnvironmentId, type BotIdentity, type BotPendingRequest } from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts/matterBots";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import * as api from "../../../addons/matterApi";

@@ -2,26 +2,26 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+} from "@t3tools/contracts/auth";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MatterArtifactSlug } from "@t3tools/contracts/matterArtifactLinks";
+import {
   MATTER_LINKED_CHATS_PATH,
   MatterChatArtifactCreateRequest,
   MatterChatArtifactUpdateRequest,
   MatterChatArtifactShareRequest,
-  MatterArtifactSlug,
-  ThreadId,
   type MatterChatArtifactShare,
   type MatterChatArtifactShareStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  HttpRouter,
-  HttpServerResponse,
-  HttpServerRequest,
-} from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import {
   authenticate,
   catchAuthErrors,

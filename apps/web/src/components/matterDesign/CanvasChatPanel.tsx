@@ -1,5 +1,6 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { CanvasWork, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";

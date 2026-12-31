@@ -1,4 +1,4 @@
-import { MATTER_COMPUTER_TEXT } from "@t3tools/contracts";
+import { MATTER_COMPUTER_TEXT } from "@t3tools/contracts/matterNativeBots";
 
 // Only the top-level phone controller opts in. Nothing here reads the device or host clipboard.
 export const phoneTextScript = String.raw`

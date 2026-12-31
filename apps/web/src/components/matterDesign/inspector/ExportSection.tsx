@@ -3,7 +3,7 @@ import {
   CANVAS_VIDEO_FPS,
   type CanvasExportEntry,
   type CanvasExportFormat,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useGT, plural, part } from "gt-react";
 import { ChevronDownIcon, CopyIcon, EllipsisIcon, MinusIcon, PlusIcon } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";

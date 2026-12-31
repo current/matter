@@ -1,4 +1,5 @@
-import { isPhoneCallBehind, type PhoneCall, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isPhoneCallBehind, type PhoneCall } from "@t3tools/contracts/matterPhone";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

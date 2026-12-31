@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the fork kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import { formatPhoneNumber, type PhoneCall } from "@t3tools/contracts";
+import { formatPhoneNumber, type PhoneCall } from "@t3tools/contracts/matterPhone";
 import { useMessages } from "gt-react";
 
 import type { MatterApiConfig } from "../../addons/matterApi";

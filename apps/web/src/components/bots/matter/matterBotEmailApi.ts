@@ -6,7 +6,7 @@ import type {
   MatterBotEmailMessage,
   MatterBotEmailMessageSummary,
   MatterBotEmailStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotEmail";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 

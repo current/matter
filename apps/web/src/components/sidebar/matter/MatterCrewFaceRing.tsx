@@ -4,7 +4,7 @@ import {
   MATTER_BOT_AVATAR_VIEWBOX_SIZE,
   matterBotAvatarShapePath,
 } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { BotIdentity } from "@t3tools/contracts";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import { useId } from "react";
 
 /** A Matter mascot's outline, so the rail's ring follows the face rather than its box. */

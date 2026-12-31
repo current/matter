@@ -1,7 +1,7 @@
 import { MATTER_BOT_MAC_APP_TOOLS } from "../../mcp/toolkits/matterBotMacApps/names.ts";
 import { botToolDisposition } from "@t3tools/provider-core/server/botPolicy";
 import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 

@@ -3,9 +3,13 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { MATTER_DESIGN_WS_METHODS, ThreadId, type CanvasWork } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { MATTER_DESIGN_WS_METHODS } from "@t3tools/contracts/matterDesign/matterDesignRpc";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
-import { Cause, Effect, Exit } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 
 import type { CanvasCommentAsk } from "./canvasCommentAsk.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";

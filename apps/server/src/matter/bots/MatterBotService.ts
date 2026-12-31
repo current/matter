@@ -16,30 +16,33 @@ import * as DateTime from "effect/DateTime";
 import {
   CommandId,
   MessageId,
-  isListedThreadLineage,
-  isMatterBotDirectChat,
-  isMatterRoomThread,
-  matterRoomThreadBinding,
-  matterRoomThreadId,
+  type ThreadId,
+  type EnvironmentId,
+  type NodeId,
+} from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadBinding, matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
   MatterBotTopicCreateRequest,
   type MatterBotTopics,
   type MatterBotWithActivity,
-  type OrchestrationV2AppThread,
-  type ThreadId,
   type MatterBot,
-  type MatterBotChannelOrigin,
-  type OrchestrationV2Run,
   type MatterBotActivity,
   type MatterBotForgetRequest,
-  type EnvironmentId,
   type MatterBotCreateRequest,
   type MatterBotUpdateRequest,
-  type NodeId,
-  type OrchestrationV2ThreadShell,
   type MatterBotMessageResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import {
+  isListedThreadLineage,
+  isMatterBotDirectChat,
+  isMatterRoomThread,
+  type OrchestrationV2AppThread,
+  type MatterBotChannelOrigin,
+  type OrchestrationV2Run,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Deferred from "effect/Deferred";
 import * as SqlClient from "effect/sql/SqlClient";

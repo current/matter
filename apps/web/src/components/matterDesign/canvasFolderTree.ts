@@ -1,4 +1,4 @@
-import type { CanvasFolder } from "@t3tools/contracts";
+import type { CanvasFolder } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type { CSSProperties } from "react";
 
 /**

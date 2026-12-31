@@ -1,5 +1,5 @@
 import { computeGroupSlots } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { MatterBotActivity, MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotActivity, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { View } from "react-native";
 
 import type { AvatarMotionMode } from "../avatar/spec";

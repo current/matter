@@ -6,7 +6,7 @@ import {
   DESIGN_FRAME_MAX_BREAKPOINTS,
   type DesignFrame,
   type DesignFrameBreakpoint,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "./designCanvasLayers.ts";
 
 const PREFIX = "data-bp-style-";

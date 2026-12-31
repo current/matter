@@ -1,4 +1,5 @@
-import type { CanvasComponent, DesignFrame } from "@t3tools/contracts";
+import type { CanvasComponent } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_INSTANCE_OF_ATTRIBUTE,
   designComponentWouldCycle,

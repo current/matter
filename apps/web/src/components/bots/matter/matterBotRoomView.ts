@@ -10,22 +10,20 @@ import type {
   EnvironmentThreadStructure,
 } from "@t3tools/client-runtime/state/models";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  matterBotMainThreadId,
   matterBotRoomRecipients,
   matterRoomThreadBinding,
-  ThreadId,
-  type EnvironmentId,
-  type MatterBot,
   type MatterBotRoom,
   type MatterBotRoomContextRequest,
   type MatterBotRoomDetail,
   type MatterBotRoomGoalRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomMessage,
-  type OrchestrationV2PendingRuntimeRequestSummary,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2PendingRuntimeRequestSummary } from "@t3tools/contracts/orchestrationV2";
 import { derivePendingUserInputs, type PendingUserInput } from "../../../session-logic";
 import { randomUUID } from "../../../lib/utils";
 import { GROUP_GAP_MS, startsTimeCluster } from "./chat/botChatRows";

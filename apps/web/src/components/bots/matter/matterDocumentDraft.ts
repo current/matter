@@ -2,8 +2,8 @@ import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/at
 import {
   getProviderAttachmentLimitError,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 import { useComposerDraftStore } from "../../../composerDraftStore";
 import { randomUUID } from "../../../lib/utils";

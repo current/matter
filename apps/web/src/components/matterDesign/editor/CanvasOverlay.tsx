@@ -3,7 +3,7 @@
 // multi-selection bounds, flex padding and gap handles, the hover chip, ⌥ measurements and
 // agent-activity outlines.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   Fragment,
   memo,

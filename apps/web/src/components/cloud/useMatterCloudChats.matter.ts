@@ -7,11 +7,11 @@ import type {
   MatterProjectRef,
   MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import {
   CLAUDE_CLOUD_ADDON_ID,
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
-  type ScopedProjectRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import { useEffect } from "react";
 
 import { useMatterApiConfig } from "../../addons/matterApi";

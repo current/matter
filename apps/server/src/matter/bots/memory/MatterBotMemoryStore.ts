@@ -3,7 +3,7 @@ import {
   type MatterBotMemoryScope,
   type MatterBotRememberRequest,
   type MatterBotRememberResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";

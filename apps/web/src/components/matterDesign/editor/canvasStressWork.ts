@@ -3,7 +3,7 @@
 // settings, landing heroes and phone screens) with about 10k layers, images, shader layers and
 // animated frames, laid out in rows the way agents place screens. Deterministic; test-only.
 
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 
 /** Seeded numbers, so every copy of a template varies but every run builds the same page. */
 function numbers(seed: number) {

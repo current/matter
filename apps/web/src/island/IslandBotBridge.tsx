@@ -2,18 +2,14 @@ import { useAtomValue } from "@effect/atom-react";
 import { matterBotAvatarColorHex } from "@t3tools/client-runtime/matter/bot-avatar";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  matterBotMainThreadId,
-  ThreadId,
-  type BotIdentity,
-  type DesktopBridge,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DesktopBridge } from "@t3tools/contracts/ipc";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 import { useEffect, useRef } from "react";
 

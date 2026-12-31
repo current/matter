@@ -2,8 +2,8 @@ import {
   MATTER_ROOM_FILE_LIMIT,
   insertMatterRoomDictation,
   type MatterBotRoomMessage,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import {
   use,

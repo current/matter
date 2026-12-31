@@ -1,4 +1,5 @@
-import type { MatterTask, ServerProvider } from "@t3tools/contracts";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture } from "../../test-fixtures";

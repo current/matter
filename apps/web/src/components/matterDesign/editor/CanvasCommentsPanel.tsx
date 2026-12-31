@@ -1,4 +1,7 @@
-import type { CanvasCommentThread, CanvasWork } from "@t3tools/contracts";
+import type {
+  CanvasCommentThread,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useState } from "react";
 import { useGT, useMessages } from "gt-react";
 import { FunnelIcon } from "../icons";

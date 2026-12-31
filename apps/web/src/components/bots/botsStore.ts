@@ -1,5 +1,5 @@
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import type {
-  AddonRuntimeStatus,
   BotEvent,
   BotIdentity,
   BotListResponse,
@@ -7,7 +7,7 @@ import type {
   BotPendingRequestsResponse,
   BotProviderDescriptor,
   BotProvidersResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import { useSyncExternalStore } from "react";
 
 import { getAddonStoreState, reconnectAddon } from "../../addons/addonStore";

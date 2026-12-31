@@ -1,8 +1,7 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  isProviderAvailable,
   MatterBotGrants,
   matterBotMainThreadId,
-  type EnvironmentId,
   type MatterBot,
   type MatterBotCreateRequest,
   type MatterCreateWithDefault,
@@ -10,12 +9,11 @@ import {
   type MatterNewBotModel,
   type MatterNewBotModelReview,
   type MatterSetNewBotModel,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
 import { createModelSelection, modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Equal from "effect/Equal";
 

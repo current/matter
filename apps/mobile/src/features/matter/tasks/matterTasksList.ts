@@ -10,12 +10,12 @@ import {
   type MatterTaskThreadState,
 } from "@t3tools/client-runtime/matter/tasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterTask,
   MatterTaskPriority,
   MatterTaskStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";

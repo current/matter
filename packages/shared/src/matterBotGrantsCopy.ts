@@ -1,12 +1,11 @@
+import type { AddonId, AddonListResponse } from "@t3tools/contracts/matterAddons";
 import {
   MATTER_BOT_PER_TOOL_DRIVERS,
-  type AddonId,
-  type AddonListResponse,
   type MatterBotConnectionsState,
-  type MatterBotGmailAccess,
-  type MatterBotGrants,
-  type OrchestrationV2RunStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotConnections";
+import type { MatterBotGmailAccess } from "@t3tools/contracts/matterBotGmail";
+import type { MatterBotGrants } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 const matterBotGrants: ReadonlyArray<{

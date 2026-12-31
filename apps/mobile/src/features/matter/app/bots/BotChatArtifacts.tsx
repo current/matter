@@ -1,12 +1,11 @@
 import { useIsFocused } from "@react-navigation/native";
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type MatterBotArtifact,
-  type MatterBotArtifactTurn,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactTurn,
+} from "@t3tools/contracts/matterBotArtifacts";
 import { useGT } from "gt-react-native";
 import { createContext, use, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

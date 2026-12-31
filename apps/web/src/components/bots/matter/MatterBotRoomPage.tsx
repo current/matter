@@ -20,23 +20,20 @@ import {
   type MessageReactions,
 } from "./MatterMessageReactions";
 import { MatterBotDiscussions } from "./MatterBotDiscussions";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { MessageId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   canRetryRoomDelivery,
   matterBotRoomMentions,
   matterBotRoomRecipients,
   MATTER_ROOM_FILE_LIMIT,
-  MessageId,
-  type EnvironmentId,
-  type MatterBot,
   type MatterBotRoom,
   type MatterBotRoomControlRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
 import { Link, useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";

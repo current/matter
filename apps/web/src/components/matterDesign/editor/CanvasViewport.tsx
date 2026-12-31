@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { designPageTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";

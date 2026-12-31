@@ -2,7 +2,7 @@ import type {
   MatterBotGmailAccess as AccessRequest,
   MatterBotGmailDiscovery,
   MatterBotGmailState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotGmail";
 import * as Schema from "effect/Schema";
 
 import { MatterApiError, matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";

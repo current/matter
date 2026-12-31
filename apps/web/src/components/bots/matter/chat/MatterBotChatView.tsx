@@ -1,5 +1,6 @@
 import { matterBotChatThemeCssVars } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import { Children, useState, type CSSProperties, type ReactNode } from "react";
 
 import { ComposerHandleContext } from "../../../../composerHandleContext";

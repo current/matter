@@ -1,4 +1,4 @@
-import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { DynamicColorIOS, Image, Pressable, StyleSheet, useColorScheme, View } from "react-native";

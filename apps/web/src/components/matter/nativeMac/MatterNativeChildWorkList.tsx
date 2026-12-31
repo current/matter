@@ -1,4 +1,4 @@
-import type { OrchestrationV2NativeChildWork } from "@t3tools/contracts";
+import type { OrchestrationV2NativeChildWork } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT } from "gt-react";
 
 import { buildNativeChildActivityItems } from "../../chat/nativeChildWork.logic";

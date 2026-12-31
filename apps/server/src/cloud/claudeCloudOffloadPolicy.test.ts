@@ -1,9 +1,7 @@
-import {
-  type ClaudeCloudAccountStatus,
-  type HostPowerSnapshot,
-  ProviderInstanceId,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
+import type { ClaudeCloudAccountStatus } from "@t3tools/contracts/matterClaudeCloud";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { describe, expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 

@@ -1,18 +1,18 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   isPhoneCallBehind,
   MATTER_PHONE_ADDON_ID,
-  type EnvironmentId,
   type PhoneCall,
   type PhoneCallEvent,
   type PhoneSettingsResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { fetch as expoFetch } from "expo/fetch";
 import { File, Paths } from "expo-file-system";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";

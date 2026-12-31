@@ -5,13 +5,13 @@ import { SuccessPop } from "../rakazo/primitives";
 import { AppLogo } from "../rakazo/ConnectionCard";
 import { ChartCard } from "./ChartCard";
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-chip` and `mk-pill` come from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_BOT_CALENDAR_CONNECT_SERVER } from "@t3tools/contracts/matterBotCalendar";
 import {
-  MATTER_BOT_CALENDAR_CONNECT_SERVER,
   matterBotCardActions,
-  type EnvironmentId,
   type MatterBotCard as Card,
   type MatterBotCardActionName,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { CheckIcon, ChevronRightIcon, ClockIcon, XIcon } from "lucide-react";
 import { useState } from "react";

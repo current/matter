@@ -1,9 +1,12 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
-import type { MatterTaskCreateRequest, MatterTaskUpdateRequest } from "@t3tools/contracts";
+import type {
+  MatterTaskCreateRequest,
+  MatterTaskUpdateRequest,
+} from "@t3tools/contracts/matterTasks";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
-import { AtomRegistry } from "effect/reactivity";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { connectionAtomRuntime } from "../../../connection/runtime";

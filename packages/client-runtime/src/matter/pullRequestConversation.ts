@@ -4,8 +4,8 @@ import {
   type PullRequestCheck,
   type PullRequestComment,
   type PullRequestConversationThread,
-  type SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 
 import { matchesPullRequestCommentFilter } from "../pullRequestActivityFilter.ts";
 

@@ -1,9 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  insertMatterRoomDictation,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { insertMatterRoomDictation } from "@t3tools/contracts/matterBotRooms";
 import { useRouter } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { useId, useLayoutEffect, useRef, type RefObject } from "react";

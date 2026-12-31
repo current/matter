@@ -1,10 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbs-*` and `mk-*` classes come from the fork stylesheets matter/bot-stage.css and matter/kit.css, which load outside Tailwind. */
-import type {
-  MatterBot,
-  MatterBotComputerThumbnail as Thumbnail,
-  RunId,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotComputerThumbnail as Thumbnail } from "@t3tools/contracts/matterBotComputerSteps";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import { LockIcon, MonitorIcon, MoonIcon } from "lucide-react";
 import { type Ref, useRef, useState } from "react";

@@ -1,13 +1,13 @@
 import * as Publisher from "./ArtifactSharePublisher.ts";
-import {
-  exceedsMatterArtifactLimit,
-  type MatterChatArtifact,
-  type MatterChatArtifactCreateRequest,
-  type MatterChatArtifactUpdateRequest,
-  type MatterChatArtifactDetail,
-  type MatterChatArtifactTurn,
-  type MatterChatArtifactVersion,
-} from "@t3tools/contracts";
+import { exceedsMatterArtifactLimit } from "@t3tools/contracts/matterBotArtifacts";
+import type {
+  MatterChatArtifact,
+  MatterChatArtifactCreateRequest,
+  MatterChatArtifactUpdateRequest,
+  MatterChatArtifactDetail,
+  MatterChatArtifactTurn,
+  MatterChatArtifactVersion,
+} from "@t3tools/contracts/matterChatArtifacts";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { parseAndValidateMatterUiSpec } from "@t3tools/shared/matterJsonRenderCatalog";
 import * as Context from "effect/Context";

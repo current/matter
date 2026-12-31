@@ -1,8 +1,8 @@
-import {
-  EnvironmentId,
-  type MatterBotConnection,
-  type MatterBotConnectionsState,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotConnection,
+  MatterBotConnectionsState,
+} from "@t3tools/contracts/matterBotConnections";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import {

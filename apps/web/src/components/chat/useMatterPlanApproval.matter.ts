@@ -1,13 +1,10 @@
 import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import type { AtomCommand, AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { matterRoomThreadBinding } from "@t3tools/contracts";
-import type {
-  OrchestrationV2PlanArtifact,
-  PlanId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { PlanId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { matterRoomThreadBinding } from "@t3tools/contracts/matterBotRooms";
+import type { OrchestrationV2PlanArtifact } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { use, useState } from "react";
 
 import { randomUUID } from "~/lib/utils";

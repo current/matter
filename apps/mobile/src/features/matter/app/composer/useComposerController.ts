@@ -14,10 +14,10 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  isMatterBotFamilyThread,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
 import {
   collectProviderUsageLimits,
@@ -26,7 +26,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { CommonActions, useNavigation } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState, type RefObject } from "react";
 import { Keyboard, Linking } from "react-native";

@@ -1,19 +1,17 @@
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import type { EnvironmentScopeRequiredError } from "@t3tools/contracts/environmentConnectHttp";
 import type {
-  AuthEnvironmentScope,
   EnvironmentAuthInvalidError,
   EnvironmentInternalError,
-  EnvironmentScopeRequiredError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environmentHttp";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  type HttpServerError,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import type * as HttpServerError from "effect/http/HttpServerError";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import {

@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 

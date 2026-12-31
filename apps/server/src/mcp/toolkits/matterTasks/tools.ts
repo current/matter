@@ -1,15 +1,16 @@
+import { ProjectId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_TASK_NOTE_MAX_LENGTH,
   MATTER_TASK_TITLE_MAX_LENGTH,
   MatterTaskDueDate,
   MatterTaskPriority,
   MatterTaskStatus,
-  OrchestratorMcpFailure,
-  ProjectId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as MatterTasksService from "../../../matter/tasks/MatterTasksService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

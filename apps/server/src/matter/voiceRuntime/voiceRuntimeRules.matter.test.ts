@@ -1,11 +1,13 @@
 import { vi } from "vite-plus/test";
 import {
   MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
-  MATTER_VOICE_START_FIXTURE,
-  type MatterVoiceStart,
   type MatterGlobalVoiceStart,
   type MatterGlobalVoiceActionRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
+import {
+  MATTER_VOICE_START_FIXTURE,
+  type MatterVoiceStart,
+} from "@t3tools/contracts/matterVoiceSession";
 import { assert, describe, it } from "@effect/vitest";
 
 import type { VoiceRuntimeServerMessage } from "../../../../../matter/voice-assistant/runtimeProtocol.ts";

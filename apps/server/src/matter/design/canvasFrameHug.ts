@@ -1,5 +1,8 @@
 // oxlint-disable effecttsgo/global-timers -- Promise-based fitting with a plain debounce timer.
-import { DESIGN_FRAME_MAX_HEIGHT, DESIGN_FRAME_MIN_SIZE } from "@t3tools/contracts";
+import {
+  DESIGN_FRAME_MAX_HEIGHT,
+  DESIGN_FRAME_MIN_SIZE,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import type { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { hasCanvasRenderClient, requestCanvasContentHeight } from "./canvasRenderRequests.ts";
 import type { CanvasTurnCaller } from "./canvasTurnHistory.ts";

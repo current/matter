@@ -1,5 +1,5 @@
 import { render } from "../../../test/render";
-import type { BotIdentity } from "@t3tools/contracts";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

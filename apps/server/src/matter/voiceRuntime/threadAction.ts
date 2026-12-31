@@ -1,17 +1,16 @@
 import * as NodeUtil from "node:util";
+import { CommandId, MessageId, ThreadId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import type {
+  MatterGlobalVoiceActionRequest as Request,
+  MatterGlobalVoiceActionResult as Result,
+  MatterGlobalVoiceReceipt,
+} from "@t3tools/contracts/matterGlobalVoice";
 import {
-  CommandId,
-  MessageId,
-  ThreadId,
-  ProjectId,
   isListedThreadLineage,
   matterBotFamilyBotId,
-  MATTER_ROOM_THREAD_PREFIX,
-  type MatterGlobalVoiceActionRequest as Request,
-  type MatterGlobalVoiceActionResult as Result,
-  type MatterGlobalVoiceReceipt,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import * as Option from "effect/Option";

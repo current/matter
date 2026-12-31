@@ -1,4 +1,4 @@
-import type { PhoneCall } from "@t3tools/contracts";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 
 /**
  * Development only: `EXPO_PUBLIC_MATTER_PHONE_FIXTURE_URL` names a JSON file shaped like

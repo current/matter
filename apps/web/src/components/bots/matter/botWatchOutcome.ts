@@ -4,7 +4,8 @@ import {
   originalReply,
   watchRetryLabels,
 } from "@t3tools/client-runtime/matter/bot-watch";
-import type { EnvironmentId, ScheduledTask } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { msg } from "gt-react";
 import type { MessageResolver } from "../../../i18n/messages";
 

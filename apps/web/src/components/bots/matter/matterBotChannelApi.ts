@@ -1,4 +1,7 @@
-import type { MatterBotChannelSettingsRequest, MatterBotChannelStatus } from "@t3tools/contracts";
+import type {
+  MatterBotChannelSettingsRequest,
+  MatterBotChannelStatus,
+} from "@t3tools/contracts/matterBotChannels";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 

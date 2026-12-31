@@ -1,9 +1,9 @@
 import {
   type ClientSettings,
-  DEFAULT_CLIENT_SETTINGS,
   type ShellGlassStyle,
   type ShellMaterial,
-} from "@t3tools/contracts";
+  DEFAULT_CLIENT_SETTINGS,
+} from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import type * as Electron from "electron";
 

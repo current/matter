@@ -1,11 +1,7 @@
-import {
-  isMatterBotDirectChat,
-  parseMatterBotCardReceiptId,
-  isMatterRoomThread,
-  type MatterBot,
-  matterBotMainThreadId,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+import { parseMatterBotCardReceiptId } from "@t3tools/contracts/matterBotCards";
+import { type MatterBot, matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotDirectChat, isMatterRoomThread } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { McpClientInput } from "../../McpClientInput.ts";

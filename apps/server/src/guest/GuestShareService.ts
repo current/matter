@@ -1,36 +1,39 @@
 import * as NodeOS from "node:os";
 
 import {
-  type ChatAttachment,
-  ChatAttachmentId,
   CommandId,
-  GUEST_SHARE_DEFAULT_DAYS,
   GuestMessageId,
-  type GuestRespondRequest,
-  GuestShareCreateError,
-  type GuestShareCreateInput,
-  type GuestShareCreateResult,
   GuestShareId,
-  type GuestRedeemRequest,
-  type GuestStreamEvent,
-  type GuestStopRequest,
-  type GuestSubmitRequest,
-  guestShareAccess,
-  isGuestShareExpired,
   MessageId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2CommandOutputFrame,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2GetTurnItemResult,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadStreamItem,
-  type OrchestrationV2TurnItem,
   ThreadId,
-  type ThreadGuestShare,
   TrimmedNonEmptyString,
   TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import { type ChatAttachment, ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import {
+  GUEST_SHARE_DEFAULT_DAYS,
+  GuestShareCreateError,
+  guestShareAccess,
+  isGuestShareExpired,
   ThreadGuestShareAccess,
-} from "@t3tools/contracts";
+  type GuestRespondRequest,
+  type GuestShareCreateInput,
+  type GuestShareCreateResult,
+  type GuestRedeemRequest,
+  type GuestStopRequest,
+  type GuestSubmitRequest,
+  type ThreadGuestShare,
+} from "@t3tools/contracts/guestShare";
+import type { GuestStreamEvent } from "@t3tools/contracts/guestStream";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2CommandOutputFrame,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2GetTurnItemResult,
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadStreamItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { htmlRenderFromToolItem } from "@t3tools/shared/toolOutput";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -40,7 +43,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import { identity } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -983,7 +986,7 @@ const make = Effect.gen(function* () {
           ).pipe(Effect.as(items)),
         ),
         blind === null
-          ? identity
+          ? Function.identity
           : Stream.filterMapEffect((item) =>
               // The end of the share is read from the thread itself, below.
               endsShare(item.event)

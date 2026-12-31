@@ -1,6 +1,6 @@
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
 import { getQuestionAnswerHistory } from "@t3tools/client-runtime/work-log/user-input";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useRef, useState } from "react";
 import {

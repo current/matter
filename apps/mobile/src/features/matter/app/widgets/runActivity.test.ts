@@ -1,16 +1,11 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  matterRoomThreadId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { ChatPreviewShell, LatestReply } from "../drawer/chatPreview";

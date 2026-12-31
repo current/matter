@@ -1,4 +1,4 @@
-import type { DesignLayer, DesignLayerTree } from "@t3tools/contracts";
+import type { DesignLayer, DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it } from "vite-plus/test";
 import {
   applyDesignLayerEdits,

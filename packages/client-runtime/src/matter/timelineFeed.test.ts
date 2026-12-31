@@ -1,5 +1,5 @@
 // oxlint-disable effecttsgo/global-date -- Fixtures are built in local calendar time, as the sections read them.
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

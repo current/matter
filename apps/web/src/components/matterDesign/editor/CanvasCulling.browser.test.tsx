@@ -2,7 +2,7 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
-import type { CanvasCommentThread } from "@t3tools/contracts";
+import type { CanvasCommentThread } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({

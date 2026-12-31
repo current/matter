@@ -1,9 +1,6 @@
 import { NavigationContext } from "@react-navigation/native";
-import type {
-  EnvironmentId,
-  MatterBotAvatar as MatterBotAvatarValue,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts/matterNativeBots";
 import { memo, use, useEffect, useRef, useSyncExternalStore } from "react";
 import { AppState, StyleSheet, View, useColorScheme } from "react-native";
 import Animated, {

@@ -1,5 +1,5 @@
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   MATTER_ORCHESTRATOR_ASK_TEXT_MAX_LENGTH,
   MATTER_ORCHESTRATOR_NOTE_MAX_LENGTH,
   type MatterOrchestratorAsk,
@@ -7,11 +7,11 @@ import {
   type MatterOrchestratorAskUpdateState,
   type MatterOrchestratorThreadState,
   type MatterOrchestratorThreadSummary,
-  MessageId,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterOrchestrator";
+import type {
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

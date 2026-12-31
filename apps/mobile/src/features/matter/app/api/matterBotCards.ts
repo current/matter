@@ -5,14 +5,14 @@ import {
   type BotCardStore,
   type BotCardView,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterBotCard,
   MatterBotCardAttachmentResponse,
   MatterBotEmailDraftAttachment,
   MatterBotRule,
   MatterBotRulesResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useSyncExternalStore } from "react";
 

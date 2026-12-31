@@ -6,7 +6,7 @@ import {
   type MatterTask,
   type MatterTaskCreateRequest,
   type MatterTaskStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { useGT } from "gt-react";
 import { CheckIcon, PlusIcon } from "lucide-react";
 import {

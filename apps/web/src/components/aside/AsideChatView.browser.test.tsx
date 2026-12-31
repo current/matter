@@ -1,15 +1,11 @@
+import { MessageId, NodeId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import {
   AsideTranscriptResponse,
-  MessageId,
-  NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-  TurnItemId,
   type AsidePendingQuestion,
   type AsideSession,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 import type { ReactNode } from "react";

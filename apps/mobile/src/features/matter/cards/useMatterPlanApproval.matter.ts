@@ -1,7 +1,8 @@
 import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type EnvironmentId, type PlanId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
 import { uuidv4 } from "../../../lib/uuid";

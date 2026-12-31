@@ -1,8 +1,5 @@
-import {
-  type MatterBotMcpPreset,
-  type McpHttpTransport,
-  type McpServers,
-} from "@t3tools/contracts";
+import type { McpHttpTransport, McpServers } from "@t3tools/contracts/agentTools";
+import type { MatterBotMcpPreset } from "@t3tools/contracts/matterBotMcpPresets";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { McpClientOAuth } from "../../../mcp/McpClientOAuth.ts";

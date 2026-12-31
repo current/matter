@@ -1,4 +1,4 @@
-import { phoneResultCallId } from "@t3tools/contracts";
+import { phoneResultCallId } from "@t3tools/contracts/matterPhone";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet } from "react-native";
 

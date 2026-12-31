@@ -1,10 +1,10 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_WORKTREE_UNUSED_DAYS,
   type MatterUnusedWorktree,
   type MatterWorktreeRemoveErrorCode,
   type MatterWorktreeSpaceResponse,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterWorktreeSpace";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { type M, mSource, msg, part, plural } from "gt-i18n";
 

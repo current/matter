@@ -4,7 +4,7 @@ import type {
   MatterBotRuleChannel,
   MatterBotRuleKind,
   MatterBotRuleRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";

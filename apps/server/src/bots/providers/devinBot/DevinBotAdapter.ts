@@ -1,13 +1,13 @@
+import { devinBotCdpPortFromConfig } from "@t3tools/contracts/matterAddons";
 import {
   NO_BOT_PROVIDER_CAPABILITIES,
-  devinBotCdpPortFromConfig,
   type BotActivityState,
   type BotConversation,
   type BotIdentity,
   type BotMessage,
   type BotPendingRequest,
   type BotProviderCapabilities,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

@@ -1,16 +1,10 @@
 import type { MenuAction } from "@react-native-menu/menu";
 import type { ActiveTurnComposerAction } from "@t3tools/client-runtime/state/composer-dispatch";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProviderOptionSelection,
-  ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ServerConfig,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
 
 import type { ComposerTextPaste } from "../../../../native/T3ComposerEditor.types";
 import type { ComposerMediaSource } from "../../../../lib/composerImages";

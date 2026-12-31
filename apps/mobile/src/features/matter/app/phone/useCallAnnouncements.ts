@@ -1,4 +1,4 @@
-import type { PhoneCall } from "@t3tools/contracts";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef } from "react";
 import { AccessibilityInfo } from "react-native";

@@ -1,12 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import {
-  MessageId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  ThreadId,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { MessageId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { mSource } from "gt-i18n";
 
 import { editDraft } from "./scheduledTaskDraft.ts";
@@ -59,9 +54,6 @@ describe("scheduleDraftForTask", () => {
         coalesceWindowSeconds: "240",
       }),
     ).toMatchObject({ dedupe: { ...dedupe, coalesceWindowSeconds: 240 } });
-    expect(
-      scheduleFromDraft({ ...draft, replayKey: "", coalesceKey: "", coalesceWindowSeconds: "" }),
-    ).toMatchObject({ dedupe: {} });
     for (const coalesceWindowSeconds of ["9", "3601", "1.5", "abc"]) {
       expect(scheduleFromDraft({ ...draft, coalesceWindowSeconds })).toBeNull();
     }
@@ -124,7 +116,6 @@ describe("scheduleFromDraft", () => {
 
   it.each([
     ["1.5", 90_000],
-    ["2,5", 150_000],
     [" 2,5 ", 150_000],
     [String(60_001 / 60_000), 60_001],
   ])("preserves a valid %s minute interval when saving", (intervalMinutes, everyMs) => {

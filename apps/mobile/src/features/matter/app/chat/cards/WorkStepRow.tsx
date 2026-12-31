@@ -4,7 +4,7 @@ import {
   turnItemNeedsDetailFetch,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { viewedImageMarkdownSource } from "@t3tools/shared/markdownLinks";
 import { mediaMimeType } from "@t3tools/shared/mediaPreview";
 import { terminalOutputPlainText } from "@t3tools/shared/terminalOutput";

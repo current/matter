@@ -3,9 +3,10 @@ import {
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
+} from "@t3tools/contracts/auth";
+import {
   isHostManagedBotConnection,
   parseGoogleBotConnection,
-  parseBotPresetServer,
   type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionPreview,
@@ -13,7 +14,8 @@ import {
   type MatterBotGoogleCallback,
   type MatterBotGoogleGrant,
   type MatterBotToolMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotConnections";
+import { parseBotPresetServer } from "@t3tools/contracts/matterBotMcpPresets";
 import { isGmailSearch, type BotAppMatch } from "@t3tools/client-runtime/matter/bot-app-search";
 import {
   connectCardTarget,

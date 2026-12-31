@@ -2,12 +2,11 @@ import { createMemoryTables } from "./memory/MatterBotMemoryStore.ts";
 import { createRecallTables } from "./matterBotRecall.ts";
 import { createCardTables } from "./cards/cardStore.ts";
 import { gmailBaseline } from "./gmail/matterRoutineGmail.ts";
-import {
-  MatterRoutineInputFiles,
-  type MatterRoutineGmailTrigger,
-  type MatterRoutineWatchTrigger,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import type {
+  MatterRoutineGmailTrigger,
+  MatterRoutineWatchTrigger,
+} from "@t3tools/contracts/matterRoutineTriggers";
+import { MatterRoutineInputFiles, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

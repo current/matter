@@ -5,7 +5,7 @@ import {
   type VoiceRuntimeEvent,
   type VoiceRuntimeWorkItem,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {

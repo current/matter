@@ -8,7 +8,7 @@ import {
   type DesignLayerAppliedEdit,
   type DesignLayerDuplicate,
   type DesignLayersEditInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { stableStringify as stableJsonStringify } from "@t3tools/shared/relaySigning";
 import {
   serializeDesignLayers,

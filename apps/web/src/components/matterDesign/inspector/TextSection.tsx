@@ -1,4 +1,4 @@
-import type { CanvasFontCatalog } from "@t3tools/contracts";
+import type { CanvasFontCatalog } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useRef, useState } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {

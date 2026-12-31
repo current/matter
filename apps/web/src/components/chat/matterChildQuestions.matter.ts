@@ -3,7 +3,8 @@ import {
   createChildThreadUserInputsAtom,
   type ChildThreadUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { derivePendingUserInputs, type PendingUserInput } from "../../session-logic";
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";

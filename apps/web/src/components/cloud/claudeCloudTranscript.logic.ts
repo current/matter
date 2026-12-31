@@ -1,10 +1,12 @@
-import {
-  MessageId,
-  type ClaudeCloudRemoteSession,
-  type ClaudeCloudSessionState,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { MessageId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ClaudeCloudRemoteSession,
+  ClaudeCloudSessionState,
+} from "@t3tools/contracts/matterClaudeCloud";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 
 import type { ChatMessage } from "../../types";
 

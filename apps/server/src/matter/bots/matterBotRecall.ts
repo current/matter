@@ -1,10 +1,10 @@
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
 import type {
-  EnvironmentId,
   MatterBot,
   MatterBotForgetRequest,
   MatterBotRecallHit,
-} from "@t3tools/contracts";
-import { MATTER_ROOM_THREAD_PREFIX, ThreadId } from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { hostedThreadLink } from "@t3tools/shared/threadLinks";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";

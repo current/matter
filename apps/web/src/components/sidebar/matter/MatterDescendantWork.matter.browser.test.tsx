@@ -1,13 +1,7 @@
 import { render } from "../../../../test/render";
-import {
-  EnvironmentId,
-  MATTER_ADDON_MANIFESTS,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type AddonEntry,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry } from "@t3tools/contracts/matterAddons";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

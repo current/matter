@@ -3,9 +3,9 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
-import { CanvasAssetUpload } from "@t3tools/contracts";
+import { CanvasAssetUpload } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { FontHttpError, type FontHttpRequest } from "./canvasFontHttp.ts";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { afterEach, expect, it } from "@effect/vitest";
 import { makeCanvasFontService, type CanvasFontHttp } from "./canvasFonts.ts";
 

@@ -2,7 +2,7 @@ import type {
   MatterBotCardAttachmentResponse,
   MatterBotCardAttachmentUpload,
   MatterBotEmailDraftAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { DownloadIcon, PaperclipIcon, XIcon } from "lucide-react";
 

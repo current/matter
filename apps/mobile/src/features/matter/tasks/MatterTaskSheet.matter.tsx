@@ -6,9 +6,9 @@ import {
   providerLabel,
 } from "@t3tools/client-runtime/matter/tasks";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_TASK_TITLE_MAX_LENGTH,
-  type EnvironmentId,
   type MatterTask,
   type MatterTaskInteractionMode,
   type MatterTaskPriority,
@@ -16,7 +16,7 @@ import {
   type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
   type MatterTaskWorkspaceMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";

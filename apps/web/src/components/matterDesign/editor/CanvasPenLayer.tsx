@@ -2,7 +2,7 @@
 // (double-click). While either runs it takes the canvas's presses; pans and the wheel still reach
 // the viewport. Geometry lives in canvasPenTool; saving in canvasPathEdit.
 
-import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
+import type { DesignFrame, DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { screenToWorld } from "~/components/matterDesign/lib/designCanvas";
 import { useStableCallback } from "~/hooks/useStableCallback";

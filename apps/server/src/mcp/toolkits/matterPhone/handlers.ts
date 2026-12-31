@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type PhoneCall } from "@t3tools/contracts";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

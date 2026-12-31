@@ -1,4 +1,4 @@
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 
 /** A layer that goes to another frame when clicked in present mode: the target frame's ID. */
 export const DESIGN_LINK_ATTRIBUTE = "data-link-to";

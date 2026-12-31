@@ -10,7 +10,7 @@ import {
   findAddonManifest,
   isAddonSupportedOnHostOs,
   MATTER_ADDON_MANIFESTS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
 
 import * as ServerConfig from "../config.ts";
 import * as AddonConfigService from "./AddonConfigService.ts";

@@ -3,14 +3,16 @@ import type {
   MatterBotEmailDraft,
   MatterBotEmailMessage,
   MatterBotEmailMessageSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotEmail";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 /** Points the REST API at a local fake for dev runs and tests. */
 const apiUrl = Config.String("MATTER_AGENTMAIL_API_URL").pipe(

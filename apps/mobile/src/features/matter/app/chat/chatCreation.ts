@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import {

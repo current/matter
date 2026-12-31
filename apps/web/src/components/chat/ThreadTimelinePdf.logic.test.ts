@@ -1,4 +1,5 @@
-import { matterBotMainThreadId, matterBotTopicThreadId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
 import { expect, it } from "vite-plus/test";
 import { makeStreamingTimelineFixture } from "../../test-fixtures";
 import { matchesPdfChat, pdfAttachmentMessage } from "./ThreadTimelinePdf.logic";

@@ -1,5 +1,6 @@
 import { matterErrorText } from "../../addons/matterErrorText";
-import type { CanvasFolder, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasFolder } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useGT } from "gt-react";
 import { FolderIcon, PaletteIcon } from "lucide-react";
 import { useState } from "react";

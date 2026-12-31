@@ -3,11 +3,11 @@ import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/me
 import {
   type EnvironmentId,
   type MessageId,
-  type ResponseContextRecord,
-  type ScopedThreadRef,
   type ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";

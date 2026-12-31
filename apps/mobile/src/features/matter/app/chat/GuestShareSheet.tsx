@@ -3,7 +3,7 @@ import {
   GUEST_LINK_LASTS,
   guestLinkLastsLabel,
 } from "@t3tools/client-runtime/matter/guest-link-end";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { plural, part, n, useGT, useMessages } from "gt-react-native";
 import { useMemo } from "react";
 import { View } from "react-native";

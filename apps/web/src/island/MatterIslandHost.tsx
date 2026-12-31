@@ -1,4 +1,12 @@
-import type { MatterGlobalVoiceHostEvent } from "@t3tools/contracts";
+import { EnvironmentId, PlanId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterGlobalVoiceHostEvent } from "@t3tools/contracts/matterGlobalVoice";
+import type { MatterLiveStatusEntry } from "@t3tools/contracts/matterLiveStatus";
+import {
+  DEFAULT_RUNTIME_MODE,
+  type ProviderApprovalDecision,
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { revealVoiceRequest } from "./voiceOrb/showPendingRequestCard";
 import { globalVoiceBroker } from "./globalVoiceBroker";
 import {
@@ -32,22 +40,12 @@ import type {
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
 import { transcribeCloudPcm, transcribeEnvironmentPcm } from "@t3tools/client-runtime/voice-input";
-import {
-  DEFAULT_RUNTIME_MODE,
-  EnvironmentId,
-  PlanId,
-  RuntimeRequestId,
-  ThreadId,
-  type MatterLiveStatusEntry,
-  type ProviderApprovalDecision,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@t3tools/contracts";
 import { getProjectFaviconResourceKey } from "@t3tools/shared/projectFavicon";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
-import { AsyncResult, type Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 import { msg, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";

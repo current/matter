@@ -10,7 +10,8 @@ import {
   notificationLabel,
   providerErrorPresentation,
 } from "@t3tools/client-runtime/work-log/presentation";
-import type { ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import type { SFSymbol } from "expo-symbols";
 

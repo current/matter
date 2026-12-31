@@ -3,7 +3,7 @@ import {
   withMatterMarkRead,
 } from "@t3tools/client-runtime/matter/thread-menu";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { msg } from "gt-react-native";
 
 import type { MenuAction } from "@react-native-menu/menu";

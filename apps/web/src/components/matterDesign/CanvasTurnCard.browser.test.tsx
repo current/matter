@@ -3,12 +3,8 @@ import "../../../../../matter/design.css";
 import "../../../../../matter/design-chat.css";
 
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  ThreadId,
-  type CanvasTurnActivity,
-  type CanvasWork,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasTurnActivity, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

@@ -1,4 +1,6 @@
-import { type MatterBot, OrchestratorMcpFailure, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { PendingUploadOwners } from "../../../assets/PendingUploadOwners.ts";

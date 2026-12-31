@@ -4,7 +4,7 @@ import {
   matterBotRoomRecipients,
   type MatterBotRoomDelivery,
   type MatterBotRoomMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
 
 const MENTION_AT_CARET = /(?:^|\s)@([a-z0-9-]*)$/i;
 

@@ -18,7 +18,7 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_HOVERED_ATTRIBUTE, DESIGN_HOVER_PREVIEW_ATTRIBUTE } from "../lib/designMotion";
 import { flushCanvasCameras } from "./canvasCamera";
 import {

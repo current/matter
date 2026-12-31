@@ -3,7 +3,7 @@ import type {
   MatterBotCard,
   MatterBotCardActionRequest,
   MatterBotCardEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiFetch, type MatterApiConfig } from "../../../../addons/matterApi";

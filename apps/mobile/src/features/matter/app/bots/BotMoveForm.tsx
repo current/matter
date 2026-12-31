@@ -1,13 +1,13 @@
 import { usePreventRemove } from "@react-navigation/native";
 import { canMoveBot, type TransferCheckpoint } from "@t3tools/client-runtime/matter/bot-transfer";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthAccessWriteScope,
   MATTER_DESKTOP_FILE_BYTES,
   type MatterDesktopDocuments,
   type MatterDesktopFile,
-  type ModelSelection,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { documentsLimit } from "@t3tools/shared/matterBotTransferDocuments";
 import * as Equal from "effect/Equal";
 import { useGT } from "gt-react-native";

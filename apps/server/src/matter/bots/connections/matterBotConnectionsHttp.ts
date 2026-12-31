@@ -7,26 +7,30 @@ import {
   googleCallbackPath,
   googlePrefix,
 } from "../connectors/googleOAuthConnector.ts";
+import { mcpServerTransportSummary } from "@t3tools/contracts/agentTools";
 import {
   AuthSettingsWriteScope,
   AuthProvidersManageScope,
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+} from "@t3tools/contracts/auth";
+import {
+  MatterBotApiInstall,
+  MatterBotGoogleCallback,
+  MatterBotGoogleGrant,
+  MatterBotConnectionUpdate,
+  type MatterBotConnection,
+  type MatterBotConnectionSaved,
+  type MatterBotConnectionsState,
+} from "@t3tools/contracts/matterBotConnections";
+import {
   MATTER_BOT_MCP_PRESETS,
   matterBotPresetNeedsClient,
   MatterBotPresetInstall,
   parseBotPresetServer,
   type MatterBotPresetResult,
-  MatterBotApiInstall,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  mcpServerTransportSummary,
-  MatterBotGoogleCallback,
-  MatterBotGoogleGrant,
-  MatterBotConnectionUpdate,
-  type MatterBot,
-  type MatterBotConnection,
-  type MatterBotConnectionSaved,
-  type MatterBotConnectionsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotMcpPresets";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -35,7 +39,9 @@ import * as Option from "effect/Option";
 import { requestUrl } from "../../../requestUrl.ts";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Addons from "../../../bots/AddonConfigService.ts";
 import {
   authenticate,

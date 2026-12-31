@@ -2,9 +2,8 @@ import type {
   CanvasAsset,
   CanvasPage,
   CanvasWork,
-  DesignFrame,
-  DesignLayer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
 import {
   declaredStyles,

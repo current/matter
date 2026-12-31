@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useGT, plural, part } from "gt-react";
 import { PaletteIcon } from "lucide-react";
 import { useState } from "react";

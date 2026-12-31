@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { downloadBlob } from "../../matterDesign/lib/downloadBlob";

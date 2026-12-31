@@ -11,13 +11,10 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { webhookAddress } from "@t3tools/client-runtime/webhook-address";
-import {
-  AuthOrchestrationOperateScope,
-  resolveEnvironmentMachineKind,
-  scheduledTaskThreadMode,
-  type ProjectId,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import { scheduledTaskThreadMode, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useLocale, useMessages } from "gt-react-native";
 import { useEffectEvent, useLayoutEffect, useState } from "react";

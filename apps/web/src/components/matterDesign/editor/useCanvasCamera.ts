@@ -3,7 +3,7 @@
 // the viewport's own camera wiring: the live transform, wheel pan and zoom (pinch told apart from a
 // held Ctrl), and first-open placement.
 
-import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
+import type { DesignFrame, DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { fitDesignCanvas, zoomDesignCanvas } from "~/components/matterDesign/lib/designCanvas";
 import { holdDesignShaders } from "~/components/matterDesign/lib/designShaders";

@@ -10,7 +10,7 @@ import {
 
 import { createV5StackNavigator } from "../../../../native/createV5StackNavigator";
 import { useMatterNeedsYouCount } from "../../attention/useNextAttention";
-import { ASIDE_ADDON_ID } from "@t3tools/contracts";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
 import { useAddonMachines } from "../api/matterHttp";
 import { MATTER_DESIGN_ADDON_ID } from "../api/matterDesign";
 import { archivePages, MatterArchivedTab } from "../archive/routes";

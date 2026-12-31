@@ -1,4 +1,4 @@
-import type { MatterBotShipmentStage } from "@t3tools/contracts";
+import type { MatterBotShipmentStage } from "@t3tools/contracts/matterBotCards";
 import {
   parseCardDate,
   shipmentSteps,

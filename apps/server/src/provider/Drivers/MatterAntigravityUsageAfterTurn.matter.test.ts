@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Queue from "effect/Queue";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import { makeMatterAntigravityUsageAfterTurn } from "./MatterAntigravityUsageAfterTurn.ts";
 

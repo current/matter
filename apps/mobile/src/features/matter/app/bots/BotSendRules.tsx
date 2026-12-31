@@ -1,9 +1,6 @@
-import {
-  AuthAccessWriteScope,
-  type EnvironmentId,
-  type MatterBotRule,
-  type MatterBotRuleChannel,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotRule, MatterBotRuleChannel } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 

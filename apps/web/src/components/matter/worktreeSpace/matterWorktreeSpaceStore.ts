@@ -6,11 +6,11 @@ import {
   worktreeRemoveAnswer,
   worktreeRemovePath,
 } from "@t3tools/client-runtime/matter/worktree-space";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterUnusedWorktree,
   MatterWorktreeSpaceResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterWorktreeSpace";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useEffect, useSyncExternalStore } from "react";

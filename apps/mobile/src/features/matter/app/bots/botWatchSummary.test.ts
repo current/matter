@@ -1,4 +1,10 @@
-import { MessageId, ProjectId, RunId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import {
+  MessageId,
+  ProjectId,
+  RunId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { mSource } from "gt-react-native";
 import { expect, it } from "vite-plus/test";
 

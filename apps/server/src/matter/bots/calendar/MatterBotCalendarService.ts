@@ -1,13 +1,13 @@
 import { matchesLegacyAccount, legacyBinding } from "../connectors/legacyAccount.ts";
 import {
   MATTER_BOT_CALENDAR_CONNECT_SERVER,
-  type MatterBot,
   type MatterBotCalendarAccess,
   type MatterBotCalendarDiscovery,
   type MatterBotCalendarKind,
   type MatterBotCalendarMode,
   type MatterBotCalendarState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCalendar";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

@@ -6,7 +6,7 @@ import {
   type MatterTaskStatus,
   type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

@@ -1,11 +1,11 @@
 import { createRequestIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { applyTaskMoves, sortTasks } from "@t3tools/client-runtime/matter/tasks";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterTask,
   MatterTaskCreateRequest,
   MatterTaskUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import * as Option from "effect/Option";
 import { useMessages } from "gt-react-native";
 import { useEffect, useSyncExternalStore } from "react";

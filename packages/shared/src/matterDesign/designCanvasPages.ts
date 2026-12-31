@@ -1,7 +1,7 @@
 // Works store pages in order plus each divider's anchor page, so page order stays where every
 // older reader looks for it.
 
-import type { CanvasPageDivider } from "@t3tools/contracts";
+import type { CanvasPageDivider } from "@t3tools/contracts/matterDesign/canvasLibrary";
 
 export type CanvasPageListItem<P extends { readonly id: string }> =
   | { readonly kind: "page"; readonly id: string; readonly page: P }

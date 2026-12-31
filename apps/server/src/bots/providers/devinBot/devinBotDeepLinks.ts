@@ -1,4 +1,4 @@
-import { DEVIN_BOT_DEFAULT_CDP_PORT, devinBotLaunchCommand } from "@t3tools/contracts";
+import { DEVIN_BOT_DEFAULT_CDP_PORT, devinBotLaunchCommand } from "@t3tools/contracts/matterAddons";
 
 export { DEVIN_BOT_DEFAULT_CDP_PORT, devinBotLaunchCommand };
 export const DEVIN_APP_PATH = "/Applications/Devin.app";

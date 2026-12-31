@@ -2,15 +2,16 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CanvasId,
   CanvasPage,
-  DesignFrame,
-  ThreadId,
   type CanvasTurnActivity,
   type CanvasWork,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { writeFileStringAtomically } from "./atomicWrite.ts";
 
 const MAX_ENTRIES = 40;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
 

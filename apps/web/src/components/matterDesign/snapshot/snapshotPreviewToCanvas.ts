@@ -1,5 +1,8 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { CanvasWork, PreviewSnapshot, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { PreviewSnapshot } from "@t3tools/contracts/matterDesign/previewSnapshot";
 import { previewSnapshotCaptureExpression } from "@t3tools/shared/matterDesign/previewSnapshotCapture";
 import { msg } from "gt-react";
 

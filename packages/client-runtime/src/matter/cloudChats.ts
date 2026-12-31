@@ -1,10 +1,9 @@
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_THREAD_ID_PREFIX,
   type ClaudeCloudRemoteSession,
-  type EnvironmentId,
-  ProviderDriverKind,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import type { MatterProjectRef, MatterThreadItem } from "./timelineFeed.ts";

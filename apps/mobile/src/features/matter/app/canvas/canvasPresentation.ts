@@ -1,10 +1,10 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasCommentThread,
   CanvasPage,
   CanvasWork,
-  DesignFrame,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 
 /** Replies by someone else since the user last opened the thread, as the canvas counts them. */
 export function isDesignCommentUnread(thread: CanvasCommentThread): boolean {

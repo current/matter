@@ -47,7 +47,7 @@ import {
   updateVoiceWork,
   withVoiceWorkTitle,
 } from "../../../../matter/voice-assistant/voiceSessionView";
-import type { MatterVoiceWork } from "@t3tools/contracts";
+import type { MatterVoiceWork } from "@t3tools/contracts/matterVoiceSession";
 import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import type { VoiceBridgeEvent } from "../../../../matter/voice-assistant/runtimeProtocol";
 import { playMatterAudioCue } from "../speech/matterAudioCues";

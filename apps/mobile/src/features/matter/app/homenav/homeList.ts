@@ -2,7 +2,7 @@ import {
   timelineRaisesHand,
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import { matterBotMainThreadId } from "@t3tools/contracts";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 
 import { buildChatsList, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
 

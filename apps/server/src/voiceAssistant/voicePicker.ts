@@ -4,7 +4,7 @@ import type {
   MatterVoiceLibraryVoice,
   MatterVoiceList,
   MatterVoiceOption,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterVoice";
 
 import {
   ELEVENLABS_PREMADE_VOICES,

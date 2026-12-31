@@ -1,13 +1,20 @@
 import {
   EnvironmentId,
-  isMatterBotFreshSeedContent,
+  ProjectId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   MATTER_BOT_MAX_ARTIFACTS,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
-  type MatterBot,
   type MatterBotArtifact,
   type MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
+} from "@t3tools/contracts/matterBotArtifacts";
+import {
+  isMatterBotFreshSeedContent,
   MatterBotComputerState,
+  type MatterBot,
   type MatterBotCreateRequest,
   type MatterBotMemoryFile,
   type MatterBotMemoryWriteRequest,
@@ -15,13 +22,9 @@ import {
   type MatterBotScratchpadItem,
   type MatterBotUpdateRequest,
   type MatterBotWithActivity,
-  ModelSelection,
-  ProjectId,
-  type ScheduledTask,
-  ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import {
   type createTransferDocuments,
   TransferDocuments,

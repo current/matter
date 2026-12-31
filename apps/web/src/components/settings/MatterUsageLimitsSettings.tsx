@@ -1,5 +1,5 @@
 import { withMatterAccountSwitchable } from "@t3tools/client-runtime/matter/delegation-settings";
-import { AuthProvidersManageScope } from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 import { T, useGT } from "gt-react";
 

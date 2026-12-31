@@ -1,11 +1,7 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Stable message identities include the Mac, chat and Messages row.
 import * as NodeCrypto from "node:crypto";
-import {
-  EnvironmentId,
-  type IMessageSettings,
-  type IMessageEnrollment,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { IMessageSettings, IMessageEnrollment } from "@t3tools/contracts/matterBotIMessage";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";

@@ -1,4 +1,7 @@
-import { MATTER_SLACK_APP_MANIFEST, type MatterBotSlackStatus } from "@t3tools/contracts";
+import {
+  MATTER_SLACK_APP_MANIFEST,
+  type MatterBotSlackStatus,
+} from "@t3tools/contracts/matterBotSlack";
 import { T, useGT, Var } from "gt-react";
 import { CheckIcon, ChevronDownIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";

@@ -8,7 +8,8 @@ import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { needsYouChats } from "@t3tools/client-runtime/matter/needs-you";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";

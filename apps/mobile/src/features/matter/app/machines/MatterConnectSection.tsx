@@ -1,5 +1,6 @@
 import { useAuth } from "@clerk/expo";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";

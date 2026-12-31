@@ -6,18 +6,20 @@ import {
 } from "@t3tools/client-runtime/connection";
 import {
   EnvironmentId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  type MatterBotRoom,
-  type MatterLiveStatusEntry,
   MessageId,
   PlanId,
   ProjectId,
   ThreadId,
-  type OrchestrationV2AppThreadLineage,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterBotRoom } from "@t3tools/contracts/matterBotRooms";
+import type { MatterLiveStatusEntry } from "@t3tools/contracts/matterLiveStatus";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import type {
+  OrchestrationV2AppThreadLineage,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { matterBotRoomsApi } from "../components/bots/matter/matterBotRoomsApi";

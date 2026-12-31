@@ -1,8 +1,8 @@
 import type {
-  MatterBotComputerState,
   MatterBotComputerSteps,
   MatterBotComputerThumbnail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotComputerSteps";
+import type { MatterBotComputerState } from "@t3tools/contracts/matterNativeBots";
 import { type RefObject, useEffect, useEffectEvent, useState } from "react";
 
 import {

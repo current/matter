@@ -4,27 +4,30 @@ import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
   EventId,
-  type MatterBot,
-  MatterBotArtifact,
-  type MatterBotAssignment,
-  MatterBotCreateRequest,
-  type MatterBotRoom,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  matterRoomThreadId,
   MessageId,
   NodeId,
-  type OrchestrationV2StoredEvent,
-  type OrchestrationV2Run,
-  ProviderInstanceId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
+import { type MatterBotRoom, matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import {
+  type MatterBot,
+  type MatterBotAssignment,
+  MatterBotCreateRequest,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
+} from "@t3tools/contracts/matterNativeBots";
+import type {
+  OrchestrationV2StoredEvent,
+  OrchestrationV2Run,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Sessions from "@t3tools/provider-core/server/McpProviderSessions";
-import type { McpSchema } from "effect/ai";
+import type * as McpSchema from "effect/ai/McpSchema";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";

@@ -1,15 +1,15 @@
+import type { CanvasAsset } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   DESIGN_CANVAS_MAX_DEPTH,
   DESIGN_CANVAS_MAX_ZOOM,
   DESIGN_CANVAS_MIN_ZOOM,
-  type CanvasAsset,
   type DesignFrame,
   type DesignFrameBreakpoint,
   type DesignKeyframes,
   type DesignLayer,
   type DesignLayerTree,
   type DesignViewport,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_HTML_TAGS,
   DESIGN_LAYER_ATTRIBUTE,

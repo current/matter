@@ -1,11 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import {
-  MatterBotTopicCreateRequest,
-  type ChatFileAttachment,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ChatFileAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { MatterBotTopicCreateRequest } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react-native";
 import { use, useLayoutEffect, useRef, useState, type ReactNode } from "react";

@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import type { ServerProviderSkill } from "@t3tools/contracts";
+import type { ServerProviderSkill } from "@t3tools/contracts/server";
 
 import { claudeCloudCatalog } from "./claudeCloudCatalog.ts";
 

@@ -1,4 +1,10 @@
-import { EnvironmentId, MessageId, ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ScheduledTaskId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { mSource } from "gt-react";
 import { expect, it } from "vite-plus/test";
 

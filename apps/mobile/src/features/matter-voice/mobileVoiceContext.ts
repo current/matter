@@ -1,10 +1,6 @@
-import {
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  RuntimeRequestId,
-  ThreadId,
-  type ProviderApprovalDecision,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import {

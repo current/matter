@@ -1,8 +1,8 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type MatterDecisionAction,
   MatterDecisionSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDecisions";
 import * as Schema from "effect/Schema";
 
 type Request = (

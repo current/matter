@@ -29,23 +29,20 @@ import { stripReplyMarkdownToPlainText } from "@t3tools/client-runtime/matter/me
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   canRetryRoomDelivery,
-  type EnvironmentId,
-  type MatterBot,
   type MatterBotRoomControlRequest,
   type MatterBotRoomDelivery,
   type MatterBotRoomDetail,
   type MatterBotRoomMessage,
-  type MatterBotWithActivity,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { imageMimeType } from "@t3tools/shared/image";
 import { hasRoomTranscript, matterRoomTranscript } from "@t3tools/shared/matterRoomTranscript";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import * as Option from "effect/Option";
 import { useGT, useMessages } from "gt-react-native";
 import {

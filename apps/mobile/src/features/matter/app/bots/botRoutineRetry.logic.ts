@@ -1,9 +1,9 @@
-import {
-  matterBotMainThreadId,
-  type MatterRoutineRetryRequest,
-  type MatterRoutineWatchState,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type {
+  MatterRoutineRetryRequest,
+  MatterRoutineWatchState,
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 
 import { requestRoutineRetry } from "../api/matterBotRoutineRetry";
 

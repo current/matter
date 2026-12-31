@@ -8,10 +8,12 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  type MatterBotReplyMode,
-  type MatterBotUpdateRequest,
-  type ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type {
+  MatterBotReplyMode,
+  MatterBotUpdateRequest,
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { botModelChangePreview } from "@t3tools/shared/matterBotGrantsCopy";
 import { createModelSelection } from "@t3tools/shared/model";
 import { useGT, useMessages, part, plural } from "gt-react-native";

@@ -11,11 +11,11 @@ import {
   type MatterVoiceLibraryPage,
   type MatterVoiceLibraryQuery,
   type MatterVoiceList,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterVoice";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Schema from "effect/Schema";
-import { AtomRegistry } from "effect/reactivity";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { fetch as expoFetch } from "expo/fetch";
 
 import { connectionAtomRuntime } from "../../../../connection/runtime";

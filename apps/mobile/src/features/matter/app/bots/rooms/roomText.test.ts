@@ -2,8 +2,6 @@ import { botPinKey, withBotPin } from "@t3tools/client-runtime/matter/bot-pins";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   EnvironmentId,
-  matterBotMainThreadId,
-  matterRoomThreadId,
   MessageId,
   NodeId,
   ProjectId,
@@ -11,10 +9,13 @@ import {
   RunId,
   RuntimeRequestId,
   TurnItemId,
-  type MatterBotRoomDetail,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadId, type MatterBotRoomDetail } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type {
+  OrchestrationV2ThreadShell,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeRawThreadShell } from "../../../../../test-fixtures";

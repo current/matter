@@ -2,7 +2,7 @@ import {
   botRestingLine,
   type BotRestingLine,
 } from "@t3tools/client-runtime/matter/bot-resting-line";
-import { matterBotRoleKey } from "@t3tools/contracts";
+import { matterBotRoleKey } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { MachineBot } from "../api/matterBots";
