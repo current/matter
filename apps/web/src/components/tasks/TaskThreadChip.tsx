@@ -12,7 +12,7 @@ import { useQuietThreadShell } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { MatterLiveText } from "../matter/MatterLiveText";
-import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import { matterRowStatus } from "@t3tools/client-runtime/matter/timeline-feed";
 import { type MatterTaskThreadState, taskThreadState } from "./matterTasks.logic";
 
 function toScopedThreadRef(ref: MatterTaskThreadRef): ScopedThreadRef {
@@ -39,7 +39,7 @@ export function useTaskThreadStateLabel() {
       case "running":
         return gt`Running`;
       case "needs":
-        switch (thread === null ? null : resolveThreadListRowStatus(thread)) {
+        switch (thread === null ? null : matterRowStatus(thread)) {
           case "approval":
             return gt`Approval`;
           case "input":
@@ -53,6 +53,10 @@ export function useTaskThreadStateLabel() {
         return gt`Plan ready`;
       case "done":
         return gt({ context: "an agent thread finished its work" })`Done`;
+      case "blocked":
+        return gt({
+          context: "a thread's agent stopped on something it was not allowed to do",
+        })`Blocked`;
       case "failed":
         return gt`Failed`;
       default:

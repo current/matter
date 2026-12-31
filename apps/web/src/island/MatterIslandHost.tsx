@@ -56,6 +56,7 @@ import {
   retainMatterLiveStatus,
   useMatterLiveStatusSnapshot,
 } from "../state/matterLiveStatusStore";
+import { hasUnseenPermissionDenial } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import { approveMatterPlan } from "../components/chat/useMatterPlanApproval.matter";
 import { createMatterTasksActions } from "../components/tasks/matterTasksStore";
@@ -196,7 +197,7 @@ interface IslandDoneEntry {
   readonly key: string;
   readonly runId: string;
   readonly finishedAt: number;
-  readonly outcome: "done" | "failed" | "limited";
+  readonly outcome: "done" | "failed" | "limited" | "blocked";
 }
 
 function defaultApprovalOptions(): ReadonlyArray<IslandApprovalOption> {
@@ -297,6 +298,7 @@ function toQuestionRequest(
       question: question.question,
       multiSelect: question.multiSelect,
       allowCustomAnswer: question.allowCustomAnswer !== false,
+      ...(question.maxSelections === undefined ? {} : { maxSelections: question.maxSelections }),
       options: question.options.map((option) => ({
         label: option.label,
         value: option.value ?? option.label,
@@ -1052,7 +1054,11 @@ function MatterIslandActiveHost({
                 presented.latestRun?.status,
               );
               const outcome =
-                state === "done" || state === "failed" || state === "limited" ? state : null;
+                state === "done" && hasUnseenPermissionDenial(presented)
+                  ? "blocked"
+                  : state === "done" || state === "failed" || state === "limited"
+                    ? state
+                    : null;
               const finishedRunId = outcome ? (presented.latestRun?.runId ?? null) : null;
               const prevRunId = previousCompletedRunRef.current.get(key) ?? null;
               previousCompletedRunRef.current.set(key, finishedRunId);

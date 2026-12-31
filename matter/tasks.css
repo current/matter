@@ -285,7 +285,8 @@
   color: color-mix(in srgb, var(--mtk-fg) 68%, transparent);
 }
 
-.mtk-thread-chip:is([data-state="needs"], [data-state="plan"]):not(:hover) > span:last-child {
+.mtk-thread-chip:is([data-state="needs"], [data-state="plan"], [data-state="blocked"]):not(:hover)
+  > span:last-child {
   color: var(--mtk-needs-ink);
 }
 
@@ -302,6 +303,7 @@
 }
 
 [data-state="needs"] > .mtk-dot,
+[data-state="blocked"] > .mtk-dot,
 [data-state="plan"] > .mtk-dot {
   background: var(--mtk-needs);
 }

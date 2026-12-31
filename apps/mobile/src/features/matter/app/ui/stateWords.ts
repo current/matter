@@ -8,6 +8,9 @@ import type { MatterState } from "./MStateMark";
 const NEEDS_WORD: Record<MatterTimelineNeedsKind, string | Msg> = {
   approval: msg({ context: "a thread is waiting for the user to approve an action" })`Approval`,
   input: msg({ context: "a thread is waiting for the user to answer a question" })`Question`,
+  blocked: msg({
+    context: "a thread's agent stopped on something it was not allowed to do",
+  })`Blocked`,
   limited: msg({ context: "a thread stopped at its provider's usage limit" })`Usage limit`,
   subagent: msg({ context: "one of a thread's subagents is waiting for the user" })`Subagent`,
   request: msg({ context: "a guest of a thread is waiting for its owner" })`Guest`,

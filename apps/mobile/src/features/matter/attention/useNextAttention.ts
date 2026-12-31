@@ -54,7 +54,12 @@ const sameChats = (a: ReadonlyArray<MatterNeedsYouChat>, b: ReadonlyArray<Matter
   a.length === b.length &&
   a.every((chat, index) => {
     const other = b[index];
-    return other?.key === chat.key && other.title === chat.title && other.failed === chat.failed;
+    return (
+      other?.key === chat.key &&
+      other.title === chat.title &&
+      other.failed === chat.failed &&
+      other.blocked === chat.blocked
+    );
   });
 
 let lastChats: ReadonlyArray<MatterNeedsYouChat> = [];

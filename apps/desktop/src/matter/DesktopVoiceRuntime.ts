@@ -145,10 +145,17 @@ export const layer = Layer.effectDiscard(
         runPromise(httpBaseUrl),
       ]);
       if (base === null) throw new Error("the local server isn't running");
-      const response = await fetch(new URL("/api/auth/websocket-ticket/media", base), {
-        method: "POST",
-        headers: { authorization: `Bearer ${token}` },
-      });
+      const requestTicket = (bearer: string) =>
+        fetch(new URL("/api/auth/websocket-ticket/media", base), {
+          method: "POST",
+          headers: { authorization: `Bearer ${bearer}` },
+        });
+      let response = await requestTicket(token);
+      if (response.status === 401) {
+        // The server no longer takes the kept sign-in; a fresh one gets one more try.
+        await runPromise(auth.forgetBearerToken(token));
+        response = await requestTicket(await runPromise(auth.getBearerToken));
+      }
       if (!response.ok) throw new Error(`ticket request failed (${response.status})`);
       const { ticket } = (await response.json()) as { ticket: string };
       const url = new URL("/api/mattr/voice-assistant/runtime", base);

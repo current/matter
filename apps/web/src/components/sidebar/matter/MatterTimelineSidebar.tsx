@@ -285,6 +285,10 @@ export function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): st
       return gt({ context: "a thread is waiting for the user to approve an action" })`Approval`;
     case "input":
       return gt({ context: "a thread is waiting for the user to answer a question" })`Question`;
+    case "blocked":
+      return gt({
+        context: "a thread's agent stopped on something it was not allowed to do",
+      })`Blocked`;
     case "limited":
       return gt({ context: "a thread stopped at its provider's usage limit" })`Usage limit`;
     case "subagent":

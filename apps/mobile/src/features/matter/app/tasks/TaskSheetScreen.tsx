@@ -696,6 +696,7 @@ function AgentFieldsSection(props: {
 const AGENT_TONE: Partial<Record<MatterLinkedThread["state"], MRowIcon["tone"]>> = {
   needs: "needs",
   plan: "needs",
+  blocked: "needs",
   failed: "failed",
   running: "running",
 };

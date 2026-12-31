@@ -10,6 +10,7 @@ import {
   isTimelineSectionOpen,
   matterAttentionChats,
   matterAttentionQueue,
+  matterRowStatus,
   moveInOrder,
   nextAttentionKey,
   timelineRowDensity,
@@ -481,6 +482,52 @@ describe("tellThreadsApart", () => {
   });
 });
 
+describe("a run stopped by something it was not allowed to do", () => {
+  const shell = {
+    hasPendingApprovals: false,
+    hasPendingUserInput: false,
+    pendingSubagentRequest: null,
+    pendingGuestMessageCount: 0,
+    runtime: null,
+    blockedOnThreadWait: false,
+    connectionPhase: undefined,
+    remoteWorking: false,
+    latestRun: { status: "completed", completedAt: local(3, 10, 11) },
+    lastVisitedAt: local(3, 10, 10),
+    source: { latestRunPermissionDenied: true },
+  } as unknown as Parameters<typeof matterRowStatus>[0];
+
+  it("is told apart from work only the user can finish, until the chat is opened", () => {
+    expect(matterRowStatus(shell)).toBe("blocked");
+    expect(matterRowStatus({ ...shell, lastVisitedAt: local(3, 10, 12) })).toBe("ready");
+    expect(
+      matterRowStatus({
+        ...shell,
+        hasPendingUserInput: true,
+        pendingBackgroundTasks: [{ needsUserAction: true }],
+      } as unknown as typeof shell),
+    ).toBe("action");
+  });
+
+  it("raises a hand as an unread failed run does", () => {
+    const blocked = { attention: "review", needsKind: "blocked", unread: true } as const;
+    const raised = [
+      item("unread", blocked),
+      item("opened", { ...blocked, unread: false }),
+      item("archived", { ...blocked, settled: true }),
+      item("snoozed", { ...blocked, snoozed: true }),
+    ].filter((entry) => timelineRaisesHand(entry, new Set()));
+    expect(raised.map((entry) => entry.title)).toEqual(["unread"]);
+    expect(
+      timelineRowState(raised[0]!, { childNeedsYou: false, sort: "updated", nowMs: NOW_MS }),
+    ).toEqual({
+      tone: "needs",
+      kind: "blocked",
+      age: "1h",
+    });
+  });
+});
+
 describe("a machine out of reach", () => {
   const away = new Set([EnvironmentId.make("studio")]);
   const there = (id: string, overrides: Partial<MatterThreadItem>) =>
@@ -500,6 +547,7 @@ describe("a machine out of reach", () => {
           waitsOnBackground: true,
         }),
         there("failed", { failed: true, unread: true, attention: "review" }),
+        there("blocked", { attention: "review", needsKind: "blocked", unread: true }),
         there("quiet", {}),
         item("here", { attention: "needs", needsKind: "input" }),
       ],
@@ -513,7 +561,7 @@ describe("a machine out of reach", () => {
     expect(items.some((entry) => entry.attention === "running")).toBe(false);
     expect(
       items.filter((entry) => timelineRaisesHand(entry, new Set())).map((e) => e.title),
-    ).toEqual(["failed", "here"]);
+    ).toEqual(["failed", "blocked", "here"]);
     expect(matterAttentionQueue(items, { needsChildParents: new Set(), sort: "updated" })).toEqual(
       expect.not.arrayContaining(["local:asks", "local:decides"]),
     );

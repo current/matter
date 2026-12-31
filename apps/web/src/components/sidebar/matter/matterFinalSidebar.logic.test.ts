@@ -207,6 +207,20 @@ describe("subagent trees", () => {
     expect([...needsChildParents].toSorted()).toEqual(["local:archived", parent.key, settled.key]);
   });
 
+  it("doesn't raise a parent for a subagent that was not allowed to do something", () => {
+    const stopped = under(
+      item("stopped", {
+        ...subagentOf("parent"),
+        source: { latestRunPermissionDenied: true } as NonNullable<
+          ThreadFixtureOverrides["source"]
+        >,
+      }),
+      parent.key,
+    );
+    expect(stopped.needsKind).toBe("blocked");
+    expect(parentsWithNeedsChild(indexChildrenByParent([stopped])).size).toBe(0);
+  });
+
   it("labels children with elapsed time, a raised hand, or done", () => {
     expect(subagentStatus(live, NOW_MS)).toEqual({ tone: "running", age: "4m" });
     expect(subagentStatus(blocked, NOW_MS)).toEqual({ tone: "needs", age: null });

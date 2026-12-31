@@ -2,6 +2,7 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   matterAttentionChats,
   nextAttentionKey,
+  stoppedBlocked,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { BotInboxItem } from "@t3tools/client-runtime/matter/bot-inbox";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
@@ -106,6 +107,7 @@ export interface MatterNeedsYouChat {
   readonly ref: ScopedThreadRef;
   readonly title: string;
   readonly failed: boolean;
+  readonly blocked: boolean;
   /** A bot that waits; the list names it, not the thread. */
   readonly botId: string | null;
 }
@@ -145,7 +147,9 @@ export function matterNeedsYouChats(
     ({ key, ref, item, botId }) => {
       const bot = botId === null ? null : botPinKey(ref.environmentId, botId);
       if (bot !== null && (inbox.needsBots.has(bot) || inbox.snoozedBots.has(bot))) return [];
-      return [{ key, ref, title: item.title, failed: item.failed, botId }];
+      return [
+        { key, ref, title: item.title, failed: item.failed, blocked: stoppedBlocked(item), botId },
+      ];
     },
   );
   const bots = inboxCards(inbox, away).map((item) => ({
@@ -158,6 +162,7 @@ export function matterNeedsYouChats(
           ? item.chatTitle
           : item.botId,
     failed: item.kind === "card" && item.card.state === "failed",
+    blocked: false,
     botId: item.botId,
   }));
   return [...bots, ...chats];
