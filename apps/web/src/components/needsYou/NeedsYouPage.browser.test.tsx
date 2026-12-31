@@ -100,7 +100,7 @@ it("previews the exact reply and exposes Undo only for a pending send", async ()
   const pick = page.getByRole("button", { name: "Delegate port" });
   expect(pick.element().querySelector("kbd")?.textContent).toBe("1");
   await pick.hover();
-  await expect.element(page.getByRole("tooltip")).toHaveTextContent("Delegate the #59890 port.");
+  await expect.element(pick).toHaveAccessibleDescription("Delegate the #59890 port.");
   await expect.element(page.getByText(item.sourceExcerpt)).toBeVisible();
   await pick.click();
   expect(onAct).toHaveBeenCalledWith({ action: "reply", optionIds: ["one"] });

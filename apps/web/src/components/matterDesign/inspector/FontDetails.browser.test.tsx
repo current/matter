@@ -198,7 +198,7 @@ describe("font details", () => {
     expect(queryLocalFonts).not.toHaveBeenCalled();
     await page.getByRole("combobox", { name: "Font family" }).click();
     await expect.element(page.getByRole("option", { name: /^Avenir Next/ })).toBeVisible();
-    await expect.element(page.getByText(/^On this (?:Mac|computer)$/)).toBeVisible();
+    await expect.element(page.getByText(/^On this (?:Mac|device)$/)).toBeVisible();
     expect(
       [...document.querySelectorAll('[role="option"]')].filter(
         (option) => option.textContent === "Avenir Next",

@@ -390,7 +390,7 @@ describe("MatterThreadRibbon", () => {
       <Ribbon width={1200} onRunProjectScript={onRunProjectScript} />,
     );
     await page.getByRole("button", { name: "More thread actions" }).click();
-    await expect.element(page.getByRole("menuitem", { name: "Open in Cursor" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Open in Grok Build" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Open in…" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Run dev" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Project actions" })).toBeVisible();
