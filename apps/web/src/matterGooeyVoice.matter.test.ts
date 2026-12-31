@@ -55,7 +55,7 @@ describe("shouldShowMatterComposerContextStrip", () => {
     isDraftHeroState: false,
     showProviderSubagentBar: false,
     persistInActiveThreads: true,
-    isGitRepo: true,
+    workspaceModesOffered: true,
     showEnvironmentIndicator: false,
     shelfStyle: false,
   };
@@ -64,7 +64,7 @@ describe("shouldShowMatterComposerContextStrip", () => {
     expect(shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: true })).toBe(true);
     expect(shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: false })).toBe(true);
     expect(
-      shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: false, isGitRepo: false }),
+      shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: false, workspaceModesOffered: false }),
     ).toBe(true);
   });
 
@@ -99,7 +99,7 @@ describe("shouldShowMatterComposerContextStrip", () => {
         ...base,
         isScratchProject: true,
         isDraftHeroState: true,
-        isGitRepo: false,
+        workspaceModesOffered: false,
       }),
     ).toBe(true);
     expect(
@@ -107,7 +107,7 @@ describe("shouldShowMatterComposerContextStrip", () => {
         ...base,
         isScratchProject: true,
         isDraftHeroState: false,
-        isGitRepo: false,
+        workspaceModesOffered: false,
       }),
     ).toBe(false);
     expect(shouldShowMatterComposerContextStrip({ ...base, hasActiveProject: false })).toBe(false);

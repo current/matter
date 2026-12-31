@@ -30,24 +30,15 @@ export {
 export type ComposerSlashCommand =
   | "model"
   | "secret"
-<<<<<<< refs/up/ours
-  | "fork"
   | "side"
   | "btw"
   | "clear"
+  | "fork"
+  | "wrapped"
   | "plan"
   | "goal"
   | "default"
   | "orchestrate";
-||||||| refs/up/base
-export type ComposerSlashCommand = "model" | "secret" | "side" | "btw" | "clear" | "fork";
-=======
-  | "side"
-  | "btw"
-  | "clear"
-  | "fork"
-  | "wrapped";
->>>>>>> refs/up/theirs
 export type ComposerSubmissionIntent = "foreground" | "background" | "next" | "alternate";
 
 /** Past a space, an `@` search that no name fits may be prose, so it shows no menu and owns no keys. */

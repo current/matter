@@ -1281,28 +1281,12 @@ export function resolveThreadStatusPill(input: {
 
   const needsYou = {
     label: msg("Needs you"),
-    colorClass: "text-indigo-600 dark:text-indigo-300/90",
-    dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
+    colorClass: "text-amber-600 dark:text-amber-300/90",
+    dotClass: "bg-amber-500 dark:bg-amber-300/90",
     pulse: false,
   };
   if (thread.hasPendingUserInput || thread.pendingSubagentRequest === "user_input") {
-<<<<<<< refs/up/ours
-    return {
-      label: waitsOnlyOnUserAction(thread) ? msg("Needs you") : msg("Awaiting Input"),
-      colorClass: "text-amber-600 dark:text-amber-300/90",
-      dotClass: "bg-amber-500 dark:bg-amber-300/90",
-      pulse: false,
-    };
-||||||| refs/up/base
-    return {
-      label: waitsOnlyOnUserAction(thread) ? msg("Needs you") : msg("Awaiting Input"),
-      colorClass: "text-indigo-600 dark:text-indigo-300/90",
-      dotClass: "bg-indigo-500 dark:bg-indigo-300/90",
-      pulse: false,
-    };
-=======
     return waitsOnlyOnUserAction(thread) ? needsYou : { ...needsYou, label: msg("Awaiting Input") };
->>>>>>> refs/up/theirs
   }
 
   if ((thread.pendingGuestMessageCount ?? 0) > 0) {
@@ -1332,46 +1316,24 @@ export function resolveThreadStatusPill(input: {
   const status = resolveThreadListRowStatus(thread);
   if (status === "preparing" || status === "working") {
     return {
-<<<<<<< refs/up/ours
-      label: msg("Working"),
-      colorClass: "text-emerald-700 dark:text-emerald-300/80",
-      dotClass: "bg-emerald-500 dark:bg-emerald-300/80",
-||||||| refs/up/base
-      label: msg("Working"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-=======
       label:
         status === "preparing"
           ? msg("Setting up")
           : goal === true
             ? msg({ context: "thread status: working on a goal" })`Goal`
             : msg("Working"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
->>>>>>> refs/up/theirs
+      colorClass: "text-emerald-700 dark:text-emerald-300/80",
+      dotClass: "bg-emerald-500 dark:bg-emerald-300/80",
       pulse: true,
     };
   }
 
   if (status === "limited") {
     return {
-<<<<<<< refs/up/ours
-      label: msg("Connecting"),
-      colorClass: "text-emerald-700 dark:text-emerald-300/80",
-      dotClass: "bg-emerald-500 dark:bg-emerald-300/80",
-      pulse: true,
-||||||| refs/up/base
-      label: msg("Connecting"),
-      colorClass: "text-sky-600 dark:text-sky-300/80",
-      dotClass: "bg-sky-500 dark:bg-sky-300/80",
-      pulse: true,
-=======
       label: msg({ context: "thread status: usage limited" })`Limited`,
       colorClass: "text-warning-foreground",
       dotClass: "bg-warning",
       pulse: false,
->>>>>>> refs/up/theirs
     };
   }
 

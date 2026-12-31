@@ -193,12 +193,8 @@ export function WorkLogDetails({
   return (
     <div
       ref={scrollerRef}
-<<<<<<< refs/up/ours
       data-matter-wl-details={kind}
-||||||| refs/up/base
-=======
       aria-keyshortcuts={kind === "text" ? "Space Shift+Space" : undefined}
->>>>>>> refs/up/theirs
       onScroll={(event) => {
         const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
         atLiveEdgeRef.current = scrollHeight - scrollTop - clientHeight <= LIVE_EDGE_PX;

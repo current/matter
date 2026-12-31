@@ -3468,13 +3468,9 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           if (threadKey.length === 0) {
             return;
           }
-<<<<<<< refs/up/ours
           let finalizedRef: ScopedThreadRef | null = null;
-||||||| refs/up/base
-=======
           const promotedTo = get().draftThreadsByThreadKey[threadKey]?.promotedTo ?? null;
           const wasFollowUp = followUpDraftKeys.has(threadKey);
->>>>>>> refs/up/theirs
           set((state) => {
             const existing = state.draftThreadsByThreadKey[threadKey];
             if (!existing?.promotedTo) {
@@ -3490,12 +3486,8 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               },
             };
           });
-<<<<<<< refs/up/ours
           if (finalizedRef !== null) markMatterLaunchingThreadFinalized(finalizedRef);
-||||||| refs/up/base
-=======
           if (wasFollowUp && promotedTo !== null) markFollowUpDraft(promotedTo);
->>>>>>> refs/up/theirs
         },
         clearDraftThread: (threadRef) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";

@@ -325,7 +325,6 @@ it("closes the tab even when the pointer moves past the drag threshold", async (
   expect(onCloseSurface).toHaveBeenCalledExactlyOnceWith(DIFF_SURFACE);
 });
 
-<<<<<<< refs/up/ours
 describe("floating panel buttons", () => {
   it("never cover the tab strip's scroll buttons, whatever the cluster holds", async () => {
     const files = ["one", "two", "three", "four", "five", "six"].map((name): RightPanelSurface => ({
@@ -364,8 +363,8 @@ describe("floating panel buttons", () => {
     await screen.rerender(workspace(124));
     await vi.waitFor(() => expect(gap()).toBeCloseTo(usual, 0));
   });
-||||||| refs/up/base
-=======
+});
+
 // regression: #67674
 it("activates the tab when a stray move interrupts a press that never left it", async () => {
   const onActivate = vi.fn();
@@ -426,5 +425,4 @@ it("reorders the tab when the final move already reports the button released", a
   await pointer("pointermove", end, 0);
   await pointer("pointerup", end, 0);
   expect(onMoveSurfaces).toHaveBeenCalledExactlyOnceWith([DIFF_SURFACE.id], BROWSER_SURFACE.id);
->>>>>>> refs/up/theirs
 });

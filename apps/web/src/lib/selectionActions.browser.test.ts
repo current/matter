@@ -83,7 +83,6 @@ describe("observeSelectionActions", () => {
     await expect.poll(() => shown).toBe(true);
   });
 
-<<<<<<< refs/up/ours
   it("checks a caret once and leaves the keys typed after it alone", async () => {
     using stack = new DisposableStack();
     const element = stack.adopt(document.body.appendChild(document.createElement("p")), (e) =>
@@ -114,8 +113,8 @@ describe("observeSelectionActions", () => {
     window.getSelection()!.collapse(text, 3);
     actions.selectionChanged();
     await expect.poll(() => seen).toEqual(["", "Selected reply text", ""]);
-||||||| refs/up/base
-=======
+  });
+
   it("keeps the actions while a scroller that does not hold the selection scrolls", async () => {
     using stack = new DisposableStack();
     const element = stack.adopt(document.body.appendChild(document.createElement("div")), (e) =>
@@ -153,6 +152,5 @@ describe("observeSelectionActions", () => {
     await scrolled;
 
     expect(shown).toBe(true);
->>>>>>> refs/up/theirs
   });
 });

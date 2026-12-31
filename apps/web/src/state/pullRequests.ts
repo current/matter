@@ -62,13 +62,7 @@ import {
   UNDATED_PULL_REQUEST_UPDATED_AT,
   readPullRequestDetailSnapshot,
   writePullRequestDetailSnapshot,
-<<<<<<< refs/up/ours
-} from "../components/pullRequest/pullRequestDetailSnapshot.matter";
-||||||| refs/up/base
-} from "../components/pullRequest/pullRequestDetail.logic";
-=======
 } from "../components/pullRequest/pullRequestSnapshotStorage";
->>>>>>> refs/up/theirs
 import { pullRequestChecksState } from "../components/pullRequest/pullRequestPresentation";
 import { useGuideRunStore } from "../components/pullRequest/guide/guideRunStore";
 import { formatEnvironmentQueryError } from "./query";

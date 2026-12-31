@@ -380,12 +380,7 @@ function CommandPalettePopupMountMarker() {
   return null;
 }
 
-<<<<<<< refs/up/ours
 /** The palette itself, loaded by CommandPaletteHost. */
-||||||| refs/up/base
-function CommandPaletteDialog(props: {
-=======
->>>>>>> refs/up/theirs
 export function CommandPaletteDialog(props: {
   readonly mode: SearchOverlayMode;
   readonly session: number;
@@ -2161,7 +2156,6 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
-<<<<<<< refs/up/ours
   actionItems.push(matterAttentionPaletteItem());
   actionItems.push({
     kind: "action",
@@ -2192,8 +2186,6 @@ function OpenCommandPaletteDialog(props: {
   if (matterDesignEnabled && designCompare)
     actionItems.push(designComparePaletteItem(gt, designCompare));
   if (matterDesignEnabled && canvasHandoffItem) actionItems.push(canvasHandoffItem);
-||||||| refs/up/base
-=======
   actionItems.push({
     kind: "action",
     value: "action:wrapped",
@@ -2204,7 +2196,6 @@ function OpenCommandPaletteDialog(props: {
       await navigate({ to: "/wrapped" });
     },
   });
->>>>>>> refs/up/theirs
 
   for (const direction of [1, -1] as const) {
     const title =

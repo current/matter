@@ -342,15 +342,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const gt = useGT();
   const m = useMessages();
   const formattingLocale = useFormattingLocale();
-<<<<<<< refs/up/ours
   const botChat = useContext(MatterBotChatPresentationCtx) !== null;
   const keepStopVisible = useContext(KeepComposerStopVisible);
-  const [stopPhase, requestStop] = useStopPhase({
-||||||| refs/up/base
-  const [stopPhase, requestStop] = useStopPhase({
-=======
   const [stopPhase, clickStop, noteSendClick] = useStopPhase({
->>>>>>> refs/up/theirs
     runId,
     canInterrupt,
     canOperateThread,

@@ -627,7 +627,6 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
     >
       <UserIcon aria-hidden className="size-3.5" data-matter-guest-glyph="" />
       <GuestShareStatus share={share} />
-<<<<<<< refs/up/ours
       {participants.length > 0 ? (
         // Where the row is too narrow for the names, which the status still says to a screen reader.
         <span aria-hidden className="hidden" data-matter-guest-count="">
@@ -635,40 +634,7 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
           {participants.length}
         </span>
       ) : null}
-      <Button
-        size="xs"
-        variant="ghost-muted"
-        disabled={closing}
-        onClick={async () => {
-          setClosing(true);
-          await closeGuestShare({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          });
-          setClosing(false);
-        }}
-      >
-        <T>Stop sharing</T>
-      </Button>
-||||||| refs/up/base
-      <Button
-        size="xs"
-        variant="ghost-muted"
-        disabled={closing}
-        onClick={async () => {
-          setClosing(true);
-          await closeGuestShare({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          });
-          setClosing(false);
-        }}
-      >
-        <T>Stop sharing</T>
-      </Button>
-=======
       <StopSharingButton threadRef={threadRef} shareId={share.id} />
->>>>>>> refs/up/theirs
     </div>
   );
 }

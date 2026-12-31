@@ -583,13 +583,7 @@ export const V2ItemInspector = memo(function V2ItemInspector(props: V2ItemInspec
         />
       ) : null}
       {item.type === "system_notice" ? (
-<<<<<<< refs/up/ours
-        <StructuredValue value={rebrandTimelineServerText(item.message)} />
-||||||| refs/up/base
-      {item.type === "system_notice" ? <StructuredValue value={item.message} /> : null}
-=======
-        <StructuredValue value={systemNoticeLabel(item.message, m)} />
->>>>>>> refs/up/theirs
+        <StructuredValue value={rebrandTimelineServerText(systemNoticeLabel(item.message, m))} />
       ) : null}
       {item.type === "error" ? (
         <StructuredValue

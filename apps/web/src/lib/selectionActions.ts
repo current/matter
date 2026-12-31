@@ -104,21 +104,13 @@ export function observeSelectionActions({
    * interval. The action must then sit clear of the spot where a following click lands.
    */
   immediateMultiClick?: boolean;
-<<<<<<< refs/up/ours
   /**
    * The actions are for the document's own selection, so a caret selects nothing. Every key typed
    * in a composer moves the caret; once one has been looked at, the next needs no look.
    */
   documentSelection?: boolean;
-  /** `release` is where a single-click mouse or pen drag let go; null for every other selection. */
-  onSelection: (release: SelectionPoint | null) => void;
-||||||| refs/up/base
-  /** `release` is where a single-click mouse or pen drag let go; null for every other selection. */
-  onSelection: (release: SelectionPoint | null) => void;
-=======
   /** `releaseX` is where a single-click mouse or pen drag let go; null for every other selection. */
   onSelection: (releaseX: number | null) => void;
->>>>>>> refs/up/theirs
   onDismiss: (reason: "interaction" | "cancel") => void;
 }) {
   const document = element.ownerDocument;
@@ -165,14 +157,8 @@ export function observeSelectionActions({
       timer = null;
       frame = view.requestAnimationFrame(() => {
         frame = null;
-<<<<<<< refs/up/ours
         sawCaret = isCaret();
-        onSelection(point);
-||||||| refs/up/base
-        onSelection(point);
-=======
         onSelection(x);
->>>>>>> refs/up/theirs
       });
     }, delay);
   };

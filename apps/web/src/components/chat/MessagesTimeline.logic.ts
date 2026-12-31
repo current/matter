@@ -1508,15 +1508,9 @@ function deriveTurnFolds(input: {
   unfoldedRunIds: ReadonlySet<RunId>;
   runlessWorkActive: boolean;
   liveSubagentEntryIds: ReadonlySet<string>;
-<<<<<<< refs/up/ours
-  retainedAssistantReplyEntryIds: ReadonlySet<string>;
-  guest?: { readonly name: string | null } | undefined;
-||||||| refs/up/base
-  retainedAssistantReplyEntryIds: ReadonlySet<string>;
-=======
   replies: ReturnType<typeof deriveFoldReplies>;
   foldBackgroundUpdates: boolean;
->>>>>>> refs/up/theirs
+  guest?: { readonly name: string | null } | undefined;
   resolve: MessageResolver;
 }): ReadonlyMap<string, TurnFold> {
   const stopByRunId = new Map<RunId, MatterTurnStop>();
@@ -2195,21 +2189,9 @@ export function deriveMessagesTimelineRows(
           unfoldedRunIds: activeVisualResponseRunIds,
           runlessWorkActive,
           liveSubagentEntryIds,
-<<<<<<< refs/up/ours
-          retainedAssistantReplyEntryIds: new Set([
-            ...retainedAssistantReplyIds,
-            ...deriveFoldRetainedAssistantEntryIds(input.timelineEntries, separateWakeRunIds),
-          ]),
-          guest: input.guest,
-||||||| refs/up/base
-          retainedAssistantReplyEntryIds: new Set([
-            ...retainedAssistantReplyIds,
-            ...deriveFoldRetainedAssistantEntryIds(input.timelineEntries, separateWakeRunIds),
-          ]),
-=======
           replies,
           foldBackgroundUpdates: input.foldBackgroundUpdates === true,
->>>>>>> refs/up/theirs
+          guest: input.guest,
           resolve,
         });
   const standaloneTrailingWorkEntryIds =

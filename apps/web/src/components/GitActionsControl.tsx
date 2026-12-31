@@ -1563,6 +1563,15 @@ function CheckoutGitActionsControl({
   };
 
   const openCommitDialog = () => {
+    const saved = failedCommits.get(failedCommitKey);
+    if (saved && !dialogCommitMessage && excludedFiles.size === 0) {
+      setDialogCommitMessage(saved.message);
+      setExcludedFiles(saved.excludedFiles);
+      setSelectionBranch(saved.selectionBranch);
+      setFeatureCommitSelection(
+        saved.createdBranch ? { createdBranch: saved.createdBranch } : null,
+      );
+    }
     setIsEditingFiles(false);
     setIsCommitDialogOpen(true);
   };
@@ -1581,24 +1590,7 @@ function CheckoutGitActionsControl({
       void runGitActionWithToast({ action: "create_pr" });
       return;
     }
-<<<<<<< refs/up/ours
     openCommitDialog();
-||||||| refs/up/base
-    setIsEditingFiles(false);
-    setIsCommitDialogOpen(true);
-=======
-    const saved = failedCommits.get(failedCommitKey);
-    if (saved && !dialogCommitMessage && excludedFiles.size === 0) {
-      setDialogCommitMessage(saved.message);
-      setExcludedFiles(saved.excludedFiles);
-      setSelectionBranch(saved.selectionBranch);
-      setFeatureCommitSelection(
-        saved.createdBranch ? { createdBranch: saved.createdBranch } : null,
-      );
-    }
-    setIsEditingFiles(false);
-    setIsCommitDialogOpen(true);
->>>>>>> refs/up/theirs
   };
 
   useImperativeHandle(commitMenuRef, () => ({

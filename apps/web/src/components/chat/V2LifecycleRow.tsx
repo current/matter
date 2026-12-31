@@ -453,26 +453,8 @@ export function SubagentNotificationLink(props: {
   const gt = useGT();
   const m = useMessages();
   const agent = useAtomValue(
-<<<<<<< refs/up/ours
-    environmentThreadDetails.threadAtom(props.parentRef),
-    (thread) => thread && notificationSubagent(props.source, thread.projection.subagents),
-||||||| refs/up/base
-    environmentThreadDetails.threadAtom(props.parentRef),
-    (thread) =>
-      thread?.projection.subagents.find((agent) =>
-        props.taskIds === undefined
-          ? agent.childThreadId === props.childThreadId
-          : props.taskIds.includes(agent.id),
-      ) ?? null,
-=======
     environmentThreadDetails.threadOutlineAtom(props.parentRef),
-    (thread) =>
-      thread?.projection.subagents.find((agent) =>
-        props.taskIds === undefined
-          ? agent.childThreadId === props.childThreadId
-          : props.taskIds.includes(agent.id),
-      ) ?? null,
->>>>>>> refs/up/theirs
+    (thread) => thread && notificationSubagent(props.source, thread.projection.subagents),
   );
   if (!agent) return props.fallback;
   const childThreadId = agent.childThreadId ?? notificationChildThreadId(props.source) ?? null;
@@ -956,14 +938,8 @@ function HandoffRow(props: {
   const entries = settings ? applyProviderInstanceSettings(derived, settings, null) : derived;
   return (
     <TimelineSystemDivider
-<<<<<<< refs/up/ours
-      isRow={!props.pending}
-      label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
-||||||| refs/up/base
-      label={props.pending ? gt`Context handoff pending` : gt`Context handoff`}
-=======
+      isRow
       label={gt`Context handoff`}
->>>>>>> refs/up/theirs
       icon={ArrowRightLeftIcon}
       centerDetail
       tone={props.failed ? "danger" : "neutral"}

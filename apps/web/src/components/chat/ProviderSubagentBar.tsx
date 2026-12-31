@@ -83,7 +83,6 @@ export function ProviderSubagentBar(props: {
           <span className="shrink-0 text-muted-foreground">{props.effortLabel}</span>
         )}
       </ReadOnlyComposerLead>
-<<<<<<< refs/up/ours
       <ReadOnlyComposerStatus data-matter-status={status?.status ?? "pending"} aria-hidden>
         <MatterLiveText
           text={
@@ -96,30 +95,16 @@ export function ProviderSubagentBar(props: {
         {live && status.startedAt !== null ? (
           <span
             ref={tickTextContent((nowMs) => {
-              const full = formatProviderSubagentStatus(status, nowMs, messages);
+              const full = formatProviderSubagentStatus(
+                status,
+                toServerClock(environmentId, nowMs),
+                messages,
+              );
               return full.startsWith(announcement) ? full.slice(announcement.length) : "";
             }, true)}
           />
         ) : null}
       </ReadOnlyComposerStatus>
-||||||| refs/up/base
-      <ReadOnlyComposerStatus
-        ref={tickTextContent(
-          (nowMs) => formatProviderSubagentStatus(status, nowMs, messages),
-          live,
-        )}
-        aria-hidden
-      />
-=======
-      <ReadOnlyComposerStatus
-        ref={tickTextContent(
-          (nowMs) =>
-            formatProviderSubagentStatus(status, toServerClock(environmentId, nowMs), messages),
-          live,
-        )}
-        aria-hidden
-      />
->>>>>>> refs/up/theirs
     </ReadOnlyComposerBar>
   );
 }

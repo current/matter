@@ -694,12 +694,13 @@ describe("MessagesTimeline work rows", () => {
           "## Follow-up\n**Result:** `#` starts a comment in <Config>",
         ),
       ];
-<<<<<<< refs/up/ours
-      using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
-        Atom.make({
-          projection: { ...makeThreadProjectionFixture(), subagents: tasks },
-        }) as never,
-      );
+      using _threadOutlineAtom = vi
+        .spyOn(environmentThreadDetails, "threadOutlineAtom")
+        .mockReturnValue(
+          Atom.make({
+            projection: { ...makeThreadProjectionFixture(), subagents: tasks },
+          }) as never,
+        );
       if (source === "remote") {
         const { innerWidth, innerHeight } = window;
         const previous = useRightPanelStore.getState();
@@ -709,21 +710,6 @@ describe("MessagesTimeline work rows", () => {
         });
         await page.viewport(1280, 800);
       }
-||||||| refs/up/base
-      using _threadAtom = vi.spyOn(environmentThreadDetails, "threadAtom").mockReturnValue(
-        Atom.make({
-          projection: { subagents: tasks, turnItems: [], visibleTurnItems: [] },
-        }) as never,
-      );
-=======
-      using _threadOutlineAtom = vi
-        .spyOn(environmentThreadDetails, "threadOutlineAtom")
-        .mockReturnValue(
-          Atom.make({
-            projection: { subagents: tasks, turnItems: [], visibleTurnItems: [] },
-          }) as never,
-        );
->>>>>>> refs/up/theirs
       const onOpenThread = vi.fn();
       await using screen = await renderTimeline(
         (source === "delegated" ? ["continued", "follow-up"] : [source]).map((id) =>
@@ -791,21 +777,14 @@ describe("MessagesTimeline work rows", () => {
 
   it("keeps the work disclosure per thread when a fork shares its agents", async () => {
     setup();
-<<<<<<< refs/up/ours
-    using _threadAtom = vi
-      .spyOn(environmentThreadDetails, "threadAtom")
-      .mockReturnValue(
-        Atom.make({ environmentId: ENVIRONMENT_ID, projection: makeThreadProjectionFixture() }),
-      );
-||||||| refs/up/base
-    using _threadAtom = vi
-      .spyOn(environmentThreadDetails, "threadAtom")
-      .mockReturnValue(Atom.make({ projection: { subagents: [] } }) as never);
-=======
     using _threadOutlineAtom = vi
       .spyOn(environmentThreadDetails, "threadOutlineAtom")
-      .mockReturnValue(Atom.make({ projection: { subagents: [] } }) as never);
->>>>>>> refs/up/theirs
+      .mockReturnValue(
+        Atom.make({
+          environmentId: ENVIRONMENT_ID,
+          projection: makeThreadProjectionFixture(),
+        }) as never,
+      );
     const subagent = (id: string) =>
       ({
         id,

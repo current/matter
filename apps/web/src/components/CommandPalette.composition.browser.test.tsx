@@ -8,13 +8,8 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { act, render, stubGlobal } from "../../test/render";
-<<<<<<< refs/up/ours
 // The host loads this lazily, which would run it against a stubbed desktop bridge.
 import "./CommandPalette";
-||||||| refs/up/base
-import { CommandPalette } from "./CommandPalette";
-=======
->>>>>>> refs/up/theirs
 import { CommandPalette } from "./CommandPaletteHost";
 import { toastManager } from "./ui/toast";
 import { openCommandPalette } from "../commandPaletteBus";

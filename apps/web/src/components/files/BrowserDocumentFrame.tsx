@@ -167,41 +167,8 @@ function PdfDocumentRevision(props: {
       className="block h-full min-h-0 w-full flex-1 border-0 bg-white"
     />
   ) : (
-<<<<<<< refs/up/ours
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <PdfViewer
-        pageDraft={pageDraft}
-        src={props.src}
-        title={props.title}
-        isLocalFile={props.isLocalFile}
-        positionKey={props.positionKey}
-        reconnects={props.reconnects}
-        initialView={props.initialView}
-        onViewChange={props.onViewChange}
-        onOpenLink={(url, event) => {
-          void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
-        }}
-        actions={props.actions}
-      />
-    </Suspense>
-||||||| refs/up/base
-    <Suspense fallback={<FileSurfaceLoading />}>
-      <PdfViewer
-        src={props.src}
-        title={props.title}
-        isLocalFile={props.isLocalFile}
-        positionKey={props.positionKey}
-        reconnects={props.reconnects}
-        initialView={props.initialView}
-        onViewChange={props.onViewChange}
-        onOpenLink={(url, event) => {
-          void openLink(url, { event }).catch((cause: unknown) => console.error(cause));
-        }}
-        actions={props.actions}
-      />
-    </Suspense>
-=======
     <PdfViewer
+      pageDraft={pageDraft}
       src={props.src}
       title={props.title}
       isLocalFile={props.isLocalFile}
@@ -214,7 +181,6 @@ function PdfDocumentRevision(props: {
       }}
       actions={props.actions}
     />
->>>>>>> refs/up/theirs
   );
 }
 

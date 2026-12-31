@@ -1,15 +1,9 @@
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { githubHeadingSlug } from "@t3tools/shared/markdownStreamBlocks";
 
-<<<<<<< refs/up/ours
 import { chatScrollViewAt } from "./chatScrollView";
 
-export const SANITIZED_FRAGMENT_PREFIX = "user-content-";
-||||||| refs/up/base
-export const SANITIZED_FRAGMENT_PREFIX = "user-content-";
-=======
 const SANITIZED_FRAGMENT_PREFIX = "user-content-";
->>>>>>> refs/up/theirs
 
 export function decodeMarkdownFragmentId(href: string): string {
   const encodedId = href.slice(1);

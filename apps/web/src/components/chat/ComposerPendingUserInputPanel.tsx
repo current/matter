@@ -479,26 +479,6 @@ function OptionRadio({ checked }: { checked: boolean }) {
   );
 }
 
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-function isComposerEditorElement(target: EventTarget | null): boolean {
-  return (
-    target instanceof Element &&
-    !isInSideChatPane(target) &&
-    target.closest('[data-testid="composer-editor"]') !== null
-  );
-}
-
-=======
-function isComposerEditorElement(target: EventTarget | null): boolean {
-  return (
-    isElementOfAnyWindow(target) &&
-    !isInSideChatPane(target) &&
-    target.closest('[data-testid="composer-editor"]') !== null
-  );
-}
-
->>>>>>> refs/up/theirs
 function subscribeToDocumentFocus(doc: Document, onChange: () => void) {
   doc.addEventListener("focusin", onChange);
   doc.addEventListener("focusout", onChange);

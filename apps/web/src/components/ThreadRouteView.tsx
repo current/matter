@@ -293,14 +293,8 @@ export function ThreadRouteView({
   return (
     <SidebarInset
       className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
-<<<<<<< refs/up/ours
-      inert={background}
-      hidden={hidden}
-||||||| refs/up/base
-      inert={background}
-=======
       inert={inert}
->>>>>>> refs/up/theirs
+      hidden={hidden}
     >
       <BackgroundThreadContext value={background}>
         <HiddenThreadContext value={background}>{view}</HiddenThreadContext>
