@@ -1,6 +1,6 @@
 # Usage and limits
 
-Open **Usage** (`mod+u`) and enable **Show in Usage** for each provider you want scanned under **Settings → Providers**. This allows reading local history and, for some providers, sign-in data. Costs estimate API prices and can differ from your bill. `/wrapped` shows your year.
+Open **Usage** (`mod+u`) and enable **Show in Usage** for each provider you want scanned under **Settings → Providers**. This allows reading local history and, for some providers, sign-in data. Costs estimate API prices and can differ from your bill.
 
 Scanned history defaults to 92 days. Change `usageHistoryRetentionDays` in `userdata/settings.json`. Views cover up to 90 days.
 
@@ -36,54 +36,22 @@ Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessR
 
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
-<<<<<<< refs/up/ours
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
-- **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported.
+
 - **Out of usage**: New threads start on the **Fallback model** set in **Settings → Threads** when the default model's account is out of usage.
 - **Switch accounts**: With several accounts of one provider, turn on **Settings → Usage limits → Switch to an account with usage left**. A message for an account that is out of usage, or a thread that hits a 5-hour or weekly limit while working, moves to the same model on another account with usage left (or another provider's default model when none has any). Only accounts that report limits are picked, and an account that just hit a limit is skipped until it resets. Untick an account under **Can be switched to** to keep work off it; you can still pick it yourself.
 - **Agents see limits**: Turn on **Settings → Usage limits → Agents see usage limits** to let agents read how much usage each provider has left before they delegate. A task delegated to an account that has run out then comes with a warning.
-- **Provider notes**:
-  - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
-  - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
-  - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment.
-  - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
-  - Pure API-key accounts generally do not report subscription limits.
 - **Mobile widget**: Add the **Usage** widget on iOS, or **Subscription usage** on Android, to see what is left from your home screen.
-||||||| refs/up/base
-- **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or enable **Settings → Appearance → Thread details → Usage limits** (web/desktop). Drag the grip at an item's left edge to move it on the thread details card.
-- **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
-- **Provider notes**:
-  - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
-  - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.
-  - **Antigravity**: Google sign-ins report the Gemini and Claude/GPT 5-hour and weekly limits through `agy usage`, which needs Antigravity 1.5.22 or newer. The same Google account is not matched across environments, so it can appear once per environment.
-  - **Muse Code**: Reports session/weekly limits after running in a thread (not persisted across restarts).
-  - Pure API-key accounts generally do not report subscription limits.
-- **Mobile widget**: Add the **Subscription usage** widget on iOS or Android to monitor Codex and Claude quotas from your home screen.
-=======
-Use `/usage-limits` for the current model. Pure API keys rarely report quotas. Antigravity can count the same Google account once per environment. **Use reset** spends banked Codex or Claude reset credits where supported.
->>>>>>> refs/up/theirs
 
 ## Connect a CLIProxyAPI hub
 
-<<<<<<< refs/up/ours
-Open **Settings → Usage limits → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
-||||||| refs/up/base
-Open **Settings → Providers → Usage providers → Add hub**, choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
-=======
-Open **Settings → Providers → Usage sources → Add source → CLIProxyAPI hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
+Open **Settings → Usage limits → Usage sources → Add source → CLIProxyAPI hub** (**Add usage source** on mobile), choose the environment, and enter the hub URL and management key. Pools Codex, Claude, and Grok accounts under **Usage → Limits** (including Codex **Use reset**). Configure the provider's endpoint to the same URL if you want threads to display that hub's limits.
 
 If Claude threads run through the hub, also [set it up to keep Claude's prompt cache](./providers-claude.md#openrouter-and-local-routers).
->>>>>>> refs/up/theirs
 
 ## Connect an HTTP quota source
 
-<<<<<<< refs/up/ours
-Open **Settings → Usage limits → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
-||||||| refs/up/base
-Open **Settings → Providers → Usage providers → Add HTTP source** with a GET endpoint (and optional bearer token) returning:
-=======
-Open **Settings → Providers → Usage sources → Add source → HTTP quota source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
->>>>>>> refs/up/theirs
+Open **Settings → Usage limits → Usage sources → Add source → HTTP quota source** (**Add usage source** on mobile) with a GET endpoint (and optional bearer token) returning:
 
 ```json
 {

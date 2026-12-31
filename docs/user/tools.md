@@ -1,22 +1,6 @@
 # MCP servers and skills
 
-<<<<<<< refs/up/ours
-T3 Code can add MCP servers to the agent sessions on an environment and hide skills from its
-agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
-for any key in a private card. Either way, a value marked **Secret** goes to T3 Code's secret store,
-never into settings.json. You can also edit the environment's `userdata/settings.json` in
-its data folder (`~/.matter`, or `~/.antimatter` on a Mac) yourself. T3 Code reads the file as soon as it's saved.
-Agent sessions get the change when they next start.
-||||||| refs/up/base
-T3 Code can add MCP servers to the agent sessions on an environment and hide skills from its
-agents. Add, edit and remove servers in **Settings → Tools**, or ask an agent to add one: it asks you
-for any key in a private card. Either way, a value marked **Secret** goes to T3 Code's secret store,
-never into settings.json. You can also edit the environment's `<t3-home>/userdata/settings.json`
-(`~/.t3/userdata/settings.json` by default) yourself. T3 Code reads the file as soon as it's saved.
-Agent sessions get the change when they next start.
-=======
 In **Settings → Tools**, select the environment and **All projects**. Choose **Add server** for a new configuration or **Found in your agents → Add** to copy an existing one. Both apply to the whole environment. For [one project](#per-project), ask an agent to add the server there.
->>>>>>> refs/up/theirs
 
 Mark credentials **Secret**. Supply keys and sign in again on each host. To connect another app to T3 Code see [Outside agents](./outside-agents.md).
 
@@ -24,7 +8,7 @@ Command servers normally start on demand. Enable **Start with every session** fo
 
 ## MCP servers
 
-To edit `~/.t3/userdata/settings.json` on the host, use lowercase names starting with a letter, up to 48 letters, digits, underscores or hyphens. Names `t3-code` and `t3-code-direct` are reserved. Use variable references for secrets. Invalid JSON can reset behavior to defaults until fixed.
+To edit `~/.matter/userdata/settings.json` (`~/.antimatter/userdata/settings.json` on a Mac) on the host, use lowercase names starting with a letter, up to 48 letters, digits, underscores or hyphens. Names `t3-code` and `t3-code-direct` are reserved. Use variable references for secrets. Invalid JSON can reset behavior to defaults until fixed.
 
 ```json
 {

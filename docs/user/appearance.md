@@ -2,63 +2,9 @@
 
 In **Settings → Appearance** choose light, dark or system mode and a theme for each. Mobile keeps separate themes and font settings. Android 12+ can use wallpaper colors with **Material You**.
 
-<<<<<<< refs/up/ours
-## Switch themes and appearance
-
-- **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-  - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-  - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-- **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
-
-To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
-
-## Composer context
-
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
-
-## Math
-
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
-
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
-
-## Motion
-
-The sidebar, the right panel, and the terminal drawer slide open and closed. Turn off **Settings → Appearance → Animate panels** to make them switch instantly. They also switch instantly while your system asks for reduced motion.
-||||||| refs/up/base
-## Switch themes and appearance
-
-- **Web and desktop**: Open **Settings → Appearance** to choose a theme and light, dark, or system mode. Select the light or dark preview on a theme card to pair different themes with each mode.
-  - Open theme picker from anywhere: `Cmd+Option+A` (macOS) or `Ctrl+Alt+A` (Windows/Linux), or **Change theme** in the command palette.
-  - Cycle System / Light / Dark: `Cmd+Option+Shift+A` (macOS) or `Ctrl+Alt+Shift+A` (Windows/Linux), or **Change appearance** in the command palette.
-- **Mobile**: Open **Settings → Appearance**. Mobile uses its own themes and text/code/terminal preferences and does not follow environment themes.
-  - On Android 12+, **Material You** pulls colors from your wallpaper (configurable separately for light and dark), and **Material You Layout** controls Material You shapes and spacing independently of the theme.
-
-To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
-
-## Composer context
-
-Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
-
-## Math
-
-Turn on **Settings → Appearance → Render math** (per device) to render LaTeX in agent replies and Markdown previews on web, desktop, and mobile.
-
-- Supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and fenced `math` blocks outside of code.
-- Currency like `$5 and $10` stays plain text; use `\$` to escape other literal dollar signs.
-- Copying a formula or exporting a table preserves the raw TeX. The composer and sent prompts do not typeset math.
-
-## Motion
-
-Sidebars, the right panel, and the terminal drawer open immediately by default. Adjust **Settings → Appearance → Panel animations** (0–400 ms) to enable transitions, unless OS reduced motion is enabled.
-=======
 - Enable **Composer context** on web or desktop to keep branch controls after the first message.
 - Enable **Render math** for LaTeX in replies and Markdown previews. Escape literal dollar signs with `\$`.
-- Set **Panel animations** to zero for instant transitions.
->>>>>>> refs/up/theirs
+- Turn off **Animate panels** to make the sidebar, right panel and terminal switch instantly. They also do while your system asks for reduced motion.
 
 ## Custom themes
 

@@ -1,7 +1,7 @@
 # T3 Code Mobile
 
 > [!NOTE]
-> To install the released app from the App Store or Google Play, see [Mobile app](../../docs/user/install.md#mobile-app). This guide covers building it from source.
+> To install the released app from the App Store or Google Play, see [Phone and tablet](../../docs/user/install.md#phone-and-tablet). This guide covers building it from source.
 
 ## Quickstart
 

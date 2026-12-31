@@ -1,14 +1,8 @@
 # T3 Code
 
-<<<<<<< refs/up/ours
 > **Fork:** this checkout is Matter, a fork of T3 Code. Read @matter/CONTEXT.md first; where it differs from this file, it wins. Working for a contributor rather than the maintainer? Start with its "Working for a contributor" section.
 
-T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
-||||||| refs/up/base
-T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
-=======
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server connects web, desktop, and mobile clients to provider CLIs and SDKs.
->>>>>>> refs/up/theirs
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
 

@@ -81,13 +81,7 @@ After fixing a permanent error, restart the host (`t3 service restart` or restar
 
 ## Report a problem
 
-<<<<<<< refs/up/ours
-Open an issue on [GitHub](https://github.com/current/matter/issues) with:
-||||||| refs/up/base
-Open an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
-=======
-Remove sensitive details before sharing diagnostics in an issue on [GitHub](https://github.com/pingdotgg/t3code/issues) with:
->>>>>>> refs/up/theirs
+Remove sensitive details before sharing diagnostics in an issue on [GitHub](https://github.com/current/matter/issues) with:
 
 - **Copy diagnostics** from the environment's **Details**
 - Output of `t3 connect status` on the host
