@@ -17,6 +17,7 @@ import {
   usePhoneCallsLoad,
 } from "../../addons/phoneApi";
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";
+import { usePrimaryEnvironmentId } from "../../state/environments";
 import {
   attachPresenceMotion,
   type MatterPresencePhase,
@@ -80,10 +81,15 @@ export function usePhoneCallStatusText(call: PhoneCall): string {
 
 /** Counts from the answer; nothing while it still rings. */
 function CallTimer({ call }: { readonly call: PhoneCall }) {
-  if (call.answeredAt === null) return null;
+  // Calls are read from the primary machine, so its clock stamped them.
+  const environmentId = usePrimaryEnvironmentId();
+  if (call.answeredAt === null || environmentId === null) return null;
   return (
     <span data-matter-live-timer>
-      <AgentElapsed agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }} />
+      <AgentElapsed
+        environmentId={environmentId}
+        agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
+      />
     </span>
   );
 }

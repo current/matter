@@ -272,11 +272,7 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
             />
           ) : null}
           {validation === null && submitError ? (
-            <p
-              role="alert"
-              className="text-destructive text-xs"
-              data-matter-link-pr-result="error"
-            >
+            <p role="alert" className="text-destructive text-xs" data-matter-link-pr-result="error">
               {submitError}
             </p>
           ) : null}

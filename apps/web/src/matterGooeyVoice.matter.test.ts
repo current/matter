@@ -64,7 +64,11 @@ describe("shouldShowMatterComposerContextStrip", () => {
     expect(shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: true })).toBe(true);
     expect(shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: false })).toBe(true);
     expect(
-      shouldShowMatterComposerContextStrip({ ...base, isDraftHeroState: false, workspaceModesOffered: false }),
+      shouldShowMatterComposerContextStrip({
+        ...base,
+        isDraftHeroState: false,
+        workspaceModesOffered: false,
+      }),
     ).toBe(true);
   });
 

@@ -641,10 +641,12 @@ function isCallStatusLive(call: PhoneCall, reconnecting: boolean, asking: boolea
 }
 
 function CallElapsed({ call }: { call: PhoneCall }) {
-  if (call.answeredAt === null) return null;
+  const environmentId = usePrimaryEnvironmentId();
+  if (call.answeredAt === null || environmentId === null) return null;
   return (
     <span className="msb-q msb-call-time">
       <AgentElapsed
+        environmentId={environmentId}
         agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
         compact
       />

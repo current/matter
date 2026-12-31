@@ -16,7 +16,7 @@ import { getDocumentActivity, subscribeDocumentActivity } from "../../../lib/doc
 import { randomUUID } from "../../../lib/utils";
 import { useEnvironmentScope } from "../../../state/session";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
-import { toDateTimeLocalValue } from "../../settings/scheduledTasksSettings.logic";
+import { toDateTimeLocalValue } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import {

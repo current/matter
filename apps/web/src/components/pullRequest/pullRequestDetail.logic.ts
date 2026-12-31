@@ -79,12 +79,6 @@ import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/re
 
 import { changeRequestTermKind } from "./changeRequestTerm";
 
-export {
-  readPullRequestDetailSnapshot,
-  resolveDisplayedPullRequestDetail,
-  writePullRequestDetailSnapshot,
-} from "./pullRequestDetailSnapshot.matter";
-
 export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
   merge: msg("Merge"),
   squash: msg("Squash and merge"),

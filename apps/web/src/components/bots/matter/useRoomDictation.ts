@@ -189,7 +189,6 @@ export function useRoomDictation({
     speech: actions,
     disabled,
     terminalOpen: false,
-    modelPickerOpen: false,
     targetRef: input,
   });
 

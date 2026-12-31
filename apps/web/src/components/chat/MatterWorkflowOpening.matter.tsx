@@ -161,7 +161,9 @@ export function MatterWorkflowOpeningBlock(props: Props) {
             </span>
           ) : (
             <span data-matter-wl-duration>
-              {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
+              {group?.workflow.startedAt ? (
+                <AgentElapsed environmentId={props.environmentId} agent={group.workflow} />
+              ) : null}
             </span>
           )}
         </CollapsibleTrigger>
@@ -367,7 +369,11 @@ function MatterWorkflowMemberRow(props: {
       }
       status={member.status}
       mode="workflow-member"
-      elapsed={settled && member.startedAt ? <AgentElapsed agent={member} /> : null}
+      elapsed={
+        settled && member.startedAt ? (
+          <AgentElapsed environmentId={props.environmentId} agent={member} />
+        ) : null
+      }
       openable={threadId !== null}
       leaving={props.leaving === true}
     />
@@ -411,7 +417,7 @@ function MatterWorkflowMemberRow(props: {
           )}
           providers={props.providers}
           driver={props.driver}
-          elapsed={<AgentElapsed agent={member} />}
+          elapsed={<AgentElapsed environmentId={props.environmentId} agent={member} />}
           status={member.status}
           result={member.result ?? member.error}
           progress={member.progress}
