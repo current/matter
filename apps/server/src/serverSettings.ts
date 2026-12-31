@@ -600,33 +600,8 @@ type ServerSettingsFileReport =
 export const readServerSettingsFileReport = Effect.gen(function* () {
   const { settingsPath } = yield* ServerConfig.ServerConfig;
   const fs = yield* FileSystem.FileSystem;
-<<<<<<< refs/up/ours
   const policy = yield* ManagedPolicy.ManagedPolicy;
   const managed = withInstallDefaults(policy.settings, settingsPath);
-  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
-  const { failure } = decodeSettingsFile(raw.value, managed);
-  if (failure === undefined) return Option.none();
-  const squashed = Cause.squash(failure);
-  return Option.some({
-    settingsPath,
-    reason: squashed instanceof Error ? squashed.message : String(squashed),
-  });
-}).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileFailure"));
-||||||| refs/up/base
-  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
-  const raw = yield* fs.readFileString(settingsPath).pipe(Effect.option);
-  if (Option.isNone(raw)) return Option.none<{ settingsPath: string; reason: string }>();
-  const { failure } = decodeSettingsFile(raw.value, managed);
-  if (failure === undefined) return Option.none();
-  const squashed = Cause.squash(failure);
-  return Option.some({
-    settingsPath,
-    reason: squashed instanceof Error ? squashed.message : String(squashed),
-  });
-}).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileFailure"));
-=======
-  const { settings: managed } = yield* ManagedPolicy.ManagedPolicy;
   const raw = yield* Effect.result(fs.readFileString(settingsPath));
   if (raw._tag === "Failure") {
     const reason = raw.failure.reason._tag;
@@ -651,7 +626,6 @@ export const readServerSettingsFileReport = Effect.gen(function* () {
   }
   return Option.none<ServerSettingsFileReport>();
 }).pipe(Effect.withSpan("ServerSettings.readServerSettingsFileReport"));
->>>>>>> refs/up/theirs
 const LegacyProviderSettingsJson = fromLenientJson(
   Schema.Struct({
     providers: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),

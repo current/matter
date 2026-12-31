@@ -162,13 +162,7 @@ export const make = (
       ) {
         terms.push("schedule_task");
       }
-<<<<<<< refs/up/ours
-      const found = (yield* tools)
-||||||| refs/up/base
-      const found = tools()
-=======
-      const matches = tools()
->>>>>>> refs/up/theirs
+      const matches = (yield* tools)
         .filter(
           (tool) =>
             tool.name !== TOOL_SEARCH &&

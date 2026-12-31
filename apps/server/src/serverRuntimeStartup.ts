@@ -663,21 +663,6 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
       ),
       // Recovery can rebind a thread to the folder it was launched with, and the worker starts turns.
       startEffectWorker: runStartupPhase(
-<<<<<<< refs/up/ours
-        "orchestration-v2.effect-worker.start",
-        startEffectWorkerWithRelay({
-          runWorker: EffectWorker.runDaemon,
-          startRelay: hasCloudPublicConfig ? agentAwarenessRelay.start() : Effect.void,
-          workerFiberRef: effectWorkerFiber,
-        }),
-||||||| refs/up/base
-        "orchestration-v2.effect-worker.start",
-        startEffectWorkerWithRelay({
-          runWorker: EffectWorker.runDaemon,
-          startRelay: agentAwarenessRelay.start(),
-          workerFiberRef: effectWorkerFiber,
-        }),
-=======
         "projects.relocate-scratch",
         managedFolders.relocateScratchProject,
       ).pipe(
@@ -686,12 +671,11 @@ const make = Effect.fn("serverRuntimeStartup.make")(function* (options?: Startup
             "orchestration-v2.effect-worker.start",
             startEffectWorkerWithRelay({
               runWorker: EffectWorker.runDaemon,
-              startRelay: agentAwarenessRelay.start(),
+              startRelay: hasCloudPublicConfig ? agentAwarenessRelay.start() : Effect.void,
               workerFiberRef: effectWorkerFiber,
             }),
           ),
         ),
->>>>>>> refs/up/theirs
       ),
       autoBootstrap: (serverConfig.autoBootstrapProjectFromCwd
         ? runStartupPhase(

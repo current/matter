@@ -15459,6 +15459,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         FROM orchestration_v2_projection_threads
           INDEXED BY orchestration_v2_projection_threads_guest_share_idx
         WHERE CASE WHEN json_valid(payload_json) THEN json_extract(payload_json, '$.guestShare.id') END IS NOT NULL
+          -- Matter: a link without an end lasts until the owner stops it.
           AND COALESCE(json_extract(payload_json, '$.guestShare.expiresAt') > ${now}, 1)
           AND deleted_at IS NULL
         ORDER BY json_extract(payload_json, '$.guestShare.expiresAt') DESC NULLS FIRST

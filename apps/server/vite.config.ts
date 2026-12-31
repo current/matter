@@ -25,43 +25,23 @@ import {
 export { shouldBundleCliDependency };
 
 const sourceDir = NodePath.join(import.meta.dirname, "src");
-<<<<<<< refs/up/ours
-const serverAssets = Object.fromEntries(
-  NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
-    .sort()
-    .map((file) => {
-      const path = file.replaceAll("\\", "/");
-      return [
-        path,
-        rebrandServerSource(
-          NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
-          `/${path}`,
-        ),
-      ];
-    }),
-);
-||||||| refs/up/base
-const serverAssets = Object.fromEntries(
-  NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
-    .sort()
-    .map((file) => [
-      file.replaceAll("\\", "/"),
-      NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
-    ]),
-);
-=======
 // Vitest also loads this config. Walking src here makes every cached test task
 // depend on unrelated files. Read the embedded assets only when packing the CLI.
 const readServerAssets = () =>
   Object.fromEntries(
     NodeFS.globSync("**/*.raw.{html,js,mjs,cjs}", { cwd: sourceDir })
       .sort()
-      .map((file) => [
-        file.replaceAll("\\", "/"),
-        NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
-      ]),
+      .map((file) => {
+        const path = file.replaceAll("\\", "/");
+        return [
+          path,
+          rebrandServerSource(
+            NodeFS.readFileSync(NodePath.join(sourceDir, file), "utf8"),
+            `/${path}`,
+          ),
+        ];
+      }),
   );
->>>>>>> refs/up/theirs
 
 const repoEnv = loadRepoEnv();
 const connectEnv = connectBuildEnv(repoEnv);

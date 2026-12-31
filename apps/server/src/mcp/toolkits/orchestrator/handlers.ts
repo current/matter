@@ -199,26 +199,14 @@ const handlers = {
         return yield* service.listThreads(scope, input);
       }),
     ),
-<<<<<<< refs/up/ours
     (_input, _environmentId, send) =>
-      Effect.zipWith(send, groupsHidden, (listed, hidden) =>
-        hidden ? { ...listed, threads: listed.threads.map(withoutGroup) } : listed,
-      ),
-||||||| refs/up/base
-    (_input, _environmentId, listed) =>
-      Effect.map(groupsHidden, (hidden) =>
-        hidden ? { ...listed, threads: listed.threads.map(withoutGroup) } : listed,
-      ),
-=======
-    (_input, _environmentId, listed) =>
-      Effect.map(McpInvocationContext.McpInvocationContext, (scope) => ({
+      Effect.zipWith(send, McpInvocationContext.McpInvocationContext, (listed, scope) => ({
         ...listed,
         threads: listed.threads.map((thread) => {
           const row = OrchestratorMcpService.threadListRowFor(scope, listed.projectId, thread);
           return scope.threadGroups === true ? row : withoutGroup(row);
         }),
       })),
->>>>>>> refs/up/theirs
   ),
   t3_thread_read: McpToolAccess.afterForwarding(
     McpToolAccess.readsHistory((input) =>
@@ -228,23 +216,11 @@ const handlers = {
         return yield* service.readThread(scope, input);
       }),
     ),
-<<<<<<< refs/up/ours
-    (_input, _environmentId, send) =>
-      Effect.zipWith(send, groupsHidden, (read, hidden) =>
-        hidden ? { ...read, thread: withoutGroup(read.thread) } : read,
-      ),
-||||||| refs/up/base
-    (_input, _environmentId, read) =>
-      Effect.map(groupsHidden, (hidden) =>
-        hidden ? { ...read, thread: withoutGroup(read.thread) } : read,
-      ),
-=======
-    (input, _environmentId, read) =>
-      Effect.map(McpInvocationContext.McpInvocationContext, (scope) => {
+    (input, _environmentId, send) =>
+      Effect.zipWith(send, McpInvocationContext.McpInvocationContext, (read, scope) => {
         const page = OrchestratorMcpService.threadReadPageFor(scope, input, read);
         return scope.threadGroups === true ? page : { ...page, thread: withoutGroup(page.thread) };
       }),
->>>>>>> refs/up/theirs
   ),
   t3_thread_update: McpToolAccess.writesThreads(
     (input) => [input.threadId],
@@ -270,7 +246,12 @@ const handlers = {
       Effect.gen(function* () {
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const remote = yield* RemoteDelegation.RemoteDelegation;
-        return yield* remote.followUp(scope, environmentId, input, send);
+        return yield* remote.whileSendingThere(
+          scope,
+          environmentId,
+          input.threadId,
+          Effect.flatMap(send, (sent) => remote.followUp(scope, environmentId, input, sent)),
+        );
       }),
   ),
   t3_thread_wait: McpToolAccess.reads((input) =>

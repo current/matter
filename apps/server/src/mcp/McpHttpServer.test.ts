@@ -2082,10 +2082,7 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
       "pull_request_review",
       "pull_request_merge",
     ].map((name) => ({ name, description: name, inputSchema: { type: "object" } }));
-    const exposure = McpToolExposure.make(
-      () => registered,
-      () => Effect.void,
-    );
+    const exposure = McpToolExposure.make(Effect.succeed(registered), () => Effect.void);
     const found = yield* exposure.search("session", "pull_request", { mode: "deferred-proxy" });
     expect(found.tools.map((tool) => tool.name)).toEqual(
       expect.arrayContaining(["pull_request_create", "pull_request_merge"]),
@@ -2096,10 +2093,7 @@ it.effect("tool_search for pull_request finds the tools that create and merge on
 
 // regression: #64624 Qwen Code's own tool_search answers for T3's and only finds listed tools.
 it("lists t3_submit_output to a proxying client before any search", () => {
-  const exposure = McpToolExposure.make(
-    () => [],
-    () => Effect.void,
-  );
+  const exposure = McpToolExposure.make(Effect.succeed([]), () => Effect.void);
   expect(exposure.isListed("session", "t3_submit_output", "deferred-proxy")).toBe(true);
 });
 

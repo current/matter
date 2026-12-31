@@ -7,6 +7,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as PgClient from "@effect/sql-pg/PgClient";
 import * as Drizzle from "drizzle-orm/effect-postgres";
 import { migrate } from "drizzle-orm/effect-postgres/migrator";
+import * as Clock from "effect/Clock";
 import * as Config from "effect/Config";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -22,14 +23,17 @@ import * as HttpServerRequest from "effect/http/HttpServerRequest";
 import * as RateLimiter from "effect/persistence/RateLimiter";
 
 import * as AgentActivityPublisher from "./agentActivity/AgentActivityPublisher.ts";
+import * as ClerkHttpClient from "./auth/ClerkHttpClient.ts";
 import * as IdentityProvider from "./auth/IdentityProvider.ts";
 import * as RelayConfiguration from "./Config.ts";
 import * as RelayDb from "./db.ts";
 import { isManagedEndpointHostname } from "./deploymentConfig.ts";
+import * as EnvironmentConnector from "./environments/EnvironmentConnector.ts";
 import * as HostRequests from "./environments/HostRequests.ts";
 import * as HookForwarder from "./hooks/HookForwarder.ts";
 import * as RequestLimits from "./http/RequestLimits.ts";
 import * as RelayRuntime from "./runtime.ts";
+import * as SharedCache from "./SharedCache.ts";
 import * as CloudflareDirect from "./standalone/cloudflareDirect.ts";
 import * as DnsRecordAlert from "./standalone/dnsRecordAlert.ts";
 import * as InProcessQueues from "./standalone/inProcessQueues.ts";
@@ -90,6 +94,9 @@ const layerRateLimiters = Layer.unwrap(
       Layer.succeed(HostRequests.HostRequestRateLimiter, {
         allowCreate: allow("host", HostRequests.HOST_REQUEST_CREATE_RATE_LIMIT),
       }),
+      Layer.succeed(EnvironmentConnector.ConnectProofRateLimiter, {
+        allow: allow("connect-proof", EnvironmentConnector.CONNECT_PROOF_RATE_LIMIT),
+      }),
       Layer.succeed(AgentActivityPublisher.AgentActivityPublishRateLimiter, {
         allow: allow("activity", AgentActivityPublisher.AGENT_ACTIVITY_PUBLISH_RATE_LIMIT),
       }),
@@ -100,6 +107,30 @@ const layerRateLimiters = Layer.unwrap(
     );
   }),
 ).pipe(Layer.provide(RateLimiter.layer), Layer.provide(RateLimiter.layerStoreMemory));
+
+const SHARED_CACHE_ENTRIES = 10_000;
+
+/** The Worker's isolates share Cloudflare's cache; this relay is one process, so memory does. */
+export const layerSharedCache = Layer.sync(SharedCache.SharedCache, () => {
+  const entries = new Map<string, { readonly value: string; readonly expiresAt: number }>();
+  return {
+    get: Effect.fnUntraced(function* (key) {
+      const entry = entries.get(key);
+      if (entry === undefined) return undefined;
+      if (entry.expiresAt > (yield* Clock.currentTimeMillis)) return entry.value;
+      entries.delete(key);
+      return undefined;
+    }),
+    put: Effect.fnUntraced(function* (key, value, ttlSeconds) {
+      const expiresAt = (yield* Clock.currentTimeMillis) + ttlSeconds * 1_000;
+      entries.delete(key);
+      entries.set(key, { value, expiresAt });
+      // The oldest entry goes first, so accounts that never come back can't fill the process.
+      const oldest = entries.keys().next();
+      if (entries.size > SHARED_CACHE_ENTRIES && !oldest.done) entries.delete(oldest.value);
+    }),
+  };
+});
 
 const parsePublicOrigin = (value: string | URL) => {
   const origin = value instanceof URL ? value : URL.parse(value);
@@ -144,6 +175,7 @@ export const makeHttpEffect = Effect.fn("Standalone.makeHttpEffect")(function* (
           LocalHookInbox.layer(directory),
           StandaloneEmails.layer,
           StandaloneTelemetry.layer,
+          layerSharedCache,
           layerRateLimiters,
         ),
       ),
@@ -210,10 +242,18 @@ const main = Effect.gen(function* () {
     ...(yield* StandaloneKeys.load(directory)),
   });
   const boundaries = Layer.mergeAll(
-    IdentityProvider.layerClerk,
+    IdentityProvider.layerClerk.pipe(
+      Layer.provide(ClerkHttpClient.layer),
+      Layer.provide(RelayRuntime.layerWebcrypto),
+    ),
     cloudflare,
-    NodeHttpClient.layerUndiciOptions({ allowH2: true, connect: { lookup: tunnelDns.lookup } }),
-  ).pipe(Layer.provideMerge(layerDb), Layer.provideMerge(config));
+  ).pipe(
+    Layer.provideMerge(
+      NodeHttpClient.layerUndiciOptions({ allowH2: true, connect: { lookup: tunnelDns.lookup } }),
+    ),
+    Layer.provideMerge(layerDb),
+    Layer.provideMerge(config),
+  );
   const context = yield* Layer.build(boundaries);
   const handle = yield* makeHttpEffect(directory).pipe(Effect.provide(context));
   const server = yield* NodeHttpServer.make(() => NodeHttp.createServer(), { host, port });

@@ -352,7 +352,6 @@ const allocatedBytes = (fs: FileSystem.FileSystem, file: string) =>
     ),
   );
 
-<<<<<<< refs/up/ours
 /** Every rule off, so each test turns on only what it checks. */
 const CLEANUP_OFF: StorageCleanupSettings = {
   ...DEFAULT_SERVER_SETTINGS.storageCleanup,
@@ -361,8 +360,7 @@ const CLEANUP_OFF: StorageCleanupSettings = {
   worktreeOnMerge: false,
   worktreeOnDelete: false,
 };
-||||||| refs/up/base
-=======
+
 const cleanupTestLayer = GitVcsDriver.layer.pipe(
   Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "storage-cleanup-" })),
   Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
@@ -401,7 +399,6 @@ beforeAll(() =>
     yield* command(cleanupRepo, ["commit", "-m", "initial"]);
   }).pipe(Effect.provide(cleanupTestLayer)),
 );
->>>>>>> refs/up/theirs
 
 const cleanupFixture = (
   storageCleanup: StorageCleanupSettings = {

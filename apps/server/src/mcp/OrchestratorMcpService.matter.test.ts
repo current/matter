@@ -18,6 +18,7 @@ import {
 } from "../matter/delegation/matterDelegationQueueHooks.ts";
 
 import * as ServerConfig from "../config.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
@@ -126,6 +127,7 @@ const serviceLayer = (
       Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
+        SqlitePersistence.layerMemory.pipe(Layer.provide(NodeServices.layer)),
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-matter-delegation-" }).pipe(
           Layer.provide(NodeServices.layer),
         ),

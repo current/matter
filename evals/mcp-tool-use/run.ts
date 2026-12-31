@@ -1037,39 +1037,23 @@ export const buildBase = (
     .toSorted()
     .join("\n");
   const { model } = options;
-<<<<<<< refs/up/ours
-  const append = options.nativeSubagent
-    ? ""
-    : forArm(
-        withMatterDesign(
-          options.design,
-          () =>
-            t3SystemAppend(
-              model,
-              options.deviceAccess,
-              options.browserAccess,
-              options.agentFeedback,
-            ),
-          options.claudeCloud,
-        ),
-        options.arm,
-      );
-||||||| refs/up/base
-  const append = options.nativeSubagent
-    ? ""
-    : forArm(
-        t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
-        options.arm,
-      );
-=======
   const append =
     options.nativeSubagent || options.outsideClient
       ? ""
       : forArm(
-          t3SystemAppend(model, options.deviceAccess, options.browserAccess, options.agentFeedback),
+          withMatterDesign(
+            options.design,
+            () =>
+              t3SystemAppend(
+                model,
+                options.deviceAccess,
+                options.browserAccess,
+                options.agentFeedback,
+              ),
+            options.claudeCloud,
+          ),
           options.arm,
         );
->>>>>>> refs/up/theirs
   const modelLine = `You are powered by the model named ${MODELS[model]}. The exact model ID is ${model}.`;
   const joined = systemTexts.join("\n");
   // The capture's home directory names its user. Cases use `/home/user` paths instead.
@@ -1714,7 +1698,6 @@ export const buildMessages = (sample: Sample) => {
     ? `${requestText}\n\n${SNOOZED_WAKE_NOTE}`
     : requestText;
   const scheduled = testCase.setup.precedingScheduledResponse;
-<<<<<<< refs/up/ours
   const orchestrator = testCase.setup.matterOrchestrator;
   const cloudAdvice = testCase.setup.claudeCloudAdvice;
   // ProviderTurnStartService joins a turn's hidden context parts in this order.
@@ -1743,24 +1726,6 @@ export const buildMessages = (sample: Sample) => {
   ].filter((part) => part !== undefined && part !== "");
   const prompt =
     turnContext.length === 0 ? userText : withInlineContext(turnContext.join("\n\n"), userText);
-  const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
-  // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
-  const bot = testCase.setup.matterBotTurn;
-  if (bot && (!bot.isolated || base.codex)) {
-    for (const entry of guidanceEntries("matter_bot_eval", botIdentityInstruction(bot), []))
-      push("user", text(`<external_${entry.key}>${entry.text}</external_${entry.key}>`));
-  }
-||||||| refs/up/base
-  const prompt = withInlineContext(
-    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
-    userText,
-  );
-  const childPrompt = () => taskPrompt({ task: prompt, role: delegateRole });
-=======
-  const prompt = withInlineContext(
-    sideChatContext ?? (scheduled === undefined ? "" : scheduledResponseContext(scheduled)),
-    userText,
-  );
   const childPrompt = () => {
     const task = taskPrompt({ task: prompt, role: delegateRole });
     const { linkedSender } = testCase.setup;
@@ -1768,7 +1733,12 @@ export const buildMessages = (sample: Sample) => {
       ? task
       : withMessageSenderNote({ createdBy: "agent", creationSource: "mcp", linkedSender }, task);
   };
->>>>>>> refs/up/theirs
+  // ClaudeAdapterV2 sends a turn's app context as blocks ahead of the prompt.
+  const bot = testCase.setup.matterBotTurn;
+  if (bot && (!bot.isolated || base.codex)) {
+    for (const entry of guidanceEntries("matter_bot_eval", botIdentityInstruction(bot), []))
+      push("user", text(`<external_${entry.key}>${entry.text}</external_${entry.key}>`));
+  }
   if (testCase.prompt !== "")
     push("user", text(role === "delegated-child" ? childPrompt() : prompt));
   // Claude Code gives a subagent its SubagentStart hooks' context as a reminder after the task.
