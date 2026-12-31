@@ -3260,16 +3260,13 @@ export const makeCursorAdapter = Effect.fn("makeCursorAdapter")(function* (
               runtimePolicy: turnInput.runtimePolicy,
               reportLaunch: true,
             });
-            const mcpSession = yield* McpProviderSession.withCommandsOnFirstUse(
-              agent.mcpSession,
-              {
-                agent: "cursor",
-                cwd: turnInput.runtimePolicy.cwd ?? process.cwd(),
-                environment: {
-                  ...adapterOptions.environment,
-                },
+            const mcpSession = yield* McpProviderSession.withCommandsOnFirstUse(agent.mcpSession, {
+              agent: "cursor",
+              cwd: turnInput.runtimePolicy.cwd ?? process.cwd(),
+              environment: {
+                ...adapterOptions.environment,
               },
-            );
+            });
             const known = yield* Ref.get(told);
             // A conversation this process has not sent to was told on its first run.
             const delivered =

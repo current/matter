@@ -127,9 +127,7 @@ import {
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { deliverableAgentFeedbackMode } from "../matter/agentFeedback.ts";
-import {
-  withoutNativePromptSuggestions,
-} from "../matter/composerPredictions/nativePromptSuggestions.ts";
+import { withoutNativePromptSuggestions } from "../matter/composerPredictions/nativePromptSuggestions.ts";
 import { pullRequestWatchWillWake } from "./pullRequestWatch.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as HostResources from "../resourceTelemetry/HostResources.ts";
@@ -397,9 +395,7 @@ interface OpenSessionInput {
 
 export interface ProviderSessionManagerV2Shape {
   readonly shutdown: Effect.Effect<void>;
-  readonly open: (
-    input: OpenSessionInput,
-  ) => Effect.Effect<
+  readonly open: (input: OpenSessionInput) => Effect.Effect<
     ProviderAdapter.ProviderAdapterSessionRuntime,
     ProviderSessionManagerV2Error,
     // Until it closes, another thread's open keeps this process, even after an outside update.
@@ -4805,9 +4801,7 @@ export const layerWithOptions = (
             // The recovery's "Check again" never stats a UNC path, so an outage there must not pause sending.
             Effect.catch((error) =>
               Effect.succeed(
-                isNetworkPath(cwd)
-                  ? error.reason._tag !== "NotFound"
-                  : !isUnreachableFolder(error),
+                isNetworkPath(cwd) ? error.reason._tag !== "NotFound" : !isUnreachableFolder(error),
               ),
             ),
           );

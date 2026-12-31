@@ -1446,8 +1446,7 @@ export const layer: Layer.Layer<
                   (source.status === "completed" &&
                     handoff.delivery === undefined &&
                     // Slash command turns defer history to the next turn.
-                    (isDeferredHandoff(handoff) ||
-                      commandMessageIds.has(source.userMessageId)))),
+                    (isDeferredHandoff(handoff) || commandMessageIds.has(source.userMessageId)))),
             )));
       const isSideChatHandoff = (handoff: OrchestrationV2ContextHandoff) =>
         projection.thread.lineage.sideChat === true &&
