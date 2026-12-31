@@ -400,31 +400,32 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
       ),
     ),
     // The answer started its run on the other machine. Only this side can record it as a task.
-    ({ threadId, requestId }, environmentId, answered) =>
+    ({ threadId, requestId }, environmentId, send) =>
       Effect.gen(function* () {
-        if (
-          !("started" in answered) ||
-          answered.started === undefined ||
-          threadId === undefined ||
-          requestId === undefined
-        )
-          return answered;
-        const { runId, status, message } = answered.started;
         const scope = yield* McpInvocationContext.McpInvocationContext;
         const remote = yield* RemoteDelegation.RemoteDelegation;
-        const { taskId } = yield* remote.followUp(
-          scope,
-          environmentId,
-          { message, answeredRequestId: requestId },
-          {
-            threadId,
-            messageId: MessageId.make(`async-answer:${requestId}`),
-            runId,
-            status,
-            delivery: status === "queued" ? "queued" : "started",
-          },
+        if (threadId === undefined || requestId === undefined) return yield* send;
+        const recorded = Effect.flatMap(
+          send,
+          Effect.fnUntraced(function* (answered) {
+            if (!("started" in answered) || answered.started === undefined) return answered;
+            const { runId, status, message } = answered.started;
+            const { taskId } = yield* remote.followUp(
+              scope,
+              environmentId,
+              { message, answeredRequestId: requestId },
+              {
+                threadId,
+                messageId: MessageId.make(`async-answer:${requestId}`),
+                runId,
+                status,
+                delivery: status === "queued" ? "queued" : "started",
+              },
+            );
+            return { sequence: answered.sequence, ...(taskId === undefined ? {} : { taskId }) };
+          }),
         );
-        return { sequence: answered.sequence, ...(taskId === undefined ? {} : { taskId }) };
+        return yield* remote.whileSendingThere(scope, environmentId, threadId, recorded);
       }),
   ),
   t3_submit_output: McpToolAccess.actsAsCaller((input) =>
