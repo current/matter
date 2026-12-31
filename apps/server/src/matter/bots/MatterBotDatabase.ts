@@ -44,9 +44,6 @@ export const layer = Layer.effectDiscard(
         yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_holds (
           task_id TEXT PRIMARY KEY REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
           until TEXT NOT NULL, saved_at TEXT NOT NULL)`;
-        // Tasks parked before holds were recorded.
-        yield* sql`INSERT OR IGNORE INTO matter_routine_holds(task_id,until,saved_at)
-          SELECT task_id,resume,'' FROM matter_bot_usage_parks`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_turns (run_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, day TEXT NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_turns_by_day ON matter_bot_turns(bot_id,day)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_router (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL, failed_sequence INTEGER, failures INTEGER NOT NULL DEFAULT 0)`;

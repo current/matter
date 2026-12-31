@@ -2394,8 +2394,11 @@ export const layer = Layer.effect(
         FROM scheduled_tasks
         LEFT JOIN matter_routine_holds h USING(task_id)
         WHERE enabled = 1 AND next_run_at IS NOT NULL AND last_run_status <> 'running'
-          -- A hold the clock saved while it was ahead is as wrong as any other slot.
-          AND (h.until IS NULL OR h.until <> next_run_at OR h.saved_at > ${iso(now)})
+          -- A hold the clock saved while it was ahead is as wrong as any other slot. A task parked
+          -- before holds were recorded has only its usage park.
+          AND CASE WHEN h.until = next_run_at THEN h.saved_at > ${iso(now)}
+            ELSE NOT EXISTS (SELECT 1 FROM matter_bot_usage_parks p
+              WHERE p.task_id = scheduled_tasks.task_id AND p.resume = next_run_at) END
       `.pipe(NodeSqliteClient.readOnly);
       for (const row of rows) {
         const schedule = yield* Effect.option(decodeScheduleJson(row.schedule_json));

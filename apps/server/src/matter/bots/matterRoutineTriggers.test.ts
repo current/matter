@@ -455,6 +455,8 @@ describe("next runs Matter moves on purpose", () => {
       );
       expect(moved).toEqual({ held: until, ordinary: "2026-12-10T23:00:00.000Z", prompts: [] });
 
+      // A routine parked by a version from before holds has only its usage park.
+      if (why === "usage") yield* sql`DELETE FROM matter_routine_holds`;
       const restarted = yield* poll(gmail, "2026-12-10T10:00:00.000Z", () => true);
       expect(restarted).toEqual(moved);
 
