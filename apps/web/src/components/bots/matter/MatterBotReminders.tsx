@@ -1,3 +1,4 @@
+import { toDateTimeLocalValue } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -16,7 +17,6 @@ import { getDocumentActivity, subscribeDocumentActivity } from "../../../lib/doc
 import { randomUUID } from "../../../lib/utils";
 import { useEnvironmentScope } from "../../../state/session";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
-import { toDateTimeLocalValue } from "../../settings/scheduledTasksSettings.logic";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import {

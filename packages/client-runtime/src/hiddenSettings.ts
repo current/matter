@@ -1,7 +1,7 @@
 import { normalizeSearchText } from "@t3tools/shared/searchRanking";
 import { msg } from "gt-i18n";
 
-const HIDDEN_SETTINGS_PHRASE = "i love slop";
+const HIDDEN_SETTINGS_PHRASE = "experimental";
 
 export const hiddenSettingsTitle = msg("Slop");
 

@@ -1,3 +1,4 @@
+import { toDateTimeLocalValue } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   isMatterReminderTime,
@@ -11,7 +12,6 @@ import * as Schema from "effect/Schema";
 
 import { matterApiConfigFor, matterApiFetch } from "../../../addons/matterApi";
 import { environmentSession, sessionHasScope } from "../../../state/session";
-import { toDateTimeLocalValue } from "../../settings/scheduledTasksSettings.logic";
 import { currentBotDayHost, type BotDayHost } from "./useBotDayHosts";
 
 export const MAX_PENDING_REMINDERS = 32;

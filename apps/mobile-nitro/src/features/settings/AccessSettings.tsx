@@ -54,6 +54,7 @@ const settingsAtom = createAccessSettingsAtom({
   linkStateAtom,
   relayDiscoveryAtom: relayEnvironmentDiscovery.stateValueAtom,
   cloudConfigured: () => true,
+  relayUrl: () => RELAY_URL,
 });
 
 const {
