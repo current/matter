@@ -3562,8 +3562,9 @@ const make = Effect.gen(function* () {
         });
       const { dialogId, accept, promptText, authChallengeId } = response;
       if (
-        tab.dialog?.authChallengeId === authChallengeId &&
-        (dialogId === undefined || tab.dialog?.dialogId === dialogId)
+        tab.dialog &&
+        tab.dialog.authChallengeId === authChallengeId &&
+        (dialogId === undefined || tab.dialog.dialogId === dialogId)
       )
         follow(tab);
       await resolveDialog(tab, { dialogId, accept, promptText, authChallengeId });
