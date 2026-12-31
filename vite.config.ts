@@ -7,30 +7,6 @@ import packageConfig from "./vite.package.config.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
 import matterMockSoupAllowlist from "./matter/legacy-mock-soup-allowlist.json" with { type: "json" };
 
-<<<<<<< refs/up/ours
-const TEST_EXCLUDE = [
-  "**/.repos/**",
-  "**/.t3/**",
-  // Agents' nested worktrees hold copies of every test, and file filters match them as substrings.
-  "**/.claude/**",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/dist-electron/**",
-  "**/.{idea,git,cache,output,temp}/**",
-];
-
-||||||| refs/up/base
-const TEST_EXCLUDE = [
-  "**/.repos/**",
-  "**/.t3/**",
-  "**/node_modules/**",
-  "**/dist/**",
-  "**/dist-electron/**",
-  "**/.{idea,git,cache,output,temp}/**",
-];
-
-=======
->>>>>>> refs/up/theirs
 // Directories whose tests belong to a package's own test config. desktop also
 // owns the kde-snap-shot tests through its `include`.
 const TEST_CONFIG_PACKAGES = [

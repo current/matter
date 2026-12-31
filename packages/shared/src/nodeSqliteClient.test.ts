@@ -604,7 +604,6 @@ it.effect("keeps read-only work inside a write transaction on the writer", () =>
   ),
 );
 
-<<<<<<< refs/up/ours
 it.effect("applies connection pragmas to the worker writer and readers", () =>
   Effect.gen(function* () {
     const { filename } = yield* makeTempDatabase;
@@ -625,8 +624,9 @@ it.effect("applies connection pragmas to the worker writer and readers", () =>
         }),
       ),
     );
-||||||| refs/up/base
-=======
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+);
+
 it.effect("writes again after the writer stops, with the caller's pragmas intact", () =>
   Effect.gen(function* () {
     const { filename } = yield* makeTempDatabase;
@@ -664,7 +664,6 @@ it.effect("writes again after the writer stops, with the caller's pragmas intact
         { name: "next" },
       ]);
     }).pipe(Effect.provide(SqliteClient.layer({ filename, writerWorker: true })));
->>>>>>> refs/up/theirs
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 

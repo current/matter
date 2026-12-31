@@ -137,7 +137,6 @@ describe("threadsThatWentIdle", () => {
   });
 });
 
-<<<<<<< refs/up/ours
 describe("firstListedThreads", () => {
   it("returns a new environment's newest idle threads, and nothing once it is listed", () => {
     const rows = Array.from({ length: 10 }, (_, index) => ({
@@ -149,8 +148,9 @@ describe("firstListedThreads", () => {
     expect(firstListedThreads(threadsThatWentIdle(new Map(), rows, now).seen, rows, now)).toEqual(
       [],
     );
-||||||| refs/up/base
-=======
+  });
+});
+
 describe("startIdleThreadPageSaver", () => {
   it("saves each finished thread once while rows keep their object, move and leave the list", () => {
     const row = (...args: Parameters<typeof thread>) =>
@@ -177,6 +177,5 @@ describe("startIdleThreadPageSaver", () => {
     expect(saved).toEqual(["b", "a"]);
     stop();
     registry.dispose();
->>>>>>> refs/up/theirs
   });
 });
