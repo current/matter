@@ -247,14 +247,10 @@ export interface ComposerPromptEditorProps {
   showPlaceholderWithContext?: boolean;
   /** Rendered after the placeholder text, such as a key hint. */
   placeholderSuffix?: ReactNode;
-<<<<<<< refs/up/ours
   /** Matter: rendered instead of the placeholder text, which stays the accessible placeholder. */
   placeholderContent?: ReactNode;
-||||||| refs/up/base
-=======
   /** Set while the placeholder is an offer the user can take, and different for each offer. */
   offerId?: string | null;
->>>>>>> refs/up/theirs
   ariaLabel?: string | undefined;
   suggestionListId?: string | undefined;
   activeSuggestionId?: string | undefined;
@@ -1438,12 +1434,8 @@ function ComposerPromptEditorTiptapInner(
     className,
     placeholderClassName,
     placeholderSuffix,
-<<<<<<< refs/up/ours
     placeholderContent,
-||||||| refs/up/base
-=======
     offerId = null,
->>>>>>> refs/up/theirs
     onChange,
     onVisibleSelectionChange,
     onCommandKeyDown,
@@ -2858,15 +2850,9 @@ function ComposerPromptEditorTiptapInner(
               onCopyCapture={(event) => handleCopyCut(event, false)}
               onCutCapture={(event) => handleCopyCut(event, true)}
             />
-<<<<<<< refs/up/ours
-            {isEmpty &&
+            {(isEmpty || keepsOfferSpace) &&
             (contextRecords.size === 0 || props.showPlaceholderWithContext) &&
             placeholder ? (
-||||||| refs/up/base
-            {isEmpty && contextRecords.size === 0 && placeholder ? (
-=======
-            {(isEmpty || keepsOfferSpace) && contextRecords.size === 0 && placeholder ? (
->>>>>>> refs/up/theirs
               <div
                 dir="auto"
                 className={cn(

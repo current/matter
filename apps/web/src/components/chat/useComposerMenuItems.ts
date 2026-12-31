@@ -303,13 +303,10 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-<<<<<<< refs/up/ours
         ...matterInteractionModeSlashItems(messages, nativeGoalProvider, planModeSupported),
         ...(orchestrateEnabled === undefined
           ? []
           : matterOrchestrateSlashItems(messages, orchestrateEnabled)),
-||||||| refs/up/base
-=======
         {
           id: "slash:wrapped",
           type: "slash-command",
@@ -317,7 +314,6 @@ export function useComposerMenuItems({
           label: "/wrapped",
           description: messages(WRAPPED_COMMAND_DESCRIPTION),
         },
->>>>>>> refs/up/theirs
         ...(secretAvailable
           ? ([
               {

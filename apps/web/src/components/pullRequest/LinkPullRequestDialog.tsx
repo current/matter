@@ -271,18 +271,9 @@ function LinkPullRequestDialog({ open, threadRef, onOpenChange }: LinkPullReques
               link={resolved.link}
             />
           ) : null}
-<<<<<<< refs/up/ours
-          {(validation ?? submitError) ? (
-            <p className="text-destructive text-xs" data-matter-link-pr-result="error">
-              {validation ?? submitError}
-||||||| refs/up/base
-          {(validation ?? submitError) ? (
-            <p className="text-destructive text-xs">{validation ?? submitError}</p>
-=======
           {validation === null && submitError ? (
-            <p role="alert" className="text-destructive text-xs">
+            <p role="alert" className="text-destructive text-xs" data-matter-link-pr-result="error">
               {submitError}
->>>>>>> refs/up/theirs
             </p>
           ) : null}
         </DialogPanel>

@@ -1703,32 +1703,6 @@ export function useComposerSend(input: ComposerSendInput) {
         }),
       );
     }
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-    const sentDraftThreadRef = isLocalDraftThread
-      ? scopeThreadRef(environmentId, threadIdForSend)
-      : null;
-    // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
-    if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
-    const messageSent = Promise.withResolvers<void>();
-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
-    writeToEditor("");
-
-=======
-    const sentDraftThreadRef = isLocalDraftThread
-      ? scopeThreadRef(environmentId, threadIdForSend)
-      : null;
-    // Keep new-thread flows from reusing this draft while attachments and worktree setup settle.
-    if (sentDraftThreadRef) markPromotedDraftThreadByRef(sentDraftThreadRef);
-    const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
-    let markMessageSent!: () => void;
-    const messageSent = new Promise<void>((resolve) => {
-      markMessageSent = resolve;
-    });
-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent });
-    writeToEditor("");
-
->>>>>>> refs/up/theirs
     const title = deriveComposerSendTitle(sendSnapshot, m);
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
@@ -1758,8 +1732,12 @@ export function useComposerSend(input: ComposerSendInput) {
         });
       }
     }
-    const messageSent = Promise.withResolvers<void>();
-    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
+    const wasFollowUpDraft = isFollowUpDraft(composerDraftTarget);
+    let markMessageSent!: () => void;
+    const messageSent = new Promise<void>((resolve) => {
+      markMessageSent = resolve;
+    });
+    clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent });
     writeToEditor("");
 
     let failure: AtomCommandResult<unknown, unknown> | null = null;
@@ -1945,32 +1923,9 @@ export function useComposerSend(input: ComposerSendInput) {
         failure = startResult;
       } else {
         turnStartSucceeded = true;
-<<<<<<< refs/up/ours
         if (isServerThread) {
           clearPersistedComposerInteractionMode(composerDraftTarget, sendInteractionMode);
         }
-        if (isSkillReloadCommand(trimmed)) {
-          void refreshProviders({
-            environmentId,
-            input: {
-              instanceId: ctxSelectedModelSelection.instanceId,
-              cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
-              fresh: true,
-            },
-          });
-        }
-||||||| refs/up/base
-        if (isSkillReloadCommand(trimmed)) {
-          void refreshProviders({
-            environmentId,
-            input: {
-              instanceId: ctxSelectedModelSelection.instanceId,
-              cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
-              fresh: true,
-            },
-          });
-        }
-=======
         const skillRefresh = skillReloadRefresh({
           prompt: trimmed,
           environmentId,
@@ -1978,7 +1933,6 @@ export function useComposerSend(input: ComposerSendInput) {
           cwd: activeThread.worktreePath ?? activeProject.workspaceRoot,
         });
         if (skillRefresh) void refreshProviders(skillRefresh);
->>>>>>> refs/up/theirs
         if (checkoutPullRequestUrl) {
           linkCheckoutPullRequest(
             scopeThreadRef(environmentId, threadIdForSend),

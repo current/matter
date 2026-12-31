@@ -996,21 +996,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const canStop =
       agent &&
       (agent.origin === "app_owned" ||
-<<<<<<< refs/up/ours
-        (agent.origin === "provider_native" &&
-          isClaudeCodeDriver(agent.driver) &&
-          agent.runId != null &&
-          agent.nativeTaskRef?.strength === "strong" &&
-          agent.nativeTaskRef.nativeId !== null &&
-||||||| refs/up/base
-        (agent.origin === "provider_native" &&
-          agent.driver === "claudeAgent" &&
-          agent.runId != null &&
-          agent.nativeTaskRef?.strength === "strong" &&
-          agent.nativeTaskRef.nativeId !== null &&
-=======
         (canStopNativeSubagent(agent) &&
->>>>>>> refs/up/theirs
           ["pending", "running", "waiting"].includes(agent.nativeStatus))) &&
       agent.startedAt &&
       ["pending", "running", "waiting"].includes(agent.status);

@@ -389,19 +389,11 @@ export function DevicePanel(props: {
                 {hostReady && grouped.length > 0 ? (
                   <div className="w-full space-y-6 text-left">
                     {grouped.map((group) => (
-<<<<<<< refs/up/ours
-                      <section key={group.platform} className="space-y-3">
+                      <section key={group.kind} className="space-y-3">
                         <div
                           className="flex items-center gap-2 text-sm text-muted-foreground"
                           data-matter-device-group-label=""
                         >
-||||||| refs/up/base
-                      <section key={group.platform} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-=======
-                      <section key={group.kind} className="space-y-3">
-                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
->>>>>>> refs/up/theirs
                           <Smartphone className="size-4 shrink-0" />
                           <h3 className="font-medium">
                             {group.kind === "running"

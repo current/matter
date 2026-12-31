@@ -273,6 +273,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       setGeometry((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
     });
     return () => cancelAnimationFrame(id);
+    // oxlint-disable react/exhaustive-effect-dependencies -- an edit, a page switch or a re-measure request moves the measured boxes
   }, [
     altHeld,
     agentFrames,
@@ -288,6 +289,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
     selection,
     domVersion,
   ]);
+  // oxlint-enable react/exhaustive-effect-dependencies
 
   const single = geometry.selection.length === 1 ? geometry.selection[0]! : null;
   const singleIndex =
@@ -365,6 +367,7 @@ export const CanvasOverlay = memo(function CanvasOverlay({
       const value = values[Number(span.getAttribute(CHIP_META_ATTRIBUTE))];
       if (value !== undefined && span.textContent !== value) span.textContent = value;
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a new measurement is what replaces the previews
   }, [geometry, latestChip, root]);
 
   // A zoom moves the badge (screen-sized, under the selection) against the pins it may cover.

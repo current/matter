@@ -11,14 +11,8 @@ export function guestBubbleClassName(pending: boolean): string {
 export function GuestMessageName({ name }: { readonly name: string }) {
   const gt = useGT();
   return (
-<<<<<<< refs/up/ours
-    <p className="me-1 text-2xs text-guest-foreground" data-matter-guest-name="">
-||||||| refs/up/base
-    <p className="me-1 text-2xs text-guest-foreground">
-=======
     // Keep the absolute sr-only label inside the timeline so it cannot extend the chat column.
-    <p className="relative me-1 text-2xs text-guest-foreground">
->>>>>>> refs/up/theirs
+    <p className="relative me-1 text-2xs text-guest-foreground" data-matter-guest-name="">
       {name}
       <span className="sr-only">
         {" "}

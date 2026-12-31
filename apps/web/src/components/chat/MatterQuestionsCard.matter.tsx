@@ -13,7 +13,7 @@ import { useGT } from "gt-react";
 import { type CSSProperties, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
-import { useOwnerWindow } from "~/lib/ownerWindow";
+import { isElementOfAnyWindow, useOwnerWindow } from "~/lib/ownerWindow";
 import { markdownProseDirection, textDirection } from "~/textDirection";
 import { isInSideChatPane } from "~/lib/sideChatPane";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -21,6 +21,7 @@ import { derivePendingUserInputProgress } from "../../pendingUserInput";
 import type { PendingUserInput } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { BackgroundThreadContext } from "./backgroundThread";
+import { ESCAPE_LAYER_SELECTOR } from "./composerFocusRedirect";
 import { matterAnimatedHeightRef } from "./matterCardMotion.matter";
 import { matterQuestionAsker } from "./matterChildQuestions.matter";
 import { answerBoxShortcutDigit, isComposerEditorElement } from "./questionShortcuts";
@@ -28,7 +29,7 @@ import { answerBoxShortcutDigit, isComposerEditorElement } from "./questionShort
 const OPTION_LETTERS = "ABCDEFGHI";
 const SINGLE_SELECT_ADVANCE_DELAY_MS = 200;
 const SHORTCUT_BLOCKERS =
-  'select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]';
+  'select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="alertdialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]';
 
 /** The option a key picks: 1–9 or A–I, in row order; the custom row takes the next slot. */
 export function matterQuestionShortcutIndex(key: string): number | null {
@@ -97,6 +98,12 @@ export function MatterQuestionsCard({
   const activeQuestion = progress.activeQuestion;
   const customAnswerActive = progress.customAnswer.trim().length > 0;
   const allowsCustomAnswer = activeQuestion?.allowCustomAnswer !== false;
+  const maxSelections = activeQuestion?.multiSelect ? activeQuestion.maxSelections : undefined;
+  // An answer with more picks than the agent allows is refused, so a further pick does nothing.
+  const atMaxSelections =
+    maxSelections !== undefined &&
+    !customAnswerActive &&
+    progress.selectedOptionValues.length >= maxSelections;
   const isLast = progress.isLastQuestion;
   const canContinue = !responseDisabled && (isLast ? progress.isComplete : progress.canAdvance);
   const ownerDocument = useOwnerWindow().document;
@@ -150,6 +157,11 @@ export function MatterQuestionsCard({
     return () => clearAutoAdvance(autoAdvanceTimerRef);
   }, [activeQuestion?.id, isResponding, responseDisabled]);
 
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- typing in the composer replaces the picked option, so it stops that option's auto-advance timer
+  useEffect(() => {
+    if (progress.customAnswer.length > 0) clearAutoAdvance(autoAdvanceTimerRef);
+  }, [progress.customAnswer]);
+
   const handleAdvance = () => {
     clearAutoAdvance(autoAdvanceTimerRef);
     advance();
@@ -158,6 +170,7 @@ export function MatterQuestionsCard({
   const selectOption = (questionId: string, optionValue: string, from: "click" | "key") => {
     if (responseDisabled) return;
     clearAutoAdvance(autoAdvanceTimerRef);
+    if (atMaxSelections && !progress.selectedOptionValues.includes(optionValue)) return;
     if (!onToggleOption(questionId, optionValue) || activeQuestion?.multiSelect) return;
     setOptimisticSelect({ questionId, optionValue });
     // With previews, picking one shows it; Continue confirms.
@@ -212,11 +225,13 @@ export function MatterQuestionsCard({
         return;
       }
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
-      if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
-      if (target instanceof HTMLElement && target.closest(SHORTCUT_BLOCKERS)) return;
+      if (isElementOfAnyWindow(target) && target.closest(`input, textarea, ${SHORTCUT_BLOCKERS}`)) {
+        return;
+      }
+      if (ownerDocument.querySelector(ESCAPE_LAYER_SELECTOR) !== null) return;
       if (event.key === "Enter" && !event.shiftKey) {
         if (
-          target instanceof HTMLElement &&
+          isElementOfAnyWindow(target) &&
           target.closest("button:not([data-matter-qp-option]), a[href], summary")
         ) {
           return;
@@ -324,7 +339,11 @@ export function MatterQuestionsCard({
               />
             </div>
             {activeQuestion.multiSelect ? (
-              <p data-matter-qp-hint="">{gt`Select all that apply`}</p>
+              <p data-matter-qp-hint="">
+                {maxSelections === undefined
+                  ? gt`Select all that apply`
+                  : gt`Select up to ${{ count: maxSelections }}`}
+              </p>
             ) : null}
             <div
               ref={optionsRef}

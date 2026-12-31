@@ -2104,7 +2104,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
     const copyMarkdown = markdownImageCopy(altText, srcString, authoredTitle);
     const { className, style: _style, width, height, ...imageProps } = props;
     const authoredSizeStyle = authoredImageSizeStyle(width, height);
-<<<<<<< refs/up/ours
     const hostMedia = use(MatterHostMediaContext);
     if (hostMedia !== null && hostMedia.serves(srcString)) {
       return (
@@ -2121,16 +2120,6 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       );
     }
-    const hostImageUrl = use(HostImageUrlContext);
-    const imageSource = classifyMarkdownImageSource(
-      classifiedSrc,
-      // A guest reads the host's paths relative to the project, and asks for images by them.
-      imageBaseDir ?? cwd,
-      hostImageUrl !== null && (imageBaseDir ?? cwd) === undefined,
-    );
-||||||| refs/up/base
-    const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
-=======
     const attachedImages = use(AttachedImagesContext);
     if (attachedImages && srcString.startsWith("attachment:")) {
       const authoredName = srcString.slice("attachment:".length);
@@ -2154,8 +2143,13 @@ const CHAT_MARKDOWN_COMPONENTS = {
         />
       );
     }
-    const imageSource = classifyMarkdownImageSource(classifiedSrc, imageBaseDir ?? cwd);
->>>>>>> refs/up/theirs
+    const hostImageUrl = use(HostImageUrlContext);
+    const imageSource = classifyMarkdownImageSource(
+      classifiedSrc,
+      // A guest reads the host's paths relative to the project, and asks for images by them.
+      imageBaseDir ?? cwd,
+      hostImageUrl !== null && (imageBaseDir ?? cwd) === undefined,
+    );
     const mediaKind = mediaKindFromPath(classifiedSrc);
     if (sourceControlContent && imageSource._tag === "WorkspaceFile") {
       return (
@@ -2719,14 +2713,8 @@ function getFinishedMarkdownElements(
 }
 
 function ChatMarkdown({
-<<<<<<< refs/up/ours
   text: arrivedText,
-||||||| refs/up/base
-  text,
-=======
-  text,
   tree,
->>>>>>> refs/up/theirs
   className,
   inline = false,
   lineBreaks = false,
@@ -2788,55 +2776,6 @@ function ChatMarkdown({
           streamingBlocks.tail.includes("★ Insight")
         : text.includes("★ Insight")),
   });
-<<<<<<< refs/up/ours
-  const sources =
-    streamingBlocks === null
-      ? [
-          <MarkdownSource
-            key={0}
-            text={text}
-            offset={0}
-            markdown={markdown}
-            cache={!props.isStreaming}
-            animation={stream.animation}
-          />,
-        ]
-      : [
-          ...getFinishedMarkdownElements(streamingBlocks.finished, markdown, stream.animation),
-          <MarkdownSource
-            key={streamingBlocks.finished.length}
-            text={streamingBlocks.tail}
-            offset={streamingBlocks.finishedLength}
-            markdown={markdown}
-            // Every block before the last is finished, so its parse can be reused.
-            cache={!props.isStreaming}
-            animation={stream.animation}
-          />,
-        ];
-||||||| refs/up/base
-  const sources =
-    streamingBlocks === null
-      ? [
-          <MarkdownSource
-            key={0}
-            text={text}
-            offset={0}
-            markdown={markdown}
-            cache={!props.isStreaming}
-          />,
-        ]
-      : [
-          ...getFinishedMarkdownElements(streamingBlocks.finished, markdown),
-          <MarkdownSource
-            key={streamingBlocks.finished.length}
-            text={streamingBlocks.tail}
-            offset={streamingBlocks.finishedLength}
-            markdown={markdown}
-            // Every block before the last is finished, so its parse can be reused.
-            cache={!props.isStreaming}
-          />,
-        ];
-=======
   const linkRevision = tree ? recordMarkdownLinkSources(tree, text) : 0;
   const sources = tree ? (
     <ChatMarkdownTextContext value={text}>
@@ -2852,11 +2791,12 @@ function ChatMarkdown({
         offset={0}
         markdown={markdown}
         cache={!props.isStreaming}
+        animation={stream.animation}
       />,
     ]
   ) : (
     [
-      ...getFinishedMarkdownElements(streamingBlocks.finished, markdown),
+      ...getFinishedMarkdownElements(streamingBlocks.finished, markdown, stream.animation),
       <MarkdownSource
         key={streamingBlocks.finished.length}
         text={streamingBlocks.tail}
@@ -2864,10 +2804,10 @@ function ChatMarkdown({
         markdown={markdown}
         // Every block before the last is finished, so its parse can be reused.
         cache={!props.isStreaming}
+        animation={stream.animation}
       />,
     ]
   );
->>>>>>> refs/up/theirs
 
   return (
     <Root

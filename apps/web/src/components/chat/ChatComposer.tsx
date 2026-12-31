@@ -3278,15 +3278,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly staysInThread?: boolean;
     },
   ) => {
-<<<<<<< refs/up/ours
     if (botSendBlocked) {
       event?.preventDefault();
       return false;
     }
-||||||| refs/up/base
-=======
     const sendIntent = options?.staysInThread ? "foreground" : submissionIntent;
->>>>>>> refs/up/theirs
     if (voiceInputActive && !options?.afterDictation) {
       event?.preventDefault();
       if (speechInput.freezesEditor) return false;
@@ -3605,19 +3601,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const freshSessionArmed = useFreshSessionArmed(scopedThreadKey(routeThreadRef));
   const replyTo = composerDraft?.replyTo ?? null;
   // Offered only where the default placeholder would show, so it never hides a pending question.
-<<<<<<< refs/up/ours
   // Matter: no phase check; the hook already drops it once a newer run starts, and a turn waiting
   // on background work counts as "running" here although the user can answer it.
-  const offeredPromptSuggestion =
+  const offer =
     // Matter: no typed suggestion while you're talking to Voice Mode here.
     !voiceModeHere &&
-||||||| refs/up/base
-  const offeredPromptSuggestion =
-    phase !== "running" &&
-=======
-  const offer =
-    phase !== "running" &&
->>>>>>> refs/up/theirs
     !isSendBusy &&
     !freshSessionArmed &&
     !voiceInputActive &&
@@ -5844,7 +5832,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                                       botChatPlaceholder(botPresentation, gt, botAttachments) ??
                                       m(DEFAULT_COMPOSER_PLACEHOLDER))
                     }
-<<<<<<< refs/up/ours
+                    offerId={offer?.runId ?? null}
                     showPlaceholderWithContext={botAttachments}
                     placeholderContent={
                       offeredPromptSuggestion !== null &&
@@ -5853,30 +5841,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                         <PromptPredictionGhost
                           text={offeredPromptSuggestion}
                           onAccept={() => {
-||||||| refs/up/base
-                    placeholderSuffix={
-                      offeredPromptSuggestion !== null ? (
-                        // The placeholder ignores pointer events so clicks reach the editor; only this hint opts back in.
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          aria-label={gt`Use suggested prompt`}
-                          className="pointer-events-auto relative ms-2 -top-px inline-flex cursor-pointer rounded pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
-                          onPointerDown={(event) => event.preventDefault()}
-                          onClick={() => {
-=======
-                    offerId={offer?.runId ?? null}
-                    placeholderSuffix={
-                      offeredPromptSuggestion !== null ? (
-                        // The placeholder ignores pointer events so clicks reach the editor; only this hint opts back in.
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          aria-label={gt`Use suggested prompt`}
-                          className="pointer-events-auto relative ms-2 -top-px inline-flex cursor-pointer rounded pointer-coarse:after:absolute pointer-coarse:after:left-1/2 pointer-coarse:after:top-1/2 pointer-coarse:after:size-full pointer-coarse:after:min-h-11 pointer-coarse:after:min-w-11 pointer-coarse:after:-translate-x-1/2 pointer-coarse:after:-translate-y-1/2 [&:hover_kbd]:text-foreground"
-                          onPointerDown={(event) => event.preventDefault()}
-                          onClick={() => {
->>>>>>> refs/up/theirs
                             const accepted = promptSuggestionToAccept(
                               offeredPromptSuggestion,
                               promptRef.current,

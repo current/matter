@@ -67,6 +67,7 @@ export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
       setBoxes(next);
     });
     return () => cancelAnimationFrame(id);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- an edit or a frame's first render moves the measured layers
   }, [camera, domVersion, elementFor, frames, linkKey, root]);
 
   if (links.length === 0) return null;

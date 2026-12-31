@@ -731,7 +731,6 @@ it("notifies like the sidebar when the filtered project has not loaded", async (
   expect(TestNotification.sent.map(({ title }) => title)).toEqual(["Thread completed"]);
 });
 
-<<<<<<< refs/up/ours
 it("keeps updating the dock badge on macOS when Island handles banners, and shows banners when Island is hidden or on non-Mac", async () => {
   await using app = setup();
   const originalBridge = window.desktopBridge;
@@ -767,8 +766,8 @@ it("keeps updating the dock badge on macOS when Island handles banners, and show
     if (originalBridge === undefined) Reflect.deleteProperty(window, "desktopBridge");
     else Reflect.set(window, "desktopBridge", originalBridge);
   }
-||||||| refs/up/base
-=======
+});
+
 const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => ({
   status: "live",
   snapshot: Option.some({
@@ -791,7 +790,6 @@ const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals
       },
     ],
   }),
->>>>>>> refs/up/theirs
 });
 
 it("notifies when a side chat finishes", async () => {

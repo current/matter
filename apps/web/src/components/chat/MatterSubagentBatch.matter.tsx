@@ -76,7 +76,7 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
     item.type === "subagent" ? [item] : [],
   );
   const liveAgents = useAtomValue(
-    environmentThreadDetails.threadAtom(
+    environmentThreadDetails.threadOutlineAtom(
       scopeThreadRef(ctx.activeThreadEnvironmentId, row.projectedItem.item.threadId),
     ),
     (thread) => thread?.projection.subagents,
@@ -148,7 +148,11 @@ export const MatterSubagentBatch = memo(function MatterSubagentBatch({
             expanded={expanded}
             needYou={needYou}
             startedTimestamp={startedTimestamp}
-            elapsed={timing.status === "completed" ? <AgentElapsed agent={timing} /> : null}
+            elapsed={
+              timing.status === "completed" ? (
+                <AgentElapsed environmentId={ctx.activeThreadEnvironmentId} agent={timing} />
+              ) : null
+            }
           />
         </CollapsibleTrigger>
         <CollapsiblePanel

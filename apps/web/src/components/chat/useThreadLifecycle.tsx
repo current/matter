@@ -739,6 +739,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
     activeThread && quietSince !== null && runStop === null
       ? quietRunNowItem(
           {
+            environmentId,
             threadId: activeThread.id,
             quietSince,
             stopDisabled:

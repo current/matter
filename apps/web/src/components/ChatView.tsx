@@ -2288,32 +2288,6 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-<<<<<<< refs/up/ours
-  const showComposerContextStrip = useMatterComposerContextStrip({
-    embedded: !hasWorkspacePanels,
-    hasActiveProject: activeProject !== null,
-    isScratchProject: activeProjectIsScratch,
-    isDraftHeroState,
-    showProviderSubagentBar,
-    persistInActiveThreads: settings.persistComposerContextStrip,
-    isGitRepo,
-    showEnvironmentIndicator: showComposerEnvironmentIndicator,
-  });
-  const matterTray = useMatterComposerTray(showComposerContextStrip);
-  // A single card leaves permissions to the model picker.
-  const permissionsInStrip = showComposerContextStrip && matterTray.shelf;
-||||||| refs/up/base
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      isGitRepo,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
-=======
->>>>>>> refs/up/theirs
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2374,9 +2348,11 @@ export default function ChatView(props: ChatViewProps) {
     sendInFlightRef,
   });
 
-<<<<<<< refs/up/ours
-  const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
-    useComposerFocus(composerRef);
+  const {
+    focusComposer: focusComposerStable,
+    restoreComposerFocus,
+    scheduleComposerFocus: scheduleComposerFocusStable,
+  } = useComposerFocus(composerRef);
   const interruptRunId =
     activeRuntime?.activeRunId ??
     (roomHistory &&
@@ -2384,16 +2360,6 @@ export default function ChatView(props: ChatViewProps) {
     activeActivityRun.completedAt === null
       ? activeActivityRun.runId
       : null);
-||||||| refs/up/base
-  const { focusComposer: focusComposerStable, scheduleComposerFocus: scheduleComposerFocusStable } =
-    useComposerFocus(composerRef);
-=======
-  const {
-    focusComposer: focusComposerStable,
-    restoreComposerFocus,
-    scheduleComposerFocus: scheduleComposerFocusStable,
-  } = useComposerFocus(composerRef);
->>>>>>> refs/up/theirs
   const canInterruptRunningThread =
     canOperateThread &&
     (!roomHistory || !!interruptRunId) &&
@@ -2921,15 +2887,19 @@ export default function ChatView(props: ChatViewProps) {
     isGitRepo,
     tracksGitRepositories: worktreeRepositoryChoices.tracksGitRepositories,
   });
-  const showComposerContextStrip =
-    !embedded &&
-    shouldShowComposerContextStrip({
-      isDraftHeroState,
-      persistInActiveThreads: settings.persistComposerContextStrip,
-      hasActiveProject: activeProject !== null && !showProviderSubagentBar,
-      workspaceModesOffered,
-      showEnvironmentIndicator: showComposerEnvironmentIndicator,
-    });
+  const showComposerContextStrip = useMatterComposerContextStrip({
+    embedded: !hasWorkspacePanels,
+    hasActiveProject: activeProject !== null,
+    isScratchProject: activeProjectIsScratch,
+    isDraftHeroState,
+    showProviderSubagentBar,
+    persistInActiveThreads: settings.persistComposerContextStrip,
+    workspaceModesOffered,
+    showEnvironmentIndicator: showComposerEnvironmentIndicator,
+  });
+  const matterTray = useMatterComposerTray(showComposerContextStrip);
+  // A single card leaves permissions to the model picker.
+  const permissionsInStrip = showComposerContextStrip && matterTray.shelf;
   const rememberedWorktreeRepositories = useRememberedWorktreeRepositories(activeProject ?? null);
   const sendEnvMode = resolveSendEnvMode({
     requestedEnvMode: envMode,
@@ -4227,7 +4197,9 @@ export default function ChatView(props: ChatViewProps) {
         waitsOutsideTimeline(message) &&
         !serverProjection?.messages.some((committed) => committed.id === message.id),
     );
-<<<<<<< refs/up/ours
+  const threadOwesWorkStable = useStableCallback(
+    () => hasQueuedTurns || backgroundWorkHoldsCompletion(pendingBackgroundTasks),
+  );
   // Servers that stream the child's work as turn items already show it in the timeline; only
   // threads from older servers, which hold just the launch prompt, read the transcript here.
   const hasTurnWork = useThreadStructureValue(routeThreadDetailRef, selectHasTurnWork);
@@ -4262,42 +4234,6 @@ export default function ChatView(props: ChatViewProps) {
     panelOpen: rightPanelOpen,
     closePanel: closePreviewPanelStable,
   });
-||||||| refs/up/base
-  const scrollToEndSummary =
-    [
-      childInputNow?.waitingLabel ?? null,
-      queuedRunCount === 0
-        ? null
-        : gt`${plural(
-            { count: queuedRunCount },
-            {
-              one: gtPart`${{ count: queuedRunCount }} queued`,
-              other: gtPart`${{ count: queuedRunCount }} queued`,
-            },
-          )}`,
-    ]
-      .filter((part) => part !== null)
-      .join(" · ") || null;
-=======
-  const threadOwesWorkStable = useStableCallback(
-    () => hasQueuedTurns || backgroundWorkHoldsCompletion(pendingBackgroundTasks),
-  );
-  const scrollToEndSummary =
-    [
-      childInputNow?.waitingLabel ?? null,
-      queuedRunCount === 0
-        ? null
-        : gt`${plural(
-            { count: queuedRunCount },
-            {
-              one: gtPart`${{ count: queuedRunCount }} queued`,
-              other: gtPart`${{ count: queuedRunCount }} queued`,
-            },
-          )}`,
-    ]
-      .filter((part) => part !== null)
-      .join(" · ") || null;
->>>>>>> refs/up/theirs
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
   // its lifecycle status, guest messages awaiting you, then your queued messages.
   const timelineFooter =
@@ -4309,7 +4245,6 @@ export default function ChatView(props: ChatViewProps) {
     !hasQueuedTurns &&
     missingWorkspace === null ? null : (
       <>
-<<<<<<< refs/up/ours
         {showNativeChildWorkInline ? (
           <NativeChildWorkTimeline
             key={`${environmentId}:${threadId}`}
@@ -4319,11 +4254,6 @@ export default function ChatView(props: ChatViewProps) {
             workspaceRoot={activeWorkspaceRoot}
           />
         ) : null}
-        {pendingHandoff}
-||||||| refs/up/base
-        {pendingHandoff}
-=======
->>>>>>> refs/up/theirs
         {mergeBackPending ? (
           <div className="chat-content-lane">
             <PendingMergeBackRow />
@@ -4583,26 +4513,14 @@ export default function ChatView(props: ChatViewProps) {
                   ? null
                   : (originEnvironmentLabel ?? activeThreadShell.linkOrigin.label)
               }
-<<<<<<< refs/up/ours
               activeProject={roomHistory ? null : (activeProject ?? null)}
               originTitle={originLink?.title ?? (botChat.link ? gt`Bot` : null)}
               originDescription={
                 originLink?.description ?? (botChat.link ? gt`Open bot chat` : null)
               }
               onOpenOrigin={originLink === null ? openBotChat : openOriginStable}
-||||||| refs/up/base
-              activeProject={activeProject ?? null}
-              originTitle={originLink?.title ?? null}
-              originDescription={originLink?.description ?? null}
-              onOpenOrigin={openOriginStable}
-=======
-              activeProject={activeProject ?? null}
-              originTitle={originLink?.title ?? null}
-              originDescription={originLink?.description ?? null}
-              onOpenOrigin={openOriginStable}
               originThreadEnvironmentId={originRef?.environmentId}
               originThreadId={originRef?.threadId}
->>>>>>> refs/up/theirs
               rightPanelOpen={inlineRightPanelOwnsTitleBar}
               // A pop-out is pinned to its thread, so its project is a label there.
               {...(poppedOut ? {} : { onNewThreadInProject: handleNewThreadInActiveProjectStable })}
@@ -4773,7 +4691,6 @@ export default function ChatView(props: ChatViewProps) {
                       providerStartingRun?.providerStartingLabelMsg
                         ? messages(providerStartingRun.providerStartingLabelMsg)
                         : null
-<<<<<<< refs/up/ours
                     }
                     providerStarting={
                       providerStartingRun?.providerStartingLabelMsg
@@ -4789,7 +4706,10 @@ export default function ChatView(props: ChatViewProps) {
                     footer={timelineFooter}
                     footerStatus={
                       shownThreadSyncPhase === null ? null : (
-                        <ThreadSyncStatus phase={shownThreadSyncPhase} />
+                        <ThreadSyncStatus
+                          phase={shownThreadSyncPhase}
+                          loadError={threadLoadError}
+                        />
                       )
                     }
                     listRef={legendListRef}
@@ -4839,173 +4759,6 @@ export default function ChatView(props: ChatViewProps) {
                       : { historyControls: threadHistoryControls })}
                   />
                 </ChatArtifactTurnContext>
-||||||| refs/up/base
-                  }
-                  awaitingRequestId={
-                    activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
-                  }
-                  activeTurnStartedAt={activeWorkStartedAt}
-                  providerStartingLabel={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? messages(providerStartingRun.providerStartingLabelMsg)
-                      : null
-                  }
-                  providerStarting={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? (providerStartingRun.providerStarting ?? null)
-                      : null
-                  }
-                  worktreeSetup={worktreeSetup}
-                  onCancelWorktreeSetup={onCancelWorktreeSetupStable}
-                  retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
-                  onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
-                  {...(draftId
-                    ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
-                    : {})}
-                  {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
-                  isPreparingWorktree={isPreparingWorktree}
-                  footer={timelineFooter}
-                  footerStatus={
-                    shownThreadSyncPhase === null ? null : (
-                      <ThreadSyncStatus phase={shownThreadSyncPhase} />
-                    )
-                  }
-                  listRef={legendListRef}
-                  runs={serverProjection?.runs ?? []}
-                  latestRun={activeActivityRun}
-                  announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
-                  detailBehindShell={isDetailBehindShell(
-                    activeLatestRun,
-                    activeThreadShell?.latestRun ?? null,
-                  )}
-                  runningRunId={activeRunningTurnId}
-                  turnDiffSummaries={turnDiffSummaries}
-                  activeThreadEnvironmentId={
-                    displayedThreadRef?.environmentId ?? activeThread.environmentId
-                  }
-                  routeThreadKey={displayedTimelineKey}
-                  displayThreadKey={displayedTimelineKey}
-                  announceTurnStatus={!isProviderSubagent}
-                  onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
-                  {...(canForkInView ? { onForkFromRun: onForkFromRunStable } : {})}
-                  onOpenThread={onOpenRelatedThreadStable}
-                  subagentRequests={subagentRequests}
-                  parentThreadLink={timelineOriginLink}
-                  workflowOpening={workflowOpening}
-                  supportsConversationRollback={supportsConversationRollback}
-                  threadStartCheckpointAvailable={threadStartCheckpointAvailable}
-                  availableRevertTurnCounts={availableRevertTurnCounts}
-                  onRevertToTurnCount={onRevertTimelineTurnStable}
-                  onUseArtifactTemplate={insertArtifactTemplateStable}
-                  onSendAppMessage={sendAppMessageStable}
-                  isRevertingCheckpoint={isRevertingCheckpoint}
-                  onImageExpand={onExpandTimelineImageStable}
-                  onFileOpen={openFileAttachmentStable}
-                  onFileDownload={downloadFileAttachmentStable}
-                  markdownCwd={gitCwd ?? undefined}
-                  resolvedTheme={resolvedTheme}
-                  timestampFormat={timestampFormat}
-                  workspaceRoot={activeWorkspaceRoot}
-                  skills={timelineSkills}
-                  anchorMessageId={timelineAnchorMessageId}
-                  onAnchorReady={onTimelineAnchorReadyStable}
-                  onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
-                  contentInsetEndAdjustment={composerTimelineInset}
-                  liveFollowEnabled={timelineLiveFollowEnabled}
-                  onIsAtEndChange={onIsAtEndChangeStable}
-                  onViewportAttach={attachTimelineViewport}
-                  onFooterGrow={onTimelineFooterGrowStable}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                  emptyPlaceholderInset={composerReservedHeight}
-                  topFadeEnabled={!hasTimelineTopBanner}
-                  {...(threadHistoryControls === undefined
-                    ? {}
-                    : { historyControls: threadHistoryControls })}
-                />
-=======
-                  }
-                  awaitingRequestId={
-                    activePendingApproval?.requestId ?? activePendingUserInput?.requestId ?? null
-                  }
-                  activeTurnStartedAt={activeWorkStartedAt}
-                  providerStartingLabel={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? messages(providerStartingRun.providerStartingLabelMsg)
-                      : null
-                  }
-                  providerStarting={
-                    providerStartingRun?.providerStartingLabelMsg
-                      ? (providerStartingRun.providerStarting ?? null)
-                      : null
-                  }
-                  worktreeSetup={worktreeSetup}
-                  onCancelWorktreeSetup={onCancelWorktreeSetupStable}
-                  retryableWorkspacePreparationRunIds={retryableWorkspacePreparationRunIds}
-                  onRetryWorkspacePreparation={onRetryWorkspacePreparationStable}
-                  {...(draftId
-                    ? { onWorktreeSetupWorkLocally: onWorktreeSetupWorkLocallyStable }
-                    : {})}
-                  {...(onOpenWorktreeSetupTerminal ? { onOpenWorktreeSetupTerminal } : {})}
-                  isPreparingWorktree={isPreparingWorktree}
-                  footer={timelineFooter}
-                  footerStatus={
-                    shownThreadSyncPhase === null ? null : (
-                      <ThreadSyncStatus phase={shownThreadSyncPhase} loadError={threadLoadError} />
-                    )
-                  }
-                  listRef={legendListRef}
-                  runs={serverProjection?.runs ?? []}
-                  latestRun={activeActivityRun}
-                  announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
-                  detailBehindShell={isDetailBehindShell(
-                    activeLatestRun,
-                    activeThreadShell?.latestRun ?? null,
-                  )}
-                  runningRunId={activeRunningTurnId}
-                  turnDiffSummaries={turnDiffSummaries}
-                  activeThreadEnvironmentId={
-                    displayedThreadRef?.environmentId ?? activeThread.environmentId
-                  }
-                  routeThreadKey={displayedTimelineKey}
-                  displayThreadKey={displayedTimelineKey}
-                  announceTurnStatus={!isProviderSubagent}
-                  onOpenToolDiff={parentPanel?.openToolDiff ?? onOpenToolDiffStable}
-                  {...(canForkInView ? { onForkFromRun: onForkFromRunStable } : {})}
-                  onOpenThread={onOpenRelatedThreadStable}
-                  subagentRequests={subagentRequests}
-                  parentThreadLink={timelineOriginLink}
-                  workflowOpening={workflowOpening}
-                  supportsConversationRollback={supportsConversationRollback}
-                  threadStartCheckpointAvailable={threadStartCheckpointAvailable}
-                  availableRevertTurnCounts={availableRevertTurnCounts}
-                  onRevertToTurnCount={onRevertTimelineTurnStable}
-                  onUseArtifactTemplate={insertArtifactTemplateStable}
-                  onSendAppMessage={sendAppMessageStable}
-                  isRevertingCheckpoint={isRevertingCheckpoint}
-                  onImageExpand={onExpandTimelineImageStable}
-                  onFileOpen={openFileAttachmentStable}
-                  onFileDownload={downloadFileAttachmentStable}
-                  markdownCwd={gitCwd ?? undefined}
-                  resolvedTheme={resolvedTheme}
-                  timestampFormat={timestampFormat}
-                  workspaceRoot={activeWorkspaceRoot}
-                  skills={timelineSkills}
-                  anchorMessageId={timelineAnchorMessageId}
-                  onAnchorReady={onTimelineAnchorReadyStable}
-                  onAnchorSizeChanged={onTimelineAnchorSizeChangedStable}
-                  contentInsetEndAdjustment={composerTimelineInset}
-                  liveFollowEnabled={timelineLiveFollowEnabled}
-                  onIsAtEndChange={onIsAtEndChangeStable}
-                  onViewportAttach={attachTimelineViewport}
-                  onFooterGrow={onTimelineFooterGrowStable}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
-                  emptyPlaceholderInset={composerReservedHeight}
-                  topFadeEnabled={!hasTimelineTopBanner}
-                  {...(threadHistoryControls === undefined
-                    ? {}
-                    : { historyControls: threadHistoryControls })}
-                />
->>>>>>> refs/up/theirs
               </ThreadWorkspaceMutationIdProvider>
 
               <div ref={scrollPillSlotRef} className="contents">
@@ -5218,29 +4971,15 @@ export default function ChatView(props: ChatViewProps) {
                                           ? gt`Rewinding conversation`
                                           : feedbackUploading
                                             ? gt`Sending feedback`
-<<<<<<< refs/up/ours
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? activeActivityRun?.waitingForAccount
-                                                  ? gt`Queued for this account`
-                                                  : gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
-||||||| refs/up/base
-                                            : threadDetailLoading
-                                              ? gt`Messages loading`
-                                              : worktreeSetupBlocksSend
-                                                ? gt`Preparing worktree`
-                                                : projectCloneSendBlockReason))
-=======
                                             : threadLoadError !== null
                                               ? gt`Could not load conversation`
                                               : threadDetailLoading
                                                 ? gt`Messages loading`
                                                 : worktreeSetupBlocksSend
-                                                  ? gt`Preparing worktree`
+                                                  ? activeActivityRun?.waitingForAccount
+                                                    ? gt`Queued for this account`
+                                                    : gt`Preparing worktree`
                                                   : projectCloneSendBlockReason))
->>>>>>> refs/up/theirs
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}
                                 scrollToEnd={scrollPillHidden ? null : scroll}

@@ -291,17 +291,11 @@ vi.mock("../state/server", async () => {
   const Atom = await import("effect/reactivity/Atom");
   const config = Atom.make(null);
   return {
-<<<<<<< refs/up/ours
+    primaryServerKeybindingsAtom: Atom.make([]),
     serverEnvironment: {
       configValueAtom: () => config,
       threadGroupsEnabledAtom: () => Atom.make(true),
     },
-||||||| refs/up/base
-  return { serverEnvironment: { configValueAtom: () => config } };
-=======
-    primaryServerKeybindingsAtom: Atom.make([]),
-    serverEnvironment: { configValueAtom: () => config },
->>>>>>> refs/up/theirs
   };
 });
 vi.mock("../state/terminal", () => ({

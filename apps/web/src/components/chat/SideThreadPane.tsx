@@ -217,15 +217,9 @@ export default function SideThreadPane(props: {
   if (liveKind !== null && liveKind !== shownKind) setShownKind(liveKind);
   const kind = liveKind ?? shownKind ?? "subagent";
   const isSideChat = kind === "side-chat";
-<<<<<<< refs/up/ours
-  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
-||||||| refs/up/base
-  const canOperate = useEnvironmentScope(parentRef.environmentId, AuthOrchestrationOperateScope);
-=======
   // A focused pane stays focusable when its chat comes back, or focus would drop to the page then.
   const [paneFocused, setPaneFocused] = useState(false);
-  const canOperate = useEnvironmentScope(parentRef.environmentId, AuthOrchestrationOperateScope);
->>>>>>> refs/up/theirs
+  const canOperate = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateWorkflow = useAtomValue(
     orchestrationEnvironment.stopWorkflow.permissionAtom(environmentId),
   );
@@ -463,11 +457,7 @@ export default function SideThreadPane(props: {
                   {!waitingForAccount && showSubagentElapsed && subagentTiming !== null ? (
                     <>
                       <span aria-hidden>·</span>
-                      <AgentElapsed
-                        environmentId={parentRef.environmentId}
-                        agent={subagentTiming}
-                        compact
-                      />
+                      <AgentElapsed environmentId={environmentId} agent={subagentTiming} compact />
                     </>
                   ) : null}
                 </span>
@@ -525,30 +515,14 @@ export default function SideThreadPane(props: {
       ) : (
         <BackgroundThreadContext value>
           <ComposerHandleContext value={null}>
-<<<<<<< refs/up/ours
-            <ChatView
-              environmentId={environmentId}
-              threadId={threadId}
-              routeKind="server"
-              embedded={props.parentPanel}
-            />
-||||||| refs/up/base
-            <ChatView
-              environmentId={parentRef.environmentId}
-              threadId={threadId}
-              routeKind="server"
-              embedded={props.parentPanel}
-            />
-=======
             <div ref={keepFocusInPane} className="contents">
               <ChatView
-                environmentId={parentRef.environmentId}
+                environmentId={environmentId}
                 threadId={threadId}
                 routeKind="server"
                 embedded={props.parentPanel}
               />
             </div>
->>>>>>> refs/up/theirs
           </ComposerHandleContext>
         </BackgroundThreadContext>
       )}

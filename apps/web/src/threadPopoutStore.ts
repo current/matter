@@ -366,6 +366,7 @@ export function popoutStylesLoaded(child: Document): Promise<unknown> {
 export function preparePopoutDocument(child: Window, name: string) {
   makeNodesWithThisDocument(child.document);
   trackPenPresses(child.document);
+  trackInputWindow(child);
   const stopMirroringDocument = mirrorDocumentStyles(child.document, name);
   const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
   return () => {
@@ -410,28 +411,7 @@ export async function openThreadPopout(
     if (cancelled) return true;
     const child = window.open("about:blank", name, "popup");
     if (child === null) return false;
-<<<<<<< refs/up/ours
     const stopMirroringStyles = preparePopoutDocument(child, name);
-||||||| refs/up/base
-    makeNodesWithThisDocument(child.document);
-    trackPenPresses(child.document);
-    const stopMirroringDocument = mirrorDocumentStyles(child.document);
-    const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
-    const stopMirroringStyles = () => {
-      stopMirroringDocument();
-      stopTrackingWindowButtons();
-    };
-=======
-    makeNodesWithThisDocument(child.document);
-    trackPenPresses(child.document);
-    trackInputWindow(child);
-    const stopMirroringDocument = mirrorDocumentStyles(child.document);
-    const stopTrackingWindowButtons = trackWindowButtons(child.document, name);
-    const stopMirroringStyles = () => {
-      stopMirroringDocument();
-      stopTrackingWindowButtons();
-    };
->>>>>>> refs/up/theirs
     pending = { window: child, stopMirroringStyles };
     // A window closed while it gets ready never reports its styles as loaded.
     const closed = new Promise<"closed">((resolve) => {

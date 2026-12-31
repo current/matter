@@ -29,7 +29,6 @@ import { Button } from "~/components/ui/button";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { findBarStepFromKey } from "~/keybindings";
-import { useOwnerWindow } from "~/lib/ownerWindow";
 import { cn } from "~/lib/utils";
 import { registerCommands } from "~/shortcuts/dispatcher";
 import { observeResize } from "~/lib/observeResize";
@@ -973,12 +972,7 @@ export default function PdfViewer(props: {
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {ready && findOpen ? (
           <div
-<<<<<<< refs/up/ours
             data-matter-find-bar=""
-            className="absolute top-2 right-3 z-10 w-[min(18rem,calc(100%-1.5rem))]"
-||||||| refs/up/base
-          <div className="absolute top-2 right-3 z-10 w-[min(18rem,calc(100%-1.5rem))]">
-=======
             className="absolute top-2 right-3 z-10 w-[min(18rem,calc(100%-1.5rem))]"
             onKeyDown={(event) => {
               const direction = findBarStepFromKey(event.nativeEvent, find.current);
@@ -987,7 +981,6 @@ export default function PdfViewer(props: {
               event.stopPropagation();
               moveMatch(direction);
             }}
->>>>>>> refs/up/theirs
           >
             <InputGroup variant="popover" size="lg" role="search" aria-label={gt`Find in PDF`}>
               <InputGroupInput

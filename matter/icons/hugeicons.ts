@@ -178,6 +178,7 @@ export const HUGEICONS = {
   GitCommitIcon: "git-commit",
   GitForkIcon: "git-fork",
   GitMergeIcon: "git-merge",
+  GiftIcon: "gift",
   GitPullRequestArrowIcon: "git-pull-request",
   GitPullRequestClosedIcon: "cancel-circle",
   GitPullRequestDraftIcon: "dashed-line-circle",

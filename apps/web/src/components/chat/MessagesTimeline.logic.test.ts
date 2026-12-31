@@ -188,7 +188,9 @@ describe("deriveMessagesTimelineRows", () => {
         {
           kind: "work",
           createdAt: fixture.time(8),
-          groupedEntries: [{ projectedItem: reminder, label: item.message }],
+          groupedEntries: [
+            { projectedItem: reminder, label: item.message.replace("T3 Code", "Matter") },
+          ],
         },
       ]);
     }

@@ -243,6 +243,7 @@ export function runStopNowItem(input: {
 /** A running turn the provider has been silent on; tools can legitimately run this long. */
 export function quietRunNowItem(
   input: {
+    readonly environmentId: EnvironmentId;
     readonly threadId: ThreadId;
     readonly quietSince: string;
     readonly stopDisabled: boolean;
@@ -263,7 +264,10 @@ export function quietRunNowItem(
       <T>
         No activity for{" "}
         <Var>
-          <span ref={tickLiveDuration(quietSinceMs, resolve, locale)} className="tabular-nums" />
+          <span
+            ref={tickLiveDuration(input.environmentId, quietSinceMs, resolve, locale)}
+            className="tabular-nums"
+          />
         </Var>
       </T>
     ),

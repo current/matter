@@ -204,45 +204,7 @@ export function ComposerSpeechButton(props: SpeechControlsProps) {
 
   return (
     <SharedTooltipTrigger
-<<<<<<< refs/up/ours
       render={<Button {...buttonProps} data-composer-dictate="" />}
-||||||| refs/up/base
-      render={
-        <Button
-          type="button"
-          size={props.size === "compact" ? "icon-xs" : "icon-sm"}
-          variant="ghost"
-          aria-label={label}
-          aria-busy={!idle && !recording ? true : undefined}
-          aria-disabled={!idle && !recording ? true : undefined}
-          disabled={idle && props.disabled}
-          onPointerDown={keepFocus}
-          onPointerEnter={idle ? props.onPrewarm : undefined}
-          onFocus={idle ? props.onPrewarm : undefined}
-          onClick={onClick}
-          className="shrink-0"
-        />
-      }
-=======
-      render={
-        <Button
-          type="button"
-          size={
-            props.size === "compact" ? "icon-xs" : props.floatingStatus ? "icon-pill" : "icon-sm"
-          }
-          variant={recording ? "secondary" : "ghost"}
-          aria-label={label}
-          aria-busy={!idle && !recording ? true : undefined}
-          aria-disabled={!idle && !recording ? true : undefined}
-          disabled={idle && props.disabled}
-          onPointerDown={keepFocus}
-          onPointerEnter={idle ? props.onPrewarm : undefined}
-          onFocus={idle ? props.onPrewarm : undefined}
-          onClick={onClick}
-          className="shrink-0"
-        />
-      }
->>>>>>> refs/up/theirs
       label={
         <>
           <div>

@@ -1139,14 +1139,8 @@ export function PreviewView({
               {...(moveTarget
                 ? { move: { label: moveLabel, onMove: () => void handleMoveTab() } }
                 : {})}
-<<<<<<< refs/up/ours
               snapshot={snapshotAction}
-              profileName={activeProfileName}
-||||||| refs/up/base
-              profileName={activeProfileName}
-=======
               profileLabel={profileLabel}
->>>>>>> refs/up/theirs
               findShortcutLabel={shortcutLabelForCommand(keybindings, "preview.find", {
                 context: { previewFocus: true },
               })}

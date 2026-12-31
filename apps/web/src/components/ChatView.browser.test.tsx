@@ -195,7 +195,6 @@ it("a new draft does not load its reserved thread before the server lists it", a
   expect(threadRequests).toEqual([]);
 });
 
-<<<<<<< refs/up/ours
 async function projectHomeViewport(width: number) {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
   const style = document.createElement("style");
@@ -313,8 +312,7 @@ it.each([
     await vi.waitFor(() => expect(app.router.state.location.pathname).toContain(thread.id));
   },
 );
-||||||| refs/up/base
-=======
+
 function hostClockAhead(aheadMs: number): Disposable {
   recordServerClock(ENVIRONMENT_ID, {
     serverTimeMs: aheadMs,
@@ -330,7 +328,6 @@ function hostClockAhead(aheadMs: number): Disposable {
       }),
   };
 }
->>>>>>> refs/up/theirs
 
 it("a first New worktree send reaches launch while Git status is pending", async () => {
   await using _viewport = await projectHomeViewport(1280);

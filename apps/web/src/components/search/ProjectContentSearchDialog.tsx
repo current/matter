@@ -144,6 +144,7 @@ function ContentSearchMatchRow(props: {
         isSelected &&
           "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
       )}
+      data-matter-search-match={isSelected ? "selected" : ""}
       disabled={!props.canOpenMatches}
       onMouseEnter={() => {
         props.selection.setState({ index: props.resultIndex, scrollIntoView: false });
@@ -151,6 +152,7 @@ function ContentSearchMatchRow(props: {
       onClick={() => props.onOpenMatch(props.match)}
     >
       <span
+        data-matter-search-line=""
         className="shrink-0 text-right tabular-nums text-muted-foreground/70"
         style={{ width: props.lineNumberWidth }}
       >
@@ -360,138 +362,6 @@ function OpenContentSearchDialog(props: {
         </div>
       ) : (
         <ScrollArea className="min-h-0 flex-1" scrollFade>
-<<<<<<< refs/up/ours
-          <div className="py-2">
-            {groups.map((group) => {
-              const path = group;
-              return (
-                <section className="pb-2" key={group.path}>
-                  <div
-                    data-matter-search-file=""
-                    className="sticky top-0 z-10 flex h-8 items-center gap-2 bg-popover/95 px-3 text-xs backdrop-blur-sm"
-                  >
-                    <PierreEntryIcon
-                      pathValue={group.path}
-                      kind="file"
-                      theme={resolvedTheme}
-                      className="size-3.5"
-                    />
-                    <span data-matter-search-file-name="" className="font-medium text-foreground">
-                      {path.name}
-                    </span>
-                    {path.directory ? (
-                      <span dir="ltr" className="min-w-0 truncate text-muted-foreground">
-                        {path.directory}
-                      </span>
-                    ) : null}
-                    <span
-                      data-matter-search-count=""
-                      className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground"
-                    >
-                      {matchCounts.get(group.path)}
-                    </span>
-                  </div>
-                  {group.matches.map(({ match, resultIndex }) => (
-                    <button
-                      type="button"
-                      key={`${match.path}:${match.lineNumber}:${resultIndex}`}
-                      ref={
-                        scrollSelectionIntoView && resultIndex === selectedIndex
-                          ? scrollSelectedRowIntoView
-                          : undefined
-                      }
-                      className={cn(
-                        "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-xs hover:bg-accent/60 disabled:pointer-events-none",
-                        resultIndex === selectedIndex &&
-                          "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
-                      )}
-                      data-matter-search-match={resultIndex === selectedIndex ? "selected" : ""}
-                      disabled={!canOpenMatches}
-                      onMouseEnter={() => {
-                        setScrollSelectionIntoView(false);
-                        setSelectedIndex(resultIndex);
-                      }}
-                      onClick={() => openMatch(match)}
-                    >
-                      <span
-                        data-matter-search-line=""
-                        className="shrink-0 text-right tabular-nums text-muted-foreground/70"
-                        style={{ width: lineNumberWidth }}
-                      >
-                        {match.lineNumber}
-                      </span>
-                      <span dir="ltr" className="min-w-0 flex-1 truncate whitespace-pre">
-                        <HighlightedSearchLine
-                          match={match}
-                          path={group.path}
-                          theme={renderedAppearance}
-                        />
-                      </span>
-                    </button>
-                  ))}
-                </section>
-              );
-            })}
-||||||| refs/up/base
-          <div className="py-2">
-            {groups.map((group) => (
-              <section className="pb-2" key={group.path}>
-                <div className="sticky top-0 z-10 flex h-8 items-center gap-2 bg-popover/95 px-3 text-xs backdrop-blur-sm">
-                  <PierreEntryIcon
-                    pathValue={group.path}
-                    kind="file"
-                    theme={resolvedTheme}
-                    className="size-3.5"
-                  />
-                  <span className="font-medium text-foreground">{group.name}</span>
-                  {group.directory ? (
-                    <span dir="ltr" className="min-w-0 truncate text-muted-foreground">
-                      {group.directory}
-                    </span>
-                  ) : null}
-                  <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
-                    {matchCounts.get(group.path)}
-                  </span>
-                </div>
-                {group.matches.map(({ match, resultIndex }) => (
-                  <button
-                    type="button"
-                    key={`${match.path}:${match.lineNumber}:${resultIndex}`}
-                    ref={
-                      scrollSelectionIntoView && resultIndex === selectedIndex
-                        ? scrollSelectedRowIntoView
-                        : undefined
-                    }
-                    className={cn(
-                      "flex h-7 w-full min-w-0 scroll-mt-2 items-center gap-3 px-3 text-left font-mono text-xs hover:bg-accent/60 disabled:pointer-events-none",
-                      resultIndex === selectedIndex &&
-                        "bg-accent text-accent-foreground forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2",
-                    )}
-                    disabled={!canOpenMatches}
-                    onMouseEnter={() => {
-                      setScrollSelectionIntoView(false);
-                      setSelectedIndex(resultIndex);
-                    }}
-                    onClick={() => openMatch(match)}
-                  >
-                    <span
-                      className="shrink-0 text-right tabular-nums text-muted-foreground/70"
-                      style={{ width: lineNumberWidth }}
-                    >
-                      {match.lineNumber}
-                    </span>
-                    <span dir="ltr" className="min-w-0 flex-1 truncate whitespace-pre">
-                      <HighlightedSearchLine
-                        match={match}
-                        path={group.path}
-                        theme={renderedAppearance}
-                      />
-                    </span>
-                  </button>
-                ))}
-              </section>
-            ))}
-=======
           <div
             id={resultsId}
             role="listbox"
@@ -500,20 +370,28 @@ function OpenContentSearchDialog(props: {
           >
             {groups.map((group) => (
               <section role="group" aria-label={group.path} className="pb-2" key={group.path}>
-                <div className="sticky top-0 z-10 flex h-8 items-center gap-2 bg-popover/95 px-3 text-xs backdrop-blur-sm">
+                <div
+                  data-matter-search-file=""
+                  className="sticky top-0 z-10 flex h-8 items-center gap-2 bg-popover/95 px-3 text-xs backdrop-blur-sm"
+                >
                   <PierreEntryIcon
                     pathValue={group.path}
                     kind="file"
                     theme={resolvedTheme}
                     className="size-3.5"
                   />
-                  <span className="font-medium text-foreground">{group.name}</span>
+                  <span data-matter-search-file-name="" className="font-medium text-foreground">
+                    {group.name}
+                  </span>
                   {group.directory ? (
                     <span dir="ltr" className="min-w-0 truncate text-muted-foreground">
                       {group.directory}
                     </span>
                   ) : null}
-                  <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground">
+                  <span
+                    data-matter-search-count=""
+                    className="ml-auto rounded-full bg-muted px-1.5 py-0.5 tabular-nums text-3xs text-muted-foreground"
+                  >
                     {matchCounts.get(group.path)}
                   </span>
                 </div>
@@ -533,7 +411,6 @@ function OpenContentSearchDialog(props: {
                 ))}
               </section>
             ))}
->>>>>>> refs/up/theirs
             {matches.length > visibleCount ? (
               <div ref={observeLoadMoreSentinel} className="h-8" aria-hidden="true" />
             ) : null}
