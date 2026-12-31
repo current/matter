@@ -460,3 +460,18 @@ html[data-matter-native]
     grid-column-start: auto;
   }
 }
+
+/* The clients table's name column stands over the machines scrolling under it: an opaque cell in
+   the card's own colour, tinted with its row. */
+html[data-matter-native] [data-mns-sticky-cell] {
+  background: linear-gradient(var(--mla-card), var(--mla-card)) var(--mla-canvas, var(--background));
+}
+html[data-matter-native] [data-mns-sticky-cell]::before {
+  content: none;
+}
+html[data-matter-native]
+  tbody
+  > tr:is(:hover, :has([aria-expanded="true"]))
+  > [data-mns-sticky-cell]::after {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}

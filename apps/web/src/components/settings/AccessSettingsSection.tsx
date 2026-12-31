@@ -334,7 +334,7 @@ function AccessSwitch(props: {
       }
       control={
         <div className="flex items-center gap-2">
-          <span className="flex size-4 items-center justify-center">
+          <span className="order-last flex size-4 items-center justify-center @min-[32rem]/settings-row:order-none">
             {slow ? <Spinner /> : null}
           </span>
           <Switch

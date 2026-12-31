@@ -470,6 +470,33 @@ html[data-matter-native] [data-mla-settings] section > div[data-settings-scroll-
   min-height: 20px;
 }
 
+/* A heading found by search is only as tall as its words, so its ring stands clear of them, on
+   the group's edges. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-matter-native]
+    [data-mla-settings]
+    :is(
+      section > div[data-settings-scroll-target].settings-search-target-pulse,
+      section.settings-search-target-pulse > div[data-settings-scroll-target]
+    ) {
+    position: relative;
+    animation: none;
+  }
+  html[data-matter-native]
+    [data-mla-settings]
+    :is(
+      section > div[data-settings-scroll-target].settings-search-target-pulse,
+      section.settings-search-target-pulse > div[data-settings-scroll-target]
+    )::after {
+    position: absolute;
+    inset: -4px 0;
+    border-radius: 9px;
+    animation: settings-search-target-pulse 650ms ease-in-out 2;
+    content: "";
+    pointer-events: none;
+  }
+}
+
 html[data-matter-native] [data-mla-settings] [data-slot="settings-group"].rounded-xl {
   border: 1px solid var(--mla-card-line);
   border-radius: 17px;

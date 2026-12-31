@@ -446,7 +446,7 @@ describe("MatterQuestionsCard", () => {
     await expect.element(screen.getByText("Select up to 2")).toBeVisible();
     await screen.getByRole("button", { name: "Types" }).click();
     await screen.getByRole("button", { name: "Lint" }).click();
-    await screen.getByRole("button", { name: "Tests" }).click();
+    await expect.element(screen.getByRole("button", { name: "Tests" })).toBeDisabled();
     await userEvent.keyboard("3");
     expect([pressed("Types"), pressed("Lint"), pressed("Tests")]).toEqual([
       "true",

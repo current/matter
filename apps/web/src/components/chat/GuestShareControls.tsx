@@ -643,10 +643,12 @@ export function StopSharingButton({
   threadRef,
   shareId,
   onStopped,
+  variant = "ghost-muted",
 }: {
   readonly threadRef: ScopedThreadRef;
   readonly shareId: GuestShareId;
   readonly onStopped?: () => void;
+  readonly variant?: "ghost-muted" | "destructive-outline";
 }) {
   const gt = useGT();
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
@@ -657,7 +659,7 @@ export function StopSharingButton({
   return (
     <Button
       size="xs"
-      variant="ghost-muted"
+      variant={variant}
       disabled={closing || !canOperate}
       onClick={async () => {
         setClosing(true);
