@@ -364,17 +364,9 @@ export function CustomModelEditor({
         </p>
       ) : null}
 
-<<<<<<< refs/up/ours
       <div data-mns-model-editor-actions="" className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={handleSave}>
-||||||| refs/up/base
-      <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={handleSave}>
-=======
-      <div className="flex gap-2">
         <Button size="sm" disabled={isSaving} onClick={handleSave}>
           {isSaving ? <Spinner aria-hidden /> : null}
->>>>>>> refs/up/theirs
           {gt({ context: "verb" })`Save`}
         </Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>

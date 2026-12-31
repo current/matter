@@ -22,7 +22,6 @@ import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
-import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
 import {
   ProviderDriverKind,
   ProviderInstanceId,
@@ -66,59 +65,6 @@ import { useSecretSources } from "./SecretSourceInput";
 import { SettingsGroup } from "./SettingsGroup";
 import { SettingsRow } from "./settingsLayout";
 
-<<<<<<< refs/up/ours
-const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
-const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
-const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
-const DRIVER_OPTIONS = providerClients.definitions.filter(
-  (option) =>
-    option.driverKind !== ACP_REGISTRY_DRIVER_KIND &&
-    option.driverKind !== CLAUDE_CLOUD_DRIVER_KIND,
-);
-const FEATURED_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured !== false);
-const MORE_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured === false);
-const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
-function validateInstanceId(
-  id: string,
-  existing: ReadonlySet<string>,
-  resolve: MessageResolver,
-): string | null {
-  if (id.length === 0) return resolve(msg("Instance ID is required."));
-  if (id.length > 64) return resolve(msg("Instance ID must be 64 characters or fewer."));
-  if (!INSTANCE_ID_PATTERN.test(id)) {
-    return resolve(
-      msg("Instance ID must start with a letter and use only letters, digits, '-', or '_'."),
-    );
-  }
-  if (existing.has(id)) return resolve(msg`An instance named '${{ id }}' already exists.`);
-  return null;
-||||||| refs/up/base
-const INSTANCE_ID_PATTERN = /^[a-zA-Z][a-zA-Z0-9_-]*$/;
-const DEFAULT_DRIVER_KIND = ProviderDriverKind.make("codex");
-const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
-const DEFAULT_DRIVER_OPTION = providerClients.definitions[0]!;
-const DRIVER_OPTIONS = providerClients.definitions.filter(
-  (option) => option.driverKind !== ACP_REGISTRY_DRIVER_KIND,
-);
-const FEATURED_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured !== false);
-const MORE_DRIVER_OPTIONS = DRIVER_OPTIONS.filter((option) => option.featured === false);
-const EMPTY_CONFIG_DRAFT: Record<string, unknown> = {};
-function validateInstanceId(
-  id: string,
-  existing: ReadonlySet<string>,
-  resolve: MessageResolver,
-): string | null {
-  if (id.length === 0) return resolve(msg("Instance ID is required."));
-  if (id.length > 64) return resolve(msg("Instance ID must be 64 characters or fewer."));
-  if (!INSTANCE_ID_PATTERN.test(id)) {
-    return resolve(
-      msg("Instance ID must start with a letter and use only letters, digits, '-', or '_'."),
-    );
-  }
-  if (existing.has(id)) return resolve(msg`An instance named '${{ id }}' already exists.`);
-  return null;
-=======
 const CODEX_DRIVER_KIND = ProviderDriverKind.make("codex");
 const ACP_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 const ACP_DEFINITION = providerClients.get(ACP_DRIVER_KIND)!;
@@ -160,7 +106,6 @@ interface Draft {
   readonly instanceIdOverride: string | null;
   readonly config: Record<string, unknown> | undefined;
   readonly environment: ReadonlyArray<ProviderInstanceEnvironmentVariable>;
->>>>>>> refs/up/theirs
 }
 
 const newDraft = (choice: Choice): Draft => ({
@@ -699,7 +644,7 @@ export function AddProviderInstanceDialog({
 
                 {usesChatGpt ? null : (
                   <>
-                    <SettingsGroup>
+                    <SettingsGroup data-mns-row-card="">
                       <SettingsRow
                         title={
                           <label htmlFor="add-provider-label">
@@ -713,17 +658,6 @@ export function AddProviderInstanceDialog({
                               role="alert"
                               className="text-destructive"
                             >
-<<<<<<< refs/up/ours
-                              <T>Search registry</T>
-                            </Button>
-                          </div>
-                          <SettingsGroup data-mns-row-group="" variant="plain">
-||||||| refs/up/base
-                              <T>Search registry</T>
-                            </Button>
-                          </div>
-                          <SettingsGroup variant="plain">
-=======
                               {shownNameProblem}
                             </span>
                           ) : undefined
@@ -797,7 +731,7 @@ export function AddProviderInstanceDialog({
                       </CollapsibleTrigger>
                       {/* WizardPanel already animates its height, so the fold opens without its own. */}
                       <CollapsiblePanel animate={false} keepMounted>
-                        <SettingsGroup className="mt-2">
+                        <SettingsGroup data-mns-row-card="" className="mt-2">
                           <SettingsRow
                             title={
                               <label htmlFor="add-provider-instance-id">
@@ -845,7 +779,6 @@ export function AddProviderInstanceDialog({
                           />
                           {choice.kind === "provider" &&
                           deriveProviderSettingsFields(definition, undefined, m).length > 0 ? (
->>>>>>> refs/up/theirs
                             <ProviderSettingsForm
                               definition={definition}
                               value={draft.config}
@@ -864,310 +797,6 @@ export function AddProviderInstanceDialog({
                               environmentId={environmentId}
                             />
                           ) : null}
-<<<<<<< refs/up/ours
-                        </>
-                      )}
-                    </div>
-                  </CollapsiblePanel>
-                </Collapsible>
-              ) : null}
-
-              {isAcpRegistry && wizardStep === 1 && selectedAcp ? (
-                <div className="mb-4 flex items-start justify-between gap-3 border-b border-border/70 pb-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {selectedAcp.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      v{selectedAcp.version} · {selectedAcp.distribution}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-2 text-2xs">
-                    {selectedAcp.website ? (
-                      <a
-                        aria-label={gt`Open documentation for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                        className="text-muted-foreground hover:text-foreground"
-                        href={selectedAcp.website}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        <T>Docs</T>
-                      </a>
-                    ) : null}
-                    {selectedAcp.repository ? (
-                      <a
-                        aria-label={gt`Open source for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                        className="text-muted-foreground hover:text-foreground"
-                        href={selectedAcp.repository}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        {gt({ context: "link to source code" })`Source`}
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <SettingsGroup
-                data-mns-row-group=""
-                variant="plain"
-                className={cn(wizardStep !== identityStep && "hidden")}
-              >
-                <SettingsRow
-                  title={
-                    <label htmlFor="add-provider-label">
-                      {gt({ context: "noun, display name" })`Label`}
-                    </label>
-                  }
-                  description={
-                    <span id="add-provider-label-description">
-                      <T>Shown in the provider list.</T>
-                    </span>
-                  }
-                  control={
-                    <Input
-                      id="add-provider-label"
-                      aria-describedby="add-provider-label-description"
-                      size="sm"
-                      className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={gt`e.g. Work`}
-                      value={label}
-                      onChange={(event) => setIdentityDraft({ label: event.target.value })}
-                      onKeyDown={handleIdentityKeyDown}
-                    />
-                  }
-                />
-                <SettingsRow
-                  title={
-                    <label htmlFor="add-provider-instance-id">
-                      <T>Instance ID</T>
-                    </label>
-                  }
-                  description={
-                    <span id="add-provider-instance-id-description">
-                      <T>Letters, digits, '-', or '_'.</T>
-                    </span>
-                  }
-                  status={
-                    showInstanceIdError ? (
-                      <span
-                        id="add-provider-instance-id-error"
-                        role="alert"
-                        className="text-destructive"
-                      >
-                        {instanceIdError}
-                      </span>
-                    ) : undefined
-                  }
-                  control={
-                    <Input
-                      id="add-provider-instance-id"
-                      aria-describedby={
-                        showInstanceIdError
-                          ? "add-provider-instance-id-description add-provider-instance-id-error"
-                          : "add-provider-instance-id-description"
-                      }
-                      size="sm"
-                      className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={`${driver}_work`}
-                      value={instanceId}
-                      onChange={(event) => {
-                        setIdentityDraft({ instanceIdOverride: event.target.value });
-                      }}
-                      onKeyDown={handleIdentityKeyDown}
-                      aria-invalid={showInstanceIdError}
-                    />
-                  }
-                />
-                <SettingsRow
-                  title={gt`Accent color`}
-                  description={gt`Optional marker shown in the picker.`}
-                  control={
-                    <ProviderAccentColorPicker
-                      displayName={label || driverOption.label}
-                      value={accentColor || undefined}
-                      onCommit={(value) => setIdentityDraft({ accentColor: value })}
-                      layout="inline"
-                    />
-                  }
-                />
-              </SettingsGroup>
-
-              {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup
-                  data-mns-row-group=""
-                  variant="plain"
-                  className={cn(wizardStep !== 2 && "hidden")}
-                >
-                  <ProviderSettingsForm
-                    definition={driverOption}
-                    value={configDraft}
-                    idPrefix={`add-provider-${driver}`}
-                    onChange={setConfigDraft}
-                    managed={
-                      driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason }
-                    }
-                    environmentId={environmentId}
-                  />
-                </SettingsGroup>
-              ) : !isAcpRegistry && wizardStep === 2 ? (
-                <div className="grid gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    <T>This driver has no required configuration. You can add the instance now.</T>
-                  </p>
-                </div>
-              ) : null}
-||||||| refs/up/base
-                        </>
-                      )}
-                    </div>
-                  </CollapsiblePanel>
-                </Collapsible>
-              ) : null}
-
-              {isAcpRegistry && wizardStep === 1 && selectedAcp ? (
-                <div className="mb-4 flex items-start justify-between gap-3 border-b border-border/70 pb-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-foreground">
-                      {selectedAcp.name}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      v{selectedAcp.version} · {selectedAcp.distribution}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 gap-2 text-2xs">
-                    {selectedAcp.website ? (
-                      <a
-                        aria-label={gt`Open documentation for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                        className="text-muted-foreground hover:text-foreground"
-                        href={selectedAcp.website}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        <T>Docs</T>
-                      </a>
-                    ) : null}
-                    {selectedAcp.repository ? (
-                      <a
-                        aria-label={gt`Open source for ${{ name: selectedAcp.name }} (${{ id: selectedAcp.id }})`}
-                        className="text-muted-foreground hover:text-foreground"
-                        href={selectedAcp.repository}
-                        rel="noreferrer"
-                        target="_blank"
-                      >
-                        {gt({ context: "link to source code" })`Source`}
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ) : null}
-
-              <SettingsGroup
-                variant="plain"
-                className={cn(wizardStep !== identityStep && "hidden")}
-              >
-                <SettingsRow
-                  title={
-                    <label htmlFor="add-provider-label">
-                      {gt({ context: "noun, display name" })`Label`}
-                    </label>
-                  }
-                  description={
-                    <span id="add-provider-label-description">
-                      <T>Shown in the provider list.</T>
-                    </span>
-                  }
-                  control={
-                    <Input
-                      id="add-provider-label"
-                      aria-describedby="add-provider-label-description"
-                      size="sm"
-                      className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={gt`e.g. Work`}
-                      value={label}
-                      onChange={(event) => setIdentityDraft({ label: event.target.value })}
-                      onKeyDown={handleIdentityKeyDown}
-                    />
-                  }
-                />
-                <SettingsRow
-                  title={
-                    <label htmlFor="add-provider-instance-id">
-                      <T>Instance ID</T>
-                    </label>
-                  }
-                  description={
-                    <span id="add-provider-instance-id-description">
-                      <T>Letters, digits, '-', or '_'.</T>
-                    </span>
-                  }
-                  status={
-                    showInstanceIdError ? (
-                      <span
-                        id="add-provider-instance-id-error"
-                        role="alert"
-                        className="text-destructive"
-                      >
-                        {instanceIdError}
-                      </span>
-                    ) : undefined
-                  }
-                  control={
-                    <Input
-                      id="add-provider-instance-id"
-                      aria-describedby={
-                        showInstanceIdError
-                          ? "add-provider-instance-id-description add-provider-instance-id-error"
-                          : "add-provider-instance-id-description"
-                      }
-                      size="sm"
-                      className="w-full @min-[32rem]/settings-row:w-56"
-                      placeholder={`${driver}_work`}
-                      value={instanceId}
-                      onChange={(event) => {
-                        setIdentityDraft({ instanceIdOverride: event.target.value });
-                      }}
-                      onKeyDown={handleIdentityKeyDown}
-                      aria-invalid={showInstanceIdError}
-                    />
-                  }
-                />
-                <SettingsRow
-                  title={gt`Accent color`}
-                  description={gt`Optional marker shown in the picker.`}
-                  control={
-                    <ProviderAccentColorPicker
-                      displayName={label || driverOption.label}
-                      value={accentColor || undefined}
-                      onCommit={(value) => setIdentityDraft({ accentColor: value })}
-                      layout="inline"
-                    />
-                  }
-                />
-              </SettingsGroup>
-
-              {!isAcpRegistry && driverSettingsFields.length > 0 ? (
-                <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
-                  <ProviderSettingsForm
-                    definition={driverOption}
-                    value={configDraft}
-                    idPrefix={`add-provider-${driver}`}
-                    onChange={setConfigDraft}
-                    managed={
-                      driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason }
-                    }
-                    environmentId={environmentId}
-                  />
-                </SettingsGroup>
-              ) : !isAcpRegistry && wizardStep === 2 ? (
-                <div className="grid gap-2">
-                  <p className="text-sm text-muted-foreground">
-                    <T>This driver has no required configuration. You can add the instance now.</T>
-                  </p>
-                </div>
-              ) : null}
-=======
                           {choice.kind === "command" ? (
                             <ProviderEnvironmentSection
                               environment={draft.environment}
@@ -1182,7 +811,6 @@ export function AddProviderInstanceDialog({
                   </>
                 )}
               </form>
->>>>>>> refs/up/theirs
             </WizardPanel>
 
             {saveError !== null || !canManageProviders ? (
@@ -1202,14 +830,8 @@ export function AddProviderInstanceDialog({
             ) : null}
             <WizardFooter>
               <Button
-<<<<<<< refs/up/ours
-                variant="outline"
-||||||| refs/up/base
-                variant={wizardStep === 0 ? "ghost-muted" : "outline"}
-=======
->>>>>>> refs/up/theirs
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 disabled={isSaving}
                 onClick={step === 0 ? close : goBack}
               >

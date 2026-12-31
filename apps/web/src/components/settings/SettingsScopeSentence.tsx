@@ -172,7 +172,10 @@ function AccessScopeSentence() {
   const { candidates } = useAccessEnvironment(machine);
   if (candidates.length < 2) return null;
   return (
-    <p className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 text-sm text-muted-foreground sm:px-4">
+    <p
+      data-access-scope=""
+      className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 text-sm text-muted-foreground sm:px-4"
+    >
       <span className="shrink-0">
         <T>Showing access for</T>
       </span>

@@ -462,13 +462,16 @@ export function resolveDirectPairingUrl(endpointUrl: string, credential: string)
   return setPairingTokenOnUrl(url, credential).toString();
 }
 
-/** The hosted app's pairing URL, or null for an address it cannot reach: it is served over HTTPS. */
+/**
+ * The hosted app's pairing URL, or null for an address it cannot reach: it is served over HTTPS.
+ * Null too in a build with no hosted app of its own.
+ */
 export function resolveHostedPairingUrl(
   endpointUrl: string,
   credential: string,
-  hostedAppUrl: string,
+  hostedAppUrl: string | null,
 ): string | null {
-  if (new URL(endpointUrl).protocol !== "https:") {
+  if (hostedAppUrl === null || new URL(endpointUrl).protocol !== "https:") {
     return null;
   }
   const url = new URL("/pair", hostedAppUrl);
@@ -479,7 +482,7 @@ export function resolveHostedPairingUrl(
 export function resolveAdvertisedEndpointPairingUrl(
   endpoint: AdvertisedEndpoint,
   credential: string,
-  hostedAppUrl: string,
+  hostedAppUrl: string | null,
 ): string {
   if (endpoint.compatibility.hostedHttpsApp === "compatible") {
     return (
@@ -527,6 +530,9 @@ function endpointShareHint(endpoint: AdvertisedEndpoint, url: string, resolve: M
   if (isHostedAppPairingUrl(url)) {
     return resolve(msg("Opens the hosted app, no install needed"));
   }
+  if (isTailscaleHttpsEndpoint(endpoint)) {
+    return resolve(msg("Opens Matter directly · Add to Home Screen on phone"));
+  }
   switch (endpoint.reachability) {
     case "lan":
       return resolve(msg("Devices on the same network"));
@@ -555,7 +561,7 @@ export function pairingShareOptions(
   input: {
     readonly endpoints: ReadonlyArray<AdvertisedEndpoint>;
     readonly credential: string;
-    readonly hostedAppUrl: string;
+    readonly hostedAppUrl: string | null;
   },
   resolve: M = mSource,
 ): ReadonlyArray<PairingShareOption> {

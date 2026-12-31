@@ -74,12 +74,8 @@ export const isRestoredAccount = (accountId: string) => accountId === restoredAc
 
 // A failed route removal fails the switch, so the next account never activates over the old routes.
 async function cleanUpManagedRelayAccount(): Promise<void> {
-<<<<<<< refs/up/ours
   if (managedRelayAccountService.getState()._tag === "SignedOut") noteConnectSignedOut();
-||||||| refs/up/base
-=======
   restoredAccountId = null;
->>>>>>> refs/up/theirs
   const [removal, tokenReset] = await Promise.all([
     runAtomCommand(appAtomRegistry, environmentCatalog.removeRelayEnvironments, undefined, {
       reportFailure: false,
@@ -99,18 +95,10 @@ const managedRelayAccountService = createCloudAccountService<ClerkInstance>({
   deactivate: deactivateManagedRelayAuthentication,
   detach: deactivateManagedRelayAuthentication,
   cleanUp: cleanUpManagedRelayAccount,
-<<<<<<< refs/up/ours
   activate: ({ source, accountId }) => {
     noteConnectSignedIn();
-    activateManagedRelayAuthentication(accountId, clerkTokenReader(source));
+    activateManagedRelayAuthentication(accountId, clerkTokenReader(source), signInReader(source));
   },
-||||||| refs/up/base
-  activate: ({ source, accountId }) =>
-    activateManagedRelayAuthentication(accountId, clerkTokenReader(source)),
-=======
-  activate: ({ source, accountId }) =>
-    activateManagedRelayAuthentication(accountId, clerkTokenReader(source), signInReader(source)),
->>>>>>> refs/up/theirs
 });
 
 const CLERK_RELOAD_RETRY_MS = 2_000;

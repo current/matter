@@ -60,12 +60,8 @@ export function UsageProviderSettings({
     <>
       <SettingsSection
         {...searchableSetting("usage-providers")}
-<<<<<<< refs/up/ours
         {...(named ? { title: gt`Usage providers on ${{ environmentLabel }}` } : {})}
-||||||| refs/up/base
-=======
         description={gt`Other places to read subscription limits from. They show in Usage → Limits.`}
->>>>>>> refs/up/theirs
         headerAction={
           !readOnly ? (
             <Menu>
@@ -150,97 +146,3 @@ export function UsageProviderSettings({
     </>
   );
 }
-<<<<<<< refs/up/ours
-
-function RemoveUsageProviderButton({
-  label,
-  onConfirm,
-}: {
-  readonly label: string;
-  readonly onConfirm: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="xs" variant="destructive-outline" onClick={() => setOpen(true)}>
-        <T>Remove</T>
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Remove <Var>{label}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <T>The saved connection and its credentials are removed from this environment.</T>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setOpen(false);
-                onConfirm();
-              }}
-            >
-              <T>Remove</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
-    </>
-  );
-}
-||||||| refs/up/base
-
-function RemoveUsageProviderButton({
-  label,
-  onConfirm,
-}: {
-  readonly label: string;
-  readonly onConfirm: () => void;
-}) {
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button size="xs" variant="ghost" onClick={() => setOpen(true)}>
-        <T>Remove</T>
-      </Button>
-      <AlertDialog open={open} onOpenChange={setOpen}>
-        <AlertDialogPopup>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <T>
-                Remove <Var>{label}</Var>?
-              </T>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <T>The saved connection and its credentials are removed from this environment.</T>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>
-              <T>Cancel</T>
-            </AlertDialogClose>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setOpen(false);
-                onConfirm();
-              }}
-            >
-              <T>Remove</T>
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogPopup>
-      </AlertDialog>
-    </>
-  );
-}
-=======
->>>>>>> refs/up/theirs

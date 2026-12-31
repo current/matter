@@ -640,11 +640,12 @@ function isCallStatusLive(call: PhoneCall, reconnecting: boolean, asking: boolea
   );
 }
 
-function CallElapsed({ call }: { call: PhoneCall }) {
+function CallElapsed({ environmentId, call }: { environmentId: EnvironmentId; call: PhoneCall }) {
   if (call.answeredAt === null) return null;
   return (
     <span className="msb-q msb-call-time">
       <AgentElapsed
+        environmentId={environmentId}
         agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
         compact
       />
@@ -728,6 +729,7 @@ function PhoneCallItem({
   if (!multi) {
     return (
       <SingleCallItem
+        environmentId={active.environmentId}
         call={call}
         reconnecting={active.reconnecting}
         leaving={leaving}
@@ -772,6 +774,7 @@ function PhoneCallItem({
           {callsPresence.entries.map((entry) => (
             <LiveCallPresenceRow
               key={entry.key}
+              environmentId={active.environmentId}
               call={entry.item}
               reconnecting={active.reconnecting}
               phase={entry.phase}
@@ -815,11 +818,13 @@ function MultiCallStateText({
 
 /** One live call: who, then where it stands unless it is simply on the call, then how long. */
 function SingleCallItem({
+  environmentId,
   call,
   reconnecting,
   leaving,
   onOpen,
 }: {
+  environmentId: EnvironmentId;
   call: PhoneCall;
   reconnecting: boolean;
   leaving: boolean;
@@ -870,7 +875,7 @@ function SingleCallItem({
               : elapsedPresence.entered(entry.key)
           }
         >
-          <CallElapsed call={entry.item.call} />
+          <CallElapsed environmentId={environmentId} call={entry.item.call} />
         </StatusBarInlineSlot>
       ))}
     </Item>
@@ -905,12 +910,14 @@ function SingleCallStateText({
 }
 
 function LiveCallPresenceRow({
+  environmentId,
   call,
   reconnecting,
   phase,
   onPresenceEnd,
   onOpen,
 }: {
+  environmentId: EnvironmentId;
   call: PhoneCall;
   reconnecting: boolean;
   phase: MatterPresencePhase;
@@ -944,17 +951,25 @@ function LiveCallPresenceRow({
         }
       }}
     >
-      <LiveCallListRow call={shown} reconnecting={reconnecting} leaving={leaving} onOpen={onOpen} />
+      <LiveCallListRow
+        environmentId={environmentId}
+        call={shown}
+        reconnecting={reconnecting}
+        leaving={leaving}
+        onOpen={onOpen}
+      />
     </li>
   );
 }
 
 function LiveCallListRow({
+  environmentId,
   call,
   reconnecting,
   leaving,
   onOpen,
 }: {
+  environmentId: EnvironmentId;
   call: PhoneCall;
   reconnecting: boolean;
   leaving: boolean;
@@ -981,7 +996,7 @@ function LiveCallListRow({
         live={live}
         hold={leaving}
       />
-      <CallElapsed call={call} />
+      <CallElapsed environmentId={environmentId} call={call} />
     </button>
   );
 }

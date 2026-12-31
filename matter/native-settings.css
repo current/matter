@@ -49,61 +49,31 @@ html[data-matter-native] [data-mla-settings] [data-mns-provider-list] {
 }
 html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] {
   display: flex;
+  width: 100%;
   flex-direction: column;
   gap: 1px;
-}
-html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] > * {
-  border: 0;
+  padding: 0;
 }
 
 /* Rows: the Timeline sidebar's selectable rows. */
-html[data-matter-native] [data-mla-settings] [data-mns-provider-list] [data-slot="settings-row"] {
+html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] > button {
+  width: 100%;
   min-height: 48px;
   padding: 7px 9px;
   border-radius: 8px;
-  background: none;
 }
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]:hover {
+html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] > button:hover {
   background: var(--mla-hover);
 }
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-list]
-  [data-slot="settings-row"]:has([aria-pressed="true"]) {
+html[data-matter-native] [data-mla-settings] [data-mns-provider-rows] > button[aria-current] {
   background: var(--mts-active, color-mix(in srgb, var(--foreground) 7.5%, transparent));
 }
-html[data-matter-native] [data-mla-settings] [data-mns-provider-add] {
-  min-height: 36px;
-  margin-top: 4px;
-  padding: 0 9px;
-  border-radius: 8px;
-  color: var(--mla-ink-2);
-  font-size: 13px;
-}
-html[data-matter-native] [data-mla-settings] [data-mns-provider-add]:hover {
-  background: var(--mla-hover);
-}
 
-/* The selected provider's name and version head its settings. */
+/* The selected provider's name, status and version head its settings. */
 html[data-matter-native] [data-mla-settings] [data-mns-provider-body] {
   padding-block: 0;
 }
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-head]
-  > [data-settings-scroll-target] {
-  justify-content: flex-start;
-  align-items: baseline;
-  column-gap: 8px;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-head]
-  > [data-settings-scroll-target]
-  h2 {
+html[data-matter-native] [data-mla-settings] [data-mns-provider-head] h2 {
   font-size: 17px;
   font-weight: 650;
   letter-spacing: -0.01em;

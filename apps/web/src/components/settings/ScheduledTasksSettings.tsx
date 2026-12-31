@@ -1033,7 +1033,10 @@ function ScheduledTaskRowsSkeleton() {
   );
 }
 
-<<<<<<< refs/up/ours
+function taskActionsId(environmentId: EnvironmentId, taskId: ScheduledTaskId) {
+  return `scheduled-task-actions-${environmentId}:${taskId}`;
+}
+
 function useRoutineStatus(task: ScheduledTask | null) {
   const messages = useMessages();
   const gt = useGT();
@@ -1095,15 +1098,6 @@ function useRoutineStatus(task: ScheduledTask | null) {
 
 export function ScheduledTaskRow({
   showRoutineStatus = false,
-||||||| refs/up/base
-function ScheduledTaskRow({
-=======
-function taskActionsId(environmentId: EnvironmentId, taskId: ScheduledTaskId) {
-  return `scheduled-task-actions-${environmentId}:${taskId}`;
-}
-
-function ScheduledTaskRow({
->>>>>>> refs/up/theirs
   environmentId,
   task,
   timeZone,
@@ -1686,21 +1680,15 @@ function WebhookDeliveryMode({ environmentId }: { readonly environmentId: Enviro
   );
 }
 
-<<<<<<< refs/up/ours
 export function ScheduledTaskEditorDialog({
-||||||| refs/up/base
-function ScheduledTaskEditorDialog({
-=======
-function ScheduledTaskEditorDialog({
   finalFocus,
->>>>>>> refs/up/theirs
   initialEnvironmentId,
   task: initialTask,
   bot,
   template,
   onClose,
 }: {
-  readonly finalFocus: (() => boolean) | undefined;
+  readonly finalFocus?: (() => boolean) | undefined;
   readonly initialEnvironmentId: EnvironmentId;
   readonly task: ScheduledTask | null;
   /** Matter: a bot's routine runs in its main thread, which the server binds. */
@@ -1990,19 +1978,10 @@ function ScheduledTaskEditorForm({
   });
   const managedPolicy = useManagedPolicy(environmentId);
   const webhookDenial = managedCapabilityDenial(managedPolicy, "webhookTasks", messages);
-<<<<<<< refs/up/ours
   const starter = task === null ? bot?.starter : undefined;
-  const [draft, setDraft] = useState<DraftState>(() =>
-    task
-||||||| refs/up/base
-  const [draft, setDraft] = useState<DraftState>(() =>
-    task
-=======
   const [session, setSession] = useState(() => {
     const opened: DraftState = task
->>>>>>> refs/up/theirs
       ? taskToDraft(task)
-<<<<<<< refs/up/ours
       : bot
         ? {
             ...EMPTY_DRAFT,
@@ -2026,8 +2005,9 @@ function ScheduledTaskEditorForm({
             ...EMPTY_DRAFT,
             ...template,
             projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
-          },
-  );
+          };
+    return { task, base: opened, draft: opened };
+  });
   const [matter, setMatter] = useState(() => {
     const trigger = routineTriggerDraft(task);
     if (starter?.trigger === "gmail")
@@ -2042,30 +2022,16 @@ function ScheduledTaskEditorForm({
     }
     return trigger;
   });
-||||||| refs/up/base
-      : {
-          ...EMPTY_DRAFT,
-          ...template,
-          projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
-        },
-  );
-=======
-      : {
-          ...EMPTY_DRAFT,
-          ...template,
-          projectId: defaultScheduledTaskProjectId(scopedProjects, scope),
-        };
-    return { task, base: opened, draft: opened };
-  });
+  // A routine keeps the task as it was opened: its trigger and saved inputs are checked against that.
+  const isRoutine = !!(bot || task?.botId || task?.matterTrigger);
   const { base, draft } = session;
   const setDraft = (update: (current: DraftState) => DraftState) =>
     setSession((current) => ({ ...current, draft: update(current.draft) }));
   // Only a loaded list counts: while disconnected `liveTask` is the task as it was when opened.
   const updatedTask = tasksQuery.data?.tasks.find((entry) => entry.id === draft.editingId);
-  if (updatedTask && updatedTask !== session.task) {
+  if (!isRoutine && updatedTask && updatedTask !== session.task) {
     setSession({ ...rebaseTaskDraft(session, updatedTask), task: updatedTask });
   }
->>>>>>> refs/up/theirs
   // Pinned first. The chosen project stays listed after it is archived.
   const projects = scopedProjects
     .filter(
@@ -2085,14 +2051,13 @@ function ScheduledTaskEditorForm({
   const runAtZone = scheduleTimeZoneLabel(tasksQuery.data?.timeZone);
   const liveTask = tasksQuery.data
     ? (tasksQuery.data.tasks.find((entry) => entry.id === draft.editingId) ?? null)
-    : task;
+    : session.task;
   const bindingChanged = task && liveTask && routineBindingChanged(task, liveTask);
   const routineStatus = useRoutineStatus(
     liveTask && task?.createdAt === liveTask.createdAt && !bindingChanged ? liveTask : null,
   );
   const supportsGmailQuery =
     environment?.serverConfig?.environment.capabilities.matterGmailWatchQuery === true;
-  const isRoutine = !!(bot || task?.botId || task?.matterTrigger);
   const routineError = bindingChanged
     ? gt`This routine changed. Reopen it to edit the latest settings.`
     : task &&
@@ -2324,16 +2289,10 @@ function ScheduledTaskEditorForm({
       ...(draft.threadId === "" && base.threadId !== "" ? { unbindThread: true } : {}),
       ...(offersThreadModes ? { threadMode: draft.threadMode } : {}),
       // Only an edited mode is sent, so a stale form keeps a mode changed elsewhere.
-<<<<<<< refs/up/ours
-      ...(draft.sendMode === (task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
+      ...(draft.sendMode === (session.task?.sendMode ?? "queue")
+        ? {}
+        : { sendMode: draft.sendMode }),
       workspaceStrategy: bot && task ? task.workspaceStrategy : workspaceStrategy,
-||||||| refs/up/base
-      ...(draft.sendMode === (task?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
-      workspaceStrategy,
-=======
-      ...(draft.sendMode === (liveTask?.sendMode ?? "queue") ? {} : { sendMode: draft.sendMode }),
-      workspaceStrategy,
->>>>>>> refs/up/theirs
       modelSelection: selection,
       // Tasks have no mode picker; a mode above the administrator's ceiling would fail every run.
       runtimeMode:
@@ -2541,159 +2500,9 @@ function ScheduledTaskEditorForm({
                 </span>
               </div>
             </Field>
-<<<<<<< refs/up/ours
           ) : (
             <>
               <ScheduledTaskDestination
-||||||| refs/up/base
-          ) : null}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={gt`Project`} htmlFor="scheduled-task-project">
-              <Select
-                value={selectedProjectId}
-                onValueChange={(projectId) =>
-                  setDraft((current) => changeDraftProject(current, projectId ?? "", task))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-project">
-                  <SelectValue
-                    placeholder={gt`Select a project`}
-                    dir={selectedProject ? textDirection(selectedProject.title) : undefined}
-                  >
-                    {selectedProject?.title}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id} label={project.title}>
-                      <span className="block truncate" dir={textDirection(project.title)}>
-                        {project.title}
-                      </span>
-                      {allProjects.some(
-                        (other) =>
-                          other.title === project.title &&
-                          (other.environmentId !== project.environmentId ||
-                            other.id !== project.id),
-                      ) ? (
-                        <span
-                          dir="ltr"
-                          className="block max-w-72 truncate text-xs text-muted-foreground"
-                        >
-                          {project.workspaceRoot}
-                        </span>
-                      ) : null}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </Field>
-
-            <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
-              <Select
-                value={draft.workspaceMode}
-                onValueChange={(value) =>
-                  setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-workspace">
-                  <SelectValue>{messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="worktree">
-                    <T>Create a new worktree</T>
-                  </SelectItem>
-                  <SelectItem value="root">
-                    <T>Use the project checkout</T>
-                  </SelectItem>
-                  <SelectItem value="existing_worktree">
-                    <T>Use a specific checkout</T>
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </Field>
-          </div>
-
-          {draft.workspaceMode === "worktree" ? (
-            <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
-              <WorktreeBaseBranchPicker
-                key={`${environmentId}:${selectedProjectId}`}
-                id="scheduled-task-base-ref"
-=======
-          ) : null}
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={gt`Project`} htmlFor="scheduled-task-project">
-              <Select
-                value={selectedProjectId}
-                onValueChange={(projectId) =>
-                  setDraft((current) => changeDraftProject(current, projectId ?? "", session.task))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-project">
-                  <SelectValue
-                    placeholder={gt`Select a project`}
-                    dir={selectedProject ? textDirection(selectedProject.title) : undefined}
-                  >
-                    {selectedProject?.title}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {projects.map((project) => (
-                    <SelectItem key={project.id} value={project.id} label={project.title}>
-                      <span className="block truncate" dir={textDirection(project.title)}>
-                        {project.title}
-                      </span>
-                      {allProjects.some(
-                        (other) =>
-                          other.title === project.title &&
-                          (other.environmentId !== project.environmentId ||
-                            other.id !== project.id),
-                      ) ? (
-                        <span
-                          dir="ltr"
-                          className="block max-w-72 truncate text-xs text-muted-foreground"
-                        >
-                          {project.workspaceRoot}
-                        </span>
-                      ) : null}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            </Field>
-
-            <Field label={gt`Workspace`} htmlFor="scheduled-task-workspace">
-              <Select
-                value={draft.workspaceMode}
-                onValueChange={(value) =>
-                  setDraft((current) => ({ ...current, workspaceMode: value as WorkspaceMode }))
-                }
-              >
-                <SelectTrigger size="sm" id="scheduled-task-workspace">
-                  <SelectValue>{messages(WORKSPACE_MODE_LABELS[draft.workspaceMode])}</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  <SelectItem value="worktree">
-                    <T>Create a new worktree</T>
-                  </SelectItem>
-                  <SelectItem value="root">
-                    <T>Use the project checkout</T>
-                  </SelectItem>
-                  <SelectItem value="existing_worktree">
-                    <T>Use a specific checkout</T>
-                  </SelectItem>
-                </SelectPopup>
-              </Select>
-            </Field>
-          </div>
-
-          {draft.workspaceMode === "worktree" ? (
-            <Field label={gt`Base branch`} htmlFor="scheduled-task-base-ref">
-              <WorktreeBaseBranchPicker
-                key={`${environmentId}:${selectedProjectId}`}
-                id="scheduled-task-base-ref"
->>>>>>> refs/up/theirs
                 environmentId={environmentId}
                 projectId={selectedProjectId}
                 threadId={draft.threadId ? (draft.threadId as ThreadId) : null}
@@ -2757,7 +2566,9 @@ function ScheduledTaskEditorForm({
                   <Select
                     value={selectedProjectId}
                     onValueChange={(projectId) =>
-                      setDraft((current) => changeDraftProject(current, projectId ?? "", task))
+                      setDraft((current) =>
+                        changeDraftProject(current, projectId ?? "", session.task),
+                      )
                     }
                   >
                     <SelectTrigger size="sm" id="scheduled-task-project">
@@ -2918,7 +2729,6 @@ function ScheduledTaskEditorForm({
             </div>
           </Field>
 
-<<<<<<< refs/up/ours
           {matter.kind === "gmail" ? (
             <Field label={gt`Gmail`}>
               <span className="min-w-0 text-sm break-all text-muted-foreground">
@@ -3003,17 +2813,8 @@ function ScheduledTaskEditorForm({
                   : gt`Remove saved inputs to switch to a different trigger.`}
               </p>
             ) : null}
-            {task?.schedule.type === "interval" &&
-            task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
-||||||| refs/up/base
-          <div className="space-y-3">
-            {task?.schedule.type === "interval" &&
-            task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
-=======
-          <div className="space-y-3">
             {session.task?.schedule.type === "interval" &&
             session.task.schedule.everyMs < MIN_SCHEDULED_TASK_INTERVAL_MS ? (
->>>>>>> refs/up/theirs
               <p className="text-sm text-muted-foreground" role="status">
                 <T>
                   This task uses a legacy interval below one minute. Saving updates it to at least

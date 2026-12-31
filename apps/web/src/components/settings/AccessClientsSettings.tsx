@@ -52,6 +52,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useState } from "react";
 
+import { hasCloudPublicConfig } from "../../cloud/publicConfig";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -182,7 +183,7 @@ export function AccessClientsSettings(props: {
         description={gt`Every device and browser that can connect, and when each environment last saw it.`}
         headerAction={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {single === null ? null : (
+            {single === null || !hasCloudPublicConfig() ? null : (
               <Button size="xs" variant="outline" onClick={() => openUseInAnotherApp(single)}>
                 <PlugIcon aria-hidden className="size-3" />
                 <T>Use in another app (MCP)</T>

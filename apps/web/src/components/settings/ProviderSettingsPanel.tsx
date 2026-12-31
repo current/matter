@@ -1,6 +1,6 @@
-import { SettingsDestinations } from "./SettingsDestinations";
 import { backgroundActivityOverrideSettings } from "@t3tools/client-runtime/provider-advanced";
 import { isProviderUpdateActive } from "@t3tools/client-runtime/provider-update";
+import { SettingsDestinations } from "./SettingsDestinations";
 import { SettingsGroup } from "./SettingsGroup";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import type { AcpRegistryUrlAuthAction } from "@t3tools/contracts/acpRegistry";
@@ -10,7 +10,6 @@ import {
   AuthOrchestrationReadScope,
 } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
 import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import {
   ProviderDriverKind,
@@ -156,34 +155,6 @@ function modelListChanges(current: ReadonlyArray<string>, next: ReadonlyArray<st
     .map((model) => ({ model, selected: nextSet.has(model) }));
 }
 
-<<<<<<< refs/up/ours
-function providerConfigString(config: unknown, key: string): string | null {
-  if (config === null || typeof config !== "object") return null;
-  const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
-const PROVIDER_SETTINGS = providerClients.definitions
-  .filter((definition) => definition.driverKind !== CLAUDE_CLOUD_DRIVER_KIND)
-  .map((definition) => ({
-    provider: definition.driverKind,
-    hasDefaultInstance: definition.hasDefaultInstance !== false,
-  }));
-
-||||||| refs/up/base
-function providerConfigString(config: unknown, key: string): string | null {
-  if (config === null || typeof config !== "object") return null;
-  const value = (config as Record<string, unknown>)[key];
-  return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
-}
-
-const PROVIDER_SETTINGS = providerClients.definitions.map((definition) => ({
-  provider: definition.driverKind,
-  hasDefaultInstance: definition.hasDefaultInstance !== false,
-}));
-
-=======
->>>>>>> refs/up/theirs
 function configuredBinaryPath(config: unknown): string {
   if (config === null || typeof config !== "object" || !("binaryPath" in config)) return "";
   return typeof config.binaryPath === "string" ? config.binaryPath.trim() : "";
@@ -279,54 +250,6 @@ function EnvironmentUnavailablePlaceholder({
   );
 }
 
-<<<<<<< refs/up/ours
-interface ProviderSettingsTarget {
-  readonly environmentId?: EnvironmentId;
-  readonly instanceId?: ProviderInstanceId;
-  readonly scoped?: boolean;
-  readonly environmentIds?: readonly EnvironmentId[];
-  readonly projectIds?: readonly ProjectId[];
-}
-
-export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
-  return (
-    <SettingsPageContainer className="@container/providers gap-8">
-      {target.scoped ? (
-        <SettingsDestinations pages={["/settings/usage-limits", "/settings/tools"]} />
-      ) : null}
-      <ProviderSettingsPanelContent
-        key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
-        {...target}
-      />
-    </SettingsPageContainer>
-  );
-}
-
-function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
-  const searchableSetting = useSearchableSetting();
-||||||| refs/up/base
-interface ProviderSettingsTarget {
-  readonly environmentId?: EnvironmentId;
-  readonly instanceId?: ProviderInstanceId;
-  readonly scoped?: boolean;
-  readonly environmentIds?: readonly EnvironmentId[];
-  readonly projectIds?: readonly ProjectId[];
-}
-
-export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
-  return (
-    <SettingsPageContainer className="@container/providers gap-8">
-      <ProviderSettingsPanelContent
-        key={`${target.environmentId ?? ""}:${target.instanceId ?? ""}`}
-        {...target}
-      />
-    </SettingsPageContainer>
-  );
-}
-
-function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
-  const searchableSetting = useSearchableSetting();
-=======
 export function ProviderSettingsPanel({
   environmentId,
   instanceId,
@@ -337,7 +260,6 @@ export function ProviderSettingsPanel({
   readonly instanceId: ProviderInstanceId | undefined;
   readonly projectIds: readonly ProjectId[];
 }) {
->>>>>>> refs/up/theirs
   const gt = useGT();
   const navigate = useNavigate({ from: "/settings/providers" });
   const { environments, isReady } = useEnvironments();
@@ -351,180 +273,10 @@ export function ProviderSettingsPanel({
       replace: true,
       resetScroll: false,
     });
-<<<<<<< refs/up/ours
-  const searchableEnvironmentId = options
-    .filter((environment) =>
-      isProviderSettingsEnvironmentAvailable({
-        connectionPhase: environment.connection.phase,
-        hasServerConfig: environment.serverConfig !== null,
-      }),
-    )
-    .toSorted((left, right) =>
-      compareProviderEnvironmentBaseOrder(left, right, primaryEnvironmentId),
-    )[0]?.environmentId;
-  let searchRedirectEnvironmentId: EnvironmentId | undefined;
-  {
-    if (
-      !target.scoped &&
-      (searchTargetId === searchableSetting("provider-health-check-interval").id ||
-        searchTargetId === searchableSetting("provider-auto-update").id) &&
-      !selectedEnvironmentCanRenderSettings &&
-      searchableEnvironmentId !== undefined
-    ) {
-      searchRedirectEnvironmentId = searchableEnvironmentId;
-    }
-  }
-  if (
-    searchRedirectEnvironmentId !== undefined &&
-    searchRedirectEnvironmentId !== selectedEnvironmentId
-  ) {
-    setSelectedEnvironmentId(searchRedirectEnvironmentId);
-  }
-  const onlyPrimaryDevice =
-    options.length === 1 && options[0]?.entry.target._tag === "PrimaryConnectionTarget";
-  const deviceTabs =
-    !target.scoped && !onlyPrimaryDevice && options.length > 0 ? (
-      <ScrollArea radius="none" hideScrollbars scrollFade className="h-11 min-w-0 flex-1">
-        <ToggleGroup
-          aria-label={gt`Devices`}
-          variant="segmented"
-          className="my-2"
-          value={effectiveEnvironmentId ? [effectiveEnvironmentId] : []}
-          onValueChange={(next) => {
-            const environment = options.find((option) => option.environmentId === next[0]);
-            if (environment) setSelectedEnvironmentId(environment.environmentId);
-          }}
-        >
-          {options.map((environment) => {
-            const machine = resolveEnvironmentMachineKind(environment.serverConfig);
-            const detail = providerEnvironmentDetail(environment, m);
-            const statusText = connectionStatusTitle(environment.connection, m);
-            return (
-              <SharedTooltipTrigger
-                key={environment.environmentId}
-                render={
-                  <Toggle value={environment.environmentId}>
-                    <EnvironmentMachineIcon
-                      kind={machine}
-                      className="size-3.5 shrink-0"
-                      aria-hidden
-                    />
-                    <span dir="auto" className="max-w-40 truncate">
-                      {environment.label}
-                    </span>
-                    {environment.connection.phase !== "connected" ? (
-                      <ConnectionStatusDot
-                        dotClassName={connectionPhaseDotClassName(environment.connection.phase)}
-                        pingClassName={connectionPhasePingClassName(environment.connection.phase)}
-                      />
-                    ) : null}
-                    <span className="sr-only">
-                      {detail}, {statusText}
-                    </span>
-                  </Toggle>
-                }
-                label={
-                  <>
-                    {detail} · {statusText}
-                  </>
-                }
-              />
-            );
-          })}
-        </ToggleGroup>
-      </ScrollArea>
-    ) : null;
-
-||||||| refs/up/base
-  const searchableEnvironmentId = options
-    .filter((environment) =>
-      isProviderSettingsEnvironmentAvailable({
-        connectionPhase: environment.connection.phase,
-        hasServerConfig: environment.serverConfig !== null,
-      }),
-    )
-    .toSorted((left, right) =>
-      compareProviderEnvironmentBaseOrder(left, right, primaryEnvironmentId),
-    )[0]?.environmentId;
-  let searchRedirectEnvironmentId: EnvironmentId | undefined;
-  {
-    if (
-      !target.scoped &&
-      (searchTargetId === searchableSetting("provider-health-check-interval").id ||
-        searchTargetId === searchableSetting("provider-auto-update").id ||
-        searchTargetId === searchableSetting("usage-providers").id) &&
-      !selectedEnvironmentCanRenderSettings &&
-      searchableEnvironmentId !== undefined
-    ) {
-      searchRedirectEnvironmentId = searchableEnvironmentId;
-    }
-  }
-  if (
-    searchRedirectEnvironmentId !== undefined &&
-    searchRedirectEnvironmentId !== selectedEnvironmentId
-  ) {
-    setSelectedEnvironmentId(searchRedirectEnvironmentId);
-  }
-  const onlyPrimaryDevice =
-    options.length === 1 && options[0]?.entry.target._tag === "PrimaryConnectionTarget";
-  const deviceTabs =
-    !target.scoped && !onlyPrimaryDevice && options.length > 0 ? (
-      <ScrollArea radius="none" hideScrollbars scrollFade className="h-11 min-w-0 flex-1">
-        <ToggleGroup
-          aria-label={gt`Devices`}
-          variant="segmented"
-          className="my-2"
-          value={effectiveEnvironmentId ? [effectiveEnvironmentId] : []}
-          onValueChange={(next) => {
-            const environment = options.find((option) => option.environmentId === next[0]);
-            if (environment) setSelectedEnvironmentId(environment.environmentId);
-          }}
-        >
-          {options.map((environment) => {
-            const machine = resolveEnvironmentMachineKind(environment.serverConfig);
-            const detail = providerEnvironmentDetail(environment, m);
-            const statusText = connectionStatusTitle(environment.connection, m);
-            return (
-              <SharedTooltipTrigger
-                key={environment.environmentId}
-                render={
-                  <Toggle value={environment.environmentId}>
-                    <EnvironmentMachineIcon
-                      kind={machine}
-                      className="size-3.5 shrink-0"
-                      aria-hidden
-                    />
-                    <span dir="auto" className="max-w-40 truncate">
-                      {environment.label}
-                    </span>
-                    {environment.connection.phase !== "connected" ? (
-                      <ConnectionStatusDot
-                        dotClassName={connectionPhaseDotClassName(environment.connection.phase)}
-                        pingClassName={connectionPhasePingClassName(environment.connection.phase)}
-                      />
-                    ) : null}
-                    <span className="sr-only">
-                      {detail}, {statusText}
-                    </span>
-                  </Toggle>
-                }
-                label={
-                  <>
-                    {detail} · {statusText}
-                  </>
-                }
-              />
-            );
-          })}
-        </ToggleGroup>
-      </ScrollArea>
-    ) : null;
-
-=======
   };
->>>>>>> refs/up/theirs
   return (
     <SettingsPageContainer key={environmentId} className="@container/providers">
+      <SettingsDestinations pages={["/settings/usage-limits", "/settings/tools"]} />
       {environment ? (
         <AccessGatedProviderSettings
           environment={environment}
@@ -1012,59 +764,11 @@ export function EnvironmentProviderSettings({
           divided={false}
           className="overflow-hidden @min-[48rem]/providers:grid @min-[48rem]/providers:h-[min(48rem,calc(100dvh-16.5rem))] @min-[48rem]/providers:min-h-[28rem] @min-[48rem]/providers:grid-cols-[15rem_minmax(0,1fr)]"
         >
-<<<<<<< refs/up/ours
-          <div
-            data-mns-provider-list=""
-            className="border-b border-border/60 bg-muted/10 @min-[48rem]/providers:flex @min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-col @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0"
-          >
-            <ScrollArea
-              scrollFade
-              chainVerticalScroll
-              className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
-            >
-              <div data-mns-provider-rows="" className="divide-y divide-border/50">
-                {rows.map((row) => renderProviderInstance(row, "list"))}
-                {canAddProvider ? (
-                  <button
-                    type="button"
-                    data-mns-provider-add=""
-                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/25 hover:text-foreground focus-visible:bg-muted/25 focus-visible:text-foreground sm:px-4"
-                    onClick={() => setIsAddInstanceDialogOpen(true)}
-                  >
-                    <PlusIcon className="size-4 shrink-0" />
-                    <T>Add provider</T>
-                  </button>
-                ) : null}
-              </div>
-            </ScrollArea>
-          </div>
-
-||||||| refs/up/base
-          <div className="border-b border-border/60 bg-muted/10 @min-[48rem]/providers:flex @min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-col @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0">
-            <ScrollArea
-              scrollFade
-              chainVerticalScroll
-              className="@min-[48rem]/providers:min-h-0 @min-[48rem]/providers:flex-1"
-            >
-              <div className="divide-y divide-border/50">
-                {rows.map((row) => renderProviderInstance(row, "list"))}
-                {canAddProvider ? (
-                  <button
-                    type="button"
-                    className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/25 hover:text-foreground focus-visible:bg-muted/25 focus-visible:text-foreground sm:px-4"
-                    onClick={() => setIsAddInstanceDialogOpen(true)}
-                  >
-                    <PlusIcon className="size-4 shrink-0" />
-                    <T>Add provider</T>
-                  </button>
-                ) : null}
-              </div>
-            </ScrollArea>
-          </div>
-
-=======
           {rows.length > 0 ? (
-            <div className="min-h-0 border-b border-border/60 @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0">
+            <div
+              data-mns-provider-list=""
+              className="min-h-0 border-b border-border/60 @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0"
+            >
               <ScrollArea
                 scrollFade
                 chainVerticalScroll
@@ -1073,6 +777,7 @@ export function EnvironmentProviderSettings({
                 radius="none"
               >
                 <nav
+                  data-mns-provider-rows=""
                   aria-label={gt`Providers`}
                   className="flex w-max gap-0.5 p-1.5 @min-[48rem]/providers:w-full @min-[48rem]/providers:contain-inline-size @min-[48rem]/providers:flex-col"
                 >
@@ -1081,23 +786,7 @@ export function EnvironmentProviderSettings({
               </ScrollArea>
             </div>
           ) : null}
->>>>>>> refs/up/theirs
           <div data-provider-detail className="min-w-0 @min-[48rem]/providers:min-h-0">
-<<<<<<< refs/up/ours
-            {selectedRow ? (
-              <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
-                {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div data-mns-provider-body="" className="space-y-6 py-4">
-                  {renderProviderInstance(selectedRow, "editor")}
-                </div>
-||||||| refs/up/base
-            {selectedRow ? (
-              <ScrollArea scrollFade chainVerticalScroll className="@min-[48rem]/providers:h-full">
-                {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
-                <div className="space-y-6 py-4">
-                  {renderProviderInstance(selectedRow, "editor")}
-                </div>
-=======
             {openRow ? (
               <ScrollArea
                 key={openRow.instanceId}
@@ -1105,8 +794,9 @@ export function EnvironmentProviderSettings({
                 chainVerticalScroll
                 className="@min-[48rem]/providers:h-full"
               >
-                <div className="space-y-6 py-4">{renderOpenProvider(openRow)}</div>
->>>>>>> refs/up/theirs
+                <div data-mns-provider-body="" className="space-y-6 py-4">
+                  {renderOpenProvider(openRow)}
+                </div>
               </ScrollArea>
             ) : (
               <p className="px-3 py-6 text-sm text-muted-foreground sm:px-4">

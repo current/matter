@@ -113,7 +113,7 @@ export function AddCodexAccountDialog({
         <WizardPanel>
           {instanceId ? (
             provider?.setup ? (
-              renderSetup(instanceId, provider)
+              <div data-mns-row-group="">{renderSetup(instanceId, provider)}</div>
             ) : (
               <SettingsRow title={gt`ChatGPT account`} description={gt`Preparing sign-in.`} />
             )

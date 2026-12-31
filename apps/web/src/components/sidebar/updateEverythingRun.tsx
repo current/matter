@@ -298,17 +298,6 @@ function takeSavedUpdateEverythingResult(): typeof SavedResult.Type | null {
   }
 }
 
-<<<<<<< refs/up/ours
-export function showUpdateEverythingResult(result: UpdateEverythingResult, m: M): void {
-  const view = getUpdateEverythingToastView(result, APP_VERSION, m);
-  if (!view || (view.type === "success" ? matterUpdateNews() !== null : isMatterUpdateOpen())) {
-    return;
-  }
-||||||| refs/up/base
-export function showUpdateEverythingResult(result: UpdateEverythingResult, m: M): void {
-  const view = getUpdateEverythingToastView(result, APP_VERSION, m);
-  if (!view) return;
-=======
 function formatUpdateEverythingToastDescription(text: string) {
   const lines = text.split("\n");
   if (!lines.some((line) => splitMoreInfoLink(line).moreInfoUrl !== null)) {
@@ -336,8 +325,9 @@ export function showUpdateEverythingResult(
   appVersion: string = APP_VERSION,
 ): void {
   const view = getUpdateEverythingToastView(result, appVersion, m);
-  if (!view) return;
->>>>>>> refs/up/theirs
+  if (!view || (view.type === "success" ? matterUpdateNews() !== null : isMatterUpdateOpen())) {
+    return;
+  }
   toastManager.add(
     stackedThreadToast({
       type: view.type,

@@ -16,13 +16,6 @@ function setup(items: ReadonlyArray<SettingsSearchItem> = [THEME_ITEM]) {
 
 vi.mock("./useAvailableSettingsSearchItems", () => ({
   useAvailableSettingsSearchItems: () => settingsSearch.items,
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-  useHasSecretProvidersEnvironment: () => false,
-  useHasMcpGatewayEnvironment: () => false,
-=======
-  useHasSecretProvidersEnvironment: () => false,
->>>>>>> refs/up/theirs
 }));
 vi.mock("../chat/GlobalVoiceInputIndicator", () => ({ GlobalVoiceInputIndicator: () => null }));
 

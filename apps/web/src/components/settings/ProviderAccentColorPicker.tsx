@@ -157,31 +157,10 @@ function ProviderCustomColorPicker(props: {
       <SharedTooltipTrigger
         label={gt`Accent color`}
         render={
-<<<<<<< refs/up/ours
-          <Button
-            data-mns-accent-swatch=""
-            type="button"
-            size="icon-sm"
-            variant="ghost-muted"
-            style={normalized ? { backgroundColor: normalized } : undefined}
-            aria-label={
-              normalized
-                ? gt`Change accent color for ${{ provider: props.displayName }}`
-                : gt`Add accent color for ${{ provider: props.displayName }}`
-||||||| refs/up/base
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost-muted"
-            style={normalized ? { backgroundColor: normalized } : undefined}
-            aria-label={
-              normalized
-                ? gt`Change accent color for ${{ provider: props.displayName }}`
-                : gt`Add accent color for ${{ provider: props.displayName }}`
-=======
           <PopoverTrigger
             render={
               <Button
+                data-mns-accent-swatch=""
                 type="button"
                 size="icon-sm"
                 variant="outline"
@@ -201,7 +180,6 @@ function ProviderCustomColorPicker(props: {
                   <PaletteIcon aria-hidden />
                 )}
               </Button>
->>>>>>> refs/up/theirs
             }
           />
         }

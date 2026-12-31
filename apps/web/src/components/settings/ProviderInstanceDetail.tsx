@@ -347,7 +347,7 @@ export function ProviderInstanceDetail({
 
   return (
     <>
-      <header className="flex items-center gap-3 px-3 sm:px-4">
+      <header data-mns-provider-head="" className="flex items-center gap-3 px-3 sm:px-4">
         <ProviderTitleIcon instance={instance} />
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">

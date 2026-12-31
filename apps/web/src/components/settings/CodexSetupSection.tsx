@@ -735,19 +735,7 @@ function ManagedCodexSetup({
   const refreshing = authQuery.isPending || installQuery.isPending;
 
   return (
-<<<<<<< refs/up/ours
-    <section
-      data-mns-row-group=""
-      aria-label={gt`Codex setup`}
-      className="divide-y divide-border/50"
-    >
-      {accountPicker}
-||||||| refs/up/base
-    <section aria-label={gt`Codex setup`} className="divide-y divide-border/50">
-      {accountPicker}
-=======
     <>
->>>>>>> refs/up/theirs
       <SettingsRow
         title={gt`ChatGPT account`}
         description={accountDescription}
@@ -817,7 +805,7 @@ function ManagedCodexSetup({
                 {!finishingSignIn && (handoff || auth?.flowId) ? (
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     aria-label={gt`Cancel sign-in`}
                     disabled={pending !== null || readOnly}
                     onClick={() => {
@@ -835,7 +823,7 @@ function ManagedCodexSetup({
               installation?.operationId ? (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   aria-label={gt`Cancel installation`}
                   disabled={pending !== null || readOnly}
                   onClick={() => {
@@ -873,38 +861,10 @@ function ManagedCodexSetup({
                   switchLabel={enabled ? gt`Switch account` : null}
                   pending={pending === "signOut"}
                   disabled={unavailable || busy}
-<<<<<<< refs/up/ours
-                  onClick={() => setAccountPickerOpen(true)}
-                >
-                  <T>Change account</T>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={unavailable || busy}
-                  onClick={() => void run(() => logoutAuth(target))}
-                >
-                  <T>Disconnect</T>
-                </Button>
-||||||| refs/up/base
-                  onClick={() => setAccountPickerOpen(true)}
-                >
-                  <T>Change account</T>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={unavailable || busy}
-                  onClick={() => void run(() => logoutAuth(target))}
-                >
-                  <T>Disconnect</T>
-                </Button>
-=======
                   signOutDisabled={readOnly === true || busy}
                   onSwitch={chooseAccount}
                   onSignOut={() => void signOut()}
                 />
->>>>>>> refs/up/theirs
               </>
             ) : (
               <ChatGptConnectionButton

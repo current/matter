@@ -1,6 +1,7 @@
 import { DEFAULT_HOSTED_APP_URL } from "@t3tools/shared/connectAuth";
 
 import { getPairingTokenFromUrl } from "@t3tools/shared/remote";
+import { parseUrl } from "@t3tools/shared/url";
 
 export interface HostedPairingRequest {
   readonly host: string;
@@ -12,6 +13,13 @@ export type HostedAppChannel = "latest" | "nightly";
 
 export function configuredHostedAppUrl(): string {
   return import.meta.env.VITE_HOSTED_APP_URL?.trim() || DEFAULT_HOSTED_APP_URL;
+}
+
+/** Pairing links open a hosted app only in a build that names one. */
+export function explicitHostedAppUrl(): string | null {
+  const configured = import.meta.env.VITE_HOSTED_APP_URL?.trim();
+  const protocol = configured ? parseUrl(configured)?.protocol : undefined;
+  return configured && (protocol === "http:" || protocol === "https:") ? configured : null;
 }
 
 function configuredBackendUrl(): string {

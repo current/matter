@@ -1,3 +1,5 @@
+// oxlint-disable effecttsgo/global-timers -- a plain promise that settings and setup await outside an Effect runtime
+
 /** Setup can't be closed while it works, so no step of it may wait forever. */
 const CONNECT_STEP_TIMEOUT_MS = 15_000;
 

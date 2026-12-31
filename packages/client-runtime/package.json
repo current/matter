@@ -417,6 +417,10 @@
       "types": "./src/matter/guestLinkEnd.ts",
       "default": "./src/matter/guestLinkEnd.ts"
     },
+    "./matter/connect-deadline": {
+      "types": "./src/matter/connectDeadline.ts",
+      "default": "./src/matter/connectDeadline.ts"
+    },
     "./matter/connect-session": {
       "types": "./src/matter/connectSession.ts",
       "default": "./src/matter/connectSession.ts"

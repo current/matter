@@ -81,16 +81,8 @@ export function ConfirmDialogHost() {
         if (!open) queue.completeClose(state);
       }}
     >
-<<<<<<< refs/up/ours
       <AlertDialogPopup data-matter-alert="">
-        <AlertDialogHeader>
-||||||| refs/up/base
-      <AlertDialogPopup>
-        <AlertDialogHeader>
-=======
-      <AlertDialogPopup>
         <AlertDialogHeader className={details ? "shrink-0" : undefined}>
->>>>>>> refs/up/theirs
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           {copy.description ? (
             <AlertDialogDescription className="whitespace-pre-line">

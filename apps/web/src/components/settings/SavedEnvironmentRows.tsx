@@ -254,19 +254,11 @@ export function SavedBackendListRow({
       (lastDescriptor === undefined ? null : { environment: lastDescriptor }),
   );
   const routeCount = connectionRoutes(environment.entry).length;
-<<<<<<< refs/up/ours
+  const lastKnownVersion =
+    serverVersion === null ? null : gt`Last known host version ${{ version: serverVersion }}`;
   const subtitleAddress = environmentTransportLabel(environment, connectedTarget, messages);
   // The address truncates; the status after it stays whole, clipped only once the address is gone.
   const subtitleStatus = [
-||||||| refs/up/base
-  const subtitleText = [
-    environmentTransportLabel(environment, connectedTarget, messages),
-=======
-  const lastKnownVersion =
-    serverVersion === null ? null : gt`Last known host version ${{ version: serverVersion }}`;
-  const subtitleText = [
-    environmentTransportLabel(environment, connectedTarget, messages),
->>>>>>> refs/up/theirs
     // The headline below names the failure in full.
     diagnosis ? null : resumingServerUpdate ? gt`Restarting` : status.text,
     enabled && versionMismatch ? (isConnected ? serverVersion : lastKnownVersion) : null,

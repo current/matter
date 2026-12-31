@@ -473,17 +473,7 @@ function GateScreen({
               ) : null}
               {tunnelLimit !== null ? (
                 <>
-<<<<<<< refs/up/ours
                   <MatterComputerLimit limit={tunnelLimit} />
-||||||| refs/up/base
-                  <p className="text-sm text-destructive-foreground">
-                    <T>Your T3 Connect account is out of tunnels.</T>
-                  </p>
-=======
-                  <p role="alert" className="text-sm text-destructive-foreground">
-                    <T>Your T3 Connect account is out of tunnels.</T>
-                  </p>
->>>>>>> refs/up/theirs
                   <ManageAccessButton environment={environment} label={gt`Manage tunnels`} />
                 </>
               ) : null}

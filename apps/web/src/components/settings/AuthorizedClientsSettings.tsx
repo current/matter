@@ -41,7 +41,7 @@ import {
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
-import { configuredHostedAppUrl } from "../../hostedPairing";
+import { explicitHostedAppUrl } from "../../hostedPairing";
 import { useNowSecond } from "../../hooks/useNowSecond";
 import { Input } from "../ui/input";
 import { Checkbox } from "../ui/checkbox";
@@ -65,7 +65,6 @@ import { readEnvironmentScope } from "~/state/session";
 import { useManagedPolicy, usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { ManagedControl } from "../ManagedPolicy";
-import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { ConnectionStatusDot } from "../ConnectionStatusDot";
 import { ITEM_ROW_CLASSNAME, ITEM_ROW_INNER_CLASSNAME } from "./itemRows";
 import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
@@ -181,7 +180,7 @@ export const PairingLinkListRow = memo(function PairingLinkListRow({
   const [qrEndpointId, setQrEndpointId] = useState<string | null>(null);
   const qrPanelId = useId();
 
-  const hostedAppUrl = configuredHostedAppUrl();
+  const hostedAppUrl = explicitHostedAppUrl();
   const currentOriginPairingUrl = credential
     ? resolveCurrentOriginPairingUrl(credential, window.location.href)
     : null;
@@ -604,51 +603,7 @@ export const CreatePairingLink = memo(function CreatePairingLink({
   };
 
   return (
-<<<<<<< refs/up/ours
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {hasCloudPublicConfig() ? (
-        <Button
-          size="xs-multiline"
-          className="max-w-full"
-          variant="outline"
-          onClick={() => openUseInAnotherApp(environmentId)}
-        >
-          <PlugIcon className="size-3" />
-          <T>Use in another app (MCP)</T>
-        </Button>
-      ) : null}
-      <Button
-        size="xs-multiline"
-        className="max-w-full"
-        variant="destructive-outline"
-        disabled={isRevokingOtherClients || !canRevokeOtherClients(clientSessions)}
-        onClick={() => void onRevokeOtherClients()}
-      >
-        {isRevokingOtherClients ? gt`Revoking…` : gt`Revoke others`}
-      </Button>
-||||||| refs/up/base
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <Button
-        size="xs-multiline"
-        className="max-w-full"
-        variant="outline"
-        onClick={() => openUseInAnotherApp(environmentId)}
-      >
-        <PlugIcon className="size-3" />
-        <T>Use in another app (MCP)</T>
-      </Button>
-      <Button
-        size="xs-multiline"
-        className="max-w-full"
-        variant="destructive-outline"
-        disabled={isRevokingOtherClients || !canRevokeOtherClients(clientSessions)}
-        onClick={() => void onRevokeOtherClients()}
-      >
-        {isRevokingOtherClients ? gt`Revoking…` : gt`Revoke others`}
-      </Button>
-=======
     <>
->>>>>>> refs/up/theirs
       {pairingDenial !== undefined ? (
         <ManagedControl reason={pairingDenial}>
           <Button size="xs-multiline" className="max-w-full" variant="default" disabled>
@@ -776,16 +731,8 @@ export const CreatePairingLink = memo(function CreatePairingLink({
                   <T>Select at least one permission.</T>
                 </p>
               ) : selectedScopes.includes(AuthAccessWriteScope) ? (
-<<<<<<< refs/up/ours
                 <p data-mns-form-note="warning" className="text-xs text-warning">
-                  <T>This client can create or revoke access for other devices.</T>
-||||||| refs/up/base
-                <p className="text-xs text-warning">
-                  <T>This client can create or revoke access for other devices.</T>
-=======
-                <p className="text-xs text-warning">
                   {pairingScopeWarning(AuthAccessWriteScope, m)}
->>>>>>> refs/up/theirs
                 </p>
               ) : null}
             </section>

@@ -366,11 +366,12 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
     !showUpdateDetails && !showCheckIcon
       ? getDesktopUpdateIdleTooltip(state, updatesDenial, messages)
       : null;
-<<<<<<< refs/up/ours
   const tooltip = waitsForChats
     ? gt`Updates when chats finish`
     : runsEverything
-      ? everything.summary
+      ? showsRefusalOnly
+        ? gt`Update available`
+        : everything.summary
       : showUpdateDetails
         ? state
           ? getDesktopUpdateButtonTooltip(state, messages)
@@ -404,29 +405,6 @@ function SidebarUpdateControl({ inStatusBar }: { readonly inStatusBar: boolean }
                 },
               )}`
             : gt`Update`;
-||||||| refs/up/base
-  const tooltip = runsEverything
-    ? everything.summary
-    : showUpdateDetails
-      ? state
-        ? getDesktopUpdateButtonTooltip(state, messages)
-        : gt`Update available`
-      : showCheckIcon
-        ? gt`Checking for updates…`
-        : (idleTooltip?.title ?? gt`Check for updates`);
-=======
-  const tooltip = runsEverything
-    ? showsRefusalOnly
-      ? gt`Update available`
-      : everything.summary
-    : showUpdateDetails
-      ? state
-        ? getDesktopUpdateButtonTooltip(state, messages)
-        : gt`Update available`
-      : showCheckIcon
-        ? gt`Checking for updates…`
-        : (idleTooltip?.title ?? gt`Check for updates`);
->>>>>>> refs/up/theirs
   const disabled = showCheckIcon
     ? true
     : runsEverything || waitsForChats

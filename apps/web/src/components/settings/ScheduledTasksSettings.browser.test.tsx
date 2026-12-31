@@ -84,12 +84,7 @@ const state = vi.hoisted(() => ({
   pendingPhase: null as "connecting" | "connected" | null,
   tasksLoaded: true,
   remove: vi.fn(),
-<<<<<<< refs/up/ours
   run: vi.fn(),
-  tasks: [] as ScheduledTask[],
-||||||| refs/up/base
-  tasks: [] as ScheduledTask[],
-=======
   taskRows: [] as ScheduledTask[],
   get tasks() {
     return this.taskRows;
@@ -98,7 +93,6 @@ const state = vi.hoisted(() => ({
     this.taskRows = rows;
     for (const notify of taskReaders) notify();
   },
->>>>>>> refs/up/theirs
   secondary: false,
   providers: null as unknown as Atom.Writable<ReadonlyArray<ServerProvider>>,
   settings: null as unknown as UnifiedSettings,

@@ -28,6 +28,7 @@ import { type M, msg, type Msg } from "gt-i18n";
 import * as EnvironmentRegistry from "./connection/registry.ts";
 import * as EnvironmentSupervisor from "./connection/supervisor.ts";
 import { MarkedText, thrownErrorMessage, translatableMessage } from "./errors/index.ts";
+import { withinConnectStep } from "./matter/connectDeadline.ts";
 import { ManagedRelay, relayFailureReason, relayRequestFailureDetail } from "./relay/index.ts";
 import { request } from "./rpc/index.ts";
 import { executeConnectedEnvironmentHttpRequest } from "./state/environmentHttpAuth.ts";
@@ -39,7 +40,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "./state/runtime.ts";
-import { cloudChangeReplacesLink } from "./t3ConnectState.ts";
+import { cloudChangeReplacesLink, linkedToOtherAccount } from "./t3ConnectState.ts";
 
 export class CloudEnvironmentLinkError extends Schema.TaggedError<CloudEnvironmentLinkError>()(
   "CloudEnvironmentLinkError",
@@ -601,6 +602,9 @@ export async function reconcileCloudLink(
     readonly desired: CloudLinkDesiredState;
     readonly relayProviderKind: RelayManagedEndpointProviderKind | undefined;
     readonly throughTunnel?: boolean;
+    /** The signed-in account and this build's relay, to tell a link that belongs to another. */
+    readonly accountId?: string | null | undefined;
+    readonly relayUrl?: string | null | undefined;
   },
   client: {
     readonly resolve: M;
@@ -618,7 +622,7 @@ export async function reconcileCloudLink(
     readonly onTunnelsChanged: () => void;
   },
 ): Promise<CloudLinkChange> {
-  const { environmentId, desired, relayProviderKind } = input;
+  const { environmentId, desired, relayProviderKind, accountId, relayUrl } = input;
   const target = { environmentId };
   const refused = (message: string | Msg): CloudLinkChange => ({
     kind: "failed",
@@ -645,7 +649,11 @@ export async function reconcileCloudLink(
 
   if (!canManageLink()) return refused(noPermission);
   if (wantsLink && client.readState() === null) return refused(unread);
-  const token = await settlePromise(client.readClerkToken);
+  const token = await settlePromise(() =>
+    withinConnectStep(client.readClerkToken(), () => {
+      throw new Error(client.resolve(msg("T3 Connect timed out. Try again.")));
+    }),
+  );
   if (!canManageLink()) return refused(noPermission);
 
   // A failed mutation may have partially applied, so refresh server state on every exit.
@@ -654,8 +662,14 @@ export async function reconcileCloudLink(
     const linked = client.readState();
     const unlinked = await client.unlink({
       target,
-      ...(linked === null ? {} : { linkedRelayUrl: linked.relayUrl }),
-      clerkToken: token._tag === "Success" ? (token.value ?? null) : null,
+      ...(isRelayUrlMismatch(linked?.relayUrl, relayUrl)
+        ? { linkedRelayUrl: linked?.relayUrl ?? null }
+        : {}),
+      // Only the account that linked it can take it off the relay.
+      clerkToken:
+        token._tag === "Success" && !linkedToOtherAccount(linked, accountId)
+          ? (token.value ?? null)
+          : null,
       ...(input.throughTunnel === true ? { throughTunnel: true } : {}),
     });
     client.onTunnelsChanged();
@@ -674,11 +688,26 @@ export async function reconcileCloudLink(
     if (state === null) return refused(unread);
     if (token._tag === "Failure") return failure(token);
     if (!token.value) return refused(msg("Sign in to T3 Connect before enabling this."));
-    if (cloudChangeReplacesLink(state, relayProviderKind, desired)) {
+    if (cloudChangeReplacesLink(state, relayProviderKind, desired, relayUrl, accountId)) {
       if (!client.canConfigureRelay()) {
         return refused(
           msg("This connection needs the relay configuration permission to configure T3 Connect."),
         );
+      }
+      // Clear a stale binding to another relay or account locally before linking.
+      if (
+        state.linked &&
+        (isRelayUrlMismatch(state.relayUrl, relayUrl) || linkedToOtherAccount(state, accountId))
+      ) {
+        const cleared = await client.unlink({
+          target,
+          clerkToken: null,
+          linkedRelayUrl: state.relayUrl,
+        });
+        if (cleared._tag === "Failure") {
+          client.refreshState();
+          return failure(cleared);
+        }
       }
       const linked = await client.link({
         target,

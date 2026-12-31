@@ -9,6 +9,7 @@ import {
   isManagedSettingPath,
   type ManagedPolicySummary,
 } from "@t3tools/contracts/managedPolicy";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -339,6 +340,8 @@ export function deriveProviderInstanceRows(
   const rows: ProviderInstanceRow[] = [];
   for (const definition of providerClients.definitions) {
     const driver = definition.driverKind;
+    // Claude Cloud comes with each Claude account and has nothing of its own to set up.
+    if (driver === CLAUDE_CLOUD_DRIVER_KIND) continue;
     const defaultInstanceId = defaultInstanceIdForDriver(driver);
     if (
       driver === CURSOR_DRIVER &&

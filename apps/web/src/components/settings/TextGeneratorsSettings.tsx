@@ -479,33 +479,9 @@ function TextGeneratorWizard({
                     onChange={(event) => setLabel(event.target.value)}
                   />
                 </div>
-<<<<<<< refs/up/ours
-                {removed ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <T>This text generator no longer exists.</T>
-                  </p>
-                ) : null}
-                {checkError ? (
-                  <p data-mns-form-note="error" role="alert" className="text-sm text-destructive">
-                    {checkError}
-                  </p>
-                ) : null}
-||||||| refs/up/base
-                {removed ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    <T>This text generator no longer exists.</T>
-                  </p>
-                ) : null}
-                {checkError ? (
-                  <p role="alert" className="text-sm text-destructive">
-                    {checkError}
-                  </p>
-                ) : null}
-=======
                 <FieldProblem>
                   {removed ? gt`This text generator no longer exists.` : checkError}
                 </FieldProblem>
->>>>>>> refs/up/theirs
               </fieldset>
             </form>
           ) : (
@@ -537,7 +513,7 @@ function TextGeneratorWizard({
         <WizardFooter
           leading={
             step > 0 ? (
-              <Button variant="ghost" onClick={() => setStep(0)}>
+              <Button variant="outline" onClick={() => setStep(0)}>
                 <T>Back</T>
               </Button>
             ) : null
@@ -545,7 +521,7 @@ function TextGeneratorWizard({
         >
           {step === 0 ? (
             <>
-              <Button variant="ghost" onClick={onClose}>
+              <Button variant="outline" onClick={onClose}>
                 <T>Cancel</T>
               </Button>
               <Button

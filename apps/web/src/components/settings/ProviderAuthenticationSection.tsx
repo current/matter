@@ -286,16 +286,8 @@ export function ProviderAuthenticationSection({
     <SettingsRow
       title={gt`Account`}
       description={
-<<<<<<< refs/up/ours
-        signedIn && !active && provider.auth.email?.trim() ? (
-          <span data-mns-account-email="">
-||||||| refs/up/base
-        signedIn && !active && provider.auth.email?.trim() ? (
-          <span>
-=======
         email ? (
           <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap">
->>>>>>> refs/up/theirs
             <T>
               Signed in as <AccountEmail email={email} />
             </T>
@@ -326,157 +318,6 @@ export function ProviderAuthenticationSection({
                     <T>Open sign-in page</T>
                     {pending === "open" ? <Spinner aria-hidden /> : <ExternalLinkIcon />}
                   </Button>
-<<<<<<< refs/up/ours
-                }
-                label={
-                  <>
-                    <T>Copy sign-in link</T>
-                  </>
-                }
-              />
-            </>
-          ) : null}
-          <>
-            {needsExternalSetup && provider.setup?.documentationUrl ? (
-              <Button
-                size="sm"
-                variant="outline"
-                render={
-                  <a href={provider.setup.documentationUrl} target="_blank" rel="noreferrer" />
-                }
-              >
-                <T>Open docs</T>
-              </Button>
-            ) : active && auth?.flowId ? (
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label={gt`Cancel sign-in`}
-                disabled={disabled}
-                onClick={() =>
-                  void run(() =>
-                    cancel({ environmentId, input: { instanceId, flowId: auth.flowId! } }),
-                  )
-                }
-              >
-                <T>Cancel</T>
-              </Button>
-            ) : !active && !needsExternalSetup && provider.setup?.canAuthenticate !== false ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={disabled || !provider.enabled || !provider.installed || !auth}
-                onClick={() =>
-                  void run(() =>
-                    start({
-                      environmentId,
-                      input: {
-                        instanceId,
-                        callbackMode: readProviderAuthCallbackMode(environmentId),
-                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
-                          ? { methodId }
-                          : {}),
-                      },
-                    }),
-                  )
-                }
-              >
-                {signedIn
-                  ? gt`Change account`
-                  : auth?.phase === "failed" || auth?.phase === "cancelled"
-                    ? usesCredentials
-                      ? gt`Retry connection`
-                      : gt`Retry sign-in`
-                    : usesCredentials
-                      ? gt`Connect`
-                      : gt`Sign in`}
-              </Button>
-            ) : null}
-            {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={disabled || !auth}
-                onClick={() => {
-                  void ensureLocalApi()
-                    .dialogs.confirm(
-                      gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
-||||||| refs/up/base
-                }
-                label={
-                  <>
-                    <T>Copy sign-in link</T>
-                  </>
-                }
-              />
-            </>
-          ) : null}
-          <>
-            {needsExternalSetup && provider.setup?.documentationUrl ? (
-              <Button
-                size="sm"
-                variant="outline"
-                render={
-                  <a href={provider.setup.documentationUrl} target="_blank" rel="noreferrer" />
-                }
-              >
-                <T>Open docs</T>
-              </Button>
-            ) : active && auth?.flowId ? (
-              <Button
-                size="sm"
-                variant="ghost-muted"
-                aria-label={gt`Cancel sign-in`}
-                disabled={disabled}
-                onClick={() =>
-                  void run(() =>
-                    cancel({ environmentId, input: { instanceId, flowId: auth.flowId! } }),
-                  )
-                }
-              >
-                <T>Cancel</T>
-              </Button>
-            ) : !active && !needsExternalSetup && provider.setup?.canAuthenticate !== false ? (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={disabled || !provider.enabled || !provider.installed || !auth}
-                onClick={() =>
-                  void run(() =>
-                    start({
-                      environmentId,
-                      input: {
-                        instanceId,
-                        callbackMode: readProviderAuthCallbackMode(environmentId),
-                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
-                          ? { methodId }
-                          : {}),
-                      },
-                    }),
-                  )
-                }
-              >
-                {signedIn
-                  ? gt`Change account`
-                  : auth?.phase === "failed" || auth?.phase === "cancelled"
-                    ? usesCredentials
-                      ? gt`Retry connection`
-                      : gt`Retry sign-in`
-                    : usesCredentials
-                      ? gt`Connect`
-                      : gt`Sign in`}
-              </Button>
-            ) : null}
-            {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={disabled || !auth}
-                onClick={() => {
-                  void ensureLocalApi()
-                    .dialogs.confirm(
-                      gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
-=======
                   <CopySignInLinkButton
                     url={url}
                     disabled={disabled}
@@ -491,13 +332,12 @@ export function ProviderAuthenticationSection({
               {auth?.flowId ? (
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="outline"
                   aria-label={gt`Cancel sign-in`}
                   disabled={disabled}
                   onClick={() =>
                     void run("cancel", () =>
                       cancel({ environmentId, input: { instanceId, flowId: auth.flowId! } }),
->>>>>>> refs/up/theirs
                     )
                   }
                 >

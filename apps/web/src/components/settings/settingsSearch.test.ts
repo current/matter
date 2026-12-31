@@ -9,6 +9,7 @@ import {
   searchSettings,
   SETTINGS_NAV_LABELS,
   SETTINGS_SECTION_LABELS,
+  settingsNavGroups,
   type SettingsSearchItem,
 } from "./settingsSearch";
 import { settingsPageSection } from "./matterSettingsSections";
@@ -95,7 +96,6 @@ describe("searchSettings", () => {
     }
   });
 
-<<<<<<< refs/up/ours
   it("puts every page behind one of the sidebar's sections", () => {
     const sections = settingsNavGroups().flatMap((group) => group.paths);
     for (const path of Object.keys(SETTINGS_NAV_LABELS) as Array<
@@ -119,47 +119,6 @@ describe("searchSettings", () => {
     }
   });
 
-  it("shows the Tools page in search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
-    }
-  });
-
-||||||| refs/up/base
-  it("shows the Tools page in nav and search only when an environment has the Labs MCP gateway on", () => {
-    for (const enabled of [false, true]) {
-      const navPaths = settingsNavGroups(false, enabled).flatMap((group) => group.paths);
-      const searchPaths = searchSettings(
-        "mcp",
-        filterAvailableSettingsSearchItems({
-          hasCloudPublicConfig: false,
-          hasEnvironment: true,
-          hasProviderSettingsEnvironment: true,
-          canManageLocalBackend: false,
-          isWslSettingsRowVisible: false,
-          hasThreadAutoSettlement: false,
-          hasMcpGatewayEnvironment: enabled,
-        }),
-      ).map((item) => item.to);
-      expect(navPaths.includes("/settings/tools")).toBe(enabled);
-      expect(searchPaths.includes("/settings/tools")).toBe(enabled);
-    }
-  });
-
-=======
->>>>>>> refs/up/theirs
   it("finds settings by the section heading they sit under", () => {
     const ids = (query: string) => searchSettings(query).map((item) => item.id);
     expect(ids("creation")).toEqual(
@@ -172,9 +131,7 @@ describe("searchSettings", () => {
     expect(ids("confirmations")).toEqual(
       expect.arrayContaining(["unpin-confirmation", "terminal-close-confirmation"]),
     );
-    expect(ids("display")).toEqual(
-      expect.arrayContaining(["usage-limits-show-used", "language", "time-format"]),
-    );
+    expect(ids("language and time")).toEqual(expect.arrayContaining(["language", "time-format"]));
     expect(ids("updates")).toEqual(
       expect.arrayContaining(["provider-update-checks", "continue-threads-after-server-update"]),
     );
@@ -252,13 +209,7 @@ describe("searchSettings", () => {
       "auto-settle-merged-threads",
       "days-before-auto-settle",
       "linked-environments",
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-      "agent-feedback",
-=======
-      "agent-feedback",
       "fold-background-updates",
->>>>>>> refs/up/theirs
     ]);
     expect(available.map((item) => item.id).filter((id) => gatedIds.has(id))).toEqual([]);
   });

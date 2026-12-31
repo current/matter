@@ -31,7 +31,7 @@ import { useState } from "react";
 import { cloudLinkCommands } from "../../cloud/linkEnvironmentAtoms";
 import { cloudLinkStateAtom } from "../../cloud/cloudLinkState";
 import { refreshManagedTunnelUsage } from "../../cloud/managedRelayState";
-import { hasCloudPublicConfig } from "../../cloud/publicConfig";
+import { hasCloudPublicConfig, resolveCloudPublicConfig } from "../../cloud/publicConfig";
 import { requestConfirmDialog } from "../../confirmDialog";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentPresentations } from "../../state/presentation";
@@ -68,6 +68,7 @@ const settingsAtom = createAccessSettingsAtom({
   linkStateAtom: cloudLinkStateAtom,
   relayDiscoveryAtom: relayEnvironmentDiscovery.stateValueAtom,
   cloudConfigured: hasCloudPublicConfig,
+  relayUrl: () => resolveCloudPublicConfig().relayUrl,
 });
 
 const {

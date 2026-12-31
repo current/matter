@@ -28,7 +28,7 @@ import {
   withRelayClientInstallApproved,
 } from "~/cloud/relayClientInstallDialog";
 import { useCloudLinkController } from "~/cloud/useCloudLinkController";
-import { withinConnectStep } from "~/cloud/connectDeadline.matter";
+import { withinConnectStep } from "@t3tools/client-runtime/matter/connect-deadline";
 import { connectUnreachableText } from "~/cloud/connectReachabilityText.matter";
 import { isShareSignInWaiting } from "~/cloud/shareSignInWait.matter";
 import { isHostedStaticApp } from "~/hostedPairing";
@@ -277,9 +277,13 @@ function OfferStep({
     const linked =
       approvalSaved &&
       (await withRelayClientInstallApproved(() =>
-        controller.reconcileCloudState({ managedTunnel: true, publish: activity }, (limit) => {
-          result = { limit };
-        }),
+        controller.reconcileCloudState(
+          { managedTunnel: true, publish: activity },
+          false,
+          (limit) => {
+            result = { limit };
+          },
+        ),
       ));
     onFinish(linked ? "on" : result);
   };

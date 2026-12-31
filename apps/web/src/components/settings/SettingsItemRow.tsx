@@ -196,7 +196,7 @@ export function RemoveSettingsItemDialog({
 /** What is wrong with the field above it. */
 export function FieldProblem({ children }: { readonly children: string | null }) {
   return children === null ? null : (
-    <p role="alert" className="text-xs text-destructive">
+    <p role="alert" data-mns-form-note="error" className="text-xs text-destructive">
       {children}
     </p>
   );

@@ -1,4 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { createAdvertisedEndpoint } from "@t3tools/shared/advertisedEndpoint";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -160,6 +161,29 @@ describe("connectedPairingEndpoints", () => {
       "http://192.168.1.5:3773/pair#token=CODE",
       "http://100.80.1.2:3773/pair#token=CODE",
     ]);
+  });
+
+  it("opens the machine itself in a build with no hosted app of its own", () => {
+    const endpoint = createAdvertisedEndpoint({
+      id: "tailscale-magicdns:https://mac.tailnet.ts.net/",
+      label: "Tailscale HTTPS",
+      provider: { id: "tailscale", label: "Tailscale", kind: "private-network", isAddon: true },
+      httpBaseUrl: "https://mac.tailnet.ts.net/",
+      reachability: "private-network",
+      hostedHttpsCompatibility: "compatible",
+      source: "desktop-addon",
+      status: "available",
+    });
+    const option = (hostedAppUrl: string | null) =>
+      pairingShareOptions({ endpoints: [endpoint], credential: "CODE", hostedAppUrl })[0];
+    expect(option(null)).toMatchObject({
+      url: "https://mac.tailnet.ts.net/pair#token=CODE",
+      detail: "Opens Matter directly · Add to Home Screen on phone",
+    });
+    expect(option("https://matter.example.com")).toMatchObject({
+      url: "https://matter.example.com/pair?host=https%3A%2F%2Fmac.tailnet.ts.net%2F#token=CODE",
+      detail: "Opens the hosted app, no install needed",
+    });
   });
 
   it("offers nothing when the environment is only known by a loopback address", () => {

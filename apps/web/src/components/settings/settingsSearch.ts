@@ -73,12 +73,8 @@ export interface SettingsSearchItem {
   readonly scope?: SettingsSearchScope;
   readonly desktopOnly?: boolean;
   readonly macOnly?: boolean;
-<<<<<<< refs/up/ours
   readonly macOrWindowsOnly?: boolean;
-||||||| refs/up/base
-=======
   readonly nonMacOnly?: boolean;
->>>>>>> refs/up/theirs
   readonly windowsOnly?: boolean;
   readonly releaseChannelOnly?: boolean;
   /** Nightly and development builds of the desktop app. */
@@ -150,18 +146,12 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string | Msg
   "/settings/labs": msg("Labs"),
   "/settings/about": msg("About"),
   "/settings/voice": msg("Voice"),
-<<<<<<< refs/up/ours
   "/settings/addons": msg("Add-ons"),
-  "/settings/archived": msg("Archive"),
   "/settings/advanced": msg("Advanced"),
   "/settings/usage-limits": msg("Usage limits"),
-||||||| refs/up/base
-  "/settings/archived": msg("Archive"),
-=======
   "/settings/archived": msg({
     context: "noun, settings page of archived threads",
   })`Archive`,
->>>>>>> refs/up/theirs
 };
 
 /** Sidebar labels; an entry of its own lets a translator shorten one below its page title. */
@@ -187,32 +177,8 @@ const SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
   { heading: msg("Settings"), headingHidden: true, paths: MATTER_SETTINGS_SECTIONS },
 ];
 
-<<<<<<< refs/up/ours
 export function settingsNavGroups() {
   return SETTINGS_NAV_GROUPS;
-||||||| refs/up/base
-/**
- * Sidebar groups. Secrets shows only when some environment's server enables secret providers, and
- * Tools when an environment has MCP servers to manage or the Labs gateway on.
- */
-export function settingsNavGroups(
-  hasSecretProvidersEnvironment: boolean,
-  hasMcpGatewayEnvironment: boolean,
-) {
-  return NAV_GROUPS_BY_AVAILABILITY[
-    `${hasSecretProvidersEnvironment ? 1 : 0}${hasMcpGatewayEnvironment ? 1 : 0}`
-  ]!;
-=======
-/** Built once, so the sidebar gets a stable list. */
-const NAV_GROUPS_WITHOUT_SECRETS = ALL_SETTINGS_NAV_GROUPS.map((group) => ({
-  ...group,
-  paths: group.paths.filter((path) => path !== "/settings/secrets"),
-}));
-
-/** Sidebar groups. Secrets shows only when some environment's server enables secret providers. */
-export function settingsNavGroups(hasSecretProvidersEnvironment: boolean) {
-  return hasSecretProvidersEnvironment ? ALL_SETTINGS_NAV_GROUPS : NAV_GROUPS_WITHOUT_SECRETS;
->>>>>>> refs/up/theirs
 }
 
 export function keybindingSearchAnchorId<Command extends KeybindingCommand>(command: Command) {
@@ -281,13 +247,7 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .flatMap((definition) => [definition.label, ...(definition.searchKeywords ?? [])])
   .join(" ");
 
-<<<<<<< refs/up/ours
-export const SETTINGS_SEARCH_ITEMS = [
-||||||| refs/up/base
-const SETTINGS_SEARCH_ITEMS = [
-=======
 const SETTINGS_ROWS = [
->>>>>>> refs/up/theirs
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -348,13 +308,9 @@ const SETTINGS_ROWS = [
     to: "/settings/maintenance",
     scope: "environment-defaults",
     searchTerms: [
-<<<<<<< refs/up/ours
       msg("disk space"),
-||||||| refs/up/base
-=======
       msg("Delete old browser artifacts"),
       msg("Delete old rotated logs"),
->>>>>>> refs/up/theirs
       msg(
         "disk storage delete old browser artifacts screenshots captures rotated logs cleanup retention",
       ),
@@ -710,17 +666,7 @@ const SETTINGS_ROWS = [
     id: "theme",
     title: msg("Theme"),
     to: "/settings/appearance",
-<<<<<<< refs/up/ours
-    searchTerms: [
-      msg("accent color"),
-      msg("Colors & themes"),
-      msg("appearance colors palette custom import"),
-    ],
-||||||| refs/up/base
-    searchTerms: [msg("Colors & themes"), msg("appearance colors palette custom import")],
-=======
-    searchTerms: [msg("appearance colors palette custom import")],
->>>>>>> refs/up/theirs
+    searchTerms: [msg("accent color"), msg("appearance colors palette custom import")],
     targetId: "appearance",
   },
   {
@@ -1251,14 +1197,6 @@ const SETTINGS_ROWS = [
     ],
   },
   {
-<<<<<<< refs/up/ours
-    id: "mcp-gateway-beta",
-    title: msg("MCP gateway"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
-  },
-  {
     id: "matter-restore-defaults",
     title: msg("Restore defaults"),
     to: "/settings/advanced",
@@ -1285,34 +1223,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta mcp server share shared memory process stdio gcloud aws playwright")],
   },
   {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
-    ],
-  },
-  {
-||||||| refs/up/base
-    id: "mcp-gateway-beta",
-    title: msg("MCP gateway"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [msg("beta mcp server gateway sign in oauth token claude codex connector proxy")],
-  },
-  {
-    id: "simlock-hosts",
-    title: msg("Simlock device hosts (alpha)"),
-    to: "/settings/labs",
-    scope: "environment-defaults",
-    searchTerms: [
-      msg("beta alpha simlock callstack simulator emulator ios android pool lease gateway"),
-    ],
-  },
-  {
-=======
->>>>>>> refs/up/theirs
     id: "worktree-fast-checkout",
     title: msg("Fast worktree checkout"),
     to: "/settings/worktrees",
@@ -1574,14 +1484,8 @@ const SETTINGS_ROWS = [
     title: msg("T3 Connect join requests"),
     to: "/settings/notifications",
     desktopOnly: true,
-<<<<<<< refs/up/ours
     cloudOnly: true,
-    searchTerms: [msg("Notifications"), msg("Add machine")],
-||||||| refs/up/base
-    searchTerms: [msg("Notifications"), msg("Add machine")],
-=======
     searchTerms: [msg("Add machine")],
->>>>>>> refs/up/theirs
   },
   {
     id: "in-app-notifications",
@@ -1590,31 +1494,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("notification toast popup completion input approval failure")],
   },
   {
-<<<<<<< refs/up/ours
-||||||| refs/up/base
-    id: "telemetry",
-    title: msg("Telemetry"),
-    to: "/settings/general",
-    searchTerms: [
-      msg(
-        "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
-      ),
-    ],
-  },
-  {
-=======
-    id: "telemetry",
-    title: msg("Telemetry"),
-    to: "/settings/general",
-    searchTerms: [
-      msg("Privacy & telemetry"),
-      msg(
-        "privacy analytics usage data tracking opt out diagnostics crash reports off minimal full",
-      ),
-    ],
-  },
-  {
->>>>>>> refs/up/theirs
     id: "language",
     title: msg("Language"),
     to: "/settings/general",
@@ -1820,78 +1699,32 @@ const SETTINGS_ROWS = [
   {
     id: "unpin-confirmation",
     title: msg("Unpin confirmation"),
-<<<<<<< refs/up/ours
     to: "/settings/confirmations",
-    searchTerms: [msg("Confirmations"), msg("ask before thread pinned section")],
-||||||| refs/up/base
-    to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread pinned section")],
-=======
-    to: "/settings/general",
     searchTerms: [msg("ask before thread pinned section")],
->>>>>>> refs/up/theirs
   },
   {
     id: "archive-confirmation",
     title: msg("Archive confirmation"),
-<<<<<<< refs/up/ours
     to: "/settings/confirmations",
-    searchTerms: [msg("Confirmations"), msg("ask before thread second click inline action")],
-||||||| refs/up/base
-    to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread second click inline action")],
-=======
-    to: "/settings/general",
     searchTerms: [msg("ask before thread second click inline action")],
->>>>>>> refs/up/theirs
   },
   {
     id: "delete-confirmation",
     title: msg("Delete confirmation"),
-<<<<<<< refs/up/ours
     to: "/settings/confirmations",
-    searchTerms: [msg("Confirmations"), msg("ask before thread chat history")],
-||||||| refs/up/base
-    to: "/settings/general",
-    searchTerms: [msg("Confirmations"), msg("ask before thread chat history")],
-=======
-    to: "/settings/general",
     searchTerms: [msg("ask before thread chat history")],
->>>>>>> refs/up/theirs
   },
   {
     id: "terminal-close-confirmation",
     title: msg("Terminal close confirmation"),
-<<<<<<< refs/up/ours
     to: "/settings/confirmations",
-    searchTerms: [msg("Confirmations"), "ask before delete stop process shell console history"],
-||||||| refs/up/base
-    to: "/settings/general",
-    searchTerms: [msg("Confirmations"), "ask before delete stop process shell console history"],
-=======
-    to: "/settings/general",
     searchTerms: ["ask before delete stop process shell console history"],
->>>>>>> refs/up/theirs
   },
   {
     id: "quit-confirmation",
     title: msg("Quit shortcut"),
-<<<<<<< refs/up/ours
     to: "/settings/confirmations",
-    searchTerms: [
-      msg("Confirmations"),
-      msg("confirmation desktop app exit direct hold double click press twice"),
-    ],
-||||||| refs/up/base
-    to: "/settings/general",
-    searchTerms: [
-      msg("Confirmations"),
-      msg("confirmation desktop app exit direct hold double click press twice"),
-    ],
-=======
-    to: "/settings/general",
     searchTerms: [msg("confirmation desktop app exit direct hold double click press twice")],
->>>>>>> refs/up/theirs
     desktopOnly: true,
   },
   {
@@ -2084,15 +1917,11 @@ const SETTINGS_ROWS = [
     title: msg("Providers"),
     to: "/settings/providers",
     searchTerms: [
-<<<<<<< refs/up/ours
       msg("account log in gemini grok build openai anthropic"),
-||||||| refs/up/base
-=======
       msg("Show in Usage"),
       msg("Native sessions"),
       msg({ context: "settings field, the program a provider runs" })`Command`,
       msg("Display name"),
->>>>>>> refs/up/theirs
       msg("ChatGPT account"),
       msg("ChatGPT usage"),
       msg("Installation"),
@@ -2106,16 +1935,8 @@ const SETTINGS_ROWS = [
   },
   {
     id: "usage-providers",
-<<<<<<< refs/up/ours
-    title: msg("Usage providers"),
-    to: "/settings/usage-limits",
-||||||| refs/up/base
-    title: msg("Usage providers"),
-    to: "/settings/providers",
-=======
     title: msg("Usage sources"),
-    to: "/settings/providers",
->>>>>>> refs/up/theirs
+    to: "/settings/usage-limits",
     searchTerms: [
       msg(
         "usage providers CLIProxyAPI CLI proxy hub HTTP quota subscription limits management key bearer token add edit remove",
@@ -2673,7 +2494,7 @@ const SETTINGS_SUBSECTIONS = {
       "quit-confirmation",
     ],
   },
-  display: { title: msg("Display"), rows: ["usage-limits-show-used", "language", "time-format"] },
+  display: { title: msg("Language and time"), rows: ["language", "time-format"] },
   composer: {
     title: msg("Composer"),
     rows: [
@@ -2797,7 +2618,7 @@ const SETTINGS_SUBSECTIONS = {
     ],
   },
   typography: {
-    title: msg("Typography"),
+    title: msg("Fonts"),
     rows: [
       "interface-font",
       "prompt-font",
@@ -2809,7 +2630,7 @@ const SETTINGS_SUBSECTIONS = {
     ],
   },
   "voice-transcription": {
-    title: msg("Transcription"),
+    title: msg({ context: "speech to text settings" })`Dictation`,
     rows: [
       "voice-transcription-destination",
       "speech-language",
@@ -2867,7 +2688,7 @@ const headingByRow = new Map<string, string | Msg>(
   ),
 );
 
-const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
+export const SETTINGS_SEARCH_ITEMS = SETTINGS_ROWS.map((item: SettingsSearchItem) => {
   const heading = headingByRow.get(item.id);
   return heading ? { ...item, searchTerms: [heading, ...(item.searchTerms ?? [])] } : item;
 });
@@ -2917,14 +2738,10 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/source-control",
   "/settings/connections",
-<<<<<<< refs/up/ours
   "/settings/providers",
   "/settings/sidebar",
   "/settings/threads",
-||||||| refs/up/base
-=======
   "/settings/labs",
->>>>>>> refs/up/theirs
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
@@ -3074,12 +2891,8 @@ export function settingsForThisPlatform(
       (!item.releaseChannelOnly || isElectron || HOSTED_APP_CHANNEL !== null) &&
       (!item.liveUiOnly || APP_STAGE_LABEL === "Nightly" || APP_STAGE_LABEL === "Dev") &&
       (!item.macOnly || isMacPlatform(platform)) &&
-<<<<<<< refs/up/ours
       (!item.macOrWindowsOnly || isMacPlatform(platform) || isWindowsPlatform(platform)) &&
-||||||| refs/up/base
-=======
       (!item.nonMacOnly || !isMacPlatform(platform)) &&
->>>>>>> refs/up/theirs
       (!item.windowsOnly || isWindowsPlatform(platform)),
   );
 }
@@ -3121,7 +2934,7 @@ export function searchSettings(
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
       const pageLabels = [
-        SETTINGS_SECTION_LABELS[item.to],
+        mSource(SETTINGS_SECTION_LABELS[item.to]),
         translate(SETTINGS_SECTION_LABELS[item.to]),
         mSource(navLabel),
         displayedNavLabel,

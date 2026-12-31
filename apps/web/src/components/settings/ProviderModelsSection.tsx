@@ -332,19 +332,10 @@ export function ProviderModelsSection({
             <Button
               ref={addButtonRef}
               type="button"
-<<<<<<< refs/up/ours
-              size="xs"
-              variant="ghost-muted"
-              data-mns-models-bulk=""
-||||||| refs/up/base
-              size="xs"
-              variant="ghost-muted"
-=======
               size="xs-multiline"
               variant="outline"
               className="max-w-full"
               aria-expanded={isAdding}
->>>>>>> refs/up/theirs
               onClick={() => {
                 if (isAdding) addFormRef.current?.querySelector("input")?.focus();
                 else setIsAdding(true);

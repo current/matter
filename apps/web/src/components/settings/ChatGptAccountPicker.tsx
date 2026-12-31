@@ -83,19 +83,11 @@ export function ChatGptAccountPicker({
                 <span className="min-w-0 break-all font-medium">{profile.name}</span>
               </label>
             ))}
-<<<<<<< refs/up/ours
             <label
               data-mns-list-row=""
               className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm"
             >
-              <Radio value="chatgpt-change-account" />
-||||||| refs/up/base
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm">
-              <Radio value="chatgpt-change-account" />
-=======
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-sm">
               <Radio value={OTHER_CHATGPT_ACCOUNT_METHOD} />
->>>>>>> refs/up/theirs
               <span className="font-medium">
                 <T>Use a different account</T>
               </span>

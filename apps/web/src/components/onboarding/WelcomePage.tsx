@@ -591,16 +591,8 @@ const isImportSource = Schema.is(AgentSessionSource);
 
 const ACP_REGISTRY_DRIVER_KIND = ProviderDriverKind.make("acpRegistry");
 
-<<<<<<< refs/up/ours
-/** The headline, with Set up all, and the agents: one first-class agent open at a time. */
-export function AgentsSection({
-||||||| refs/up/base
-/** The headline, with Set up all, and the agents: one first-class agent open at a time. */
-function AgentsSection({
-=======
 /** The headline, with Set up all, and the agents: one guided agent open at a time. */
-function AgentsSection({
->>>>>>> refs/up/theirs
+export function AgentsSection({
   environmentId,
   label,
   isPrimary,

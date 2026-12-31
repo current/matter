@@ -19,6 +19,15 @@ export function isManagedTunnelActive(
   );
 }
 
+/** A server refuses to link over another account, whose choices don't carry over either. */
+export const linkedToOtherAccount = (
+  linkState: EnvironmentCloudLinkStateResult | null,
+  accountId: string | null | undefined,
+): boolean =>
+  Boolean(
+    accountId && linkState?.linked && linkState.cloudUserId && linkState.cloudUserId !== accountId,
+  );
+
 /**
  * Whether reaching `desired` links or relinks the environment, which needs `relay:configure`.
  * Unlinking and preference changes on the current link only need `relay:write`.
@@ -28,12 +37,14 @@ export function cloudChangeReplacesLink(
   relayProviderKind: RelayManagedEndpointProviderKind | undefined,
   desired: { readonly managedTunnel: boolean; readonly publish: boolean },
   configuredRelayUrl?: string | null,
+  accountId?: string | null,
 ) {
   return (
     (desired.managedTunnel || desired.publish) &&
     (!linkState.linked ||
       linkState.linkRevoked === true ||
       isRelayUrlMismatch(linkState.relayUrl, configuredRelayUrl) ||
+      linkedToOtherAccount(linkState, accountId) ||
       isManagedTunnelActive(linkState, relayProviderKind) !== desired.managedTunnel)
   );
 }

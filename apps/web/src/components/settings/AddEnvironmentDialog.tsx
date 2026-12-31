@@ -373,30 +373,9 @@ export function AddEnvironmentDialog({
     }
   };
 
-<<<<<<< refs/up/ours
-  const changePairingField = (value: string, setField: (value: string) => void) => {
-||||||| refs/up/base
-  const handleSavedBackendHostChange = (value: string) => {
-=======
   // A pasted pairing URL fills both fields, whichever one it lands in.
   const fillFromPairingUrl = (value: string): boolean => {
->>>>>>> refs/up/theirs
     const parsedPairingUrl = parsePairingUrlFields(value);
-<<<<<<< refs/up/ours
-    if (parsedPairingUrl) {
-      setSavedBackendHost(parsedPairingUrl.host);
-      setSavedBackendPairingCode(parsedPairingUrl.pairingCode);
-      return;
-    }
-    setField(value);
-||||||| refs/up/base
-    if (parsedPairingUrl) {
-      setSavedBackendHost(parsedPairingUrl.host);
-      setSavedBackendPairingCode(parsedPairingUrl.pairingCode);
-      return;
-    }
-    setSavedBackendHost(value);
-=======
     if (!parsedPairingUrl) return false;
     setSavedBackendHost(parsedPairingUrl.host);
     setSavedBackendPairingCode(parsedPairingUrl.pairingCode);
@@ -407,7 +386,6 @@ export function AddEnvironmentDialog({
   };
   const handleSavedBackendPairingCodeChange = (value: string) => {
     if (!fillFromPairingUrl(value)) setSavedBackendPairingCode(value);
->>>>>>> refs/up/theirs
   };
   const renderConnectionModeCard = (input: {
     readonly mode: "remote" | "ssh";
@@ -470,7 +448,7 @@ export function AddEnvironmentDialog({
           <Input
             dir="ltr"
             value={savedBackendHost}
-            onChange={(event) => changePairingField(event.target.value, setSavedBackendHost)}
+            onChange={(event) => handleSavedBackendHostChange(event.target.value)}
             placeholder="backend.example.com"
             disabled={isAddingSavedBackend}
             spellCheck={false}
@@ -483,13 +461,7 @@ export function AddEnvironmentDialog({
           <Input
             data-broadcast-field
             value={savedBackendPairingCode}
-<<<<<<< refs/up/ours
-            onChange={(event) => changePairingField(event.target.value, setSavedBackendPairingCode)}
-||||||| refs/up/base
-            onChange={(event) => setSavedBackendPairingCode(event.target.value)}
-=======
             onChange={(event) => handleSavedBackendPairingCodeChange(event.target.value)}
->>>>>>> refs/up/theirs
             placeholder={gt`PAIRCODE`}
             disabled={isAddingSavedBackend}
             spellCheck={false}

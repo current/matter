@@ -20,6 +20,10 @@ const relayClientRpcError = (message: string) => (cause: unknown) =>
     cause,
   });
 
+// The host ends a stalled download by itself. These cover a host that stops answering.
+const RELAY_CLIENT_STATUS_TIMEOUT = "15 seconds";
+const RELAY_CLIENT_INSTALL_TIMEOUT = "15 minutes";
+
 /** Installs the relay client on an environment that has none, once the user agrees. */
 export const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelayClientAvailable")(
   function* (
@@ -30,13 +34,14 @@ export const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelay
     const status = yield* registry
       .run(environmentId, request(WS_METHODS.cloudGetRelayClientStatus, {}))
       .pipe(
+        Effect.timeout(RELAY_CLIENT_STATUS_TIMEOUT),
         Effect.mapError(relayClientRpcError(m(msg("Could not check relay client availability.")))),
       );
     if (status.status === "available") return;
     if (status.status === "unsupported") {
       return yield* new CloudEnvironmentLinkError({
         message: m(
-          msg`T3 Code cannot install the relay client automatically on ${{ platform: status.platform }}-${{ arch: status.arch }}.`,
+          msg("Matter can’t install cloudflared, Cloudflare’s connection tool, on this machine."),
         ),
       });
     }
@@ -48,6 +53,7 @@ export const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelay
     if (!confirmed) {
       return yield* new CloudEnvironmentLinkError({
         message: m(msg("Relay client installation was cancelled.")),
+        declined: true,
       });
     }
 
@@ -60,6 +66,7 @@ export const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelay
       )
       .pipe(
         Stream.runLast,
+        Effect.timeout(RELAY_CLIENT_INSTALL_TIMEOUT),
         Effect.mapError(relayClientRpcError(m(msg("Could not install the relay client.")))),
         Effect.ensuring(Effect.sync(finishRelayClientInstall)),
       );
@@ -74,7 +81,9 @@ export const ensureRelayClientAvailable = Effect.fn("linkEnvironment.ensureRelay
         message:
           installedStatus.status === "unsupported"
             ? m(
-                msg`T3 Code cannot install the relay client automatically on ${{ platform: installedStatus.platform }}-${{ arch: installedStatus.arch }}.`,
+                msg(
+                  "Matter can’t install cloudflared, Cloudflare’s connection tool, on this machine.",
+                ),
               )
             : m(msg("The relay client is still unavailable after installation.")),
       });

@@ -1,6 +1,7 @@
 import type { AcpRegistrySearchAgent } from "@t3tools/contracts/acpRegistry";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isManagedSettingPath, type ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
 import {
   defaultInstanceIdForDriver,
   ProviderDriverKind,
@@ -98,9 +99,15 @@ const CHATGPT_OPTION: NewProviderOption = {
   note: msg("Codex with your ChatGPT subscription"),
 };
 
-/** The providers Add provider offers by name; ACP Registry agents are found by searching. */
+/**
+ * The providers Add provider offers by name; ACP Registry agents are found by searching, and Claude
+ * Cloud comes with each Claude account.
+ */
 export const NEW_PROVIDER_DEFINITIONS: ReadonlyArray<ProviderClientDefinition> =
-  providerClients.definitions.filter(({ driverKind }) => driverKind !== ACP_REGISTRY_DRIVER);
+  providerClients.definitions.filter(
+    ({ driverKind }) =>
+      driverKind !== ACP_REGISTRY_DRIVER && driverKind !== CLAUDE_CLOUD_DRIVER_KIND,
+  );
 
 const ACP_AGENT_KEY = "acp";
 const ACP_MANUAL_KEY = "acp-manual";

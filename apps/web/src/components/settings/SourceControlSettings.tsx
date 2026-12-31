@@ -389,15 +389,9 @@ function DiscoveryItemRow({
       {hasDetails ? (
         <Collapsible open={isExpanded} onOpenChange={setIsExpanded}>
           <CollapsibleContent>
-<<<<<<< refs/up/ours
             <div data-source-control-details="" className="px-3 pb-4 pt-1 sm:px-4">
-              {children}
+              {details}
             </div>
-||||||| refs/up/base
-            <div className="px-3 pb-4 pt-1 sm:px-4">{children}</div>
-=======
-            <div className="px-3 pb-4 pt-1 sm:px-4">{details}</div>
->>>>>>> refs/up/theirs
           </CollapsibleContent>
         </Collapsible>
       ) : null}

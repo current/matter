@@ -42,7 +42,11 @@ import {
 import { managedRelaySessionAtom } from "./relay/index.ts";
 import type { SwitchTarget } from "./scopedSwitch.ts";
 import { type AtomCommand, type AtomCommandResult, runAtomCommand } from "./state/runtime.ts";
-import { cloudChangeReplacesLink, isManagedTunnelActive } from "./t3ConnectState.ts";
+import {
+  cloudChangeReplacesLink,
+  isManagedTunnelActive,
+  linkedToOtherAccount,
+} from "./t3ConnectState.ts";
 
 export type AccessSettingId = "approval" | "tunnel" | "preview" | "activity" | "webhooks";
 
@@ -90,6 +94,9 @@ export interface AccessSettingsEnvironment {
   readonly linkFailure: { readonly error: unknown; readonly retrying: boolean } | null;
   readonly relayProviderKind: RelayManagedEndpointProviderKind | undefined;
   readonly connection: TunnelUse;
+  /** The account signed in here and this build's relay, which the link may not belong to. */
+  readonly accountId?: string | null;
+  readonly relayUrl?: string | null;
   /** Values picked here that the environment hasn't reported back yet. */
   readonly pending?: ReadonlyMap<
     AccessSettingId,
@@ -178,10 +185,13 @@ export function createAccessSettingsAtom(input: {
   }>;
   /** False in a build without T3 Connect. */
   readonly cloudConfigured: () => boolean;
+  readonly relayUrl?: () => string | null;
 }): Atom.Atom<ReadonlyArray<AccessSettingsEnvironment>> {
   return Atom.make((get) => {
     const discovery = get(input.relayDiscoveryAtom).environments;
     const changes = get(pendingAccessChangesAtom);
+    const accountId = get(managedRelaySessionAtom)?.accountId ?? null;
+    const relayUrl = input.relayUrl?.() ?? null;
     return get(input.accessEnvironmentsAtom).flatMap((environment): AccessSettingsEnvironment[] => {
       const { environmentId, online, scopes } = environment;
       const presentation = get(input.presentationsAtom).get(environmentId);
@@ -205,6 +215,8 @@ export function createAccessSettingsAtom(input: {
                 ? { error: Cause.squash(result.cause), retrying: result.waiting }
                 : null,
             relayProviderKind: discovery.get(environmentId)?.environment.endpoint.providerKind,
+            accountId,
+            relayUrl,
             connection: tunnelUse(
               presentation.entry,
               Option.getOrNull(get(input.preparedConnectionValueAtom(environmentId))),
@@ -272,12 +284,15 @@ function reportedTarget(
   if (link === null) return null;
   const denied = policyLock(config?.managedPolicy, "connect");
   const tunnel = isManagedTunnelActive(link, relayProviderKind);
-  const publish = link.publishAgentActivity;
+  // Another account's choices don't carry over; its machine page is where the machine can be moved.
+  const otherAccount = linkedToOtherAccount(link, input.accountId);
+  if (otherAccount && (id === "activity" || id === "webhooks")) return null;
+  const publish = !otherAccount && link.publishAgentActivity;
   const relay = scopes.includes(AuthRelayWriteScope) ? null : NOT_YOURS;
   // Only a session with the relay configuration permission can link, and phones rarely have it.
   const relinks = (desired: { readonly managedTunnel: boolean; readonly publish: boolean }) =>
     !scopes.includes(AuthRelayConfigureScope) &&
-    cloudChangeReplacesLink(link, relayProviderKind, desired);
+    cloudChangeReplacesLink(link, relayProviderKind, desired, input.relayUrl, input.accountId);
   switch (id) {
     case "approval": {
       const on = config?.settings.requireConnectDeviceApproval;
@@ -512,11 +527,16 @@ export function createAccessSettingWriter(app: {
         environmentId,
         desired: {
           managedTunnel: id === "tunnel" ? on : isManagedTunnelActive(link, relayProviderKind),
-          publish: id === "activity" ? on : link.publishAgentActivity,
+          publish:
+            id === "activity"
+              ? on
+              : link.publishAgentActivity && !linkedToOtherAccount(link, current.accountId),
           ...(id === "webhooks" ? { holdWebhooksWhileOffline: on } : {}),
         },
         relayProviderKind,
         throughTunnel: id === "tunnel" && !on && current.connection.throughTunnel,
+        accountId: current.accountId,
+        relayUrl: current.relayUrl,
       },
       {
         resolve,

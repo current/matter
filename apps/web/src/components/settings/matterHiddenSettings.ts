@@ -7,7 +7,6 @@ const MATTER_HIDDEN_SETTING_IDS: ReadonlySet<string> = new Set([
   "panel-animations",
   // Matter's sidebar draws no thread groups on web or desktop.
   "thread-groups",
-  "thread-group-tint",
 ]);
 
 /** Hidden from Settings and its search outside tests; the saved values still decode. */
