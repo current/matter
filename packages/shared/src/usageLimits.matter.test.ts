@@ -109,3 +109,28 @@ describe("accounts excluded from automatic switching", () => {
     ).toEqual({ ...selection, instanceId: "claude-alt-2" });
   });
 });
+
+describe("accounts that may go over their limit", () => {
+  const overage = (id: string): ServerProvider => {
+    const full = account(id, 100);
+    const windows = full.usageLimits!.windows.map((entry) => ({ ...entry, overageAllowed: true }));
+    return { ...full, usageLimits: { ...full.usageLimits!, windows } };
+  };
+
+  it("stays on the account instead of switching away", () => {
+    const providers = [overage("claudeAgent"), account("claude-alt", 0)];
+    const settings = settingsFor(providers, []);
+    expect(availableAccountSelection({ selection, providers, now, settings })).toBeNull();
+  });
+
+  it("takes switched work only after accounts with allowance left", () => {
+    expect(choose([overage("claude-alt"), account("claude-alt-2", 90)], []).send).toEqual({
+      ...selection,
+      instanceId: "claude-alt-2",
+    });
+    expect(choose([overage("claude-alt"), account("claude-alt-2", 100)], []).send).toEqual({
+      ...selection,
+      instanceId: "claude-alt",
+    });
+  });
+});

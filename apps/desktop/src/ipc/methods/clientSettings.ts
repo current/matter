@@ -28,20 +28,12 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
   handler: Effect.fn("desktop.ipc.clientSettings.set")(function* (settings) {
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
     const snapShot = yield* DesktopSnapShot.DesktopSnapShot;
-<<<<<<< refs/up/ours
     const desktopWindow = yield* DesktopWindow.DesktopWindow;
-||||||| refs/up/base
-=======
     const tray = yield* DesktopTray.DesktopTray;
->>>>>>> refs/up/theirs
     yield* clientSettings.set(settings);
     yield* snapShot.configure(settings);
-<<<<<<< refs/up/ours
     yield* desktopWindow.syncAppearance;
-||||||| refs/up/base
-=======
     yield* tray.configure(settings.keepRunningInTray);
->>>>>>> refs/up/theirs
     yield* applyLanguage(settings.language);
   }),
 });

@@ -93,12 +93,6 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
 ) {
   const updates = yield* DesktopUpdates.DesktopUpdates;
   const electronDialog = yield* ElectronDialog.ElectronDialog;
-<<<<<<< refs/up/ours
-  let updateState = (yield* updates.check("menu")).state;
-  if (opensInMatterDialog(updateState)) return yield* dispatchMenuAction(MATTER_UPDATE_ACTION);
-||||||| refs/up/base
-  let updateState = (yield* updates.check("menu")).state;
-=======
   const checked = yield* updates.check("menu").pipe(
     Effect.andThen(
       // Another check may already be running. A background one can go on to download what it
@@ -113,7 +107,7 @@ const checkForUpdatesFromMenu = Effect.fn("desktop.menu.checkForUpdates")(functi
   );
   // While an earlier click waits, show what is known now. "checking" has no dialog of its own.
   let updateState = Option.isSome(checked) ? checked.value : yield* updates.getState;
->>>>>>> refs/up/theirs
+  if (opensInMatterDialog(updateState)) return yield* dispatchMenuAction(MATTER_UPDATE_ACTION);
   while (updateState.status === "downloaded") {
     const version = updateState.downloadedVersion ?? updateState.availableVersion;
     const { response } = yield* electronDialog.showMessageBox({
