@@ -1,10 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  matterRoomThreadBinding,
-  type EnvironmentId,
-  type MatterDecision,
-  type PlanId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadBinding } from "@t3tools/contracts/matterBotRooms";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { newMessageId } from "../../lib/utils";

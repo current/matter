@@ -1,4 +1,4 @@
-import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 import { msg } from "gt-react";
 import { mSource as m } from "gt-react";
 import {

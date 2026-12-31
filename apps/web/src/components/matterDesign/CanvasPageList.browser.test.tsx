@@ -45,13 +45,13 @@ vi.mock("./editor/CanvasAgentActivity", () => ({
     ),
 }));
 
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import type {
   CanvasPage,
   CanvasPageChangeInput,
   CanvasPageDivider,
   CanvasWork,
-  ContextMenuItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   canvasPageList,
   canvasPageListParts,

@@ -1,18 +1,17 @@
+import { ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
 import {
   isLiveSubagentShell,
   isMatterBotFamilyThread,
   isOrchestrationV2WorkActive,
-  ProviderRequestKind,
-  ThreadId,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2Run,
   type OrchestrationV2RuntimeRequest,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadShell,
   type OrchestrationV2TurnItem,
-  type Project,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { Project } from "@t3tools/contracts/project";
+import { ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

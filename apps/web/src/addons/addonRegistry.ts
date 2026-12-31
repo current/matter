@@ -1,4 +1,4 @@
-import type { AddonManifest } from "@t3tools/contracts";
+import type { AddonManifest } from "@t3tools/contracts/matterAddons";
 import { addonCopy, type AddonCopy } from "@t3tools/client-runtime/matter/addon-catalog";
 import {
   BotIcon,

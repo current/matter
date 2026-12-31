@@ -1,14 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
+import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
-  isMatterBotDirectChat,
   matterBotMainThreadId,
-  type EnvironmentId,
   type MatterBotWithActivity,
-  type ScheduledTask,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useGT, useMessages } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";

@@ -1,8 +1,6 @@
-import {
-  claudeCloudAccountInstanceId,
-  type ModelSelection,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import { useQuietThreadShellSelector } from "../state/entities";
 

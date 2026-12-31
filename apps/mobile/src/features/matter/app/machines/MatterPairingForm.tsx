@@ -3,7 +3,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { pairingErrorText } from "@t3tools/client-runtime/matter/pairing-error";
 import { useIsFocused } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import { useGT, useMessages } from "gt-react-native";
 import {

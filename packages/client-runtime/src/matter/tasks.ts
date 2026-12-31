@@ -4,11 +4,10 @@ import type {
   MatterTaskMove,
   MatterTaskStatus,
   MatterTaskThreadRef,
-  ModelSelection,
-  ProviderOptionChoice,
-  ServerProvider,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
+import type { ProviderOptionChoice } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider, ServerProviderModel } from "@t3tools/contracts/server";
 
 import { isReasoningSelect } from "../modelTraits.ts";
 import type { EnvironmentThreadShell } from "../state/models.ts";
@@ -133,7 +132,14 @@ export function taskPrompt(task: Pick<MatterTask, "title" | "note">): string {
   return note.length === 0 ? task.title : `${task.title}\n\n${note}`;
 }
 
-export type MatterTaskThreadState = "running" | "needs" | "plan" | "done" | "failed" | "idle";
+export type MatterTaskThreadState =
+  | "running"
+  | "needs"
+  | "blocked"
+  | "plan"
+  | "done"
+  | "failed"
+  | "idle";
 
 /** The parts of a thread shell a task's state reads. */
 export type MatterTaskThreadShell = Pick<
@@ -179,6 +185,8 @@ export function taskThreadState<T extends MatterTaskThreadShell>(
     case "preparing":
     case "working":
       return "running";
+    case "blocked":
+      return "blocked";
     case "failed":
       return "failed";
   }
@@ -202,7 +210,7 @@ function isTaskAwaitingYou(
   state: MatterTaskThreadState,
 ): boolean {
   if (task.status === "done" || task.linkedThreadRef === null) return false;
-  return state === "needs" || state === "plan" || state === "failed";
+  return state === "needs" || state === "plan" || state === "blocked" || state === "failed";
 }
 
 /** Ids of open tasks whose linked thread is waiting on the user, read from every thread shell. */

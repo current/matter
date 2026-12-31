@@ -3,6 +3,7 @@ import {
   buildTimelineSections,
   emptyTimelineSettledSection,
   isTimelineSectionOpen,
+  matterRowStatus,
   shortTimelineBranchLabel,
   timelineRowState,
   withDescendantWork,
@@ -20,17 +21,14 @@ import {
   type MatterTimelineSectionKind,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { scopedProjectKey, scopedThreadKey } from "../../../lib/scopedEntities";
 import {
   threadListRowsAreEqual,
   type ThreadListThreadRow,
 } from "@t3tools/client-runtime/state/thread-list";
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type { ThreadListRowItem } from "../../threads/threadList";
 
 export interface MatterTimelineSectionListItem {
@@ -115,7 +113,7 @@ export function buildMatterTimelineItems(input: {
         projectName === undefined ? null : { key: projectKey, name: projectName },
         input.nowIso,
         {
-          status: resolveThreadListRowStatus(thread),
+          status: matterRowStatus(thread),
           unread: hasUnseenCompletion(thread),
         },
       ),

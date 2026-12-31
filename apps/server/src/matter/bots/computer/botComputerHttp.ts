@@ -2,27 +2,29 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+} from "@t3tools/contracts/auth";
+import {
   MATTER_BOT_COMPUTER_STEP_LIMIT,
   MATTER_BOT_COMPUTER_STEP_RETENTION_DAYS,
-  MATTER_DESKTOP_FILE_BYTES,
   type MatterBotComputerSteps,
+} from "@t3tools/contracts/matterBotComputerSteps";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
   MatterDesktopArchiveRequest,
   MatterDesktopDeleteRequest,
   MatterDesktopFilename,
   MatterDesktopTransfer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { DOCUMENT_ARCHIVE_MIME, documentArchiveName } from "@t3tools/shared/matterDocumentArchive";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import {
-  HttpIncomingMessage,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { authenticateMediaRequest } from "../../../auth/http.ts";
 import { SessionStore } from "../../../auth/SessionStore.ts";
 import {

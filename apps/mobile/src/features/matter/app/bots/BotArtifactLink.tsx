@@ -6,11 +6,11 @@ import {
   shareLinkHost,
 } from "@t3tools/client-runtime/matter/share-hosting";
 import {
-  type MatterArtifactLinkHost,
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { MatterArtifactLinkHost } from "@t3tools/contracts/matterArtifactLinks";
 import * as Clipboard from "expo-clipboard";
 import { useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";

@@ -224,6 +224,25 @@
 .chat-markdown .chat-markdown-codeblock-header {
   padding: 4px 4px 0 12px;
 }
+/* The header sticks over the code scrolling under it, so it paints the block's own fill. The
+   default look's tints are see-through and would show twice: this is the same colour, opaque. */
+html:not([data-theme-id]) .chat-markdown-codeblock {
+  --code-background: var(--secondary);
+  background-color: var(--code-background);
+}
+[data-slot$="-popup"],
+.mk-pop {
+  --code-block-backdrop: var(--popover);
+}
+[data-matter-pr-card] {
+  --code-block-backdrop: var(--mla-card);
+}
+:is([data-matter-plan], [data-matter-questions], [data-matter-qa]) {
+  --code-block-backdrop: var(--mq-card);
+}
+html.dark:not([data-theme-id]) .chat-markdown-codeblock {
+  --code-background: color-mix(in srgb, white 3.52%, var(--code-block-backdrop, var(--background)));
+}
 .chat-markdown .chat-markdown-codeblock pre {
   padding: 0.5rem 0.75rem 0.75rem;
 }

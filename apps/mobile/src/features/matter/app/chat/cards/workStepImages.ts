@@ -4,12 +4,9 @@ import {
   toolGroupAction,
   type ViewedImageAsset,
 } from "@t3tools/client-runtime/work-log/presentation";
-import type {
-  AssetResource,
-  OrchestrationV2TurnItem,
-  ThreadId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { fileIconPathForMimeType, viewedImagePreviewPath } from "@t3tools/shared/mediaPreview";
 import { collectToolFilePaths } from "@t3tools/shared/toolActivity";
 import { toolOutputImages } from "@t3tools/shared/toolOutput";

@@ -4,7 +4,8 @@ import {
   roomDisplayTitle,
   roomRoot,
 } from "@t3tools/client-runtime/matter/room-discussions";
-import type { EnvironmentId, MatterBotRoom } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotRoom } from "@t3tools/contracts/matterBotRooms";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

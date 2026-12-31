@@ -4,7 +4,7 @@ import type {
   MatterGlobalVoiceActionResult as Result,
   MatterGlobalVoiceDestination as Destination,
   MatterGlobalVoiceStart,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
 import type { VoiceRuntimeServerMessage } from "../../../../../matter/voice-assistant/runtimeProtocol.ts";
 import { hasExplicitDelegationIntent, requestedVoiceDriver } from "./voiceDelegationGuard.ts";
 

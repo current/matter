@@ -1,18 +1,14 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, ProjectId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
 import {
-  ChatAttachmentId,
-  EnvironmentId,
   parseMatterBotRoomDelivery,
-  matterBotMainThreadId,
   matterRoomThreadId,
   matterRoomThreadBinding,
-  ProjectId,
-  ThreadId,
-  type MatterBot,
-  type OrchestrationV2Run,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

@@ -6,7 +6,7 @@ import type {
   MatterTaskMove,
   MatterTaskResponse,
   MatterTaskUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { matterApiRequest, type MatterApiConfig, useMatterApiConfig } from "../../addons/matterApi";

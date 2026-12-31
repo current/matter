@@ -1,4 +1,7 @@
-import type { CanvasProjectTokenFormat, CanvasTokenKind } from "@t3tools/contracts";
+import type {
+  CanvasProjectTokenFormat,
+  CanvasTokenKind,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import postcss, { type ChildNode } from "postcss";
 
 /** A token as a project file declares it, before it is checked and merged into a work. */

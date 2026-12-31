@@ -1,21 +1,21 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Bind each review and its idempotency key synchronously to the same shell snapshot.
 import * as NodeCrypto from "node:crypto";
 
+import { CommandId, type EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  isListedThreadLineage,
-  isMatterBotDirectChat,
   matterBotMainThreadId,
   MatterBotTopicCreateRequest,
-  type EnvironmentId,
   type MatterBot,
   type MatterBotApplyTopicModels,
   type MatterBotTopicModels,
   type MatterBotTopicModelsResult,
-  type ModelSelection,
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  isListedThreadLineage,
+  isMatterBotDirectChat,
   type OrchestrationV2ThreadShell as Shell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

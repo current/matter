@@ -3,7 +3,7 @@ import {
   isAsideEffort,
   type AsideActivity,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideEffort, AsideSession } from "@t3tools/contracts";
+import type { AsideEffort, AsideSession } from "@t3tools/contracts/matterAside";
 import { msg, type Msg, type useGT, type useMessages } from "gt-react-native";
 
 import { isMatterBotsRequestError, isMatterBotsUnreachable } from "../api/matterBots";

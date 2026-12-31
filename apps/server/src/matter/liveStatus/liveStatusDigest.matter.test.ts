@@ -1,10 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  RunId,
-  ThreadId,
-  TurnItemId,
-  type OrchestrationV2TurnItem as Item,
-} from "@t3tools/contracts";
+import { RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem as Item } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import {

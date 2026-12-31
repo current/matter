@@ -1,4 +1,5 @@
-import { isProviderAvailable, type ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { isProviderAvailable } from "@t3tools/contracts/server";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

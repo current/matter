@@ -1,6 +1,6 @@
 import { Slider } from "@expo/ui/swift-ui";
 import { accessibilityLabel, accessibilityValue, disabled } from "@expo/ui/swift-ui/modifiers";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAudioPlayerStatus } from "expo-audio";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";

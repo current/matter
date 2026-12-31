@@ -4,7 +4,7 @@ import {
   quietRunSince,
   type QuietRunThread,
 } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, RunId } from "@t3tools/contracts";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 
 import { serverEnvironment } from "../state/server";
 

@@ -1,4 +1,5 @@
-import { CLAUDE_CLOUD_DRIVER_KIND, ClaudeSettings } from "@t3tools/contracts";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 
 /** Claude Cloud sessions. The host adds its accounts from the signed-in Claude ones. */

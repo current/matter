@@ -3,7 +3,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   type MatterDesktopDocuments,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import {
   DOCUMENT_ARCHIVE_MAX_BYTES,
   DOCUMENT_ARCHIVE_MAX_FILES,

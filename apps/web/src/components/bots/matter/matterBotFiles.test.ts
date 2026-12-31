@@ -1,16 +1,18 @@
 import {
   EnvironmentId,
-  MATTER_DESKTOP_FILE_BYTES,
   MessageId,
   ProjectId,
   RunId,
   ScheduledTaskId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
+  matterBotMainThreadId,
+  matterBotTopicThreadId,
+} from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { documentArchiveBytes } from "@t3tools/shared/matterDocumentArchive";
 import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";

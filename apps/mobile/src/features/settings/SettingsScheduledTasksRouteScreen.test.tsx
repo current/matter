@@ -2,12 +2,13 @@ import { RegistryContext } from "@effect/atom-react";
 import {
   EnvironmentId,
   ProjectId,
-  ProviderInstanceId,
   ScheduledTaskId,
   ThreadId,
-  type ScheduledTask,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -18,6 +19,8 @@ const { Children, mocks } = vi.hoisted(() => ({
     upsert: vi.fn(),
     alert: vi.fn(),
     setEnabled: vi.fn(),
+    confirm: vi.fn(),
+    preventRemove: null as ((event: { data: { action: unknown } }) => void) | null,
     timePicker: null as {
       value: Date;
       onValueChange: (event: unknown, selected: Date) => void;
@@ -34,7 +37,9 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
-  usePreventRemove: () => {},
+  usePreventRemove: (_prevent: boolean, callback: NonNullable<typeof mocks.preventRemove>) => {
+    mocks.preventRemove = callback;
+  },
   useFocusEffect: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
@@ -45,7 +50,7 @@ vi.mock("@expo/ui/community/datetime-picker", () => ({
   },
 }));
 vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
+vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/EnvironmentMachineSymbol", () => ({
@@ -175,9 +180,9 @@ beforeEach(() => {
   container = document.createElement("div");
   root = createRoot(container);
   mocks.alert.mockReset();
+  mocks.confirm.mockReset();
   mocks.upsert.mockReset();
   mocks.timePicker = null;
-  mocks.upsert.mockResolvedValue({ _tag: "Success" });
   const task: ScheduledTask = {
     id: ScheduledTaskId.make("task"),
     title: "Task",
@@ -206,12 +211,21 @@ beforeEach(() => {
   };
   mocks.setEnabled.mockReset().mockResolvedValue({ _tag: "Success" });
   appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [task] }));
+  mocks.upsert.mockResolvedValue({ _tag: "Success", value: { task } });
   const draft = editDraft(task);
   startScheduledTaskEditor({
     environmentId: EnvironmentId.make("environment"),
     environmentLabel: "Environment",
-    draft: { ...draft, schedule: { ...draft.schedule, intervalMinutes: "60" } },
+    draft,
   });
+  updateScheduledTaskEditor(
+    (editor) =>
+      editor && {
+        ...editor,
+        draft: { ...editor.draft, schedule: { ...draft.schedule, intervalMinutes: "60" } },
+      },
+    null,
+  );
   act(() =>
     root.render(
       <RegistryContext.Provider value={appAtomRegistry}>
@@ -231,6 +245,14 @@ function button(label: string) {
   if (!element) throw new Error(`Missing button: ${label}`);
   return element;
 }
+it("lets Android Back close the discard question", () => {
+  act(() => mocks.preventRemove?.({ data: { action: { type: "GO_BACK" } } }));
+
+  // Android Back closes a confirm, and an alert with a Cancel button unless it opts out.
+  const alertOptions = mocks.alert.mock.lastCall?.[3];
+  expect(mocks.confirm.mock.calls.length + mocks.alert.mock.calls.length).toBe(1);
+  expect(mocks.confirm.mock.calls.length === 1 || alertOptions?.cancelable !== false).toBe(true);
+});
 describe("scheduled task batched edits", () => {
   it("submits the selected interval when saved before React commits", async () => {
     await act(async () => {
@@ -333,6 +355,29 @@ describe("scheduled task batched edits", () => {
     });
   });
 
+  it("keeps changes another client saved while the form was open", async () => {
+    const saved = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.task;
+    if (!saved) throw new Error("Missing task");
+    const live = { ...saved, prompt: "Prompt from another client", enabled: false };
+    act(() => appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [live] })));
+    await act(async () => button("Interval").click());
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert).toHaveBeenCalledOnce();
+    // Fields left out of the request keep their stored value.
+    expect({ ...live, ...mocks.upsert.mock.lastCall?.[0].input }).toMatchObject({
+      schedule: { type: "interval", everyMs: 3_600_000 },
+      prompt: live.prompt,
+      enabled: false,
+    });
+  });
+  it("updates the task it created when saved again after another screen covered it", async () => {
+    const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
+    if (!editor) throw new Error("Missing editor");
+    act(() => startScheduledTaskEditor({ ...editor, draft: { ...editor.draft, task: null } }));
+    await act(async () => button("Create task").click());
+    await act(async () => button("Save changes").click());
+    expect(mocks.upsert.mock.calls.map(([{ input }]) => input.id)).toEqual([undefined, "task"]);
+  });
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
     if (!editor) throw new Error("Missing editor");

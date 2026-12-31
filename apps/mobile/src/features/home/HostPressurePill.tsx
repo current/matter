@@ -14,19 +14,18 @@ import {
 } from "@t3tools/client-runtime/host-pressure-dismissals";
 import { hostReportsMoveBlockers, threadCanMoveNow } from "@t3tools/client-runtime/state/peerLinks";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   HOST_PRESSURE_KINDS,
+  hostPressureRanking,
   type HostPressure,
   type HostPressureAgent,
   type HostPressureKind,
-  type RunId,
-  hostPressureRanking,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import { formatBytes } from "@t3tools/shared/formatBytes";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages } from "gt-react-native";
-import { createContext, use, useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 
 import { AppText } from "../../components/ui/AppText";
@@ -103,6 +102,8 @@ export function strainedMachinesTitle(strained: ReadonlyArray<Strained>) {
 export function HostPressurePill(props: {
   readonly onOpenThread: OpenThread;
   readonly onCollapsedHeightChange?: (height: number) => void;
+  /** Shown while no machine is strained. */
+  readonly fallback?: ReactNode;
   /** Waits until a problem lasts, and says the whole sentence however many lines it takes. */
   readonly calm?: boolean;
 }) {
@@ -110,7 +111,7 @@ export function HostPressurePill(props: {
   const strained = useStrainedMachines(props.calm);
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const [expanded, setExpanded] = useState(false);
-  if (strained.length === 0) return null;
+  if (strained.length === 0) return props.fallback;
   const only = strained.length === 1 ? strained[0]! : null;
   const title = m(strainedMachinesTitle(strained));
   const canHideUntilClear = canHideHostPressureUntilClear(strained);
@@ -341,7 +342,7 @@ function HostPressureAgentRow(props: {
     }
   };
   return (
-    <View className="flex-row items-center gap-3">
+    <View className="flex-row flex-wrap items-center justify-end gap-x-3">
       <Pressable
         accessibilityRole={threadId === null ? undefined : "link"}
         disabled={threadId === null}
@@ -350,7 +351,7 @@ function HostPressureAgentRow(props: {
             ? undefined
             : props.onOpenThread({ environmentId: props.environmentId, threadId })
         }
-        className="min-h-[44px] min-w-0 flex-1 justify-center active:opacity-70"
+        className="min-h-[44px] min-w-16 flex-1 justify-center active:opacity-70"
       >
         <AppText textRole="footnote" numberOfLines={1} className="text-foreground">
           {name}

@@ -1,11 +1,7 @@
-import {
-  CLAUDE_CLOUD_THREAD_ID_PREFIX,
-  claudeCloudAccountInstanceId,
-  CommandId,
-  type ProviderInstanceId,
-  type RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import { CLAUDE_CLOUD_THREAD_ID_PREFIX } from "@t3tools/contracts/matterClaudeCloud";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import * as DateTime from "effect/DateTime";

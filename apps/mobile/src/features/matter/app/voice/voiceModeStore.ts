@@ -5,7 +5,7 @@ import { voiceSendingTurn } from "@t3tools/client-runtime/matter/voice-runtime";
 import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { readThreadShell } from "../../../../state/entities";
 import { environmentThreadDetails } from "../../../../state/threads";

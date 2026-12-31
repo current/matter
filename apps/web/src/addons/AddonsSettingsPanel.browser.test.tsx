@@ -1,13 +1,15 @@
 import { render } from "../../test/render";
 import {
-  CLAUDE_CLOUD_DEFAULT_SETTINGS,
-  DEFAULT_CLIENT_SETTINGS,
   MATTER_ADDON_MANIFESTS,
-  ProviderInstanceId,
   type AddonEntry,
   type AddonRuntimeStatus,
+} from "@t3tools/contracts/matterAddons";
+import {
+  CLAUDE_CLOUD_DEFAULT_SETTINGS,
   type ClaudeCloudStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

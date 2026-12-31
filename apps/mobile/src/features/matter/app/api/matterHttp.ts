@@ -1,15 +1,14 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
-import {
-  AuthOrchestrationReadScope,
-  type AddonListResponse,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AddonListResponse } from "@t3tools/contracts/matterAddons";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { fetch as expoFetch } from "expo/fetch";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";

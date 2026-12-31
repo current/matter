@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbs-*` and `mk-*` classes come from the fork stylesheets matter/bot-stage.css and matter/kit.css, which load outside Tailwind. */
-import type { MatterBotComputerStep } from "@t3tools/contracts";
+import type { MatterBotComputerStep } from "@t3tools/contracts/matterBotComputerSteps";
 import { T, useGT } from "gt-react";
 import {
   ActivityIcon,

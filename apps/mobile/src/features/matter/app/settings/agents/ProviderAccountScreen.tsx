@@ -19,7 +19,7 @@ import { MatterColors, MatterSpace } from "../../ui/tokens";
 import { useDetailEnvironment } from "./ServerSettingsChrome";
 import { useMachineProviders, useProviderAccount } from "./useProviderAccount";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 const ANSI_ESCAPE = /\x1b\[[0-?]*[ -/]*[@-~]/g;
 

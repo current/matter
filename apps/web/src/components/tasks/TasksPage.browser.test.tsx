@@ -1,10 +1,7 @@
 import { render } from "../../../test/render";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type MatterTask,
-  type MatterTaskMove,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { MatterTask, MatterTaskMove } from "@t3tools/contracts/matterTasks";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";

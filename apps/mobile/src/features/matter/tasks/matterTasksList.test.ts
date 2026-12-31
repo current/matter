@@ -1,4 +1,5 @@
-import { EnvironmentId, ThreadId, type MatterTask } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
 import { describe, expect, it } from "vite-plus/test";
 
 import { mSource as m } from "gt-react-native";

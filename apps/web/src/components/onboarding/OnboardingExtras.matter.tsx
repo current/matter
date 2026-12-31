@@ -1,6 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mob-*` classes come from the fork stylesheet matter/onboarding.css, which loads outside Tailwind. */
-import type { EnvironmentId, ServerProvider, ServerSettingsPatch } from "@t3tools/contracts";
-import { CLAUDE_CLOUD_ADDON_ID, ServerSettingsError } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts/matterClaudeCloud";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { type ServerSettingsPatch, ServerSettingsError } from "@t3tools/contracts/settings";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

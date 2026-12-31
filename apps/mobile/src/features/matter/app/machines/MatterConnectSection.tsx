@@ -1,12 +1,13 @@
 import { useAuth } from "@clerk/expo";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../../../components/EnvironmentMachineSymbol";
 import { copyTextWithHaptic } from "../../../../lib/copyTextWithHaptic";
-import { availableCloudEnvironmentPresentation } from "../../../cloud/cloudEnvironmentPresentation";
+import { availableCloudEnvironmentPresentation } from "@t3tools/client-runtime/cloud-environment-presentation";
 import { hasCloudPublicConfig } from "../../../cloud/publicConfig";
 import { useConnectionController } from "../../../connection/useConnectionController";
 import { useMatterRootNavigation } from "../navigation/matterRoutes";

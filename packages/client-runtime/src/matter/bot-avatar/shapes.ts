@@ -1,4 +1,4 @@
-import type { MatterBotAvatar } from "@t3tools/contracts";
+import type { MatterBotAvatar } from "@t3tools/contracts/matterNativeBots";
 import { COLORS } from "./colors.ts";
 import {
   createBotSim,

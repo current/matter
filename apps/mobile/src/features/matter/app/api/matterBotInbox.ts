@@ -7,12 +7,10 @@ import {
   decodeBotInbox,
   type BotInboxItem,
 } from "@t3tools/client-runtime/matter/bot-inbox";
-import {
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterBotInbox,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotInbox } from "@t3tools/contracts/matterBotInbox";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect } from "react";
 import { AppState } from "react-native";
 

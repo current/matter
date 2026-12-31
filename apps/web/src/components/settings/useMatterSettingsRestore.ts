@@ -1,5 +1,6 @@
 import { DEFAULT_SEND_TO_TOP } from "@t3tools/client-runtime/matter/chat-scroll";
-import { DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS, type DesktopDockIcon } from "@t3tools/contracts";
+import type { DesktopDockIcon } from "@t3tools/contracts/ipc";
+import { DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS } from "@t3tools/contracts/matterGlobalVoice";
 import * as Equal from "effect/Equal";
 import { useGT } from "gt-react";
 import { useEffect, useState } from "react";

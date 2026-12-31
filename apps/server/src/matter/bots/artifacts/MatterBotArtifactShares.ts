@@ -4,7 +4,7 @@ import type {
   MatterBotArtifactDetail,
   MatterBotArtifactShare,
   MatterBotArtifactShareRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as SecureRandom from "effect/crypto/SecureRandom";

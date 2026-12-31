@@ -1,7 +1,7 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell, ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { canForkFromRun } from "@t3tools/client-runtime/state/thread-workflows";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import type { NewThreadHandler } from "../../hooks/useHandleNewThread";

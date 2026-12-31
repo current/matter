@@ -1,5 +1,6 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
-import { isMatterBotFamilyThread, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, { runOnJS, runOnUI, useAnimatedStyle } from "react-native-reanimated";

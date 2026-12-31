@@ -1,4 +1,4 @@
-import type { MatterBotCardRef } from "@t3tools/contracts";
+import type { MatterBotCardRef } from "@t3tools/contracts/matterBotCards";
 import { isMatterIntegrationTool } from "./t3McpToolPresentation.ts";
 import { compactDynamicToolOutput } from "./toolOutput.ts";
 

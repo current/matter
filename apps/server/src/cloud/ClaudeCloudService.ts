@@ -1,7 +1,13 @@
+import { CommandId, ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import {
-  type AddonRuntimeStatus,
   CLAUDE_CLOUD_ADDON_ID,
-  CLAUDE_CLOUD_DRIVER_KIND,
+  TrackedClaudeCloudSession,
+  claudeCloudAgentInstructions,
+  claudeCloudDelegationModeForPolicy,
+  claudeCloudPolicyForDelegationMode,
+  claudeCloudSettingsFromConfig,
+  parseClaudeCloudSessionRef,
   type ClaudeCloudAccountStatus,
   type ClaudeCloudAddonSettings,
   type ClaudeCloudBlocker,
@@ -12,20 +18,14 @@ import {
   type ClaudeCloudSettingsPatch,
   type ClaudeCloudStatus,
   type ClaudeCloudOffloadAdvice,
-  ClaudeSettings,
-  CommandId,
-  type ProjectId,
+} from "@t3tools/contracts/matterClaudeCloud";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
+import {
   type ProviderInstanceConfig,
   ProviderInstanceId,
-  ThreadId,
-  TrackedClaudeCloudSession,
-  claudeCloudAgentInstructions,
-  claudeCloudDelegationModeForPolicy,
-  claudeCloudPolicyForDelegationMode,
-  claudeCloudSettingsFromConfig,
-  parseClaudeCloudSessionRef,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import { setAddonRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";

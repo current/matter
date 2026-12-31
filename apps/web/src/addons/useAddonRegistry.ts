@@ -1,4 +1,4 @@
-import type { AddonId } from "@t3tools/contracts";
+import type { AddonId } from "@t3tools/contracts/matterAddons";
 import { useEffect, useSyncExternalStore } from "react";
 
 import {

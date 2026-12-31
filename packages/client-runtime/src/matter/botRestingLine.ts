@@ -1,4 +1,4 @@
-import { matterBotRoleKey } from "@t3tools/contracts";
+import { matterBotRoleKey } from "@t3tools/contracts/matterNativeBots";
 
 import { botRoles, defaultBotInstructions } from "./botPresets.ts";
 

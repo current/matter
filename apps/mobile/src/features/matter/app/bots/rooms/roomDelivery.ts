@@ -8,15 +8,11 @@ import type {
   EnvironmentThreadStructure,
 } from "@t3tools/client-runtime/state/models";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  matterBotMainThreadId,
-  type EnvironmentId,
-  type MatterBot,
-  type MatterBotRoomDelivery,
-  type OrchestrationV2PendingRuntimeRequestSummary,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotRoomDelivery } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2PendingRuntimeRequestSummary } from "@t3tools/contracts/orchestrationV2";
 
 export function roomDeliveryThread(
   environmentId: EnvironmentId,

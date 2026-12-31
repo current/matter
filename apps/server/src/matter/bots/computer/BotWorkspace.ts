@@ -2,7 +2,10 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
-import { MatterBotDesktopAction, type MatterBotDesktopProgram } from "@t3tools/contracts";
+import {
+  MatterBotDesktopAction,
+  type MatterBotDesktopProgram,
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import { startDisplay } from "./BotDesktop.ts";

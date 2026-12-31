@@ -1,5 +1,5 @@
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/models";
-import type { MatterBotAssignmentStatus } from "@t3tools/contracts";
+import type { MatterBotAssignmentStatus } from "@t3tools/contracts/matterNativeBots";
 import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, UsersRoundIcon } from "lucide-react";
 import { useState } from "react";

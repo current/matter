@@ -1,10 +1,7 @@
 import { useIsFocused } from "@react-navigation/native";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  EnvironmentId,
-  matterBotComputerViewerUrl,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterBotComputerViewerUrl } from "@t3tools/contracts/matterNativeBots";
 import * as Network from "expo-network";
 import { useGT, useLocale } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";

@@ -4,7 +4,7 @@ import {
   withAsideSeen,
   type AsideSeen,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideSession } from "@t3tools/contracts";
+import type { AsideSession } from "@t3tools/contracts/matterAside";
 import { useEffect, useSyncExternalStore } from "react";
 
 /**

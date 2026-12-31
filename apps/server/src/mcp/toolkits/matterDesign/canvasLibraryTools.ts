@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/global-date -- Promise-based tool logic; activity expiry and export dates use wall time.
+import type { ThreadId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   CANVAS_ACTIVITY_MAX_LAYERS,
-  type ThreadId,
   type CanvasAgentActivityKind,
   type CanvasEditLayersInput,
   type CanvasListInput,
@@ -11,11 +11,9 @@ import {
   type CanvasPutFrameInput,
   type CanvasDuplicateInput,
   type CanvasWork,
-  type DesignFrame,
-  type DesignLayerEdit,
-  type PreviewSnapshot,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
+import type { PreviewSnapshot } from "@t3tools/contracts/matterDesign/previewSnapshot";
 import { canvasNodeToReact } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
   designLayerSubtree,

@@ -1,4 +1,4 @@
-import type { PhoneCall } from "@t3tools/contracts";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";
 import { StyleSheet, View, type ColorValue } from "react-native";

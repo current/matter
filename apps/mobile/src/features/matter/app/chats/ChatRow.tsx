@@ -3,7 +3,10 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import type { MatterBotActivity, MatterBotAvatar as BotAvatar } from "@t3tools/contracts";
+import type {
+  MatterBotActivity,
+  MatterBotAvatar as BotAvatar,
+} from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import {

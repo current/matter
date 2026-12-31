@@ -1,6 +1,6 @@
 import { createRunNow } from "@t3tools/client-runtime/matter/resend-ids";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 
 import { randomUUID } from "../platform/native.ts";
 import { appAtomRegistry } from "./registry.ts";

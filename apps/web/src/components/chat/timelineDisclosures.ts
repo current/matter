@@ -1,5 +1,5 @@
 import { INITIAL_RUN_FOLDS, type RunFolds } from "@t3tools/client-runtime/work-log/run-folds";
-import type { RunAttemptId } from "@t3tools/contracts";
+import type { RunAttemptId } from "@t3tools/contracts/baseSchemas";
 
 import type { WorkGroupViewState } from "./timelineRowContext";
 

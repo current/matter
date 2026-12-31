@@ -2,13 +2,12 @@ import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { machineNames } from "@t3tools/client-runtime/matter/host-label";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  isListedThreadLineage,
-  isMatterBotDirectChat,
   isMatterBotTopicThreadId,
   matterBotMainThreadId,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { isListedThreadLineage, isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import type { MachineBot } from "../api/matterBots";

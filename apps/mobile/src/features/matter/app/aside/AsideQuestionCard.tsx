@@ -1,5 +1,6 @@
 import { shortHostLabel } from "@t3tools/client-runtime/matter/host-label";
-import type { AsidePendingQuestion, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AsidePendingQuestion } from "@t3tools/contracts/matterAside";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";

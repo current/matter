@@ -1,19 +1,16 @@
 import { render } from "../../../../test/render";
 import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry } from "@t3tools/contracts/matterAddons";
+import type { AsideSession } from "@t3tools/contracts/matterAside";
 import {
-  EnvironmentId,
-  MATTER_ADDON_MANIFESTS,
-  matterBotRoleKey,
   NO_BOT_PROVIDER_CAPABILITIES,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type AddonEntry,
-  type AsideSession,
   type BotIdentity,
   type BotProviderDescriptor,
-  type ClaudeCloudRemoteSession,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
+import type { ClaudeCloudRemoteSession } from "@t3tools/contracts/matterClaudeCloud";
+import { matterBotRoleKey } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

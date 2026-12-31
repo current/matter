@@ -1,13 +1,12 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   isMatterRoutineGmailQuery,
   MATTER_WATCH_DEFAULT_INTERVAL_MS,
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineEventType,
   type MatterRoutineTriggerInput,
-  type ProjectId,
-  type ScheduledTask,
-  type ScheduledTaskUpsertSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask, ScheduledTaskUpsertSchedule } from "@t3tools/contracts/scheduledTask";
 import { msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../../i18n/messages";

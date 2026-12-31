@@ -1,12 +1,12 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_BOT_MODEL_BATCH,
   type MatterBotTopic,
   type MatterBotTopicModels,
   type MatterBotTopicModelsResult,
-  type ModelSelection,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 
 import { activeConversation, conversationActivity } from "./botTopics";

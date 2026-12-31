@@ -1,4 +1,4 @@
-import type { DesktopDockIcon as AppIcon } from "@t3tools/contracts";
+import type { DesktopDockIcon as AppIcon } from "@t3tools/contracts/ipc";
 import { requireOptionalNativeModule } from "expo";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore, useState } from "react";

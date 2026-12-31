@@ -1,9 +1,7 @@
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import {
-  type MatterBotArtifact,
-  type ScopedThreadRef,
-  type MatterDesktopFile,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
+import type { MatterDesktopFile } from "@t3tools/contracts/matterNativeBots";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 
 import {

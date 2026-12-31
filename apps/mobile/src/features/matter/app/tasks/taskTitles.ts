@@ -1,4 +1,4 @@
-import type { MatterTaskStatus } from "@t3tools/contracts";
+import type { MatterTaskStatus } from "@t3tools/contracts/matterTasks";
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../../i18n/messages";

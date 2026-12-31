@@ -1,15 +1,14 @@
+import { AuthProvidersManageScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthProvidersManageScope,
-  AuthSettingsWriteScope,
   isHostManagedBotConnection,
   parseGoogleBotConnection,
-  type EnvironmentId,
   type MatterBotApiInstall,
   type MatterBotConnection,
   type MatterBotConnectionPreview,
   type MatterBotConnectionServer,
   type MatterBotGoogleGrant,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotConnections";
 import {
   validateApiConnectorDraft,
   type ApiConnectorValidationError,

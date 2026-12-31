@@ -1,5 +1,5 @@
 import { asideFileNameOfPath, isAsideFilePath } from "@t3tools/client-runtime/matter/aside";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
 
 import type { FilePreviewSource } from "../../../../components/ui/FilePreviewModal.types";

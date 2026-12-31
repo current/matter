@@ -1,8 +1,8 @@
-import {
-  AuthOrchestrationOperateScope,
-  type MatterBotReminder,
-  type MatterBotReminderRequest,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type {
+  MatterBotReminder,
+  MatterBotReminderRequest,
+} from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";

@@ -9,14 +9,14 @@ import {
 } from "@t3tools/client-runtime/matter/tasks";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_TASK_TITLE_MAX_LENGTH,
-  type EnvironmentId,
   type MatterTask,
   type MatterTaskCreateRequest,
   type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { StyleSheet, Switch, TextInput, useWindowDimensions, View } from "react-native";
@@ -696,6 +696,7 @@ function AgentFieldsSection(props: {
 const AGENT_TONE: Partial<Record<MatterLinkedThread["state"], MRowIcon["tone"]>> = {
   needs: "needs",
   plan: "needs",
+  blocked: "needs",
   failed: "failed",
   running: "running",
 };

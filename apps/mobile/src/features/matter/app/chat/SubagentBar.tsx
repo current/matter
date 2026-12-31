@@ -5,11 +5,9 @@ import {
   type ProviderSubagentStatus,
 } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  isOrchestrationV2WorkActive,
-  type ScopedThreadRef,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

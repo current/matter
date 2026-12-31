@@ -1,4 +1,4 @@
-import type { MatterBotConnectionsState } from "@t3tools/contracts";
+import type { MatterBotConnectionsState } from "@t3tools/contracts/matterBotConnections";
 import { describe, expect, it } from "vite-plus/test";
 
 import { botMcpProviderInfo, botModelChangePreview } from "./matterBotGrantsCopy.ts";

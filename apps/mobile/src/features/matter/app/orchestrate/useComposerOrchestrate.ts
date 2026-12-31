@@ -1,5 +1,6 @@
 import { matterOrchestrateOffered } from "@t3tools/client-runtime/matter/orchestrator-asks";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react-native";
 import { useSyncExternalStore } from "react";
 import { Alert } from "react-native";

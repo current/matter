@@ -1,11 +1,11 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import {
   isDelegatedAppThread,
   type OrchestrationV2ThreadProjection,
-  type ProviderInstanceId,
-  type RunId,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { isOnPaidOverage, exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 
 import { buildPredictionTranscript, type PredictionMessage } from "./predictionText.ts";
 
@@ -40,7 +40,7 @@ const mayReceiveOtherChats = (provider: ServerProvider) =>
 /**
  * Where a prediction may run, best first: Claude instances (the thread's own account first), then
  * a Codex instance with a small model. Excluded instances never appear, and an account on a custom
- * endpoint only serves its own threads.
+ * endpoint only serves its own threads. No prediction costs extra unless the user allowed it.
  */
 export function predictionRoutes(input: {
   readonly providers: ReadonlyArray<ServerProvider>;
@@ -49,9 +49,15 @@ export function predictionRoutes(input: {
   /** Instances whose credentials are secret references the predictor cannot read. */
   readonly unreadableInstanceIds?: ReadonlySet<ProviderInstanceId> | undefined;
   readonly tier?: PredictionRouteTier | undefined;
+  /** Accounts that may go past their included usage for this; none when left out. */
+  readonly mayUsePaidOverage?: (instanceId: ProviderInstanceId) => boolean;
   readonly nowMs: number;
 }): ReadonlyArray<PredictionRoute> {
   const fast = input.tier === "fast";
+  const hasUsage = (provider: ServerProvider, model: string | undefined) =>
+    usable(provider, input.nowMs, model) &&
+    (input.mayUsePaidOverage?.(provider.instanceId) === true ||
+      !isOnPaidOverage(provider, input.nowMs, model ?? null));
   const claudeModel = fast ? FAST_CLAUDE_MODEL : PREDICTION_CLAUDE_MODEL;
   const excluded = new Set<string>(input.excludedInstanceIds);
   const allowed = input.providers.filter(
@@ -66,9 +72,7 @@ export function predictionRoutes(input: {
       Number(left.instanceId === input.threadInstanceId),
   );
   const claude = threadFirst
-    .filter(
-      (provider) => provider.driver === "claudeAgent" && usable(provider, input.nowMs, claudeModel),
-    )
+    .filter((provider) => provider.driver === "claudeAgent" && hasUsage(provider, claudeModel))
     .map((provider) => ({
       kind: "claude" as const,
       instanceId: provider.instanceId,
@@ -90,7 +94,7 @@ export function predictionRoutes(input: {
           (candidate) =>
             SMALL_CODEX_MODEL.test(candidate.slug) && candidate.supportsTextGeneration !== false,
         )?.slug;
-    return model !== undefined && usable(provider, input.nowMs, model)
+    return model !== undefined && hasUsage(provider, model)
       ? [{ kind: "codex" as const, instanceId: provider.instanceId, model }]
       : [];
   });

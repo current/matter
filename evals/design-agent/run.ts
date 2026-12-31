@@ -10,8 +10,10 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
-import { Tool } from "effect/ai";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as Tool from "effect/ai/Tool";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import {
   buildRuntimeInstructions,
   setAddonRuntimeInstructions,

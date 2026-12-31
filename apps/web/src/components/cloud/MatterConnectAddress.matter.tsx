@@ -5,8 +5,8 @@ import {
 import {
   type AuthPairingCredentialResult,
   AuthStandardClientScopes,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useState } from "react";
@@ -17,7 +17,7 @@ import { authEnvironment } from "~/state/auth";
 import { readEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatShortTimestamp } from "~/timestampFormat";
-import { resolveDesktopPairingUrl } from "../settings/pairingUrls";
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import { Button } from "../ui/button";
 import { QRCodeSvg } from "../ui/qr-code";
 import { Skeleton } from "../ui/skeleton";
@@ -59,7 +59,7 @@ export function MatterConnectAddress({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks this computer for a one-time code once the address shows
   useEffect(() => queueMicrotask(createOnOpen), []);
 
-  const url = created ? resolveDesktopPairingUrl(`https://${hostname}`, created.credential) : null;
+  const url = created ? resolveDirectPairingUrl(`https://${hostname}`, created.credential) : null;
   return (
     <div data-matter-connect-address="" className="flex items-center gap-4 rounded-xl border p-3.5">
       <div className="flex size-30 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white">

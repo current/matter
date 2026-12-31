@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  MessageId,
-  RunId,
-  ScheduledTaskId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { expect, it, vi } from "vite-plus/test";
 
 import { createRoutineRetry, routineRetry, type RetryView } from "./botRoutineRetry.logic";

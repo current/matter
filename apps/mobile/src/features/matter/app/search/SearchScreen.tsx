@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
 import { matterBotChat } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { use, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
@@ -15,7 +15,7 @@ import {
   steadyNavigationThreadShellsAtom,
 } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "../../../threads/useThreadListSearchMatches";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -65,6 +65,7 @@ import {
 
 const RECENT_CHATS = 8;
 const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
+const NO_PROJECT_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_ENVIRONMENT_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
@@ -104,6 +105,7 @@ export function SearchScreen() {
   const { search, searchMatches: matchByKey } = useThreadListSearchMatches({
     threads: shells,
     projects: NO_PROJECTS,
+    projectDisplayNameByKey: NO_PROJECT_NAMES,
     environmentLabelsById: NO_ENVIRONMENT_LABELS,
     environmentIds,
     projectRefs: null,

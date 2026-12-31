@@ -3,7 +3,7 @@ import {
   groupAsideSessions,
   isAsideUnread,
 } from "@t3tools/client-runtime/matter/aside";
-import { ASIDE_ADDON_ID } from "@t3tools/contracts";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, part, plural } from "gt-react";
 

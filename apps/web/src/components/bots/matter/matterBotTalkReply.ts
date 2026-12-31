@@ -5,14 +5,11 @@ import {
   type PendingThreadRequests,
   type ThreadRequestsResolved,
 } from "@t3tools/client-runtime/state/thread-requests";
-import {
-  type MatterBotActivity,
-  type MatterBotVoiceRefusal,
-  type MatterVoiceList,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotActivity, MatterBotVoiceRefusal } from "@t3tools/contracts/matterNativeBots";
+import type { MatterVoiceList } from "@t3tools/contracts/matterVoice";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import type * as Atom from "effect/reactivity/Atom";
 
 import { speechSections } from "../../../island/voiceThreadRelay";
 import type {

@@ -1,6 +1,6 @@
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect } from "@react-navigation/native";
-import type { CanvasWorkSummary } from "@t3tools/contracts";
+import type { CanvasWorkSummary } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";

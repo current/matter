@@ -7,7 +7,10 @@ import {
   type ApprovalTextPart,
   type ThreadPendingApproval,
 } from "@t3tools/client-runtime/state/thread-requests";
-import type { ProviderApprovalDecision, ProviderApprovalOption } from "@t3tools/contracts";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@t3tools/contracts/providerPolicy";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from "react-native";

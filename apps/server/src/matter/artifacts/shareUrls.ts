@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import { HttpServerRequest } from "effect/http";
-import type { MatterArtifactHosting } from "@t3tools/contracts";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import type { MatterArtifactHosting } from "@t3tools/contracts/matterArtifactLinks";
 import * as Publisher from "./ArtifactSharePublisher.ts";
 import { ServerSettingsService } from "../../serverSettings.ts";
 import { requestUrl } from "../../requestUrl.ts";

@@ -1,12 +1,11 @@
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   matterBotMainThreadId,
   MatterBotApplyTopicModels,
   MatterBotTopicModels,
   MatterBotTopicModelsResult,
   type MatterBotWithActivity,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import * as Schema from "effect/Schema";
 

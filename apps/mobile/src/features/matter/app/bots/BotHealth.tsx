@@ -1,7 +1,7 @@
 import { useIsFocused } from "@react-navigation/native";
 import { botHealthProblems, botPausedRoutines } from "@t3tools/client-runtime/matter/bot-health";
-import type { EnvironmentId, MatterBotHealth, MatterRetiredBot } from "@t3tools/contracts";
-import { ScheduledTaskId } from "@t3tools/contracts";
+import { type EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotHealth, MatterRetiredBot } from "@t3tools/contracts/matterNativeBots";
 import { part, plural, useGT } from "gt-react-native";
 import { useState } from "react";
 import * as Dialog from "../../../../components/ui/Dialog";

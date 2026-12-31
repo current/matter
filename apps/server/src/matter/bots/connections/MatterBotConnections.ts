@@ -1,13 +1,16 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import {
+  MatterBotConnectionListFailure,
+  MatterBotConnectionTool,
+  type MatterBotConnection,
+  type MatterBotConnectionPreview,
+} from "@t3tools/contracts/matterBotConnections";
 import {
   MATTER_BOT_MCP_PRESETS,
   type MatterBotPresetInstall,
-  MatterBotConnectionListFailure,
-  MatterBotConnectionTool,
-  type MatterBot,
-  type MatterBotConnection,
-  type MatterBotConnectionPreview,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotMcpPresets";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import type { McpProviderSessionTools } from "@t3tools/provider-core/server/mcpSession";
 import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
@@ -184,11 +187,10 @@ export const make = Effect.gen(function* () {
     }
     const listed = yield* discoverConnectionTools(
       { name: server, transport: config.transport },
-      initial.mcpGatewayEnabled,
+      managedCapabilityDenial(settings.managedPolicy, "mcpGateway") === undefined,
     ).pipe(Effect.result);
     yield* validate;
     const matches = (current: typeof initial) =>
-      initial.mcpGatewayEnabled === current.mcpGatewayEnabled &&
       Equal.equals(
         config,
         resolveProjectSettings(current, bot.projectId).settings.mcpServers[server],

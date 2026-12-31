@@ -2,7 +2,7 @@ import {
   matterRecapProblem,
   type MatterRecapProblem,
 } from "@t3tools/client-runtime/matter/thread-recap";
-import { MatterThreadRecapResponse } from "@t3tools/contracts";
+import { MatterThreadRecapResponse } from "@t3tools/contracts/matterThreadRecap";
 import * as Schema from "effect/Schema";
 
 /** A recap request that came back without one, already read as what the sheet says. */

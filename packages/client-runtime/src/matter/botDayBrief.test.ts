@@ -6,13 +6,15 @@ import {
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type MatterBot,
-  type MatterTask,
-  type OrchestrationV2ThreadShell,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { presentThreadShell } from "../state/models.ts";

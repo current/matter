@@ -1,9 +1,7 @@
-import {
-  isMatterBotTopicThreadId,
-  matterBotFamilyBotId,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { isMatterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import { type EnvironmentThreadShell, threadRuntimeIsActive } from "../state/models.ts";

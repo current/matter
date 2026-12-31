@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { mSource } from "gt-i18n";
 import { expect, it } from "vite-plus/test";
 

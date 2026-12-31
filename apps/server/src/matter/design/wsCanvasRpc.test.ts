@@ -6,11 +6,17 @@ import * as NodePath from "node:path";
 import {
   type CanvasStreamEvent,
   DESIGN_CANVAS_DISABLED_CODE,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import {
   MATTER_DESIGN_RPC_SCOPES,
   MATTER_DESIGN_WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/matterDesignRpc";
 import { afterEach, describe, expect, it, vi } from "@effect/vitest";
-import { Cause, Effect, Exit, Fiber, Stream } from "effect";
+import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
+import * as Stream from "effect/Stream";
 
 import { setDesignCanvasEnabled } from "./designCanvasAccess.ts";
 import { makeMatterDesignRpcHandlers } from "./wsCanvasRpc.ts";

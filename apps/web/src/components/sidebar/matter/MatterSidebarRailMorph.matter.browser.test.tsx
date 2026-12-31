@@ -1,12 +1,10 @@
+import { ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ADDON_MANIFESTS, type AddonEntry } from "@t3tools/contracts/matterAddons";
 import {
-  MATTER_ADDON_MANIFESTS,
   NO_BOT_PROVIDER_CAPABILITIES,
-  ProjectId,
-  type AddonEntry,
   type BotIdentity,
   type BotProviderDescriptor,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import type * as Context from "effect/Context";
 import { useState, type CSSProperties } from "react";

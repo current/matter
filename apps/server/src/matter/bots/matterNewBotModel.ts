@@ -1,16 +1,15 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type MatterBot,
   type MatterBotCreateRequest,
   type MatterCreateWithDefault,
   type MatterCreatedWithDefault,
-  MatterNewBotModel,
   type MatterNewBotModelReview,
   type MatterSetNewBotModel,
-  type ModelSelection,
-  type ProjectId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+  MatterNewBotModel,
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Effect from "effect/Effect";

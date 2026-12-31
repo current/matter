@@ -1,10 +1,5 @@
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  MessageId,
-  RunId,
-  TurnItemId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import * as DateTime from "effect/DateTime";

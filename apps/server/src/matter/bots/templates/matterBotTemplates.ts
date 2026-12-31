@@ -1,16 +1,15 @@
+import { CommandId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   MATTER_BOT_TEMPLATE_FORMAT,
   MatterBotTemplatePlaybook,
   MatterBotTemplateRoutine,
-  ScheduledTaskId,
-  type MatterBot,
   type MatterBotTemplateApplied,
   type MatterBotTemplateApply,
   type MatterBotTemplateExport,
   type MatterBotTemplateOmission,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotTemplates";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 

@@ -1,26 +1,28 @@
 // oxlint-disable effecttsgo/global-timers -- Capture timeouts and Electron overlay animation timers run at native callback boundaries outside Effect fibers.
 
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
-  DEFAULT_CLIENT_SETTINGS,
   DesktopPendingSnapShot,
-  isModifierPairShortcut,
-  snapShotModifierPairLabel,
-  snapShotShortcutModifierPair,
+  DesktopSnapShotSetupAction,
   type DesktopSnapShot as DesktopSnapShotValue,
   type DesktopSnapShotShortcutAvailability,
   type DesktopSnapShotState,
-  DesktopSnapShotSetupAction,
   type DesktopCaptureConfigRequest,
   type DesktopCaptureConfigPreview,
   type DesktopCaptureConfigApplied,
+  type DesktopSnapShotEvent,
+  type DesktopSnapShotId,
+} from "@t3tools/contracts/ipc";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  isModifierPairShortcut,
+  snapShotModifierPairLabel,
+  snapShotShortcutModifierPair,
   type ClientSettings,
   type SnapShotModifier,
   type SnapShotModifierPairShortcut,
   type SnapShotShortcut,
-  type DesktopSnapShotEvent,
-  type DesktopSnapShotId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -290,7 +292,11 @@ export class DesktopSnapShotSetupError extends Schema.TaggedError<DesktopSnapSho
 
 function macCommandFailure(cause: unknown) {
   const failure = Predicate.isObject(cause) ? cause : {};
-  if ("killed" in failure && failure.killed === true) return { status: "timed-out" } as const;
+  if (
+    ("killed" in failure && failure.killed === true) ||
+    ("code" in failure && failure.code === "ABORT_ERR")
+  )
+    return { status: "timed-out" } as const;
   return "code" in failure && typeof failure.code === "number"
     ? ({ status: "exited", exitCode: failure.code } as const)
     : ({ status: "failed" } as const);
@@ -793,6 +799,16 @@ export const make = Effect.gen(function* () {
     dataHome: path.dirname(environment.linuxApplicationsDir),
   };
   const shiftShortcutWorkerPath = path.join(__dirname, "snapShot", "GlobalShiftShortcutWorker.cjs");
+  const macModifierPairHelperPath = environment.isPackaged
+    ? path.join(environment.resourcesPath, "mac-modifier-pair", "t3-mac-modifier-pair")
+    : path.join(
+        environment.rootDir,
+        "native",
+        "mac-modifier-pair",
+        "build",
+        environment.processArch,
+        "t3-mac-modifier-pair",
+      );
   const shortcutConfig = new CaptureShortcutConfig(home);
   const accessibilityWorkerPath = path.join(
     __dirname,
@@ -839,7 +855,12 @@ export const make = Effect.gen(function* () {
     onFailure: (error: Error) => void,
   ) =>
     environment.platform === "darwin"
-      ? startMacModifierPairShortcutProcess(modifier, onTrigger, onFailure)
+      ? startMacModifierPairShortcutProcess(
+          modifier,
+          onTrigger,
+          onFailure,
+          macModifierPairHelperPath,
+        )
       : startGlobalShiftShortcutProcess(shiftShortcutWorkerPath, modifier, onTrigger, onFailure);
 
   const releaseShortcut = () => {
@@ -1304,7 +1325,7 @@ export const make = Effect.gen(function* () {
             snapShotShortcutModifierPair(shortcut),
             onCurrentShortcut,
             () => {
-              void pipe(
+              void Function.pipe(
                 snapShotShortcutRegistrationFailureMessage(shortcut, environment.platform),
                 setShortcutFailure,
                 runPromise,

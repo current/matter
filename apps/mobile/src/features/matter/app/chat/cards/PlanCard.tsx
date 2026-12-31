@@ -1,6 +1,6 @@
 import { parseMatterPlanOverview } from "@t3tools/client-runtime/matter/plan-parser";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, PlanId } from "@t3tools/contracts";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
 import { stripDisplayedPlanMarkdown } from "@t3tools/shared/proposedPlanText";
 import { useGT } from "gt-react-native";
 import { useState, type ReactNode } from "react";

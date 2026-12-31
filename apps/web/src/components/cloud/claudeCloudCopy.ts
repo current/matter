@@ -3,7 +3,7 @@ import type {
   ClaudeCloudPermissionLevel,
   ClaudeCloudPromptAnswering,
   ClaudeCloudSessionState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import { msg, type Msg } from "gt-react";
 
 export const CLAUDE_CLOUD_STATE_LABELS: Readonly<Record<ClaudeCloudSessionState, string>> = {

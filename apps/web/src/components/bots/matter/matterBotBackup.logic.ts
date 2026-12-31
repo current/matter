@@ -1,23 +1,23 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { type ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import {
+  type MatterBotArtifact,
+  MatterBotArtifactDetail,
+} from "@t3tools/contracts/matterBotArtifacts";
 import {
   isMatterBotFreshMemoryInventory,
   isMatterBotFreshSeedContent,
   MatterBot,
-  type MatterBotArtifact,
-  MatterBotArtifactDetail,
   MatterBotCreateRequest,
   matterBotMainThreadId,
-  type MatterBotMemoryFile,
   MatterBotMemoryWriteRequest,
   MatterBotScratchpadItem,
+  type MatterBotMemoryFile,
   type MatterBotWithActivity,
-  ModelSelection,
-  type ProjectId,
-  type ScheduledTask,
-  ScheduledTaskId,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 

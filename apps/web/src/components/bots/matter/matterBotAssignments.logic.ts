@@ -1,9 +1,9 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   matterBotMainThreadId,
   type MatterBotAssignment,
   type MatterBotAssignments,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 
 export interface AssignmentChat {
   threadRef: ScopedThreadRef;

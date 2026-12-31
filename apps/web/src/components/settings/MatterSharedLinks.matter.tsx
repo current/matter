@@ -4,12 +4,12 @@ import {
   shareHostName,
   sharedItemText,
 } from "@t3tools/client-runtime/matter/share-hosting";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   MATTER_ARTIFACT_SHARES_PATH,
   MatterArtifactSharedList,
   type MatterArtifactSharedItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as Schema from "effect/Schema";
 import { artifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useGT, useLocale, useMessages } from "gt-react";

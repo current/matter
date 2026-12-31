@@ -1,4 +1,7 @@
-import type { CanvasHandoffPrompt, CanvasWork, DesignFrame, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasHandoffPrompt } from "@t3tools/contracts/matterDesign/canvasHandoff";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { canvasNodeToReact } from "@t3tools/shared/matterDesign/designCanvasCode";
 import {
   designFrameTokenMode,

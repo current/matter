@@ -1,11 +1,8 @@
 import { expect, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type GuestShareCreateInput,
-  type ServerConfig,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GuestShareCreateInput } from "@t3tools/contracts/guestShare";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Option from "effect/Option";

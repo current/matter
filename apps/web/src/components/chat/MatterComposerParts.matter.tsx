@@ -240,7 +240,7 @@ export function shouldShowMatterComposerContextStrip(input: {
   readonly isDraftHeroState: boolean;
   readonly showProviderSubagentBar: boolean;
   readonly persistInActiveThreads: boolean;
-  readonly isGitRepo: boolean;
+  readonly workspaceModesOffered: boolean;
   readonly showEnvironmentIndicator: boolean;
   /** The Shelf style is drawn around the under-tray, so it keeps the tray in every chat. */
   readonly shelfStyle: boolean;
@@ -250,7 +250,7 @@ export function shouldShowMatterComposerContextStrip(input: {
     isDraftHeroState: input.isDraftHeroState || (!input.isScratchProject && persist),
     persistInActiveThreads: persist,
     hasActiveProject: !input.embedded && input.hasActiveProject && !input.showProviderSubagentBar,
-    isGitRepo: input.isGitRepo,
+    workspaceModesOffered: input.workspaceModesOffered,
     showEnvironmentIndicator: input.showEnvironmentIndicator,
   });
 }

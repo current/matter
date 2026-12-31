@@ -19,26 +19,29 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type {
+  EnvironmentId,
+  GuestMessageId,
+  ProjectId,
+  ThreadId,
+  GuestShareId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
-  type EnvironmentId,
-  type GuestMessageId,
   GUEST_SHARE_DEFAULT_DAYS,
-  type GuestShareAccess,
-  type GuestShareDays,
   guestShareAccess,
   guestShareParticipants,
-  type ProjectId,
-  type ScopedThreadRef,
+  type GuestShareAccess,
+  type GuestShareDays,
   type ThreadGuestShare,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/guestShare";
 import { isRelayUrlMismatch, relayUrlHost } from "@t3tools/shared/relayUrl";
 import { msg, T, useGT, useMessages, plural, part, Var } from "gt-react";
 import { CheckIcon, CopyIcon, UserIcon } from "lucide-react";
 import { useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { useCloudLinkState } from "~/cloud/cloudLinkState";
 import { readLinkState } from "~/cloud/linkEnvironmentAtoms";
@@ -70,6 +73,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Radio, RadioGroup } from "../ui/radio-group";
 import { Switch } from "../ui/switch";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { stackedThreadToast, toastManager } from "../ui/toast";
 import { useAssetUrls } from "~/assets/assetUrls";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { type ChatFileAttachment, isImageAttachment } from "../../types";
@@ -614,10 +618,6 @@ function GuestShareDialog({
 /** Header status for a shared thread, with the way to end the share. */
 export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedThreadRef }) {
   const share = useThreadGuestShare(threadRef);
-  const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
-    label: "stop guest share",
-  });
-  const [closing, setClosing] = useState(false);
   if (share === null) return null;
   const participants = guestShareParticipants(share);
   return (
@@ -634,22 +634,50 @@ export function GuestShareIndicator({ threadRef }: { readonly threadRef: ScopedT
           {participants.length}
         </span>
       ) : null}
-      <Button
-        size="xs"
-        variant="ghost-muted"
-        disabled={closing}
-        onClick={async () => {
-          setClosing(true);
-          await closeGuestShare({
-            environmentId: threadRef.environmentId,
-            input: { threadId: threadRef.threadId },
-          });
-          setClosing(false);
-        }}
-      >
-        <T>Stop sharing</T>
-      </Button>
+      <StopSharingButton threadRef={threadRef} shareId={share.id} />
     </div>
+  );
+}
+
+export function StopSharingButton({
+  threadRef,
+  shareId,
+  onStopped,
+  variant = "ghost-muted",
+}: {
+  readonly threadRef: ScopedThreadRef;
+  readonly shareId: GuestShareId;
+  readonly onStopped?: () => void;
+  readonly variant?: "ghost-muted" | "destructive-outline";
+}) {
+  const gt = useGT();
+  const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
+  const closeGuestShare = useOrchestrationCommand(threadEnvironment.closeGuestShare, {
+    label: "stop guest share",
+  });
+  const [closing, setClosing] = useState(false);
+  return (
+    <Button
+      size="xs"
+      variant={variant}
+      disabled={closing || !canOperate}
+      onClick={async () => {
+        setClosing(true);
+        const result = await closeGuestShare({
+          environmentId: threadRef.environmentId,
+          input: { threadId: threadRef.threadId, shareId },
+        });
+        setClosing(false);
+        if (result._tag === "Success") onStopped?.();
+        else if (!isAtomCommandInterrupted(result)) {
+          toastManager.add(
+            stackedThreadToast({ type: "error", title: gt`Could not stop sharing` }),
+          );
+        }
+      }}
+    >
+      <T>Stop sharing</T>
+    </Button>
   );
 }
 

@@ -3,17 +3,15 @@ import {
   MatterBotConnectionPreview,
   MatterBotConnectionSaved,
   MatterBotGoogleStartResult,
-} from "@t3tools/contracts";
+  type MatterBotApiInstall,
+  type MatterBotConnectionSaved as MatterBotConnectionSavedType,
+  type MatterBotConnectionsState,
+  type MatterBotGoogleCallback,
+  type MatterBotGoogleGrant,
+  type MatterBotToolMode,
+} from "@t3tools/contracts/matterBotConnections";
+import type { MatterBotPresetInstall } from "@t3tools/contracts/matterBotMcpPresets";
 import * as Schema from "effect/Schema";
-import type {
-  MatterBotApiInstall,
-  MatterBotPresetInstall,
-  MatterBotConnectionSaved as MatterBotConnectionSavedType,
-  MatterBotConnectionsState,
-  MatterBotGoogleCallback,
-  MatterBotGoogleGrant,
-  MatterBotToolMode,
-} from "@t3tools/contracts";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 

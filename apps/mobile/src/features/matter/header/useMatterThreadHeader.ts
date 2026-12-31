@@ -1,12 +1,8 @@
 import { useNavigation } from "@react-navigation/native";
 import { useEnvironmentScope } from "../../../state/session";
 import { botChatReadOnly } from "../app/bots/botTopics";
-import {
-  AuthOrchestrationReadScope,
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";

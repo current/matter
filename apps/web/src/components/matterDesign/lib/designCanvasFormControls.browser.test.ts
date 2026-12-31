@@ -1,4 +1,4 @@
-import type { DesignLayer } from "@t3tools/contracts";
+import type { DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { expect, it } from "vite-plus/test";
 import { renderDesignFrame, type DesignRenderContext } from "./designCanvas";
 

@@ -1,9 +1,9 @@
+import type { WorktreeSubmodules } from "@t3tools/contracts/environment";
 import {
   BranchNamingMode,
   type ProjectScopedServerSettingKey,
   type ServerSettingsPatch,
-  type WorktreeSubmodules,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef } from "react";
 

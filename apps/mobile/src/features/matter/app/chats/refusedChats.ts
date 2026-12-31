@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { RunId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { RunId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";
 import {

@@ -4,21 +4,24 @@
 
 import {
   CanvasClipboardAssetSource as CanvasClipboardAssetSourceSchema,
-  DesignFrame as DesignFrameSchema,
-  DesignLayerTree as DesignLayerTreeSchema,
   type CanvasClipboardAssetSource,
   type CanvasImportImageInput,
+  type CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import {
+  DesignFrame as DesignFrameSchema,
+  DesignLayerTree as DesignLayerTreeSchema,
   type DesignFrame,
   type DesignLayerEdit,
   type DesignLayerTree,
-  type CanvasWork,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   declaredStyles,
   designFontFamily,
   serializeDesignLayers,
 } from "@t3tools/shared/matterDesign/designCanvasLayers";
-import { Option, Schema } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { msg, mSource as m } from "gt-react";
 import { blobToBase64, rewriteDesignFontFamily } from "~/components/matterDesign/lib/designCanvas";
 import { randomUUID } from "~/lib/utils";

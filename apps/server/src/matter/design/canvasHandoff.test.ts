@@ -1,11 +1,7 @@
 // oxlint-disable effecttsgo/global-date -- a fixed date for the export header.
-import {
-  type CanvasWork,
-  type DesignFrame,
-  type DesignLayer,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { materializeDesignInstance } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { describe, expect, it } from "vite-plus/test";
 

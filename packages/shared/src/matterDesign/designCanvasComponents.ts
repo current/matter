@@ -1,10 +1,9 @@
+import type { CanvasComponent, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type {
-  CanvasComponent,
-  CanvasWork,
   DesignFrame,
   DesignLayer,
   DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "./designCanvasLayers.ts";
 import {
   designBreakpointStyleAttribute,

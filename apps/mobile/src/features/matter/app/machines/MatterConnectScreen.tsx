@@ -9,7 +9,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { RelayClientEnvironmentRecord } from "@t3tools/contracts/relay";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -241,7 +241,11 @@ function RegisteredServers(props: {
     if (!accountId || pendingRef.current) return;
     pendingRef.current = true;
     setDeregistering(environment.environmentId);
-    const result = await deregister({ accountId, environmentId: environment.environmentId });
+    const result = await deregister({
+      accountId,
+      environmentId: environment.environmentId,
+      linkedAt: environment.linkedAt,
+    });
     pendingRef.current = false;
     setDeregistering(null);
     if (result._tag === "Success") {

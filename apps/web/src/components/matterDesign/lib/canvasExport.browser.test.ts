@@ -1,4 +1,4 @@
-import type { CanvasPage, CanvasStreamEvent } from "@t3tools/contracts";
+import type { CanvasPage, CanvasStreamEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { expect, it } from "vite-plus/test";
 import { answerCanvasRenderRequest } from "./canvasExport";
 import { canEncodeCanvasVideo, exportCanvasVideo } from "./canvasVideoExport";

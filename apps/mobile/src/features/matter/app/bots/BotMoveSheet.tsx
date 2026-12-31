@@ -4,7 +4,7 @@ import {
   transferComputer,
   type TransferCheckpoint,
 } from "@t3tools/client-runtime/matter/bot-transfer";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 

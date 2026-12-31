@@ -1,5 +1,7 @@
 import { describeSavedModel } from "@t3tools/client-runtime/model-traits";
-import type { EnvironmentId, MatterNewBotModel, ModelSelection } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterNewBotModel } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { createModelSelection, modelSelectionsEqual } from "@t3tools/shared/model";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

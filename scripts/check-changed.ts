@@ -38,8 +38,11 @@ import type * as PlatformError from "effect/PlatformError";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { Argument, Command, Flag } from "effect/cli";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as Argument from "effect/cli/Argument";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { decide, readWorkspace } from "../.github/scripts/ci-changes.cjs";
 import {
@@ -198,6 +201,12 @@ const gitPaths = (cwd: string, command: "diff" | "ls-files", args: ReadonlyArray
 // Ignored files that checks read: generated sources, declarations, and env files.
 const checkInput = /(^|\/)\.(generated|astro)\/|\.d\.ts$|(^|\/)\.env[^/]*$/;
 const inNodeModules = /(^|\/)node_modules\//;
+// Astro regenerates these declarations before checking them. Counting its own
+// outputs as inputs prevents a fresh worktree's first pass from being cached.
+const astroOutputs = new Set([
+  "apps/marketing/.astro/content.d.ts",
+  "apps/marketing/.astro/types.d.ts",
+]);
 
 // Pathspecs don't stop git from walking an ignored directory, and on Windows it follows pnpm's
 // junctions in node_modules until MAX_PATH. `--directory` lists one without entering it.
@@ -229,6 +238,7 @@ export const ignoredCheckInputs = Effect.fn("checkChanged.ignoredCheckInputs")(f
   }
   // A nested repository is listed by its directory, as the old pathspecs listed it.
   return files
+    .filter((file) => !astroOutputs.has(file))
     .filter((file) => !inNodeModules.test(file) && (file.endsWith("/") || checkInput.test(file)))
     .sort();
 });
@@ -610,9 +620,7 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
   ].filter((dir) => files.some((file) => file.startsWith(`${dir}/`)));
   // CI's Lint job checks the GT catalogs, which gt generates from these apps and the
   // packages they depend on.
-  const runI18n = ["@t3tools/desktop", "@t3tools/mobile", "@t3tools/web"].some((app) =>
-    affected.includes(app),
-  );
+  const i18nApps = I18N_APPS.filter(({ reads }) => reads.some((name) => affected.includes(name)));
   // The affected packages include dependents, so a change is checked against its callers too.
   // A change that affects every package checks the whole workspace, root files included.
   const affectedDirs = packages.filter((pkg) => affected.includes(pkg.name)).map((pkg) => pkg.dir);
@@ -720,13 +728,11 @@ const checkChanged = Effect.fn("checkChanged")(function* (input: {
     ...(affected.includes("@t3tools/shared") || files.includes("scripts/generate-html-render.ts")
       ? [command("HTML preview assets", ["run", "html-render:generate", "--check"])]
       : []),
-    ...(runI18n
-      ? I18N_APPS.map(({ dir, reads }) =>
-          command(`i18n (${dir})`, ["exec", "node", "scripts/i18n-check.ts", dir], {
-            scope: dependencyScope(packages, reads),
-          }),
-        )
-      : []),
+    ...i18nApps.map(({ dir, reads }) =>
+      command(`i18n (${dir})`, ["exec", "node", "scripts/i18n-check.ts", dir], {
+        scope: dependencyScope(packages, reads),
+      }),
+    ),
     ...(nodeTests.length > 0
       ? [
           command(`node --test (${nodeTests.length} files)`, [

@@ -1,5 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbp-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
-import { isDeletableSharedMemoryDocument, type MatterBotMemoryFile } from "@t3tools/contracts";
+import {
+  isDeletableSharedMemoryDocument,
+  type MatterBotMemoryFile,
+} from "@t3tools/contracts/matterNativeBots";
 import { FileTextIcon, PlusIcon, Trash2Icon, TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useRef, useState } from "react";

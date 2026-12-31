@@ -2,7 +2,9 @@ import * as NodeNet from "node:net";
 import * as ByteSize from "effect/ByteSize";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { HttpBody, HttpClient, HttpIncomingMessage } from "effect/http";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpIncomingMessage from "effect/http/HttpIncomingMessage";
 import * as PublicHttp from "../../mcp/McpWebhookTransport.ts";
 import { extractWatchValue } from "./matterRoutineExtract.ts";
 

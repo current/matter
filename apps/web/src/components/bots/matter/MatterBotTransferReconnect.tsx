@@ -2,9 +2,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  type EnvironmentId,
-  type MatterBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { T, useGT } from "gt-react";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import { useEnvironment } from "../../../state/environments";

@@ -1,9 +1,6 @@
-import {
-  AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useLocation } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";

@@ -3,7 +3,7 @@
 // editor has rewritten the element, plain-text paste, and the one layer edit the commit saves for
 // the typing and the styling together.
 
-import type { DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles, designStyleKey } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   DESIGN_TEXT_DECORATION_PROPERTIES,

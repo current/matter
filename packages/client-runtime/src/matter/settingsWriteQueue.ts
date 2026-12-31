@@ -1,11 +1,13 @@
 // oxlint-disable effecttsgo/global-timers, effecttsgo/global-date -- Settings pages run the queue outside an Effect runtime.
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProjectScopedServerSettingKey,
   ServerSettings,
   ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 
+import { environmentWorktreeCleanupPatch } from "../worktreeCleanupSettings.ts";
 import {
   planMobileScopedSettingsClear,
   planServerSettingsWrites,
@@ -34,10 +36,14 @@ interface SettingsRequest<E extends ScopedSettingsEnvironment> {
   /** The targets the change was made for, whatever the page shows once it is sent. */
   readonly targets: readonly Target<E>[];
   readonly change: Change;
-  /** Sends one machine's writes, and says whether it took them. */
+  /**
+   * Sends one machine's writes, and says whether it took them. `plan` makes them again from targets
+   * whose settings changed meanwhile.
+   */
   readonly send: (
     targets: readonly Target<E>[],
     writes: readonly SettingsWrite[],
+    plan: (targets: readonly Target<E>[]) => readonly SettingsWrite[],
   ) => Promise<boolean>;
 }
 
@@ -47,6 +53,8 @@ interface SettingsChange<
 > extends SettingsRequest<E> {
   /** Its targets, as one name: changes made for the same ones merge while they wait. */
   readonly key: string;
+  /** Told whether the machine took it. */
+  readonly settle: (saved: boolean) => void;
 }
 
 const targetId = (target: ScopedMobileSettingsTarget) =>
@@ -70,6 +78,49 @@ interface SettingsWritesView {
   readonly pending: boolean;
 }
 
+/** Cleanup rules are saved a few at a time, so one change must not drop the rules of another. */
+function mergeSettingsPatches(
+  earlier: ServerSettingsPatch,
+  later: ServerSettingsPatch,
+): ServerSettingsPatch {
+  const [before, after] = [earlier.worktreeCleanup, later.worktreeCleanup];
+  return {
+    ...earlier,
+    ...later,
+    ...(earlier.storageCleanup && later.storageCleanup
+      ? { storageCleanup: { ...earlier.storageCleanup, ...later.storageCleanup } }
+      : {}),
+    ...(before?.mode === "custom" && after?.mode === "custom"
+      ? { worktreeCleanup: { mode: "custom", rules: { ...before.rules, ...after.rules } } }
+      : {}),
+  };
+}
+
+/** The settings a target will show once it took the patch, with the cleanup rules it leaves out. */
+function settingsWithPatch(
+  settings: ServerSettings,
+  sent: ServerSettingsPatch,
+  projectId: Target<ScopedSettingsEnvironment>["projectId"],
+): ServerSettings {
+  const patch = projectId === null ? environmentWorktreeCleanupPatch(settings, sent) : sent;
+  const { storageCleanup, worktreeCleanup } = patch;
+  return {
+    ...settings,
+    ...patch,
+    ...(storageCleanup
+      ? { storageCleanup: { ...settings.storageCleanup, ...storageCleanup } }
+      : {}),
+    ...(worktreeCleanup?.mode === "custom"
+      ? {
+          worktreeCleanup: {
+            mode: "custom",
+            rules: { ...resolveWorktreeCleanup(settings, null), ...worktreeCleanup.rules },
+          },
+        }
+      : {}),
+  } as ServerSettings;
+}
+
 /**
  * The targets with the changes on their way to them, so a control moves on the tap and stays where
  * it went. A refused change is gone from the view, which leaves what the machine really has.
@@ -87,7 +138,13 @@ export function settingsWithWrites<E extends ScopedSettingsEnvironment>(
     );
     return patches.length === 0
       ? target
-      : { ...target, settings: Object.assign({}, target.settings, ...patches) as ServerSettings };
+      : {
+          ...target,
+          settings: patches.reduce<ServerSettings>(
+            (settings, patch) => settingsWithPatch(settings, patch, target.projectId),
+            target.settings,
+          ),
+        };
   });
 }
 
@@ -155,8 +212,9 @@ export function createSettingsWriteQueue<
   const run = async (change: SettingsChange<E>) => {
     sending.add(change);
     const targets = change.targets.map(withSaved);
-    const writes = planSettingsChange(targets, change.change);
-    const ok = await change.send(targets, writes).catch(() => false);
+    const plan = (to: readonly Target<E>[]) => planSettingsChange(to, change.change);
+    const writes = plan(targets);
+    const ok = await change.send(targets, writes, plan).catch(() => false);
     sending.delete(change);
     if (ok) {
       keep(change, writes);
@@ -168,6 +226,7 @@ export function createSettingsWriteQueue<
     }
     startReady();
     update();
+    change.settle(ok);
   };
 
   const startReady = () => {
@@ -181,7 +240,10 @@ export function createSettingsWriteQueue<
   };
 
   const enqueue = (change: SettingsChange<E>) => {
-    if (planSettingsChange(change.targets, change.change).length === 0) return;
+    if (planSettingsChange(change.targets, change.change).length === 0) {
+      change.settle(true);
+      return;
+    }
     if (![...sending, ...waiting].some((other) => shares(other, change))) {
       for (const id of change.targets.map(targetId)) {
         if (Date.now() - (saved.get(id)?.at ?? 0) > SETTLE_MS) saved.delete(id);
@@ -191,7 +253,11 @@ export function createSettingsWriteQueue<
     if (last?.key === change.key && "patch" in last.change && "patch" in change.change) {
       waiting[waiting.indexOf(last)] = {
         ...change,
-        change: { patch: { ...last.change.patch, ...change.change.patch } },
+        change: { patch: mergeSettingsPatches(last.change.patch, change.change.patch) },
+        settle: (ok) => {
+          last.settle(ok);
+          change.settle(ok);
+        },
       };
     } else waiting.push(change);
   };
@@ -204,16 +270,23 @@ export function createSettingsWriteQueue<
         listeners.delete(listener);
       };
     },
-    add: (request: SettingsRequest<E>) => {
+    /** Resolves whether every machine took it. */
+    add: async (request: SettingsRequest<E>): Promise<boolean> => {
+      const answers: Promise<boolean>[] = [];
       const machines = new Set(request.targets.map((target) => target.environment.environmentId));
       for (const machine of machines) {
         const targets = request.targets.filter(
           (target) => target.environment.environmentId === machine,
         );
-        enqueue({ ...request, targets, key: settingsTargetsKey(targets) });
+        answers.push(
+          new Promise((settle) => {
+            enqueue({ ...request, targets, key: settingsTargetsKey(targets), settle });
+          }),
+        );
       }
       startReady();
       update();
+      return (await Promise.all(answers)).every(Boolean);
     },
   };
 }

@@ -4,14 +4,14 @@ import {
   type MatterBotTemplateApply,
   type MatterBotTemplateOmission,
   type MatterBotTemplateSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotTemplates";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import { msg } from "gt-i18n";
 
 import { botRoles, botStarters, defaultBotInstructions, type BotRole } from "./botPresets.ts";
 
-export type { MatterBotTemplate } from "@t3tools/contracts";
+export type { MatterBotTemplate } from "@t3tools/contracts/matterBotTemplates";
 
 const decode = Schema.decodeUnknownExit(MatterBotTemplate, { onExcessProperty: "error" });
 

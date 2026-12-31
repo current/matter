@@ -1,4 +1,5 @@
-import type { CanvasChangedEvent, CanvasWork, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasChangedEvent, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { applyDesignLayerEdits } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   createContext,

@@ -5,7 +5,7 @@ import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { pullRequestChecksLine } from "@t3tools/client-runtime/matter/pull-request-conversation";
-import type { PullRequestActivity, PullRequestDetail } from "@t3tools/contracts";
+import type { PullRequestActivity, PullRequestDetail } from "@t3tools/contracts/pullRequest";
 import * as Clipboard from "expo-clipboard";
 import { useGT, useMessages, plural, part } from "gt-react-native";
 import { use, useCallback, useLayoutEffect, useMemo, type ReactNode } from "react";

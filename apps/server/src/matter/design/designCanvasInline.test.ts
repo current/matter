@@ -6,7 +6,7 @@ import {
   type DesignLayer,
   type DesignLayersEditInput,
   type DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   applyDesignLayerEdits,
   designLayerSubtree,

@@ -6,7 +6,7 @@ import {
   MatterChatArtifactVersion,
   type MatterChatArtifactUpdateRequest,
   type MatterChatArtifactShareRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as Schema from "effect/Schema";
 import { matterApiRequest, type MatterApiConfig } from "../../addons/matterApi";
 

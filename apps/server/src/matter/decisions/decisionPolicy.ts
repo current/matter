@@ -3,7 +3,7 @@ import {
   matterBotFamilyBotId,
   type OrchestrationV2AppThread,
   type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 
 export function eligibleThread(thread: OrchestrationV2AppThread) {
   return (

@@ -1,7 +1,22 @@
+import { AuthFilesystemReadScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS,
   type MatterGlobalVoiceTarget,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
+import type { VoiceShortcutMode } from "@t3tools/contracts/settings";
+import {
+  CLOUD_SPEECH_LABELS,
+  CloudSpeechProvider,
+  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
+  DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
+  type EnvironmentSpeechModel,
+  type EnvironmentSpeechStatus,
+  type SpeechAcceleration,
+  type SpeechBenchmarkTier,
+  type SpeechCustomWords,
+  type SpeechModelUnloadTimeout,
+} from "@t3tools/contracts/speech";
 import {
   configureGlobalVoice,
   globalSettingsError,
@@ -33,23 +48,6 @@ import {
   updateEnvironmentSpeechModelUnloadTimeout,
 } from "@t3tools/client-runtime/voice-input";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import {
-  AuthFilesystemReadScope,
-  AuthSettingsWriteScope,
-  CLOUD_SPEECH_LABELS,
-  CloudSpeechProvider,
-  DEFAULT_OPENROUTER_TRANSCRIPTION_MODEL,
-  DEFAULT_SPEECH_POST_PROCESSING_PROMPT,
-  type EnvironmentId,
-  type EnvironmentSpeechModel,
-  type EnvironmentSpeechStatus,
-  type ProjectId,
-  type SpeechAcceleration,
-  type SpeechBenchmarkTier,
-  type SpeechCustomWords,
-  type SpeechModelUnloadTimeout,
-  type VoiceShortcutMode,
-} from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
@@ -163,9 +161,9 @@ import {
   SettingsSection,
   useSettingsControlLock,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
-import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
+import { separateModelSeed, useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
@@ -591,7 +589,13 @@ function ProjectDictionaryRow() {
 function CleanupModelRow() {
   const setting = useSearchableSetting();
   const gt = useGT();
-  const { environment, connectedEnvironments } = useSettingsScope();
+  const {
+    environment,
+    connectedEnvironments,
+    configPending,
+    targets: scopeTargets,
+    target,
+  } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const providersByEnvironment = useEnvironmentProvidersIgnoringCheckedAt();
@@ -630,7 +634,11 @@ function CleanupModelRow() {
     selection.model,
   );
   const instanceEntry = instanceEntries.find((entry) => entry.instanceId === selection.instanceId);
-  const modelDisabledReason = useScopedModelDisabledReason(settings, instanceEntries, true);
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "speechPostProcessingModelSelection",
+    settings,
+    instanceEntries,
+  );
   const setModel = (next: ReturnType<typeof createModelSelection>) => {
     const reason = modelDisabledReason(next.instanceId, next.model);
     if (reason) {
@@ -653,7 +661,7 @@ function CleanupModelRow() {
       control={
         connectedEnvironments.length === 0 ? (
           <span className="text-sm text-muted-foreground">
-            <T>Connect an environment first.</T>
+            {configPending ? <T>Loading…</T> : <T>Connect an environment first.</T>}
           </span>
         ) : (
           <div className="flex min-w-0 flex-wrap items-center gap-2 @min-[32rem]/settings-row:justify-end">
@@ -672,6 +680,7 @@ function CleanupModelRow() {
                   instanceEntries={instanceEntries}
                   modelOptionsByInstance={modelOptionsByInstance}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  settingLabel={gt`Cleanup model`}
                   getModelDisabledReason={modelDisabledReason}
                   onInstanceModelChange={(instanceId, model) =>
                     setModel(pickModelSelection(selection, instanceId, model))
@@ -696,11 +705,15 @@ function CleanupModelRow() {
               onCheckedChange={(checked) =>
                 updateSettings({
                   speechPostProcessingModelSelection: checked
-                    ? createModelSelection(
-                        settings.textGenerationModelSelection.instanceId,
-                        settings.textGenerationModelSelection.model,
-                        settings.textGenerationModelSelection.options,
-                      )
+                    ? separateModelSeed({
+                        key: "speechPostProcessingModelSelection",
+                        targets: scopeTargets,
+                        source: target,
+                        settings,
+                        providers: textGenerationProviders,
+                        entries: instanceEntries,
+                        preferred: selection,
+                      })
                     : null,
                 })
               }
@@ -1434,6 +1447,7 @@ function TranscriptionTest(props: {
 }
 
 export function VoiceSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const [rawAudio, setRawAudio] = useRawAudioChoice();
   const messages = useMessages();
   const setting = useSearchableSetting();
@@ -1546,6 +1560,7 @@ export function VoiceSettingsPanel() {
     "voice-microphone",
     "microphone-test",
     "dictation-shortcut-mode",
+    "speech-translate-to-english",
     "speech-silence-filtering",
     "remove-filler-words",
     "speech-streaming",
@@ -1556,6 +1571,7 @@ export function VoiceSettingsPanel() {
     "speech-project-dictionary",
     "speech-dictionary",
     "speech-post-processing",
+    "speech-cleanup-instructions",
     "speech-post-processing-model",
     "speech-correction-word",
     "voice-raw-audio",
@@ -1568,6 +1584,10 @@ export function VoiceSettingsPanel() {
           model || destination.cloudProvider || destination.device
             ? undefined
             : "voice-transcription-destination",
+        "speech-translate-to-english":
+          prepared && (catalog.loading || model?.supportsTranslation)
+            ? undefined
+            : "voice-transcription-destination",
         "speech-models": prepared ? undefined : "voice-transcription-destination",
         "speech-hardware": prepared && model ? undefined : "voice-transcription-destination",
         "speech-streaming": prepared && model ? undefined : "voice-transcription-destination",
@@ -1576,15 +1596,13 @@ export function VoiceSettingsPanel() {
           : !model || model.state === "missing-model"
             ? "speech-models"
             : undefined,
+        "speech-cleanup-instructions": cleanupEnabled ? undefined : "speech-post-processing",
         "speech-post-processing-model":
           cleanupEnabled && settingsScope ? undefined : "speech-post-processing",
         "speech-correction-word": cleanupEnabled ? undefined : "speech-post-processing",
       }}
     >
-      <SettingsSection
-        id="voice-transcription"
-        title={gt({ context: "speech to text settings" })`Dictation`}
-      >
+      <SettingsSection {...subsection("voice-transcription")}>
         <SettingsRow
           {...setting("voice-transcription-destination")}
           devicePreference
@@ -1904,6 +1922,7 @@ export function VoiceSettingsPanel() {
           <AdvancedGroup title={gt`Recognition`}>
             {model?.supportsTranslation ? (
               <SettingsRow
+                {...setting("speech-translate-to-english")}
                 title={gt`Translate to English`}
                 devicePreference
                 description={gt`Speak any language and get English text.`}
@@ -2024,6 +2043,8 @@ export function VoiceSettingsPanel() {
             {cleanupEnabled ? (
               <>
                 <SettingsRow
+                  // The model list above can push Cleanup off screen after the initial scroll.
+                  id={catalog.loading ? undefined : setting("speech-cleanup-instructions").id}
                   title={gt`Instructions`}
                   devicePreference
                   description={
@@ -2088,7 +2109,7 @@ export function VoiceSettingsPanel() {
                 </SettingsRow>
                 {settingsScope !== null ? <CleanupModelRow /> : null}
                 <SettingsRow
-                  {...setting("speech-correction-word")}
+                  id={catalog.loading ? undefined : setting("speech-correction-word").id}
                   title={gt`Correction cue`}
                   devicePreference
                   description={gt`The phrase you say to fix a mistake, like “scratch that”.`}

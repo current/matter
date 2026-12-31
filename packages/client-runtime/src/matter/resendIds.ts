@@ -1,13 +1,13 @@
 // oxlint-disable effecttsgo/global-date -- Buttons take their ids outside an Effect runtime.
 import {
   CommandId,
-  type EnvironmentId,
   MessageId,
-  OrchestrationV2DispatchCommandError,
-  type ScheduledTaskId,
-  type ScheduledTaskRunNowInput,
   ThreadId,
-} from "@t3tools/contracts";
+  type EnvironmentId,
+  type ScheduledTaskId,
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2DispatchCommandError } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTaskRunNowInput } from "@t3tools/contracts/scheduledTask";
 import * as Schema from "effect/Schema";
 
 import { wasLaunchThreadIdTaken } from "../errors/orchestration.ts";

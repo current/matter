@@ -1,18 +1,22 @@
 import {
+  AuthOrchestrationOperateScope,
+  AuthOrchestrationReadScope,
+  AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import {
   ASIDE_HTTP_ROUTES,
   AsideLaunchRequest,
   AsideSendRequest,
   AsideSessionActionRequest,
-  type AsideErrorCode,
   AsideSettingsPatch,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  AuthSettingsWriteScope,
-} from "@t3tools/contracts";
+  type AsideErrorCode,
+} from "@t3tools/contracts/matterAside";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { authenticate, catchAuthErrors, json, readJson, readQuery } from "../../bots/matterHttp.ts";
 import * as AsideService from "./AsideService.ts";

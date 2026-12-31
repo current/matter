@@ -1,4 +1,4 @@
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 
 type Kind = MatterChatArtifact["kind"];
 const NAMED_HTML_ENTITIES: Readonly<Record<string, string>> = {

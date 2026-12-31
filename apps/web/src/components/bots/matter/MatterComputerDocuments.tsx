@@ -3,7 +3,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   MatterDesktopDocuments,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import { useGT, useMessages } from "gt-react";
 import {

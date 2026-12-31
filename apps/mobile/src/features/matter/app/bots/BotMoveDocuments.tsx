@@ -2,7 +2,7 @@ import {
   MATTER_DESKTOP_FILE_BYTES,
   type MatterDesktopDocuments,
   type MatterDesktopFile,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { documentsLimit } from "@t3tools/shared/matterBotTransferDocuments";
 import { useGT } from "gt-react-native";

@@ -1,5 +1,6 @@
 import { decodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { nativeMarkdown } from "../lib/nativeMarkdownStream";
+import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import {
   isValidElement,
@@ -28,6 +29,7 @@ import type { SelectableMarkdownTextProps } from "./SelectableMarkdownText.types
 
 import { useAppearancePreferences } from "../features/settings/appearance/AppearancePreferencesProvider";
 import { Menu } from "../components/ui/Menu";
+import { markdownWithWholeDisplayMath } from "@t3tools/shared/markdownDisplayMath";
 import { inlineCodeFileLinkRegexFor } from "@t3tools/shared/markdownLinks";
 import { useEnrichedLinkVariants } from "./useEnrichedLinkVariants";
 import type { MarkdownImageFailureReason } from "./markdownImageFailure";
@@ -37,6 +39,7 @@ import * as Dialog from "../components/ui/Dialog";
 import { attachComposerContextClipboard } from "../lib/composerContextClipboard";
 import { notifyClipboardWriteStart } from "../lib/clipboardWriteObserver";
 import { writeCopiedSelectionComposerContext } from "./selectionCopyComposerContext";
+import { canWriteClipboard } from "../lib/clipboardWriteAccess";
 import { copyTextWithHaptic } from "../lib/copyTextWithHaptic";
 import type { HighlightScheme } from "../lib/highlights";
 import {
@@ -225,7 +228,10 @@ function codeBlockElement(
     return block.isComplete ? (
       <EnrichedMarkdownText
         // A blank line would end the paragraph, and so the math, early.
-        markdown={`$$\n${block.code.replace(/\n\s*\n/g, "\n").trim()}\n$$`}
+        markdown={markdownWithWholeDisplayMath(
+          `$$\n${block.code.replace(/\n\s*\n/g, "\n").trim()}\n$$`,
+          true,
+        )}
         markdownStyle={markdownStyle}
         md4cFlags={{ latexMath: true }}
         containerStyle={{ flexShrink: 1, minWidth: 0 }}
@@ -443,6 +449,12 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
     () => decodeComposerContextFragment(props.contextClipboardFragment),
     [props.contextClipboardFragment],
   );
+  // The native code block has already tried to write the clipboard when this fires.
+  const onCodeBlockCopy = () => {
+    notifyClipboardWriteStart();
+    if (!canWriteClipboard()) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+  };
   const onSelectionCopy = (event: SelectionCopyEvent) => {
     notifyClipboardWriteStart();
     if (contextClipboardFragment) {
@@ -585,7 +597,7 @@ export function MobileEnrichedMarkdownText(props: SelectableMarkdownTextProps) {
               : undefined
           }
           copyLinksAs={contextClipboardFragment ? "markdown" : undefined}
-          onCopyPress={notifyClipboardWriteStart}
+          onCopyPress={onCodeBlockCopy}
           onSelectionCopy={onSelectionCopy}
           selectionMenuConfig={selectionMenuConfig}
           selectionColor={props.textStyle.selectionColor}

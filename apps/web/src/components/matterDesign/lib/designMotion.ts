@@ -1,4 +1,7 @@
-import type { DesignKeyframes, DesignLayerTree } from "@t3tools/contracts";
+import type {
+  DesignKeyframes,
+  DesignLayerTree,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 
 /**
  * A rendered frame root rests by default (no motion attribute): the frame stylesheet turns

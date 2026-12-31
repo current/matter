@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MatterWhisperTurnClock } from "@t3tools/client-runtime/matter/whisper";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

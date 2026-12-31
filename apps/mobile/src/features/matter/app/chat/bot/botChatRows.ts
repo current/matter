@@ -3,7 +3,10 @@ import {
   type MatterAiStatusPhase,
   type MatterAiStatusPhaseCount,
 } from "@t3tools/client-runtime/matter/ai-status";
-import { parseMatterBotCardReceiptId, type MatterBotCardRef } from "@t3tools/contracts";
+import {
+  parseMatterBotCardReceiptId,
+  type MatterBotCardRef,
+} from "@t3tools/contracts/matterBotCards";
 import { matterCardFromToolItem } from "@t3tools/shared/matterBotCardOutput";
 
 /**

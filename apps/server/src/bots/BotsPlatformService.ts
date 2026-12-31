@@ -1,7 +1,7 @@
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import {
   MAX_BOT_MESSAGES_PAGE,
   NO_BOT_PROVIDER_CAPABILITIES,
-  type AddonRuntimeStatus,
   type BotCancelRequest,
   type BotConversation,
   type BotEvent,
@@ -12,7 +12,7 @@ import {
   type BotProviderDescriptor,
   type BotRespondRequest,
   type BotSendMessageRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

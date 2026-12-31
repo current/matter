@@ -3,7 +3,7 @@ import {
   type MatterBot,
   type MatterBotScratchpadItem,
   type MatterBotScratchpadCreateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";

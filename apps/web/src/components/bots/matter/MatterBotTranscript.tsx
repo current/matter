@@ -1,10 +1,8 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthOrchestrationReadScope,
-  EnvironmentRequestInvalidError,
-  type ProjectId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { EnvironmentRequestInvalidError } from "@t3tools/contracts/environmentHttp";
 import { botConversationMarkdown } from "@t3tools/shared/matterBotTranscript";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

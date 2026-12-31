@@ -1,17 +1,21 @@
 import { ThreadManagementService } from "../../../orchestration-v2/ThreadManagementService.ts";
 import {
-  MatterChatArtifact,
-  MatterChatArtifactDetail,
   MATTER_ARTIFACT_PAGE_RULES,
   MATTER_ARTIFACT_REVISION_RULES,
   MatterBotArtifactToolCreate,
   MatterBotArtifactToolUpdate,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
+import {
+  MatterChatArtifact,
+  MatterChatArtifactDetail,
+} from "@t3tools/contracts/matterChatArtifacts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import { ServerConfig } from "../../../config.ts";
 import { MatterChatArtifacts } from "../../../matter/artifacts/MatterChatArtifacts.ts";
 import * as Invocation from "../../McpInvocationContext.ts";

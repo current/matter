@@ -16,15 +16,16 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  clampManagedRuntimeMode,
-  isMatterBotDirectChat,
+} from "@t3tools/contracts/auth";
+import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
+import {
   MAX_WEBHOOK_DELIVERY_AGE_MINUTES,
-  resolveEnvironmentMachineKind,
-  trimAsciiWhitespace,
-  type EnvironmentId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { resolvePastedPath } from "@t3tools/shared/path";
 import * as Equal from "effect/Equal";
 import { useGT, useMessages } from "gt-react-native";

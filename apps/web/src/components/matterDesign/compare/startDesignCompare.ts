@@ -4,15 +4,14 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designCompareViewport,
   resolveDesignFrameLiveUrl,
-  type CanvasWork,
-  type DesignFrame,
-  type PreviewSessionSnapshot,
-  type PreviewViewportSetting,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designLiveUrl";
+import type { PreviewSessionSnapshot, PreviewViewportSetting } from "@t3tools/contracts/preview";
 import {
   designTokenDeclarations,
   withDesignTokenStyle,

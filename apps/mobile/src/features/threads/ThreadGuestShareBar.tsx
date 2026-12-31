@@ -9,15 +9,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { GuestShareId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   guestShareParticipants,
-  type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { type M, useMessages, msg, useGT } from "gt-react-native";
 import { type ReactNode, useMemo, useState } from "react";
 import { View } from "react-native";
@@ -61,6 +62,31 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
   }
 }
 
+/** Asks, then ends the thread's guest link. */
+export function useStopGuestSharing(onStopped?: (threadRef: ScopedThreadRef) => void) {
+  const gt = useGT();
+  const m = useMessages();
+  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
+  const [busy, setBusy] = useState(false);
+  const stopSharing = ({ environmentId, threadId }: ScopedThreadRef, shareId: GuestShareId) =>
+    Dialog.confirm({
+      title: gt`Stop sharing?`,
+      message: gt`Guests lose access and the link stops working.`,
+      confirmText: gt`Stop sharing`,
+      destructive: true,
+      onConfirm: () => {
+        if (busy) return;
+        setBusy(true);
+        void closeGuestShare({ environmentId, input: { threadId, shareId } }).then((result) => {
+          setBusy(false);
+          if (result._tag === "Success") onStopped?.({ environmentId, threadId });
+          alertOnFailure(gt`Could not stop sharing`, result, m);
+        });
+      },
+    });
+  return { stopSharing, busy };
+}
+
 export interface GuestShareSummary {
   readonly participants: ReadonlyArray<string>;
   /** What its guests may do, whether earlier messages are hidden, and when it ends. */
@@ -99,32 +125,16 @@ export function guestNamesText(names: ReadonlyArray<string>): string {
   return names.length > 2 ? `${names[0]} + ${names.length - 1}` : names.join(", ");
 }
 
-/** Asks, then ends the thread's guest link. */
+/** The thread's own link, whichever it is now. */
 export function useStopGuestShare(threadRef: ScopedThreadRef | null, canOperateThread: boolean) {
-  const m = useMessages();
-  const gt = useGT();
-  const closeGuestShare = useAtomCommand(threadEnvironment.closeGuestShare, "stop guest sharing");
-  const [busy, setBusy] = useState(false);
-  const disabled = busy || !canOperateThread || threadRef === null;
-  const stop = () =>
-    Dialog.confirm({
-      title: gt`Stop sharing?`,
-      message: gt`Guests lose access and the link stops working.`,
-      confirmText: gt`Stop sharing`,
-      destructive: true,
-      onConfirm: () => {
-        if (disabled) return;
-        setBusy(true);
-        void closeGuestShare({
-          environmentId: threadRef.environmentId,
-          input: { threadId: threadRef.threadId },
-        }).then((result) => {
-          setBusy(false);
-          alertOnFailure(gt`Could not stop sharing`, result, m);
-        });
-      },
-    });
-  return { disabled, stop };
+  const share = useThreadGuestShare(threadRef);
+  const { stopSharing, busy } = useStopGuestSharing();
+  return {
+    disabled: busy || !canOperateThread || threadRef === null,
+    stop: () => {
+      if (threadRef !== null && share) stopSharing(threadRef, share.id);
+    },
+  };
 }
 
 /**

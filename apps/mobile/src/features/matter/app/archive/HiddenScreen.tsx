@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { LegendList } from "@legendapp/list/react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { useGT } from "gt-react-native";

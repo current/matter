@@ -1,4 +1,4 @@
-import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { PendingUserInputDraftAnswer } from "@t3tools/client-runtime/state/pending-user-input";
 import type { ReactNode } from "react";
 import { act } from "react";
@@ -78,7 +78,7 @@ vi.mock("../../files/FileMarkdownPreview", () => ({
 vi.mock("../../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: (props: { markdown: string }) => <p>{props.markdown}</p>,
 }));
-vi.mock("../../../state/entities", () => ({
+vi.mock("../../threads/useLiveThreadLinkLabels", () => ({
   useLiveThreadLinkLabels: (markdown: string) => markdown,
 }));
 vi.mock("../../../native/useOpenPullRequest", () => ({

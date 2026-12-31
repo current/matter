@@ -1,10 +1,6 @@
-import {
-  CLAUDE_CLOUD_DRIVER_KIND,
-  ClaudeSettings,
-  CodexSettings,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
 import {
   AcpProviderCapabilities,
   makeAcpAdapter,

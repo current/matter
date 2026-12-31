@@ -1,4 +1,4 @@
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useWindowDimensions } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 

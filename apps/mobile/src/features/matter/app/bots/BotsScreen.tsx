@@ -13,13 +13,9 @@ import {
   pinnedBotsFirst,
   primaryBotsFirst,
 } from "@t3tools/client-runtime/matter/bot-pins";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  ThreadId,
-  type EnvironmentId,
-  type MatterBotActivity,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 

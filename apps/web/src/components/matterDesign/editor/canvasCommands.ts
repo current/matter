@@ -10,14 +10,14 @@ import type {
   CanvasCopyAssetsResult,
   CanvasImportImageInput,
   CanvasWorkCover,
-  DesignFrame,
-  DesignLayerEdit,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
+  type DesignFrame,
+  type DesignLayerEdit,
   DESIGN_FRAME_MAX_HEIGHT,
   DESIGN_FRAME_MAX_WIDTH,
   DESIGN_FRAME_MIN_SIZE,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   designTextEditOperations,

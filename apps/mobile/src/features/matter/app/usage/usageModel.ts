@@ -2,8 +2,8 @@ import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/stat
 import {
   defaultInstanceIdForDriver,
   type ProviderDriverKind,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import {
   collectHttpQuotaSources,
   collectLimitAccounts,

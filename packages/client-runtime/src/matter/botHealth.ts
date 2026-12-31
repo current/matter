@@ -1,4 +1,4 @@
-import type { MatterBotHealth } from "@t3tools/contracts";
+import type { MatterBotHealth } from "@t3tools/contracts/matterNativeBots";
 
 import type { BotDayRow } from "./botDayBrief.ts";
 

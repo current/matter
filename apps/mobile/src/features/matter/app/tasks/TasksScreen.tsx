@@ -1,6 +1,10 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { MatterTask, MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
+import type {
+  MatterTask,
+  MatterTaskStatus,
+  MatterTaskThreadRef,
+} from "@t3tools/contracts/matterTasks";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, StyleSheet, View } from "react-native";

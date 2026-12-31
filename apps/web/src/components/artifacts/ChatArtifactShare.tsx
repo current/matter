@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterArtifactLinkHost } from "@t3tools/contracts/matterArtifactLinks";
 import type {
-  EnvironmentId,
-  MatterArtifactLinkHost,
   MatterChatArtifact,
   MatterChatArtifactShare,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import { hostedFailureText, shareLinkHost } from "@t3tools/client-runtime/matter/share-hosting";
 import {
   artifactShareOrigin,

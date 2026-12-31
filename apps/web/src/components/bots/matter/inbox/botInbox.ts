@@ -7,8 +7,9 @@ import {
 } from "@t3tools/client-runtime/matter/bot-inbox";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import type { EnvironmentId, MatterBotNotifyLevel, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotNotifyLevel } from "@t3tools/contracts/matterBotInbox";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentThreadDetails, environmentThreadShells } from "../../../../state/threads";
 import { useBotsState } from "../../botsStore";

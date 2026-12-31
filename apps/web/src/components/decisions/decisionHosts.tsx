@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import {
   resolveAutoSettleOnMerge,
   resolveMergeSettlePrompt,
@@ -11,11 +11,9 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { createDecisionInbox } from "@t3tools/client-runtime/matter/decision-inbox";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useEnvironmentScopeDenied } from "../../state/session";
-import {
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterDecision,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import { useEffect, useSyncExternalStore } from "react";
 import { matterApiFetch, useMatterApiConfig } from "../../addons/matterApi";
 import { useConnectedEnvironmentIds } from "../../state/environments";

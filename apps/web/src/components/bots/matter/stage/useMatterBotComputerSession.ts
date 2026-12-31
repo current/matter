@@ -1,11 +1,10 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   matterBotComputerViewerUrl,
   type MatterBotComputerState,
   type MatterBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 

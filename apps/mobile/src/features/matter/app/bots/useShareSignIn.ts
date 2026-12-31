@@ -2,12 +2,9 @@ import { useAuth } from "@clerk/expo";
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { createEnvironmentCommand, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthRelayConfigureScope,
-  AuthRelayWriteScope,
-  type EnvironmentId,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import { AuthRelayConfigureScope, AuthRelayWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { connectionAtomRuntime } from "../../../../connection/runtime";

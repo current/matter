@@ -1,27 +1,12 @@
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  ThreadId,
-  type MatterBotAssignments,
   MatterBotReactionRequest,
-  type MatterBotReactions,
   MatterRoomReactionRequest,
+  type MatterBotReactions,
   type MatterRoomReactions,
-  MatterBotCreateRequest,
-  MatterNewBotModelReview,
-  MatterSetNewBotModel,
-  MatterCreateWithDefault,
-  MatterBotReminderRequest,
-  MatterRoutineRetryRequest,
-  MatterBotUpdateRequest,
-  MatterBotRestoreRequest,
-  MatterBotTopicCreateRequest,
-  MatterBotApplyTopicModels,
-  type MatterBotFleetHealthResponse,
-  MatterBotMessageRequest,
-  MatterBotMemoryWriteRequest,
-  MatterBotScratchpadCreateRequest,
-  MatterBotForgetRequest,
+} from "@t3tools/contracts/matterBotReactions";
+import {
   MatterBotDiscussionCreateRequest,
   MatterBotRoomContextRequest,
   MatterBotRoomControlRequest,
@@ -32,13 +17,34 @@ import {
   MatterBotRoomReplyRequest,
   MatterBotRoomSendRequest,
   MatterBotRoomUpdateRequest,
+} from "@t3tools/contracts/matterBotRooms";
+import {
   MatterBotPrimaryRequest,
   MatterBotTemplateApply,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotTemplates";
+import {
+  type MatterBotAssignments,
+  type MatterBotFleetHealthResponse,
+  MatterBotCreateRequest,
+  MatterNewBotModelReview,
+  MatterSetNewBotModel,
+  MatterCreateWithDefault,
+  MatterBotReminderRequest,
+  MatterBotUpdateRequest,
+  MatterBotRestoreRequest,
+  MatterBotTopicCreateRequest,
+  MatterBotApplyTopicModels,
+  MatterBotMessageRequest,
+  MatterBotMemoryWriteRequest,
+  MatterBotScratchpadCreateRequest,
+  MatterBotForgetRequest,
+} from "@t3tools/contracts/matterNativeBots";
+import { MatterRoutineRetryRequest } from "@t3tools/contracts/matterRoutineTriggers";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter, type HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import type * as HttpServerResponse from "effect/http/HttpServerResponse";
 import {
   authenticate,
   catchAuthErrors,

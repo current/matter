@@ -1,5 +1,5 @@
 /* oxlint-disable shadcn/no-unknown-classes -- `mk-pill` comes from the Matter kit stylesheet (matter/kit.css), which loads outside Tailwind. */
-import type { MatterBotReservationPayload } from "@t3tools/contracts";
+import type { MatterBotReservationPayload } from "@t3tools/contracts/matterBotCards";
 import {
   cardFileName,
   parseCardDate,

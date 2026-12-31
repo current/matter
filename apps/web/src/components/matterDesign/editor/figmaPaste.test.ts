@@ -1,4 +1,5 @@
-import type { CanvasWork, DesignLayerEdit } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { figmaClipboardHtml, figmaHtml } from "../lib/figmaClipboardFixtures";
 import { toastManager } from "../../ui/toast";

@@ -1,13 +1,15 @@
 // The canvas's pointer gestures: pan, click and drag to select and move, resize handles, flex
 // spacing handles, marquee, drawing frames, shapes and text, comments and double-click.
 
-import type { CanvasFrameLayoutPatch, DesignFrame, DesignViewport } from "@t3tools/contracts";
+import type { CanvasFrameLayoutPatch } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
+  type DesignFrame,
+  type DesignViewport,
+  type DesignLayerEdit,
   DESIGN_FRAME_MAX_HEIGHT,
   DESIGN_FRAME_MAX_WIDTH,
   DESIGN_FRAME_MIN_SIZE,
-} from "@t3tools/contracts";
-import type { DesignLayerEdit } from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   useEffect,

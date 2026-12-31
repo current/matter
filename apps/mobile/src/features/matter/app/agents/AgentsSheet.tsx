@@ -13,12 +13,9 @@ import {
 } from "@t3tools/client-runtime/state/thread-subagents";
 import { threadFamilyRead } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationOperateScope,
-  isOrchestrationV2WorkActive,
-  type EnvironmentId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isOrchestrationV2WorkActive } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import type { SFSymbol } from "expo-symbols";
 import { part, plural, useGT, useMessages } from "gt-react-native";
@@ -384,7 +381,7 @@ function AgentRow(props: {
   const gt = useGT();
   const m = useMessages();
   const subagent = row.subagent ?? shellSubagent(row);
-  const elapsed = useSubagentElapsed(row, true);
+  const elapsed = useSubagentElapsed(target.environmentId, row, true);
   const child: SubagentThreadTarget | null =
     row.subagent !== null
       ? subagentThreadTarget(
@@ -540,7 +537,7 @@ function WorkflowRow(props: {
   const { row, group, open } = entry;
   const gt = useGT();
   const m = useMessages();
-  const elapsed = useSubagentElapsed(row, true);
+  const elapsed = useSubagentElapsed(target.environmentId, row, true);
   const subagent = row.rawSubagent ?? row.subagent;
   const stop = useSubagentStop({ environmentId: target.environmentId, subagent });
   if (subagent === null) return null;
@@ -588,6 +585,7 @@ function MemberRow(props: {
   );
   const at = (iso: string | null) => (iso === null ? null : DateTime.makeUnsafe(iso));
   const elapsed = useSubagentElapsed(
+    target.environmentId,
     {
       status: member.status,
       startedAt: at(member.startedAt),

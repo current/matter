@@ -1,7 +1,15 @@
-import { EnvironmentId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { describe, expect, it } from "vite-plus/test";
 
-import { firstListedThreads, threadsThatWentIdle } from "./idleThreadPages.ts";
+import {
+  firstListedThreads,
+  startIdleThreadPageSaver,
+  threadsThatWentIdle,
+} from "./idleThreadPages.ts";
+import type { EnvironmentThreadShell } from "./models.ts";
 
 const environmentId = EnvironmentId.make("environment-1");
 const now = "2026-06-01T01:00:00.000Z";
@@ -140,5 +148,34 @@ describe("firstListedThreads", () => {
     expect(firstListedThreads(threadsThatWentIdle(new Map(), rows, now).seen, rows, now)).toEqual(
       [],
     );
+  });
+});
+
+describe("startIdleThreadPageSaver", () => {
+  it("saves each finished thread once while rows keep their object, move and leave the list", () => {
+    const row = (...args: Parameters<typeof thread>) =>
+      thread(...args) as unknown as EnvironmentThreadShell;
+    const registry = AtomRegistry.make();
+    const [a, b, c] = [row("a", "working"), row("b", "working"), row("c", "idle")];
+    const threadsAtom = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([a, b, c]);
+    const saved: string[] = [];
+    const stop = startIdleThreadPageSaver({
+      registry,
+      threadsAtom,
+      save: (ref) => saved.push(ref.threadId),
+    });
+
+    const finishedB = row("b", "idle");
+    registry.set(threadsAtom, [a, finishedB, c]);
+    expect(saved).toEqual(["b"]);
+
+    registry.set(threadsAtom, [finishedB, c]);
+    registry.set(threadsAtom, [c, finishedB]);
+    expect(saved).toEqual(["b"]);
+
+    registry.set(threadsAtom, [c, finishedB, row("a", "idle")]);
+    expect(saved).toEqual(["b", "a"]);
+    stop();
+    registry.dispose();
   });
 });

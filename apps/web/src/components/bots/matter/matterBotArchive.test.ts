@@ -1,4 +1,4 @@
-import { MATTER_BOT_MAX_ARTIFACTS } from "@t3tools/contracts";
+import { MATTER_BOT_MAX_ARTIFACTS } from "@t3tools/contracts/matterBotArtifacts";
 import { expect, it, vi } from "vite-plus/test";
 import {
   BOT_ARCHIVE_MAX_BYTES,

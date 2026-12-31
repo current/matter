@@ -1,4 +1,4 @@
-import type { CanvasComponent } from "@t3tools/contracts";
+import type { CanvasComponent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { DESIGN_INSTANCE_OF_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasComponents";
 import { designTokenDeclarations } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, plural, part } from "gt-react";

@@ -10,7 +10,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Clipboard from "expo-clipboard";
 import { useGT, plural, part } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -220,6 +220,7 @@ function ProjectContent(props: {
         members: targets.map((member) => ({ ...member, environmentLabel: labelFor(member) })),
         groupMemberCount: members.length,
         hasOtherMembers: props.hasOtherMembers,
+        checkouts: members,
         displayName,
         threads,
         unloadedThreadCount: readUnloadedThreadCount(targets, threads),

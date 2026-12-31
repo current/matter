@@ -8,14 +8,13 @@ import {
   type MatterWhisperSegments,
   type MatterWhisperTurnClock,
 } from "@t3tools/client-runtime/matter/whisper";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   OrchestrationV2PendingBackgroundTask,
   OrchestrationV2Subagent,
-  ScopedThreadRef,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, plural, part } from "gt-react-native";
 import { useState, type ReactNode } from "react";

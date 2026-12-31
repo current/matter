@@ -1,9 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { availableAccountSelection, resolveNewThreadModelSelection } from "./usageLimits.ts";
@@ -110,5 +107,78 @@ describe("accounts excluded from automatic switching", () => {
         settings,
       }),
     ).toEqual({ ...selection, instanceId: "claude-alt-2" });
+  });
+});
+
+describe("accounts that may go over their limit", () => {
+  const overage = (id: string): ServerProvider => {
+    const full = account(id, 100);
+    const windows = full.usageLimits!.windows.map((entry) => ({ ...entry, overageAllowed: true }));
+    return { ...full, usageLimits: { ...full.usageLimits!, windows } };
+  };
+
+  const from = (first: ServerProvider, others: ServerProvider[], excluded: string[] = []) => {
+    const providers = [first, ...others];
+    const settings = settingsFor(providers, excluded);
+    return {
+      send: availableAccountSelection({ selection, providers, now, settings }),
+      newThread: resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        fallbackSelection: null,
+        providers,
+        settings,
+        now,
+      }).selection,
+    };
+  };
+
+  it("leaves an account on overage for one with included usage", () => {
+    const alt = { ...selection, instanceId: "claude-alt" };
+    expect(
+      from(overage("claudeAgent"), [overage("claude-alt-2"), account("claude-alt", 95)]),
+    ).toEqual({ send: alt, newThread: alt });
+  });
+
+  it("stays on overage when no allowed account has included usage", () => {
+    const stays = { send: null, newThread: selection };
+    expect(from(overage("claudeAgent"), [account("claude-alt", 100)])).toEqual(stays);
+    expect(from(overage("claudeAgent"), [overage("claude-alt")])).toEqual(stays);
+    expect(from(overage("claudeAgent"), [account("claude-alt", 0)], ["claude-alt"])).toEqual(stays);
+  });
+
+  it("keeps an account the user chose for a new chat", () => {
+    const providers = [overage("claudeAgent"), account("claude-alt", 0)];
+    expect(
+      resolveNewThreadModelSelection({
+        defaultSelection: selection,
+        explicitSelection: selection,
+        fallbackSelection: null,
+        providers,
+        settings: settingsFor(providers, []),
+        now,
+      }).selection,
+    ).toEqual(selection);
+  });
+
+  it("takes switched work only after accounts with allowance left", () => {
+    expect(choose([overage("claude-alt"), account("claude-alt-2", 90)], []).send).toEqual({
+      ...selection,
+      instanceId: "claude-alt-2",
+    });
+  });
+
+  it("spends overage by itself only on an account the user ticked", () => {
+    const providers = [limited, overage("claude-alt"), account("claude-alt-2", 100)];
+    const settings = settingsFor(providers, []);
+    const input = { selection, providers, now };
+    const alt = { ...selection, instanceId: ProviderInstanceId.make("claude-alt") };
+    // Installs from before the pay-per-use setting have it on, and nobody there was asked.
+    const existing = { ...settings, mattrDelegationAllowPayPerUse: true };
+    expect(availableAccountSelection({ ...input, settings })).toBeNull();
+    expect(availableAccountSelection({ ...input, settings: existing })).toBeNull();
+    const ticked = { ...existing, mattrDelegationAllowedPayPerUseInstanceIds: [alt.instanceId] };
+    expect(availableAccountSelection({ ...input, settings: ticked })).toEqual(alt);
+    // An offer the user presses is their own choice.
+    expect(availableAccountSelection({ ...input, settings, offersOverage: true })).toEqual(alt);
   });
 });

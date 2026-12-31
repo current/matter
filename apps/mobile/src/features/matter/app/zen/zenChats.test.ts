@@ -1,12 +1,7 @@
 import { buildMatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";

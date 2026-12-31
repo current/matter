@@ -3,7 +3,7 @@ import {
   botTemplateOmissionText,
   botTemplateStarters,
 } from "@t3tools/client-runtime/matter/bot-templates";
-import type { MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

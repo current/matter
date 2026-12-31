@@ -5,7 +5,10 @@ import {
   type Poke,
   type MatterBotAvatarState,
 } from "@t3tools/client-runtime/matter/bot-avatar";
-import type { MatterBotActivity, MatterBotAvatar as Value } from "@t3tools/contracts";
+import type {
+  MatterBotActivity,
+  MatterBotAvatar as Value,
+} from "@t3tools/contracts/matterNativeBots";
 import { useEffectEvent, useLayoutEffect, useRef, useId } from "react";
 import { useRenderedAppearance } from "../../../hooks/useTheme";
 import { registerAvatar } from "./matterBotAvatarDriver";

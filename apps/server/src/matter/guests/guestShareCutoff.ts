@@ -1,4 +1,6 @@
-import type { GuestShareCutoff, OrchestrationV2Run, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GuestShareCutoff } from "@t3tools/contracts/guestShare";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 
 import type { ProjectionStoreV2 } from "../../orchestration-v2/ProjectionStore.ts";

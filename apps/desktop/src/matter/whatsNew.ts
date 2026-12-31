@@ -1,4 +1,4 @@
-import type { DesktopUpdateReleaseNote } from "@t3tools/contracts";
+import type { DesktopUpdateReleaseNote } from "@t3tools/contracts/ipc";
 import { parseMatterWhatsNew } from "@t3tools/shared/matterWhatsNew";
 
 /**

@@ -1,5 +1,5 @@
 import { awayBotHosts, defaultBotHost } from "@t3tools/client-runtime/matter/bot-host";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT } from "gt-react";
 
 import { useMatterBotHostIds } from "../components/bots/matter/matterBotHosts";

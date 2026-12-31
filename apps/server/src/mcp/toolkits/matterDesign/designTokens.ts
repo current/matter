@@ -1,4 +1,7 @@
-import type { CanvasSetTokensInput, CanvasWork } from "@t3tools/contracts";
+import type {
+  CanvasSetTokensInput,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   designTokenModes,
   designTokensCss,

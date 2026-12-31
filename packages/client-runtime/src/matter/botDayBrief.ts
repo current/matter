@@ -1,14 +1,9 @@
 // oxlint-disable effecttsgo/global-date -- Calendar dates use the viewer's supplied time zone.
-import {
-  isMatterBotDirectChat,
-  matterBotMainThreadId,
-  type EnvironmentId,
-  type MatterBot,
-  type MatterTask,
-  type ScheduledTask,
-  type ScheduledTaskId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import * as DateTime from "effect/DateTime";
 import type { EnvironmentThreadShell } from "../state/models.ts";

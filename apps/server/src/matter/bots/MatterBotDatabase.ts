@@ -2,12 +2,11 @@ import { createMemoryTables } from "./memory/MatterBotMemoryStore.ts";
 import { createRecallTables } from "./matterBotRecall.ts";
 import { createCardTables } from "./cards/cardStore.ts";
 import { gmailBaseline } from "./gmail/matterRoutineGmail.ts";
-import {
-  MatterRoutineInputFiles,
-  type MatterRoutineGmailTrigger,
-  type MatterRoutineWatchTrigger,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import type {
+  MatterRoutineGmailTrigger,
+  MatterRoutineWatchTrigger,
+} from "@t3tools/contracts/matterRoutineTriggers";
+import { MatterRoutineInputFiles, type ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -40,6 +39,11 @@ export const layer = Layer.effectDiscard(
         )`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_primary (id INTEGER PRIMARY KEY CHECK(id=1), bot_id TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_usage_parks (task_id TEXT PRIMARY KEY REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE, resume TEXT NOT NULL)`;
+        // A next run Matter moved off its schedule on purpose. It counts only while the task still
+        // has that next run, so nothing has to clear it.
+        yield* sql`CREATE TABLE IF NOT EXISTS matter_routine_holds (
+          task_id TEXT PRIMARY KEY REFERENCES scheduled_tasks(task_id) ON DELETE CASCADE,
+          until TEXT NOT NULL, saved_at TEXT NOT NULL)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_turns (run_id TEXT PRIMARY KEY, bot_id TEXT NOT NULL, day TEXT NOT NULL)`;
         yield* sql`CREATE INDEX IF NOT EXISTS matter_bot_turns_by_day ON matter_bot_turns(bot_id,day)`;
         yield* sql`CREATE TABLE IF NOT EXISTS matter_bot_router (id INTEGER PRIMARY KEY CHECK(id=1), cursor INTEGER NOT NULL, failed_sequence INTEGER, failures INTEGER NOT NULL DEFAULT 0)`;

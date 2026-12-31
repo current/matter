@@ -1,4 +1,5 @@
-import type { MatterBotChannelStatus, MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotChannelStatus } from "@t3tools/contracts/matterBotChannels";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { T, useGT } from "gt-react";
 import { useEffect, useState } from "react";
 

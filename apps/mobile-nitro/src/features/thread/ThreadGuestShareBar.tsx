@@ -10,15 +10,16 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { GuestShareId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  AuthOrchestrationOperateScope,
-  type ChatAttachment,
   guestShareParticipants,
-  type ScopedThreadRef,
   type ThreadGuestMessage,
   type ThreadGuestShare,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/guestShare";
+import * as Atom from "effect/reactivity/Atom";
 import { msg } from "gt-i18n";
 import { type ReactNode, useMemo, useState } from "react";
 import { Text, View } from "nitro-ui-renderer";
@@ -62,33 +63,15 @@ function alertOnFailure(failureTitle: string, result: AtomCommandResult<unknown,
   }
 }
 
-/**
- * apps/mobile's ThreadGuestShareBar: owner controls for an active guest link above the composer.
- */
-export function ThreadGuestShareBar(props: {
-  readonly threadRef: ScopedThreadRef;
-  readonly canOperateThread: boolean;
-}) {
-  const { threadRef } = props;
-  const theme = useTheme();
+/** apps/mobile's useStopGuestSharing: asks, then ends the thread's guest link. */
+export function useStopGuestSharing(onStopped?: (threadRef: ScopedThreadRef) => void) {
   const m = useMessages();
-  const share = useThreadGuestShare(threadRef);
   const [busy, setBusy] = useState(false);
-  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
-  if (!share) return null;
-  const disabled = busy || !props.canOperateThread;
-  const participants = guestShareParticipants(share);
-  const participantSummary =
-    participants.length === 0
-      ? m(msg({ context: "thread share indicator in header" })`Shared`)
-      : participants.length === 1
-        ? participants[0]!
-        : participants.length === 2
-          ? `${participants[0]}, ${participants[1]}`
-          : `${participants[0]} + ${participants.length - 1}`;
-
-  const stopSharing = async () => {
-    if (disabled) return;
+  const stopSharing = async (
+    { environmentId, threadId }: ScopedThreadRef,
+    shareId: GuestShareId,
+  ) => {
+    if (busy) return;
     const confirmed = await confirm({
       title: m(msg("Stop sharing?")),
       message: m(msg("Guests lose access and the link stops working.")),
@@ -100,12 +83,39 @@ export function ThreadGuestShareBar(props: {
     const result = await runAtomCommand(
       appAtomRegistry,
       threadEnvironment.closeGuestShare,
-      { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
+      { environmentId, input: { threadId, shareId } },
       { reportFailure: false },
     );
     setBusy(false);
+    if (result._tag === "Success") onStopped?.({ environmentId, threadId });
     alertOnFailure(mNow(msg("Could not stop sharing")), result);
   };
+  return { stopSharing, busy };
+}
+
+/**
+ * apps/mobile's ThreadGuestShareBar: owner controls for an active guest link above the composer.
+ */
+export function ThreadGuestShareBar(props: {
+  readonly threadRef: ScopedThreadRef;
+  readonly canOperateThread: boolean;
+}) {
+  const { threadRef } = props;
+  const theme = useTheme();
+  const m = useMessages();
+  const share = useThreadGuestShare(threadRef);
+  const { stopSharing, busy } = useStopGuestSharing();
+  const expired = useDeadlinePassed(share?.expiresAt ? Date.parse(share.expiresAt) : null);
+  if (!share) return null;
+  const participants = guestShareParticipants(share);
+  const participantSummary =
+    participants.length === 0
+      ? m(msg({ context: "thread share indicator in header" })`Shared`)
+      : participants.length === 1
+        ? participants[0]!
+        : participants.length === 2
+          ? `${participants[0]}, ${participants[1]}`
+          : `${participants[0]} + ${participants.length - 1}`;
 
   return (
     <View
@@ -138,8 +148,8 @@ export function ThreadGuestShareBar(props: {
         label={m(msg("Stop sharing"))}
         tone="text"
         compact
-        disabled={disabled}
-        onPress={() => void stopSharing()}
+        disabled={busy || !props.canOperateThread}
+        onPress={() => void stopSharing(threadRef, share.id)}
       />
     </View>
   );

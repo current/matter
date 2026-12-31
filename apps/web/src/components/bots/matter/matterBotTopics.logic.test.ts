@@ -1,11 +1,6 @@
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  ProjectId,
-  ProviderInstanceId,
-  ScheduledTaskId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it } from "vite-plus/test";
 import { directReactionId } from "./matterBotReactions.logic";
 import { makeStreamingTimelineFixture, makeThreadFixture } from "../../../test-fixtures";

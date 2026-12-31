@@ -1,4 +1,5 @@
-import { AuthSourceControlWriteScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useMessages } from "gt-react";
 import { CloudDownloadIcon, CloudUploadIcon, GitCommitIcon } from "lucide-react";
 import type { RefObject } from "react";

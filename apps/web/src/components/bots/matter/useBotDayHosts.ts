@@ -1,8 +1,10 @@
 import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationReadScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { islandBotHostMatches } from "../../../island/islandBots";
 import { environmentAtomList, environmentIdsKey } from "../../../state/environmentAtomList";

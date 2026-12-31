@@ -1,11 +1,10 @@
 import { StackActions, useIsFocused } from "@react-navigation/native";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   MATTER_DESKTOP_FILE_BYTES,
   type MatterDesktopFile,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";

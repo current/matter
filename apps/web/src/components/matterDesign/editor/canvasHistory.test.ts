@@ -1,4 +1,5 @@
-import type { CanvasCommentThread, DesignFrame } from "@t3tools/contracts";
+import type { CanvasCommentThread } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   applyDesignLayerEdits,
   declaredStyles,

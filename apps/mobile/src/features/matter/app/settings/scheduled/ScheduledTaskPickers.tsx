@@ -3,13 +3,9 @@ import {
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
-import {
-  MATTER_ROOM_THREAD_PREFIX,
-  isListedThreadLineage,
-  trimAsciiWhitespace,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { trimAsciiWhitespace, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,

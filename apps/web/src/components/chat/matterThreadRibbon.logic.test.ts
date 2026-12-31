@@ -1,4 +1,5 @@
-import { NodeId, ThreadId, type OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts";
+import { NodeId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -1,5 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { MatterTaskStatus } from "@t3tools/contracts";
+import type { MatterTaskStatus } from "@t3tools/contracts/matterTasks";
 import type { SFSymbol } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import { Fragment, memo, useEffect, useRef, useState } from "react";
@@ -50,6 +50,7 @@ const CHECK_PADDING_RIGHT = 12;
 const AGENT_TONE: Readonly<Record<MatterLinkedThread["state"], MatterState | "done" | "rest">> = {
   needs: "needs",
   plan: "needs",
+  blocked: "needs",
   failed: "failed",
   running: "running",
   done: "done",

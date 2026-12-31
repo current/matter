@@ -1,16 +1,19 @@
+import { PositiveInt, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT,
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
+} from "@t3tools/contracts/matterBotCards";
+import {
   MatterBotEmailDraft,
   MatterBotEmailDraftInput,
   MatterBotEmailMessage,
   MatterBotEmailMessageSummary,
-  OrchestratorMcpFailure,
-  PositiveInt,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotEmail";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Artifacts from "../../../matter/bots/artifacts/MatterBotArtifacts.ts";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Email from "../../../matter/bots/email/MatterBotEmailService.ts";

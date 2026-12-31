@@ -1,14 +1,14 @@
+import { McpServerName } from "@t3tools/contracts/agentTools";
+import { MATTER_BOT_CALENDAR_CONNECT_SERVER } from "@t3tools/contracts/matterBotCalendar";
 import {
-  MATTER_BOT_CALENDAR_CONNECT_SERVER,
-  McpServerName,
   isApiBotConnection,
   isGoogleBotConnection,
   parseApiBotConnection,
-  parseBotPresetServer,
   parseGoogleBotConnection,
   type MatterBotApiInstall,
   type MatterBotGoogleCallback,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotConnections";
+import { parseBotPresetServer } from "@t3tools/contracts/matterBotMcpPresets";
 import * as Schema from "effect/Schema";
 
 const isMcpServerName = Schema.is(McpServerName);

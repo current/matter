@@ -5,14 +5,10 @@ import {
   type TransferCheckpoint,
   type TransferStep,
 } from "@t3tools/client-runtime/matter/bot-transfer";
-import {
-  AuthAccessWriteScope,
-  type MatterDesktopFile,
-  type MatterBotWithActivity,
-  type ProjectId,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterDesktopFile, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import type { TransferDocuments } from "@t3tools/shared/matterBotTransferDocuments";
 import * as Equal from "effect/Equal";
 

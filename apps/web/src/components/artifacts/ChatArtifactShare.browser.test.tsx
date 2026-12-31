@@ -1,4 +1,5 @@
-import { ThreadId, type MatterChatArtifact } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

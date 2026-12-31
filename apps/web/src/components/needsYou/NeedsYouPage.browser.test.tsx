@@ -1,18 +1,18 @@
 import {
-  DEFAULT_SERVER_SETTINGS,
-  WS_METHODS,
   PlanId,
   EnvironmentId,
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-  type MatterDecision,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { minuteTick } from "@t3tools/client-runtime/clock";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { appAtomRegistry as registry, AppAtomRegistryProvider } from "../../rpc/atomRegistry";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { act, render, stubGlobal } from "../../../test/render";
 import "../../index.css";
 import { MatterDecisionRow, type DecisionInput } from "../decisions/MatterDecisionRow";
@@ -100,7 +100,7 @@ it("previews the exact reply and exposes Undo only for a pending send", async ()
   const pick = page.getByRole("button", { name: "Delegate port" });
   expect(pick.element().querySelector("kbd")?.textContent).toBe("1");
   await pick.hover();
-  await expect.element(page.getByRole("tooltip")).toHaveTextContent("Delegate the #59890 port.");
+  await expect.element(pick).toHaveAccessibleDescription("Delegate the #59890 port.");
   await expect.element(page.getByText(item.sourceExcerpt)).toBeVisible();
   await pick.click();
   expect(onAct).toHaveBeenCalledWith({ action: "reply", optionIds: ["one"] });

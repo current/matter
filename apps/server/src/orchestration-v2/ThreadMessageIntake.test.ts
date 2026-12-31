@@ -6,24 +6,27 @@ import * as NodePath from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
-  ChatAttachmentId,
   CommandId,
   EventId,
   GuestMessageId,
   GuestShareId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2Command,
-  type OrchestrationV2ServerCommand,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
+import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 
 import {
@@ -374,6 +377,102 @@ it.effect.each([false, true])(
     }).pipe(Effect.provide(layerIntakeTest)),
 );
 
+it.effect("leaves an account on paid overage, but not one the user picked", () =>
+  Effect.gen(function* () {
+    const id = (value: string) => ProviderInstanceId.make(value);
+    const account = (instanceId: string, usedPercent: number): ServerProvider => ({
+      instanceId: id(instanceId),
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-09-13T00:00:00.000Z",
+      models: [{ slug: "claude-opus-5-5", name: "Opus 5.5", isCustom: false, capabilities: null }],
+      slashCommands: [],
+      skills: [],
+      usageLimits: {
+        checkedAt: "2026-09-13T00:00:00.000Z",
+        windows: [
+          { id: "month", kind: "monthly", label: "Monthly", usedPercent, overageAllowed: true },
+        ],
+      },
+    });
+    let used = 100;
+    /** The account a send runs on, in a chat that is on `current` and last ran on `last`. */
+    const send = Effect.fn(function* (
+      thread: string,
+      current: string,
+      last?: string,
+      pick?: string,
+    ) {
+      let sentOn: string | undefined;
+      const selection = { instanceId: id(current), model: "claude-opus-5-5" };
+      yield* dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make("send-overage"),
+        threadId: ThreadId.make(thread),
+        messageId: MessageId.make("message-overage"),
+        ...(pick === undefined ? {} : { modelSelection: { ...selection, instanceId: id(pick) } }),
+        text: "go",
+        attachments: [],
+        dispatchMode: { type: "start_immediately" },
+        createdBy: "user",
+        creationSource: "web",
+      }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ThreadManagementService.ThreadManagementService)({
+              dispatch: (command) => {
+                if (command.type === "message.dispatch")
+                  sentOn = (command.modelSelection ?? selection).instanceId;
+                return Effect.fail(
+                  new OrchestratorDispatchError({
+                    commandId: command.commandId,
+                    commandType: command.type,
+                    cause: "Stop after intake",
+                  }),
+                );
+              },
+              getThreadRecords: () =>
+                Effect.succeed({
+                  thread: { projectId: ProjectId.make("project"), modelSelection: selection },
+                  runs: last === undefined ? [] : [{ providerInstanceId: id(last) }],
+                } as never),
+            }),
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              getProviders: Effect.succeed([account("work", used), account("personal", 30)]),
+            }),
+            ServerSettings.layerTest({
+              fallbackToAvailableAccounts: true,
+              providerInstances: Object.fromEntries(
+                ["work", "personal"].map((instanceId) => [
+                  id(instanceId),
+                  { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+                ]),
+              ),
+            }),
+          ),
+        ),
+        Effect.result,
+      );
+      return sentOn;
+    });
+
+    expect(yield* send("running", "work", "work")).toBe("personal");
+    expect(yield* send("picked", "personal", "personal", "work")).toBe("work");
+    expect(yield* send("picked", "work", "work")).toBe("work");
+    expect(yield* send("new", "work")).toBe("work");
+    expect(yield* send("new", "work", "work")).toBe("work");
+    // Once it has included usage again, the pick has served its purpose.
+    used = 0;
+    expect(yield* send("picked", "work", "work")).toBe("work");
+    used = 100;
+    expect(yield* send("picked", "work", "work")).toBe("personal");
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
 it.effect("a queued /logout edit without provider management must keep an attachment", () =>
   Effect.gen(function* () {
     const now = yield* DateTime.now;
@@ -543,6 +642,183 @@ it.effect(
 
       expect(result._tag).not.toBe("AttachmentSendConflictError");
       expect(result.message).toContain("The original reason.");
+    }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect("a cancelled replay keeps the accepted attachment and drops only its own copy", () =>
+  Effect.gen(function* () {
+    const config = yield* ServerConfig.ServerConfig;
+    const now = yield* DateTime.now;
+    const threadId = ThreadId.make("thread-replay");
+    const messageId = MessageId.make("replayed");
+    const commandId = CommandId.make("dispatch-replay");
+    const id = ChatAttachmentId.make(createPendingAttachmentId());
+    const upload = {
+      type: "image" as const,
+      id,
+      name: "photo.png",
+      mimeType: "image/png",
+      sizeBytes: 3,
+    };
+    NodeFS.writeFileSync(
+      NodePath.join(config.attachmentsDir, `${id}.png`),
+      new Uint8Array([1, 2, 3]),
+    );
+    const stored = { ...upload, id: ChatAttachmentId.make(createAttachmentId(threadId)!) };
+    const storedPath = NodePath.join(config.attachmentsDir, `${stored.id}.png`);
+    NodeFS.writeFileSync(storedPath, new Uint8Array([1, 2, 3]));
+    yield* Effect.gen(function* () {
+      const sink = yield* EventSink.EventSinkV2;
+      yield* sink.write({
+        events: [threadCreatedEvent("replay:thread", makeThread(threadId, now), now)],
+      });
+      const command: OrchestrationV2Command = {
+        type: "message.dispatch",
+        commandId,
+        threadId,
+        messageId,
+        text: "photo",
+        attachments: [upload],
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      };
+      // Pause after the retry claimed its own copy, then commit the original.
+      const threads = yield* ThreadManagementService.ThreadManagementService;
+      const claimed = yield* Deferred.make<void>();
+      const retry = yield* dispatchCommand(command).pipe(
+        Effect.provideService(ThreadManagementService.ThreadManagementService, {
+          ...threads,
+          dispatch: () => Deferred.succeed(claimed, undefined).pipe(Effect.andThen(Effect.never)),
+        }),
+        Effect.forkChild,
+      );
+      yield* Deferred.await(claimed);
+      yield* sink.commitCommand({
+        commandId,
+        commandType: "message.dispatch",
+        threadId,
+        acceptedAt: now,
+        effects: [],
+        events: [
+          messageUpdatedEvent(
+            "replay:message",
+            makeMessage(threadId, messageId, now, {
+              role: "user",
+              text: "photo",
+              attachments: [stored],
+            }),
+            now,
+          ),
+        ],
+      });
+      yield* Fiber.interrupt(retry);
+    }).pipe(Effect.provide(makeIntakeRuntime([])));
+    expect(
+      NodeFS.readdirSync(config.attachmentsDir).filter((file) => file.startsWith("thread-replay-")),
+    ).toEqual([NodePath.basename(storedPath)]);
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect.each(["edit", "send", "refused send", "stored edit"] as const)(
+  "an interrupted %s leaves only attachment copies a message uses",
+  (kind) =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread-cut-off");
+      const commandId = CommandId.make("cut-off");
+      const id = ChatAttachmentId.make(createPendingAttachmentId());
+      const upload = {
+        type: "image" as const,
+        id,
+        name: "photo.png",
+        mimeType: "image/png",
+        sizeBytes: 3,
+      };
+      NodeFS.writeFileSync(
+        NodePath.join(config.attachmentsDir, `${id}.png`),
+        new Uint8Array([1, 2, 3]),
+      );
+      const copies = () =>
+        NodeFS.readdirSync(config.attachmentsDir).filter((file) =>
+          file.startsWith("thread-cut-off-"),
+        );
+      yield* Effect.gen(function* () {
+        const sink = yield* EventSink.EventSinkV2;
+        yield* sink.write({
+          events: [threadCreatedEvent("cut-off:thread", makeThread(threadId, now), now)],
+        });
+        if (kind === "stored edit") {
+          const run = makeRun(threadId, RunId.make("run-cut-off"), now, { status: "queued" });
+          yield* sink.write({
+            events: [
+              runEvent("cut-off:run", "run.created", run),
+              messageUpdatedEvent(
+                "cut-off:message",
+                makeMessage(threadId, run.userMessageId, now, { role: "user", runId: run.id }),
+                now,
+              ),
+            ],
+          });
+        }
+        if (kind === "refused send") {
+          yield* sink.commitRejectedCommand({
+            commandId,
+            threadId,
+            commandType: "message.dispatch",
+            rejectedAt: now,
+            error: "The original reason.",
+          });
+        }
+        const threads = yield* ThreadManagementService.ThreadManagementService;
+        const claimed = yield* Deferred.make<void>();
+        const request = yield* dispatchCommand(
+          kind === "edit" || kind === "stored edit"
+            ? {
+                type: "queued-run.edit",
+                commandId,
+                threadId,
+                runId: RunId.make("run-cut-off"),
+                text: "photo",
+                attachments: [upload],
+              }
+            : {
+                type: "message.dispatch",
+                commandId,
+                threadId,
+                messageId: MessageId.make("message-cut-off"),
+                text: "photo",
+                attachments: [upload],
+                dispatchMode: { type: "queue_after_active" },
+                createdBy: "user",
+                creationSource: "web",
+              },
+        ).pipe(
+          Effect.provideService(ThreadManagementService.ThreadManagementService, {
+            ...threads,
+            // Waits like a dispatch behind the thread lock, or loses the result of a stored edit.
+            dispatch: (command) =>
+              (kind === "stored edit" ? threads.dispatch(command) : Effect.void).pipe(
+                Effect.andThen(Deferred.succeed(claimed, undefined)),
+                Effect.andThen(Effect.never),
+              ),
+          }),
+          Effect.forkChild,
+        );
+        yield* Deferred.await(claimed);
+        expect(copies()).toHaveLength(1);
+        yield* Fiber.interrupt(request);
+      }).pipe(
+        Effect.provide(
+          ProviderReplayHarness.layerWithRegistry(
+            { name: "thread-message-intake-cut-off" },
+            ProviderAdapterRegistry.layerFromAdapters([]),
+            { databaseLayer: SqlitePersistence.layerMemory, runEffectWorker: false },
+          ),
+        ),
+      );
+      expect(copies()).toHaveLength(kind === "stored edit" ? 1 : 0);
     }).pipe(Effect.provide(layerIntakeTest)),
 );
 

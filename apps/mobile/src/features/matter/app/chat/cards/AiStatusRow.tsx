@@ -6,10 +6,10 @@ import {
   type MatterAiStatusPhase,
 } from "@t3tools/client-runtime/matter/ai-status";
 import { parseThreadKey, threadKey } from "@t3tools/client-runtime/state/entities";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { SymbolView } from "expo-symbols";
 import { useGT, useMessages } from "gt-react-native";
 import * as DateTime from "effect/DateTime";

@@ -1,4 +1,4 @@
-import type { DesktopAppBranding } from "@t3tools/contracts";
+import type { DesktopAppBranding } from "@t3tools/contracts/ipc";
 import { MATTER_MOBILE_GUIDE_URL, MATTER_RELEASES_URL } from "@t3tools/shared/matterLinks";
 import {
   formatAppDisplayName,

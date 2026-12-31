@@ -5,13 +5,12 @@ import {
   type MatterWhisperRow,
   type MatterWhisperSegmentKind,
 } from "@t3tools/client-runtime/matter/whisper";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
-  ThreadId,
   OrchestrationV2Subagent,
   OrchestrationV2PendingBackgroundTask,
-  ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 import { Keyboard } from "react-native";
 import { useNavigation } from "@react-navigation/native";

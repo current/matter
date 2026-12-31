@@ -1,15 +1,13 @@
+import { TurnItemId, type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  isMatterBotDirectChat,
   isMatterReminderTime,
   matterBotMainThreadId,
-  TurnItemId,
-  type EnvironmentId,
   type MatterBot,
   type MatterBotReminder,
   type MatterBotReminderRequest,
   type MatterBotReminders,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

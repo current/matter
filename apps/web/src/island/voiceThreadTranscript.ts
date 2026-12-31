@@ -6,12 +6,8 @@ import {
   type VoiceThreadMessage,
   type VoiceTranscriptMessage,
 } from "@t3tools/client-runtime/matter/voice-transcript";
-import {
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { getUserQueuedThreadRuns } from "@t3tools/client-runtime/state/thread-workflows";
 import { useGT } from "gt-react";
 import { useEffect, useSyncExternalStore } from "react";

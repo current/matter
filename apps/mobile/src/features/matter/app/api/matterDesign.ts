@@ -6,18 +6,17 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationReadScope,
   DESIGN_CANVAS_DISABLED_CODE,
-  EnvironmentId,
-  MATTER_DESIGN_WS_METHODS,
   type CanvasAssetData,
   type CanvasCommentChangeInput,
   type CanvasTurnActivity,
   type CanvasWork,
   type CanvasWorkSummary,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { MATTER_DESIGN_WS_METHODS } from "@t3tools/contracts/matterDesign/matterDesignRpc";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 

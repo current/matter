@@ -5,7 +5,7 @@ import type {
   CanvasStreamEvent,
   CanvasSubmitRenderInput,
   CanvasVideoFormat,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { jpegDimensions } from "./jpegHeader.ts";
 import { pngDimensions } from "./pngHeader.ts";
 

@@ -1,4 +1,5 @@
-import { claudeCloudInstanceId, ProviderInstanceId } from "@t3tools/contracts";
+import { claudeCloudInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

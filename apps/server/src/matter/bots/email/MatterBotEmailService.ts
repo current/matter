@@ -3,11 +3,11 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
 import type {
-  MatterBot,
   MatterBotEmailAccountInbox,
   MatterBotEmailDraftInput,
   MatterBotEmailInbox,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotEmail";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

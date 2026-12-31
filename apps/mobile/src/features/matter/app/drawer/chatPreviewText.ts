@@ -69,13 +69,15 @@ export function chatStateWord(preview: ChatPreview, resolve: MessageResolver): s
   }
 }
 
-/** The words beside the state: the reply, a failure's reason or a plan to read; else null. */
+/** The words beside the state: the reply, why it failed or was blocked, or a plan to read; else null. */
 export function chatPreviewDetail(preview: ChatPreview, resolve: MessageResolver): string | null {
   switch (preview.kind) {
     case "reply":
       return preview.text;
     case "failed":
       return preview.failure === null ? null : failureReason(preview.failure, resolve);
+    case "needs":
+      return preview.needs === "blocked" ? resolve(msg`Wasn’t allowed to do something`) : null;
     case "plan":
       return resolve(msg`Plan ready for review`);
     default:

@@ -5,17 +5,14 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import { expect, it } from "@effect/vitest";
+import { ProjectId, ThreadId, RunId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
 import {
   matterBotMainThreadId,
   matterBotTopicThreadId,
-  matterRoomThreadId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  RunId,
-  MessageId,
   type MatterBotCreateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

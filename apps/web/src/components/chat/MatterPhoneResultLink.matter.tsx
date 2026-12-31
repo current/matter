@@ -1,4 +1,5 @@
-import { phoneResultCallId, type EnvironmentId, type PhoneCall } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { phoneResultCallId, type PhoneCall } from "@t3tools/contracts/matterPhone";
 import { T, useGT } from "gt-react";
 import { PhoneIcon } from "lucide-react";
 import { useEffect, useState } from "react";

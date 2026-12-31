@@ -1,5 +1,5 @@
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";

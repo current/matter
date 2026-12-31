@@ -1,7 +1,8 @@
 // Prototyping on the canvas: which inspector tab is open (link arrows show only on Prototype),
 // which canvas presents a flow, and the pure geometry and motion present mode and the arrows use.
 
-import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designFlowStart,
   type DesignLinkDirection,

@@ -7,8 +7,9 @@ import {
   type MatterBotAvatarState,
 } from "@t3tools/client-runtime/matter/bot-avatar";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { MatterBot, MatterBotActivity, ScopedThreadRef } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBot, MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react";
 import { ActivityIcon, ChevronRightIcon, LibraryBigIcon, MonitorIcon } from "lucide-react";
 import {

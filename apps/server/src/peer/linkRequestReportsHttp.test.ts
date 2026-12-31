@@ -1,11 +1,7 @@
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
-import {
-  EnvironmentId,
-  type OrchestrationV2DomainEvent,
-  type PeerLinkRequestReport,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import type { PeerLinkRequestReport } from "@t3tools/contracts/orchestratorMcp";
 import { expect, it } from "@effect/vitest";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

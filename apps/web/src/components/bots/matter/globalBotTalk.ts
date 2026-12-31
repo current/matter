@@ -1,10 +1,12 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  MatterGlobalVoiceTarget,
+  MatterGlobalVoiceReceipt,
+} from "@t3tools/contracts/matterGlobalVoice";
 import {
   matterBotMainThreadId,
   type MatterBotMessageResult,
-  type ScopedThreadRef,
-  type MatterGlobalVoiceTarget,
-  type MatterGlobalVoiceReceipt,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { msg, getMessages } from "gt-react";
 import type { MatterApiConfig } from "../../../addons/matterApi";
 import type { VoiceHost } from "../../../island/globalVoiceTargets";

@@ -1,6 +1,7 @@
 import { NO_RESPONSE } from "./turns/silentReply.ts";
 import { resolveBotProviderToolPolicy } from "../../orchestration-v2/BotProviderToolPolicy.ts";
-import type { MatterBot, MatterBotReplyMode, MatterBotChannelOrigin } from "@t3tools/contracts";
+import type { MatterBot, MatterBotReplyMode } from "@t3tools/contracts/matterNativeBots";
+import type { MatterBotChannelOrigin } from "@t3tools/contracts/orchestrationV2";
 
 export const MATTER_BOT_PLATFORM_INSTRUCTION =
   "You run on Matter, where the user creates and chats with bots like you. You know Matter, so never ask the user to explain it.";

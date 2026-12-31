@@ -1,9 +1,9 @@
+import type { CanvasFrameLayoutPatch } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type {
-  CanvasFrameLayoutPatch,
   DesignFrame,
   DesignFrameBreakpoint,
   DesignLayer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designBreakpointStyleAttribute,
   designBreakpointWidthOfAttribute,

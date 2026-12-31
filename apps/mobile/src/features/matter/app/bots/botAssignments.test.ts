@@ -1,11 +1,9 @@
+import { EnvironmentId, MessageId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
-  MessageId,
-  RunId,
   type MatterBotAssignment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { watchBotAssignments } from "./botAssignments";

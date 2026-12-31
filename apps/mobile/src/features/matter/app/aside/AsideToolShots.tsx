@@ -1,4 +1,5 @@
-import type { AsideTranscriptImage, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AsideTranscriptImage } from "@t3tools/contracts/matterAside";
 import { Image as ExpoImage } from "expo-image";
 import { useGT } from "gt-react-native";
 import { createContext, use, useEffect, useState } from "react";

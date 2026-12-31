@@ -1,5 +1,5 @@
 import type { buildNeedsYou } from "@t3tools/client-runtime/matter/needs-you";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useSyncExternalStore } from "react";
 
 import type { BotInboxItem } from "../bots/matter/inbox/botInbox";

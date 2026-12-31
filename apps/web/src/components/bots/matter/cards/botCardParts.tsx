@@ -1,10 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterBotCard,
   MatterBotCardActionName,
   MatterBotCardKind,
   MatterBotCardOf,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import type { useGT } from "gt-react";
 import {
   CalendarClockIcon,

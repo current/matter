@@ -1,9 +1,11 @@
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AVAILABLE_CONNECTION_STATE } from "@t3tools/client-runtime/connection";
 import { enabledEnvironmentIds } from "@t3tools/client-runtime/state/connections";
-import type { CanvasStreamEvent, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasStreamEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { designWorkWithTokens } from "@t3tools/shared/matterDesign/designCanvasTokens";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { createElement, Fragment, useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 

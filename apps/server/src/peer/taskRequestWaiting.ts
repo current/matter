@@ -1,8 +1,5 @@
-import {
-  type OrchestratorMcpRequestWaiting,
-  RuntimeRequestId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { RuntimeRequestId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestratorMcpRequestWaiting } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import { ownedThreadIds, requestWaitingIn } from "../matter/requestWaiting.ts";

@@ -1,8 +1,6 @@
-import {
-  resolveProjectProviderInstanceEnabled,
-  type EnvironmentId,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 
 import { scheduledTaskDefaultModel } from "@t3tools/client-runtime/scheduled-task-model";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";

@@ -5,8 +5,8 @@ import {
   type CanvasTokenKind,
   type CanvasTokenMode,
   type CanvasWork,
-  type DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 
 type Tokens = readonly CanvasToken[] | undefined;
 /** A mode ID; undefined is the default mode. */

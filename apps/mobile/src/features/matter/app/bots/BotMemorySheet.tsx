@@ -1,13 +1,12 @@
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   isDeletableSharedMemoryDocument,
-  type EnvironmentId,
   type MatterBotMemoryFile,
   type MatterBotMemoryOwnerScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";

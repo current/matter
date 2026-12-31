@@ -3,7 +3,7 @@ import { useAtomMount } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import { threadRuntimeHasInterruptibleRun } from "@t3tools/client-runtime/state/thread-execution";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT } from "gt-react-native";
 import { useEffect, useState } from "react";
 import { AppState, View } from "react-native";

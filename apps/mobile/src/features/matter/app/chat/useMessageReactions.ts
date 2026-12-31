@@ -1,14 +1,11 @@
 import { confirmedSession } from "@t3tools/client-runtime/state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterBotRoomDetail,
-  type MatterMessageReaction,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterMessageReaction } from "@t3tools/contracts/matterBotReactions";
+import type { MatterBotRoomDetail } from "@t3tools/contracts/matterBotRooms";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 

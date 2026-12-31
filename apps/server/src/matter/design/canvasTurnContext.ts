@@ -1,5 +1,5 @@
-import type { ThreadId } from "@t3tools/contracts";
-import { Effect } from "effect";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Effect from "effect/Effect";
 import { canvasSelectedItems, readCanvasChatSelection } from "./canvasChatSelection.ts";
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";
 import { isDesignCanvasEnabled } from "./designCanvasAccess.ts";

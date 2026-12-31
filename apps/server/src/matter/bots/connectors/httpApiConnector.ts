@@ -6,7 +6,10 @@ import { ConnectorFailure } from "./connectorFailure.ts";
 import { openApiSchema, graphqlOperations } from "./apiOperations.ts";
 import { prepareArgs } from "./lazyToolCatalog.ts";
 import { parseDocument } from "yaml";
-import type { MatterBotApiInstall, MatterBotConnectionTool } from "@t3tools/contracts";
+import type {
+  MatterBotApiInstall,
+  MatterBotConnectionTool,
+} from "@t3tools/contracts/matterBotConnections";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 
 export const apiPrefix = "API/";

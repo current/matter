@@ -10,7 +10,7 @@ import {
   isMatterBotControlStep,
   type MatterBotComputerFrame,
   type MatterBotComputerStepKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotComputerSteps";
 import * as Schema from "effect/Schema";
 import type { Frame, Page } from "playwright-core";
 

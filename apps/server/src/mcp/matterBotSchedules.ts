@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import {
-  isMatterBotFamilyThread,
   type OrchestratorMcpSaveScheduledTaskInput,
   OrchestratorMcpFailure,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 
 import { type Caller, loadCaller, unavailable } from "./threadAccess.ts";

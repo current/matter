@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { matterVoiceActionId } from "@t3tools/contracts";
+import { matterVoiceActionId } from "@t3tools/contracts/matterVoice";
 import {
   createVoiceTranscriptStore,
   landedVoiceRows,

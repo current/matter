@@ -1,4 +1,5 @@
-import type { OrchestrationV2ProjectedTurnItem, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 import { chatArtifactFromToolItem } from "@t3tools/shared/toolOutput";
 

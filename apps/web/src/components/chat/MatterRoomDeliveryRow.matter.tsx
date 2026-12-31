@@ -1,4 +1,7 @@
-import { matterRoomThreadBinding, parseMatterBotRoomDelivery } from "@t3tools/contracts";
+import {
+  matterRoomThreadBinding,
+  parseMatterBotRoomDelivery,
+} from "@t3tools/contracts/matterBotRooms";
 import { Link } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, UsersIcon } from "lucide-react";

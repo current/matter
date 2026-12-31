@@ -6,7 +6,7 @@ import {
   MATTER_ADDON_MANIFESTS,
   type AddonEnablementSource as AddonEnablementSourceType,
   type AddonManifest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

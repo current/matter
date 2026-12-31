@@ -1,8 +1,11 @@
-import { ClaudeSettings, ProviderInstanceId, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Context from "effect/Context";
+import { mayUsePaidOverage } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -11,7 +14,8 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import {
   hasClaudeManagedMcpConfig,
@@ -149,6 +153,7 @@ const make = Effect.gen(function* () {
       excludedInstanceIds: settings.value.fallbackExcludedInstanceIds,
       unreadableInstanceIds,
       tier: input.tier,
+      mayUsePaidOverage: (instanceId) => mayUsePaidOverage(settings.value, instanceId),
       nowMs: DateTime.toEpochMillis(yield* DateTime.now),
     });
   });

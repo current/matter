@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { buildNeedsYou } from "@t3tools/client-runtime/matter/needs-you";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useEffect } from "react";
 
 import { useClientSettings } from "../../hooks/useSettings";

@@ -3,7 +3,10 @@ import {
   botTemplateScheduleParts,
   readBotTemplate,
 } from "@t3tools/client-runtime/matter/bot-templates";
-import type { MatterBotTemplate, MatterBotTemplateSchedule } from "@t3tools/contracts";
+import type {
+  MatterBotTemplate,
+  MatterBotTemplateSchedule,
+} from "@t3tools/contracts/matterBotTemplates";
 import { useGT, useMessages } from "gt-react";
 import { useId, useRef, useState } from "react";
 

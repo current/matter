@@ -2,8 +2,8 @@
 import type {
   MatterBotEmailDraft,
   MatterBotEmailMessageSummary,
-  MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotEmail";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { Link } from "@tanstack/react-router";
 import {
   CheckIcon,

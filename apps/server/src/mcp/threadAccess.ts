@@ -2,21 +2,22 @@ import type {
   ProjectionRecordField,
   ProjectionRecordFilter,
 } from "../orchestration-v2/ProjectionStore.ts";
+import { CommandId, EnvironmentId, ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  EnvironmentId,
-  isInteractionModeAbove,
   isProviderNativeSubagentThread,
-  isRuntimeModeAbove,
+  type OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   OrchestratorMcpFailure,
   orchestratorMcpReadOnlySubagentSend,
-  type ProjectId,
-  type ProviderInstanceId,
+} from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import {
+  isInteractionModeAbove,
+  isRuntimeModeAbove,
   type ProviderInteractionMode,
   type RuntimeMode,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import {
   hasThreadLinks,
   parseThreadLinkHref,
@@ -35,6 +36,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import { resolveInteractionMode, resolveRuntimeMode } from "./delegatedTaskModes.ts";
 import { fencingLinkOrigin } from "./linkOrigin.ts";
+import * as ToolFailures from "./ToolFailures.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 
 const delegatedTaskPrefix = "thread:delegated-task:";
@@ -219,7 +221,7 @@ export const loadCaller = Effect.fn("mcp.loadCaller")(function* () {
   }
   const caller = yield* threads
     .getThreadShell(scope.thread.threadId)
-    .pipe(Effect.mapError(unavailable));
+    .pipe(Effect.mapError(() => ToolFailures.atStage(unavailable(), "caller")));
   if (caller === null || caller.deletedAt !== null) {
     return yield* new OrchestratorMcpFailure({
       code: "thread_not_found",

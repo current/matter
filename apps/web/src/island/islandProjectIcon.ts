@@ -1,6 +1,6 @@
 import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { createElement } from "react";
 
 import { deriveProjectIdentity } from "../projectIdentity";

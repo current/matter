@@ -1,10 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  isRuntimeModeAbove,
-  type EnvironmentId,
-  type ProjectId,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isRuntimeModeAbove, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 
 import { scopedProjectKey } from "../../../../lib/scopedEntities";
 import { useProjects } from "../../../../state/entities";

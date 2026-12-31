@@ -10,7 +10,9 @@ import {
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { quietRunSince } from "@t3tools/client-runtime/state/thread-execution";
-import type { EnvironmentId, ScopedProjectRef, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 import {
   chatPreview,

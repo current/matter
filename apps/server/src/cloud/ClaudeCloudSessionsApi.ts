@@ -6,13 +6,13 @@ import {
   type ClaudeCloudRemoteSessionsResponse,
   type ClaudeCloudRenameRequest,
   type ClaudeCloudSessionState,
-  type ProviderInstanceId,
   type TrackedClaudeCloudSession,
   ClaudeCloudSessionId,
   claudeCloudSessionUrl,
   parseClaudeCloudPermissionMode,
   parseClaudeCloudSessionRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -27,7 +27,10 @@ import * as Path from "effect/Path";
 import * as Redacted from "effect/Redacted";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import {
   claudeAccountConfigPath,

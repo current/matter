@@ -1,13 +1,13 @@
 import { roomMachineLabels } from "@t3tools/client-runtime/matter/room-discussions";
 import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
-  type EnvironmentId,
   matterBotRoomDefault,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 

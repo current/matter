@@ -1,4 +1,4 @@
-import type { MatterDecision } from "@t3tools/contracts";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import type { useGT } from "gt-react";
 
 type Gt = ReturnType<typeof useGT>;

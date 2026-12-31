@@ -5,7 +5,7 @@ import {
   DESIGN_FRAME_MAX_HEIGHT,
   type DesignLayoutGrid,
   type DesignLayoutGridTrack,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { useGT } from "gt-react";
 import {
   ArrowLeftToLineIcon,

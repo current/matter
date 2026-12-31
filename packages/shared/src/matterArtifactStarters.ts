@@ -1,4 +1,4 @@
-import type { MatterBotArtifactCreateRequest } from "@t3tools/contracts";
+import type { MatterBotArtifactCreateRequest } from "@t3tools/contracts/matterBotArtifacts";
 import { mSource, msg, type M } from "gt-i18n";
 
 // Only the gallery copy is translated. Each body is editable example content.

@@ -9,7 +9,7 @@ import {
   type AsideSessionsResponse,
   type AsideSettingsPatch,
   type AsideStatusResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 import {
   asideLaunchOptions,
   isAsideMediaPath,

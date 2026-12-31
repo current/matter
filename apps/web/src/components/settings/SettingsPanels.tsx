@@ -1,6 +1,8 @@
+import { scopedIdleCompaction } from "@t3tools/client-runtime/provider-advanced";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
+import { BoringSidebarRow } from "./BoringSidebarSettings";
 import { NotificationSettings } from "./NotificationSettings";
 import { MatterNotificationSoundsSetting } from "./MatterNotificationSoundsSetting";
 import { IslandSettingsSection } from "../../island/IslandSettingsSection";
@@ -20,26 +22,23 @@ import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
+import type { DesktopUpdateChannel } from "@t3tools/contracts/ipc";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  type DesktopUpdateChannel,
   IDLE_COMPACTION_MODES,
-  type IdleCompactionMode,
   globalIdleCompaction,
-  ProviderDriverKind,
-  type ProviderInstanceId,
-  type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
-import {
   DEFAULT_SERVER_SETTINGS,
   DEFAULT_UNIFIED_SETTINGS,
-  type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-  type ResponseStreamingMode,
-  type QuitConfirmationMode,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
+  type IdleCompactionMode,
+  type SidebarProjectGroupingMode,
+  type DiffLayout,
+  type ResponseStreamingMode,
+  type QuitConfirmationMode,
 } from "@t3tools/contracts/settings";
 import {
   managedUpdatesDenial,
@@ -49,12 +48,7 @@ import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cli
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
-import {
-  APP_DISPLAY_NAME,
-  APP_VERSION,
-  HOSTED_APP_CHANNEL,
-  HOSTED_APP_CHANNEL_LABEL,
-} from "../../branding";
+import { APP_DISPLAY_NAME, HOSTED_APP_CHANNEL, HOSTED_APP_CHANNEL_LABEL } from "../../branding";
 import { AboutVersionTitle } from "./AboutVersionTitle";
 import { CliCommandSettingsRow } from "./CliCommandSettingsRow";
 import { MatterAgentFeedbackRow } from "./MatterAgentFeedbackRow";
@@ -91,7 +85,6 @@ import {
 import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { localSidebarRowLayoutSetAt } from "../../hooks/useDefaultTheme";
-import { scopedIdleCompaction } from "./scopedSettings";
 import { MatterDecisionInboxSetting } from "./MatterDelegationSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
@@ -102,7 +95,7 @@ import { MatterPlanAutoApproveSetting } from "./MatterPlanAutoApproveSetting";
 import { MatterSendToTopSetting } from "./MatterSendToTopSetting";
 import { MatterTurnSummarySetting } from "./MatterTurnSummarySetting";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
-import { useDesktopUpdateState } from "../../state/desktopUpdate";
+import { useDesktopUpdateState, useRunningAppVersion } from "../../state/desktopUpdate";
 import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -154,7 +147,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { nativeLanguageName, SYSTEM_LANGUAGE } from "@t3tools/client-runtime/locales";
 import { SUPPORTED_LOCALES } from "../../i18n/locales";
 import { BackgroundActivitySettingsRow } from "./BackgroundActivitySettings";
@@ -214,6 +207,7 @@ function AboutVersionSection() {
   const gt = useGT();
   const messages = useMessages();
   const updateState = useDesktopUpdateState();
+  const appVersion = useRunningAppVersion();
   const [switchChannel, setSwitchChannel] = useState<DesktopUpdateChannel | null>(null);
   const [isUpdateActionPending, setIsUpdateActionPending] = useState(false);
   const { environments } = useEnvironments();
@@ -241,7 +235,7 @@ function AboutVersionSection() {
   // A switch that failed part way leaves this app or a server on the other track.
   // With its updater off, a switch cannot move this app, so it is not counted.
   const appOffTrack =
-    updateState?.enabled !== false && desktopUpdateChannelOf(APP_VERSION) !== selectedUpdateChannel;
+    updateState?.enabled !== false && desktopUpdateChannelOf(appVersion) !== selectedUpdateChannel;
   const unswitchedMachines =
     (appOffTrack ? 1 : 0) +
     environments.filter(
@@ -594,6 +588,15 @@ export function useSettingsRestore(onRestored?: () => void) {
       DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled && !isMatterHiddenSetting("working-shelf")
       ? [gt`Working section`]
       : []),
+    ...(settings.boringSidebarEnabled !== DEFAULT_UNIFIED_SETTINGS.boringSidebarEnabled &&
+    !isMatterHiddenSetting("boring-sidebar")
+      ? [gt`Boring sidebar (group by project)`]
+      : []),
+    ...(settings.boringSidebarMultilineRows !==
+      DEFAULT_UNIFIED_SETTINGS.boringSidebarMultilineRows &&
+    !isMatterHiddenSetting("boring-sidebar-multiline")
+      ? [gt`Two-line folder rows`]
+      : []),
     ...(settings.sidebarAutoSettleAfterDays !== DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays
       ? [gt`Auto-settle inactive threads`]
       : []),
@@ -821,6 +824,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
+      boringSidebarEnabled: DEFAULT_UNIFIED_SETTINGS.boringSidebarEnabled,
+      boringSidebarMultilineRows: DEFAULT_UNIFIED_SETTINGS.boringSidebarMultilineRows,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
@@ -939,6 +944,8 @@ function AutoSettleDaysInput({
 }
 
 export function GeneralSettingsPanel() {
+  const appVersion = useRunningAppVersion();
+  const subsection = useSettingsSubsection();
   const gt = useGT();
   const m = useMessages();
   const setting = useSearchableSetting();
@@ -959,7 +966,7 @@ export function GeneralSettingsPanel() {
           <img src={matterIcon} alt="" className="size-11" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-base font-medium">{APP_DISPLAY_NAME}</span>
-            <span className="text-sm text-muted-foreground">{APP_VERSION}</span>
+            <span className="text-sm text-muted-foreground">{appVersion}</span>
           </span>
           <span className="text-sm text-muted-foreground">
             <T>About</T>
@@ -972,7 +979,7 @@ export function GeneralSettingsPanel() {
         <SettingsDestination to="/settings/confirmations" />
         <SettingsDestination to="/settings/snap-shot" />
       </SettingsSection>
-      <SettingsSection id="display" title={gt`Language and time`}>
+      <SettingsSection {...subsection("display")}>
         <SettingsRow
           {...setting("language")}
           resetAction={
@@ -1062,13 +1069,14 @@ export function GeneralSettingsPanel() {
 }
 
 export function NotificationsSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const gt = useGT();
   const setting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="notifications" title={gt`Notifications`} hideTitle>
+      <SettingsSection {...subsection("notifications")} hideTitle>
         <NotificationSettings />
         <SettingsRow
           {...setting("notifications-only-when-needed")}
@@ -1124,6 +1132,7 @@ export function NotificationsSettingsPanel() {
 }
 
 export function SidebarSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const gt = useGT();
   const m = useMessages();
   const setting = useSearchableSetting();
@@ -1134,7 +1143,7 @@ export function SidebarSettingsPanel() {
   );
   return (
     <SettingsPageContainer>
-      <SettingsSection id="sidebar" title={gt`Sidebar`} hideTitle>
+      <SettingsSection {...subsection("sidebar")} hideTitle>
         <SidebarNavigationSettings />
         <MatterSidebarSettings />
         <SettingsRow
@@ -1217,7 +1226,7 @@ export function SidebarSettingsPanel() {
           description={
             <T>
               Fold working and monitoring threads into a Working section. They return to the top of
-              the inbox when they need you. The boring sidebar in Labs has no Working section.
+              the inbox when they need you. The boring sidebar has no Working section.
             </T>
           }
           resetAction={
@@ -1243,12 +1252,14 @@ export function SidebarSettingsPanel() {
             />
           }
         />
+        <BoringSidebarRow />
       </SettingsSection>
     </SettingsPageContainer>
   );
 }
 
 export function ConfirmationsSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const gt = useGT();
   const m = useMessages();
   const setting = useSearchableSetting();
@@ -1256,7 +1267,7 @@ export function ConfirmationsSettingsPanel() {
   const updateSettings = useUpdateScopedSettings();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="confirmations" title={gt`Confirmations`} hideTitle>
+      <SettingsSection {...subsection("confirmations")} hideTitle>
         <SettingsRow
           {...setting("unpin-confirmation")}
           description={<T>Ask before unpinning a thread from the pinned section.</T>}
@@ -1408,6 +1419,7 @@ export function ConfirmationsSettingsPanel() {
 }
 
 export function ChatSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const setting = useSearchableSetting();
   const gt = useGT();
   const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
@@ -1426,7 +1438,7 @@ export function ChatSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsDestinations pages={["/settings/threads"]} />
-      <SettingsSection id="composer" title={gt`Composer`}>
+      <SettingsSection {...subsection("composer")}>
         <SettingsRow
           {...setting("composer-rich-text")}
           description={gt`Show formatted Markdown as you type.`}
@@ -1654,7 +1666,7 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="file-links" title={gt`File links`}>
+      <SettingsSection {...subsection("file-links")}>
         <SettingsRow
           {...setting("file-link-open-target")}
           description={gt`Where a click on a file in the chat opens it. The dialog leaves the side panel as it is.`}
@@ -1731,12 +1743,12 @@ export function ChatSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="activity" title={gt`Activity`}>
+      <SettingsSection {...subsection("activity")}>
         <ToolCallVisibilityRow />
         <MatterTurnSummarySetting />
       </SettingsSection>
 
-      <SettingsSection id="screen-reader" title={gt`Screen reader`}>
+      <SettingsSection {...subsection("screen-reader")}>
         <ScreenReaderAnnouncementsRow />
         <ScreenReaderWindowTitleRow />
       </SettingsSection>
@@ -2214,6 +2226,7 @@ function ScopedCompactIdleThreadsRow() {
 }
 
 export function ThreadsSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const setting = useSearchableSetting();
   const messages = useMessages();
   const gt = useGT();
@@ -2270,9 +2283,9 @@ export function ThreadsSettingsPanel() {
     DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection ?? null,
   );
   const textGenerationModelDisabledReason = useScopedModelDisabledReason(
+    "textGenerationModelSelection",
     settings,
     textGenerationModelInstanceEntries,
-    true,
   );
   const mixedTextGenerationModel = useScopedSettingsMixed(["textGenerationModelSelection"]);
 
@@ -2296,7 +2309,7 @@ export function ThreadsSettingsPanel() {
       ) : null}
 
       {hasServerTargets ? (
-        <SettingsSection id="auto-settle" title={gt`Auto-settle`}>
+        <SettingsSection {...subsection("auto-settle")}>
           <SettingsRow
             serverScoped
             settingKeys={["sidebarAutoSettleOnMerge"]}
@@ -2396,7 +2409,7 @@ export function ThreadsSettingsPanel() {
         </SettingsSection>
       ) : null}
 
-      <SettingsSection id="text-generation" title={gt`Text generation`}>
+      <SettingsSection {...subsection("text-generation")}>
         <SettingsRow
           serverScoped
           settingKeys={["textGenerationModelSelection"]}
@@ -2438,6 +2451,7 @@ export function ThreadsSettingsPanel() {
                   instanceEntries={textGenerationModelInstanceEntries}
                   modelOptionsByInstance={textGenerationModelOptionsByInstance}
                   triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+                  settingLabel={gt`Text generation model`}
                   {...(mixedTextGenerationModel ? { triggerLabel: gt`Mixed` } : {})}
                   getModelDisabledReason={textGenerationModelDisabledReason}
                   {...(environmentId
@@ -2573,6 +2587,7 @@ export function ThreadsSettingsPanel() {
 }
 
 export function MaintenanceSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const setting = useSearchableSetting();
   const gt = useGT();
   const settings = useScopedSettings();
@@ -2584,7 +2599,7 @@ export function MaintenanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="updates" title={gt`Updates`}>
+      <SettingsSection {...subsection("updates")}>
         <SettingsRow
           serverScoped
           settingKeys={["enableProviderUpdateChecks"]}
@@ -2653,7 +2668,7 @@ export function MaintenanceSettingsPanel() {
         />
       </SettingsSection>
 
-      <SettingsSection id="background" title={gt`Background activity`}>
+      <SettingsSection {...subsection("background")}>
         <BackgroundActivitySettingsRow />
         <SettingsRow
           serverScoped
@@ -2689,7 +2704,7 @@ export function MaintenanceSettingsPanel() {
       <MatterWorktreeSpaceSetting />
       <StorageCleanupSections />
 
-      <SettingsSection id="diagnostics-section" title={gt`Diagnostics`}>
+      <SettingsSection {...subsection("diagnostics-section")}>
         <MatterAgentFeedbackRow />
         <SettingsRow
           {...setting("diagnostics")}
@@ -2716,6 +2731,7 @@ export function MaintenanceSettingsPanel() {
 }
 
 export function AboutSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const setting = useSearchableSetting();
   const gt = useGT();
   const primaryPolicy = usePrimaryManagedPolicy();
@@ -2723,7 +2739,7 @@ export function AboutSettingsPanel() {
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   return (
     <SettingsPageContainer>
-      <SettingsSection id="about" title={gt`App`}>
+      <SettingsSection {...subsection("about")}>
         {primaryPolicy ? (
           <SettingsRow
             title={gt`Organization`}

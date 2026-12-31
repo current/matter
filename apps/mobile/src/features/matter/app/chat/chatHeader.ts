@@ -6,14 +6,10 @@ import type {
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadCanChangeProject } from "@t3tools/client-runtime/state/peerLinks";
-import {
-  AuthOrchestrationReadScope,
-  AuthOrchestrationOperateScope,
-  EnvironmentId,
-  MATTER_ROOM_THREAD_PREFIX,
-  ThreadId,
-  type OrchestrationV2AppThread,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import { createContext, createElement, use, useLayoutEffect } from "react";
 import { View } from "react-native";

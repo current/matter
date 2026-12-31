@@ -1,7 +1,5 @@
+import type { AddonConfig, AddonId, AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import type {
-  AddonConfig,
-  AddonId,
-  AddonRuntimeStatus,
   BotConversation,
   BotEvent,
   BotIdentity,
@@ -11,7 +9,7 @@ import type {
   BotProviderCapabilities,
   BotRespondRequest,
   BotTransportKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import type * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import type * as Scope from "effect/Scope";

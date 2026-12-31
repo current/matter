@@ -17,6 +17,8 @@ public final class T3NativeControlsModule: Module {
   /// The last file preview that closed. Written on main, read synchronously from JS.
   private let filePreviewActivity = NSLock()
   private var finishedFilePreview: String?
+  /// Static because React Native hands every reloaded JS instance the original launch options.
+  @MainActor private static var consumedLaunchURL: String?
 
   /// The ink for what no screen tints itself (carets, alerts, system sheets), which UIKit draws blue.
   private static func tintWindows() {
@@ -78,6 +80,10 @@ public final class T3NativeControlsModule: Module {
 
     View(T3ScrollEdgeBleedView.self) {
       ViewName("ScrollEdgeBleed")
+    }
+
+    View(T3TitleMenuTapAreaInstaller.self) {
+      ViewName("TitleMenuTapArea")
     }
 
     View(T3TopEdgeBlurView.self) {
@@ -199,9 +205,10 @@ public final class T3NativeControlsModule: Module {
       )
     }.runOnQueue(.main)
 
-    AsyncFunction("presentFile") { (url: URL, title: String, sourceIdentifier: String, identifier: String, promise: Promise) in
-      try self.presentFile(url: url, title: title, sourceIdentifier: sourceIdentifier,
-                           identifier: identifier, promise: promise)
+    AsyncFunction("presentFile") { (url: URL, title: String, sourceIdentifier: String, identifier: String, webLink: Bool, promise: Promise) in
+      let file = try self.makeFilePresentation(
+        sourceIdentifier: sourceIdentifier, identifier: identifier, promise: promise)
+      self.presentFile(file, url: url, title: title, webLink: webLink)
     }.runOnQueue(.main)
 
     AsyncFunction("readPdfPageText") { (uri: String, page: Double) -> [String: Any] in
@@ -366,6 +373,15 @@ public final class T3NativeControlsModule: Module {
     return bounds.width > bounds.height ? "landscape" : "portrait"
   }
 
+  // Compares URLs because the dev launcher can load the app again with a new link.
+  @JS
+  @MainActor
+  func consumeLaunchURL(url: String) async -> Bool {
+    guard Self.consumedLaunchURL != url else { return false }
+    Self.consumedLaunchURL = url
+    return true
+  }
+
   @JS
   @MainActor
   func isProtectedDataAvailable() async -> Bool {
@@ -476,11 +492,9 @@ public final class T3NativeControlsModule: Module {
     filePreviewActivity.withLock { finishedFilePreview = identifier }
   }
 
-  private func presentFile(url: URL, title: String, sourceIdentifier: String,
-                           identifier: String, promise: Promise) throws {
-    let file = try makeFilePresentation(sourceIdentifier: sourceIdentifier, identifier: identifier, promise: promise)
+  private func presentFile(_ file: T3NativeFilePresentation, url: URL, title: String, webLink: Bool) {
     guard let presenter = appContext?.utilities?.currentViewController() else { file.dismiss(); return }
-    file.present(url: url, title: title, from: presenter)
+    file.present(url: url, title: title, webLink: webLink, from: presenter)
   }
 
   private static func previewPDFData(uri: String, cache: URL) -> Data? {

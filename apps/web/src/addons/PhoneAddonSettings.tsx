@@ -2,7 +2,7 @@ import {
   phoneSetupMissing,
   type PhoneSettingsPatch,
   type PhoneSettingsResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 import { T, useGT, Var } from "gt-react";
 import {
   cloneElement,

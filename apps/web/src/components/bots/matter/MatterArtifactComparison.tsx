@@ -1,4 +1,4 @@
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import { foldArtifactMedia } from "@t3tools/shared/matterArtifactMedia";
 import type { ArtifactRevision } from "@t3tools/shared/matterArtifactComparison";
 import { T, useGT } from "gt-react";

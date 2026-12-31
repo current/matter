@@ -1,4 +1,4 @@
-import type { VcsStatusResult } from "@t3tools/contracts";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import { changeRequestTerminologyFor } from "@t3tools/client-runtime/state/vcs";
 import { mSource, msg, select } from "gt-react";
 

@@ -2,14 +2,16 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  matterBotMainThreadId,
   MessageId,
   ProjectId,
   ProviderThreadId,
   RunId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  matterBotMainThreadId,
   type MatterBot,
   type MatterBotReminderRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

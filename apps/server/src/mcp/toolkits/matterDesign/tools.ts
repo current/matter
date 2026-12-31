@@ -1,6 +1,6 @@
+import { ThreadId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   CANVAS_MEASURE_MAX_STYLED_LAYERS,
-  DESIGN_CANVAS_MAX_FRAMES,
   CanvasCreateInput,
   CanvasDuplicateInput,
   CanvasEditLayersInput,
@@ -13,23 +13,27 @@ import {
   CanvasPageLayoutInput,
   CanvasPutFrameInput,
   CanvasResourceUpdateInput,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import {
+  DESIGN_CANVAS_MAX_FRAMES,
   DesignFrameHeight,
   DesignFrameId,
-  DesignFrameLiveUrl,
   DesignFrameWidth,
   DesignFramePutInput,
   DesignLayerId,
   DesignLayersEditInput,
-  OrchestratorMcpFailure,
-  PreviewTabId,
-  ThreadId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
+import { DesignFrameLiveUrl } from "@t3tools/contracts/matterDesign/designLiveUrl";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { PreviewTabId } from "@t3tools/contracts/preview";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
-import { McpSchema, Prompt, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Prompt from "effect/ai/Prompt";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ProjectService from "../../../project/ProjectService.ts";

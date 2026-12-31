@@ -1,11 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type OrchestrationV2PendingBackgroundTask,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2PendingBackgroundTask } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { groupMatterAsks } from "@t3tools/client-runtime/matter/orchestrator-asks";
 import {
@@ -154,10 +151,17 @@ export function useMatterThreadAutomationCounts(environmentId: EnvironmentId, th
   };
 }
 
-export function WhisperRowTimer({ startedAtMs }: { readonly startedAtMs: number | null }) {
+export function WhisperRowTimer({
+  environmentId,
+  startedAtMs,
+}: {
+  readonly environmentId: EnvironmentId;
+  readonly startedAtMs: number | null;
+}) {
   if (startedAtMs === null) return null;
   return (
     <AgentElapsed
+      environmentId={environmentId}
       agent={{
         status: "running",
         startedAt: new Date(startedAtMs).toISOString(),
@@ -300,7 +304,7 @@ function LineageRow(props: {
             {row.waitingForAccount ? (
               <T>Queued</T>
             ) : (
-              <WhisperRowTimer startedAtMs={row.startedAtMs} />
+              <WhisperRowTimer environmentId={props.environmentId} startedAtMs={row.startedAtMs} />
             )}
           </span>
         </TooltipTrigger>
@@ -974,7 +978,10 @@ function LiveLine(props: {
                 {row.waitingForAccount ? (
                   <T>Queued</T>
                 ) : (
-                  <WhisperRowTimer startedAtMs={row.startedAtMs} />
+                  <WhisperRowTimer
+                    environmentId={props.environmentId}
+                    startedAtMs={row.startedAtMs}
+                  />
                 )}
               </span>
             </TooltipTrigger>
@@ -1458,7 +1465,7 @@ export function MatterWhisperPill(props: LineageThreadProps) {
   const renderTimer = (oldest: number | null) =>
     oldest !== null ? (
       <span data-matter-live-timer>
-        <WhisperRowTimer startedAtMs={oldest} />
+        <WhisperRowTimer environmentId={props.environmentId} startedAtMs={oldest} />
       </span>
     ) : null;
 

@@ -5,7 +5,8 @@ import {
   type MatterProjectSort,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { MenuAction } from "@react-native-menu/menu";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import {

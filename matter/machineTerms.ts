@@ -16,6 +16,21 @@ export interface OwnWording {
  */
 export const OWN_WORDING: Readonly<Record<string, OwnWording>> = {
   ...CONNECT_WORDING,
+  Slop: {
+    en: "Experimental",
+    translations: {
+      de: "Experimentell",
+      es: "Experimental",
+      fr: "Expérimental",
+      ja: "試験機能",
+      ko: "실험 기능",
+      pl: "Eksperymentalne",
+      "pt-BR": "Experimental",
+      ru: "Экспериментально",
+      sv: "Experimentellt",
+      zh: "实验性",
+    },
+  },
   "Always allow this session": {
     en: "Always allow in this chat",
     translations: {

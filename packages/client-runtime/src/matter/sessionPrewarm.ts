@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_SESSION_PREWARM_WS_METHODS,
-  type EnvironmentId,
   type MatterSessionPrewarmInput,
-} from "@t3tools/contracts";
-import type { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/matterSessionPrewarm";
+import type * as Atom from "effect/reactivity/Atom";
 
 import type { EnvironmentRegistry } from "../connection/registry.ts";
 import { createEnvironmentRpcCommand } from "../state/runtime.ts";

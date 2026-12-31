@@ -1,5 +1,5 @@
-import type { ProjectReadFileInput, ProjectReadFileResult } from "@t3tools/contracts";
-import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts";
+import type { ProjectReadFileInput, ProjectReadFileResult } from "@t3tools/contracts/project";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import * as PlatformError from "effect/PlatformError";

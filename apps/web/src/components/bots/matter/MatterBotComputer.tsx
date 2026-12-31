@@ -1,5 +1,5 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import type { MatterBot } from "@t3tools/contracts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import {
   FullscreenIcon,

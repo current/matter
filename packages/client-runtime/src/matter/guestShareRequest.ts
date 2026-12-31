@@ -1,9 +1,6 @@
-import {
-  type EnvironmentId,
-  type GuestShareCreateInput,
-  type GuestShareCreateResult,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { GuestShareCreateInput, GuestShareCreateResult } from "@t3tools/contracts/guestShare";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 
 import { messageFromError, translatableMessage } from "../errors/translatable.ts";

@@ -1,15 +1,13 @@
 import {
   buildMatterThreadItem,
+  matterRowStatus,
   type MatterProjectRef,
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
-import {
-  hasUnseenCompletion,
-  resolveThreadListRowStatus,
-} from "@t3tools/client-runtime/state/thread-status";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 
 export {
   workingDescendantSince,
@@ -54,7 +52,7 @@ export function toMatterThreadItem(
   const known = built.get(thread);
   if (known?.input.every((value, index) => value === input[index])) return known.item;
   const item = buildMatterThreadItem(thread, project, nowIso, {
-    status: resolveThreadListRowStatus(thread),
+    status: matterRowStatus(thread),
     unread: hasUnseenCompletion(thread),
     driver,
     ...(options?.preparingWorktree === undefined

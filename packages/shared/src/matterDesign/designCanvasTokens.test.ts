@@ -1,5 +1,9 @@
-import { CanvasToken, CanvasWork, type CanvasTokenMode } from "@t3tools/contracts";
-import { Schema } from "effect";
+import {
+  CanvasToken,
+  CanvasWork,
+  type CanvasTokenMode,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { canvasNodeToReact } from "./designCanvasCode.ts";
 import {

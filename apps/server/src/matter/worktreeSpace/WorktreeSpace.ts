@@ -1,15 +1,14 @@
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_WORKTREE_UNUSED_DAYS,
   MatterUnusedWorktree,
-  type MatterWorktreeRemoval,
   MatterWorktreeRemoveErrorCode,
+  type MatterWorktreeRemoval,
   type MatterWorktreeRemoveRequest,
   type MatterWorktreeRemoveResponse,
   type MatterWorktreeSpaceResponse,
-  type OrchestrationV2ThreadShell,
-  ProviderSessionId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterWorktreeSpace";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import { resolveWorktreeT3Home } from "@t3tools/shared/devHome";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";

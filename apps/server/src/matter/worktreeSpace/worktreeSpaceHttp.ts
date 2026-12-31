@@ -1,12 +1,9 @@
-import {
-  AuthOrchestrationReadScope,
-  AuthSourceControlWriteScope,
-  MatterWorktreeRemoveRequest,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope, AuthSourceControlWriteScope } from "@t3tools/contracts/auth";
+import { MatterWorktreeRemoveRequest } from "@t3tools/contracts/matterWorktreeSpace";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import {
   authenticate,

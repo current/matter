@@ -6,9 +6,8 @@ import type {
   CanvasComponent,
   CanvasComponentChangeInput,
   CanvasWork,
-  DesignFrame,
-  DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_INSTANCE_KEY_ATTRIBUTE,
   DESIGN_INSTANCE_OF_ATTRIBUTE,

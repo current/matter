@@ -3,7 +3,7 @@
 // only a sliver of it at an edge), the camera brings it into view with the frames already in view
 // as context, through the animated camera.
 
-import type { DesignFrame, DesignViewport } from "@t3tools/contracts";
+import type { DesignFrame, DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useEffect, useRef, type RefObject } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { canvasActivityKey, useCanvasActivityStore } from "../canvasStores";

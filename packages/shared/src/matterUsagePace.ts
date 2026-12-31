@@ -1,6 +1,8 @@
-import type { ServerProvider, ServerProviderUsageWindow, ServerSettings } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
-import { modelUsageWindows } from "./usageLimits.ts";
+import { isOnPaidOverage, mayUsePaidOverage, modelUsageWindows } from "./usageLimits.ts";
 
 const HOUR = 3_600_000;
 /** A window this close to used up makes its account a last resort, however soon it resets. */
@@ -41,7 +43,15 @@ export function usagePace(provider: ServerProvider, now: number, model?: string)
   // An empty model id matches no model- or provider-scoped window, leaving the account-wide ones.
   for (const window of modelUsageWindows(provider, model ?? "")) {
     const refilled = upcomingReset(window, now) === null && window.resetsAt !== undefined;
-    if (!refilled && 100 - window.usedPercent <= NEAR_LIMIT_LEFT_PERCENT) nearLimit = true;
+    // An account allowed past its limit keeps working; its pace of 0 still ranks it after any
+    // account with allowance left.
+    if (
+      !refilled &&
+      window.overageAllowed !== true &&
+      100 - window.usedPercent <= NEAR_LIMIT_LEFT_PERCENT
+    ) {
+      nearLimit = true;
+    }
     const rate = windowRate(window, now);
     if (rate !== null && (leftPercentPerHour === null || rate < leftPercentPerHour)) {
       leftPercentPerHour = rate;
@@ -84,17 +94,21 @@ export function isPayPerUseProvider(
   return Boolean(auth.endpoint) || PAY_PER_USE_AUTH.test(auth.label ?? "");
 }
 
-/** Whether delegation leaves this account out until the user ticks it. */
+/**
+ * Whether delegation leaves this account out until the user ticks it: it bills per use and the
+ * install doesn't allow those anyway, or with `now`, it is on paid overage, which only a tick allows.
+ */
 export function payPerUseNeedsOptIn(
   settings: Pick<
     ServerSettings,
     "mattrDelegationAllowPayPerUse" | "mattrDelegationAllowedPayPerUseInstanceIds"
   >,
-  provider: Pick<ServerProvider, "instanceId" | "auth" | "usageLimits">,
+  provider: ServerProvider,
+  now?: number,
 ): boolean {
+  if (mayUsePaidOverage(settings, provider.instanceId)) return false;
   return (
-    !settings.mattrDelegationAllowPayPerUse &&
-    isPayPerUseProvider(provider) &&
-    !settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(provider.instanceId)
+    (isPayPerUseProvider(provider) && !settings.mattrDelegationAllowPayPerUse) ||
+    (now !== undefined && isOnPaidOverage(provider, now, null))
   );
 }

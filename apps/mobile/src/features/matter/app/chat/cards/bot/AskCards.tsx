@@ -15,15 +15,17 @@ import {
   AuthAccessWriteScope,
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
-  matterBotMcpPreset,
-  matterBotPresetNeedsClient,
-} from "@t3tools/contracts";
-import { useEnvironmentScope } from "../../../../../../state/session";
+} from "@t3tools/contracts/auth";
 import type {
   MatterBotChecklistItemState,
   MatterBotEventPayload,
   MatterBotFormField,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import {
+  matterBotMcpPreset,
+  matterBotPresetNeedsClient,
+} from "@t3tools/contracts/matterBotMcpPresets";
+import { useEnvironmentScope } from "../../../../../../state/session";
 import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import { useGT } from "gt-react-native";
 import { useState } from "react";

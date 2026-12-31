@@ -7,10 +7,9 @@ import {
 } from "../../../orchestration-v2/BotProviderToolPolicy.ts";
 import {
   MATTER_ROOM_THREAD_PREFIX,
-  type MatterBot,
-  matterBotMainThreadId,
   matterRoomThreadBinding,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import { type MatterBot, matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";

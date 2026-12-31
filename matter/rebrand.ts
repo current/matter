@@ -27,6 +27,11 @@ const keepNewlines = (whitespace: string) => whitespace.replace(/[^\n]/g, "");
 const REPLACEMENTS: ReadonlyArray<
   readonly [RegExp, (match: string, whitespace: string, noun?: string) => string]
 > = [
+  // Upstream names its year in review with and without the product; Matter always names it.
+  [
+    /(?:\bT3(?:\s+)Code(\s+))?(?<!\bMatter )\bWrapped 2026\b/g,
+    (_match, whitespace) => `Matter${whitespace || " "}Wrapped 2026`,
+  ],
   [/\bT3(\s+)Connect\b/g, (_match, whitespace) => `Matter${whitespace}Connect`],
   [/\bT3 CONNECT\b/g, () => "MATTER CONNECT"],
   // No trailing \b so suffixed forms ("T3 Codes") match. The GitHub App keeps its real name.

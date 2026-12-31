@@ -1,4 +1,8 @@
-import type { CanvasCommentThread, CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type {
+  CanvasCommentThread,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { designAskChat, designFramePins, isDesignCommentUnread } from "./canvasPresentation";

@@ -1,5 +1,5 @@
 import { pinnedBotsFirst } from "@t3tools/client-runtime/matter/bot-pins";
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 
 export type ArtifactOrder = "updated" | "created" | "title";
 

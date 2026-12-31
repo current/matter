@@ -3,7 +3,7 @@
 // leaves skips rendering (`content-visibility: hidden`) but keeps its DOM; one never near stays an
 // empty root in its own fill. CanvasFrameView adds the frames it pins (selection, edits, agents).
 
-import type { DesignViewport } from "@t3tools/contracts";
+import type { DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 
 /** Near: within this share of the viewport's size beyond its edges. */
 const NEAR_MARGIN = 0.5;

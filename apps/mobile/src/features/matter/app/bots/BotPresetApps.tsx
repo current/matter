@@ -9,7 +9,8 @@ import {
   type BotPresetStep,
   type IntegrationGalleryCategory,
 } from "@t3tools/client-runtime/matter/bot-app-search";
-import type { MatterBotConnectionsState, MatterBotMcpPreset } from "@t3tools/contracts";
+import type { MatterBotConnectionsState } from "@t3tools/contracts/matterBotConnections";
+import type { MatterBotMcpPreset } from "@t3tools/contracts/matterBotMcpPresets";
 import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Keyboard, Linking, Pressable, ScrollView, StyleSheet } from "react-native";

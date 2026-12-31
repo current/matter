@@ -1,8 +1,6 @@
-import {
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useGT } from "gt-react-native";
 
 import { useEnvironmentsWithScope } from "../../../../../state/session";

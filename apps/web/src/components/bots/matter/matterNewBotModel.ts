@@ -1,10 +1,8 @@
 import { preferredNewBotModel } from "@t3tools/client-runtime/matter/new-bot-models";
-import {
-  type MatterNewBotModel,
-  type ModelSelection,
-  type ProviderInstanceId,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import type { MatterNewBotModel } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import {
   isProviderInstancePickerReady,
   type ProviderInstanceEntry,

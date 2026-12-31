@@ -19,7 +19,7 @@ export function NeedsYouProjectMark({ project }: { project: MatterSidebarProject
   );
 }
 
-/** A chat with a question or approval, a subagent's included, or a failed run. */
+/** A chat with a question or approval, a subagent's included, or a failed or blocked run. */
 export function NeedsYouChatRow({
   item,
   asking,
@@ -49,6 +49,7 @@ export function NeedsYouChatRow({
     nowMs,
   });
   const failed = state.tone !== "needs";
+  const blocked = state.tone === "needs" && state.kind === "blocked";
   const open = (primary: boolean) => (
     <Button
       variant={primary ? "default" : "outline"}
@@ -65,7 +66,9 @@ export function NeedsYouChatRow({
         <p data-mbi-reason="">
           {failed
             ? gt`Its last run failed. Open the chat to see why.`
-            : gt`Open the chat to answer it.`}
+            : blocked
+              ? gt`The agent was not allowed to do something. Open the chat to see what.`
+              : gt`Open the chat to answer it.`}
         </p>
       </div>
       <NeedsYouActions>{open(true)}</NeedsYouActions>
@@ -86,7 +89,7 @@ export function NeedsYouChatRow({
       selected={selected}
       onSelect={onSelect}
     >
-      {failed || target.cloud != null ? (
+      {failed || blocked || target.cloud != null ? (
         fallback
       ) : (
         <NeedsYouChatRequest

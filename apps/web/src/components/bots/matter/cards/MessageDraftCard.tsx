@@ -1,5 +1,5 @@
 // Adapted from Rakazo for Matter. Apache-2.0, see matter/NOTICE.
-import { matterBotCardActions } from "@t3tools/contracts";
+import { matterBotCardActions } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { Maximize2Icon } from "lucide-react";
 import { useRef, useState } from "react";

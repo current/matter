@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import type { CanvasToken } from "@t3tools/contracts";
+import type { CanvasToken } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useGT } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { useState, type ReactElement } from "react";

@@ -1,4 +1,7 @@
-import type { MatterBotMemoryOwnerScope, MatterBotRecallHit } from "@t3tools/contracts";
+import type {
+  MatterBotMemoryOwnerScope,
+  MatterBotRecallHit,
+} from "@t3tools/contracts/matterNativeBots";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useOpenThreadPage } from "../../workflows/WorkflowThreadPane";
 import { useGT, part, plural } from "gt-react";

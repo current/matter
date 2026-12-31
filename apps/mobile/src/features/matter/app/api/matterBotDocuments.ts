@@ -1,13 +1,13 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  type EnvironmentId,
   MatterBotComputerState,
-  type ScopedThreadRef,
-  type MatterDesktopFile,
   MatterDesktopFilename,
   MatterDesktopDocuments,
   MatterDesktopTransfer,
   MATTER_DESKTOP_FILE_BYTES,
-} from "@t3tools/contracts";
+  type MatterDesktopFile,
+} from "@t3tools/contracts/matterNativeBots";
 import {
   DOCUMENT_ARCHIVE_MIME,
   documentArchiveName,
@@ -20,7 +20,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import { estimateBase64ByteSize } from "../../../../lib/base64";
-import { removeDocumentPickerCacheFiles } from "../../../../lib/composerImages";
+import { removePickerCacheFiles } from "../../../../lib/composerImages";
 import { beginForegroundHandoff } from "../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../lib/uuid";
 import { refreshAssetUrl } from "../../../../state/assets";
@@ -144,7 +144,7 @@ export const botDocuments = {
       if ((asset.size ?? 0) > MATTER_DESKTOP_FILE_BYTES) return "large" as const;
       return await uploadFile(host, botId, name, new File(asset.uri), () => !signal.aborted);
     } finally {
-      await removeDocumentPickerCacheFiles(result.assets.map((asset) => asset.uri));
+      await removePickerCacheFiles(result.assets.map((asset) => asset.uri));
     }
   },
 

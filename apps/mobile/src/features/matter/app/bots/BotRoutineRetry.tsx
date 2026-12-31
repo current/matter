@@ -1,12 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  isMatterBotDirectChat,
-  type MatterRoutineWatchState,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterRoutineWatchState } from "@t3tools/contracts/matterRoutineTriggers";
+import { isMatterBotDirectChat } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
 import { useGT, useMessages } from "gt-react-native";
 import { watchRetryLabels } from "@t3tools/client-runtime/matter/bot-watch";

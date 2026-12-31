@@ -14,7 +14,7 @@ See also the [security policy](../../SECURITY.md) and the [license](../../LICENS
 
 - **Your agents.** Prompts, replies and the files an agent reads go from your machine to the provider you signed in to, such as Anthropic or OpenAI. Their privacy terms apply.
 - **Matter Connect.** If you sign in to reach your machine from elsewhere, a relay run by Matter's maintainer sets up the connection, and the traffic itself goes through a Cloudflare tunnel. Skip it if you connect over your own network or Tailscale.
-- **Agent activity.** **Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names and turn status to that relay for [mobile notifications](./mobile-notifications.md). Turn it off on the machine that runs your agents.
+- **Agent activity.** **Settings → Sharing & access → Publish agent activity** sends project and thread titles, model names and turn status to that relay for [mobile notifications](./remote-access.md#mobile-notifications). Turn it off on the machine that runs your agents.
 - **Add-ons and tools you connect**, such as email, Slack or phone calls, talk to the service you connect them to.
 
 ## Send traces to your own collector

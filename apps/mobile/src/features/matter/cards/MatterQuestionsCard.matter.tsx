@@ -1,6 +1,9 @@
 import { useNavigation } from "@react-navigation/native";
-import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  isPendingUserInputOptionSelected,
+  pendingUserInputPicksFull,
+} from "@t3tools/client-runtime/state/pending-user-input";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   markdownProseDirection,
   textDirection,
@@ -25,7 +28,7 @@ import { MatterComposerSendButton } from "../composer/MatterComposerSendButton.m
 import { resolveMarkdownLinkPresentation } from "../../../lib/markdownLinks";
 import { SelectableMarkdownText } from "../../../native/SelectableMarkdownText";
 import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
-import { useLiveThreadLinkLabels } from "../../../state/entities";
+import { useLiveThreadLinkLabels } from "../../threads/useLiveThreadLinkLabels";
 import { useMarkdownPreviewStyles } from "../../files/FileMarkdownPreview";
 import {
   fileRoutePathSegments,
@@ -469,6 +472,9 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
                 progress.activeDraft,
                 optionValue,
               );
+              const rowDisabled =
+                responseDisabled ||
+                (!selected && pendingUserInputPicksFull(activeQuestion, progress.activeDraft));
               const description =
                 option.description && option.description !== option.label
                   ? option.description
@@ -477,13 +483,13 @@ export function MatterQuestionsCard(props: PendingUserInputCardProps) {
                 <View key={`${activeQuestion.id}:${optionValue}`} className="gap-1.5">
                   <Pressable
                     accessibilityRole={activeQuestion.multiSelect ? "checkbox" : "radio"}
-                    accessibilityState={{ checked: selected, disabled: responseDisabled }}
-                    disabled={responseDisabled}
+                    accessibilityState={{ checked: selected, disabled: rowDisabled }}
+                    disabled={rowDisabled}
                     onPress={() => handleSelectOption(optionValue)}
                     className={cn(
                       "min-h-11 w-full flex-row items-start gap-2.5 rounded-[12px] border px-2.5 py-2.5 active:opacity-80",
                       selected ? "border-foreground/30 bg-grouped-card" : "border-border bg-subtle",
-                      responseDisabled && "opacity-55",
+                      rowDisabled && "opacity-55",
                     )}
                   >
                     <OptionKeyBadge index={index} selected={selected} />

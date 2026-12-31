@@ -1,19 +1,18 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mtk-*` and `mk-*` classes come from the fork stylesheets matter/tasks.css and matter/kit.css, which load outside Tailwind. */
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_TASK_NOTE_MAX_LENGTH,
   MATTER_TASK_STATUSES,
   MATTER_TASK_TITLE_MAX_LENGTH,
-  type EnvironmentId,
   type MatterTask,
   type MatterTaskPriority,
   type MatterTaskStatus,
   type MatterTaskThreadRef,
   type MatterTaskUpdateRequest,
-  type ProjectId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { T, useGT, Var } from "gt-react";

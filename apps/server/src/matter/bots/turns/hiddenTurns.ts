@@ -1,4 +1,9 @@
-import { CommandId, MessageId, type ProjectId, type ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  MessageId,
+  type ProjectId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import type { ThreadManagementServiceShape } from "../../../orchestration-v2/ThreadManagementService.ts";
 
 export function mcpConnectedPrompt(name: string): string {

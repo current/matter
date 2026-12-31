@@ -1,10 +1,10 @@
 import { useGT } from "gt-react-native";
-import { AuthOrchestrationReadScope } from "@t3tools/contracts";
-import { useEnvironmentScope } from "../../../../state/session";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import type {
   MatterBotActivity,
   MatterBotAvatar as MatterBotAvatarValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { useEnvironmentScope } from "../../../../state/session";
 import { useMemo, type ReactElement } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 

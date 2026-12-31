@@ -5,7 +5,7 @@ import {
   type PhoneCall,
   type PhoneCallOutcome,
   type PhoneTransferState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 import { msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";

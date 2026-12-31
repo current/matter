@@ -1,15 +1,15 @@
 import { celebrateBot } from "./matterBotAvatarDriver";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { hostedFailureText, shareLinkHost } from "@t3tools/client-runtime/matter/share-hosting";
-import {
-  AuthAccessWriteScope,
-  type MatterArtifactLinkHost,
-  type MatterBotArtifact,
-  type MatterBotArtifactDetail,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
+import type { MatterArtifactLinkHost } from "@t3tools/contracts/matterArtifactLinks";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactDetail,
+} from "@t3tools/contracts/matterBotArtifacts";
 import { isPrivateArtifactShareOrigin } from "@t3tools/shared/matterArtifactLinks";
 import { useLocation, useMatch, useRouter } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,

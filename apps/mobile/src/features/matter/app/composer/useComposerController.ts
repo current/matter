@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { skillReloadRefresh } from "@t3tools/client-runtime/providerSkills";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import {
@@ -14,10 +14,10 @@ import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
-  isMatterBotFamilyThread,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { isForkComposerCommand } from "@t3tools/shared/composerTrigger";
 import {
   collectProviderUsageLimits,
@@ -26,7 +26,7 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { formatTokens } from "@t3tools/shared/usageFormat";
 import { CommonActions, useNavigation } from "@react-navigation/native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useRef, useState, type RefObject } from "react";
 import { Keyboard, Linking } from "react-native";
@@ -619,12 +619,13 @@ export function useComposerController(input: {
     // A message that starts no run (a command, a queued follow-up) releases the arrow.
     runWaitRef.current = setTimeout(() => setAwaitingRun(false), RUN_REPORT_WAIT_MS);
     const target = sent.value.thread;
-    if (isSkillReloadCommand(atSend.text) && source.projectCwd && modelSelection !== null) {
-      void refreshProviders({
-        environmentId: target.environmentId,
-        input: { instanceId: modelSelection.instanceId, cwd: source.projectCwd, fresh: true },
-      });
-    }
+    const skillRefresh = skillReloadRefresh({
+      prompt: atSend.text,
+      environmentId: target.environmentId,
+      instanceId: modelSelection?.instanceId,
+      cwd: source.projectCwd,
+    });
+    if (skillRefresh) void refreshProviders(skillRefresh);
     input.onSent(target);
     // Armed after the send so preference reads and Activity startup don't delay the tap's feedback.
     armAgentAwarenessLiveActivityForLocalWork({

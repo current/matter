@@ -1,19 +1,22 @@
+import { ProjectId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_PROMPT_MAX_LENGTH,
   ClaudeCloudAccountStatus,
   ClaudeCloudDelegationMode,
   ClaudeCloudOffloadAdvice,
   ClaudeCloudOffloadPolicy,
+} from "@t3tools/contracts/matterClaudeCloud";
+import {
   OrchestratorMcpClientRequestId,
   OrchestratorMcpDelegateTaskResult,
   OrchestratorMcpFailure,
   OrchestratorMcpTitle,
-  ProjectId,
-  ProviderInstanceId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 
 import * as ClaudeCloudService from "../../../cloud/ClaudeCloudService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

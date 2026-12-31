@@ -1,11 +1,6 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import {
-  EnvironmentId,
-  MessageId,
-  RunId,
-  type ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useRouterState } from "@tanstack/react-router";
 import { useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";

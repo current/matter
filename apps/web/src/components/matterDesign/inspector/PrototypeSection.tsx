@@ -1,4 +1,4 @@
-import type { DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_LINK_ATTRIBUTE,
   DESIGN_LINK_TRANSITION_ATTRIBUTE,

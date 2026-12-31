@@ -9,12 +9,12 @@ import {
   type SourceControlDefinition,
   type SourceControlHostCredentials,
 } from "@t3tools/client-runtime/source-control-clients";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
 import type {
-  EnvironmentId,
-  SettingsSecretValue,
   SourceControlProviderKind,
   SourceControlSignInPrompt,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";

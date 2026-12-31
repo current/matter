@@ -1,4 +1,4 @@
-import { CLOUD_SPEECH_LABELS, type CloudSpeechProvider } from "@t3tools/contracts";
+import { CLOUD_SPEECH_LABELS, type CloudSpeechProvider } from "@t3tools/contracts/speech";
 import type { useGT } from "gt-react-native";
 
 import { pageOptions } from "../../navigation/matterScreenOptions";

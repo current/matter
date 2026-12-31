@@ -4,9 +4,10 @@ import { assert, describe, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as TestClock from "effect/testing/TestClock";
 
-import type { DesktopUpdateCheckResult, DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import * as Electron from "electron";
 import { vi } from "vite-plus/test";
 
@@ -62,23 +63,23 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
 } satisfies ElectronApp.ElectronApp["Service"]);
 
 interface MenuServices {
-  readonly checkResult?: DesktopUpdateCheckResult;
-  readonly shownMessageBox?: Deferred.Deferred<Electron.MessageBoxOptions>;
+  readonly updates?: Partial<DesktopUpdates.DesktopUpdates["Service"]>;
+  readonly showMessageBox?: (options: Electron.MessageBoxOptions) => Effect.Effect<number>;
 }
 
-const layerElectronDialog = ({ shownMessageBox }: MenuServices) =>
+const layerElectronDialog = ({ showMessageBox }: MenuServices) =>
   Layer.succeed(ElectronDialog.ElectronDialog, {
     pickFolder: () => Effect.succeedNone,
     pickFiles: () => Effect.succeed([]),
     showMessageBox: (options) =>
-      (shownMessageBox ? Deferred.succeed(shownMessageBox, options) : Effect.void).pipe(
-        Effect.as({ response: options.cancelId ?? 0, checkboxChecked: false }),
+      (showMessageBox?.(options) ?? Effect.succeed(options.cancelId ?? 0)).pipe(
+        Effect.map((response) => ({ response, checkboxChecked: false })),
       ),
     showMessageBoxSync: (options) => Effect.succeed(options.cancelId ?? 0),
     showErrorBox: () => Effect.void,
   } satisfies ElectronDialog.ElectronDialog["Service"]);
 
-const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
+const layerDesktopUpdates = ({ updates }: MenuServices) =>
   Layer.succeed(DesktopUpdates.DesktopUpdates, {
     getState: Effect.die("unexpected getState"),
     isActionActive: Effect.succeed(false),
@@ -88,10 +89,11 @@ const layerDesktopUpdates = ({ checkResult }: MenuServices) =>
     disabledReason: Effect.succeedNone,
     configure: Effect.void,
     setChannel: () => Effect.die("unexpected setChannel"),
-    check: () => (checkResult ? Effect.succeed(checkResult) : Effect.die("unexpected check")),
+    check: () => Effect.die("unexpected check"),
     download: Effect.die("unexpected download"),
     install: Effect.die("unexpected install"),
     installPrepared: () => Effect.die("unexpected installPrepared"),
+    ...updates,
   } satisfies DesktopUpdates.DesktopUpdates["Service"]);
 
 const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
@@ -178,49 +180,36 @@ const configureMenu = (
     ),
   );
 
-const checkForUpdatesFromMacMenu = (state: Partial<DesktopUpdateState>) =>
+const updateState = (state: Partial<DesktopUpdateState>): DesktopUpdateState => ({
+  ...createInitialDesktopUpdateState(
+    "0.1.5",
+    { hostArch: "arm64", appArch: "arm64", runningUnderArm64Translation: false },
+    "latest",
+  ),
+  enabled: true,
+  ...state,
+});
+
+const checkForUpdatesMenuItem = (services: MenuServices) =>
   Effect.gen(function* () {
     const selectedAction = yield* Deferred.make<string>();
     const applicationMenuTemplate =
       yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
-    const shownMessageBox = yield* Deferred.make<Electron.MessageBoxOptions>();
-    yield* configureMenu(
-      selectedAction,
-      applicationMenuTemplate,
-      { platform: "darwin" },
-      {
-        checkResult: {
-          checked: true,
-          state: {
-            ...createInitialDesktopUpdateState(
-              "0.1.5",
-              { hostArch: "arm64", appArch: "arm64", runningUnderArm64Translation: false },
-              "latest",
-            ),
-            enabled: true,
-            ...state,
-          },
-        },
-        shownMessageBox,
-      },
-    );
+    yield* configureMenu(selectedAction, applicationMenuTemplate, { platform: "darwin" }, services);
 
     const appMenu = (yield* Deferred.await(applicationMenuTemplate))[0];
     if (!Array.isArray(appMenu?.submenu)) {
       throw new Error("Expected the macOS app menu submenu to be an array.");
     }
-    const checkForUpdates = appMenu.submenu.find((item) => item.label === "Check for Updates...");
-    if (typeof checkForUpdates?.click !== "function") {
+    const click = appMenu.submenu.find((item) => item.label === "Check for Updates...")?.click;
+    if (typeof click !== "function") {
       throw new Error("Expected Check for Updates... menu item to have a click handler.");
     }
-
-    // Every stub completes synchronously, so the menu action has finished when click returns.
-    checkForUpdates.click(
-      {} as Electron.MenuItem,
-      {} as Electron.BrowserWindow,
-      {} as KeyboardEvent,
-    );
-    return { action: selectedAction, dialog: shownMessageBox };
+    return {
+      action: selectedAction,
+      click: () =>
+        click({} as Electron.MenuItem, {} as Electron.BrowserWindow, {} as KeyboardEvent),
+    };
   });
 
 const pressPasteAsText = (
@@ -418,14 +407,26 @@ describe("DesktopApplicationMenu", () => {
     }),
   );
 
-  it.effect("opens the update dialog for the update the menu check found", () =>
+  it.effect("opens the update dialog once a running check has found an update", () =>
     Effect.gen(function* () {
-      const { action, dialog } = yield* checkForUpdatesFromMacMenu({
-        status: "available",
-        availableVersion: "0.1.7",
+      const shown = yield* Queue.unbounded<Electron.MessageBoxOptions>();
+      let state = updateState({ status: "checking" });
+      const { action, click } = yield* checkForUpdatesMenuItem({
+        showMessageBox: (options) => Queue.offer(shown, options).pipe(Effect.as(0)),
+        updates: {
+          getState: Effect.sync(() => state),
+          check: () => Effect.sync(() => ({ checked: false, state })),
+        },
       });
+
+      click();
+      click();
+      yield* TestClock.adjust("5 seconds");
+      assert.isFalse(yield* Deferred.isDone(action));
+      state = updateState({ status: "available", availableVersion: "0.1.7" });
+      yield* TestClock.adjust("1 second");
       assert.equal(yield* Deferred.await(action), "matter-update");
-      assert.isTrue(Option.isNone(yield* Deferred.poll(dialog)));
+      assert.equal(yield* Queue.size(shown), 0);
     }),
   );
 });

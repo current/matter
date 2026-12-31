@@ -1,6 +1,7 @@
 // Test-only works and frames for the chat-side design surfaces; light on purpose, so those tests
 // do not load the editor harness and its whole module graph.
-import type { CanvasPage, CanvasWork, DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasPage, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 
 export const at = (second: number) => new Date(Date.UTC(2026, 10, 10, 0, 0, second)).toISOString();
 

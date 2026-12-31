@@ -3,7 +3,7 @@ import {
   IMessageEntry,
   IMessageHandles,
   type IMessageEnrollment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotIMessage";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";

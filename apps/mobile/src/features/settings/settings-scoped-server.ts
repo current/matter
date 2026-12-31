@@ -1,5 +1,5 @@
 import type { ScopedMobileSettingsTarget as SharedTarget } from "@t3tools/client-runtime/matter/scoped-settings";
-import { isManagedSettingPath } from "@t3tools/contracts";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import { mSource, msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -8,6 +8,7 @@ import type { SettingsTarget } from "./settings-environment-filter";
 export {
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
+  planServerSettingsWrites,
   resolveMobileSettingsTargets,
   uniformMobileSetting,
 } from "@t3tools/client-runtime/matter/scoped-settings";

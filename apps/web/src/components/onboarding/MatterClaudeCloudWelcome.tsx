@@ -1,9 +1,9 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_ADDON_ID,
   ClaudeCloudOffloadPolicy as OffloadPolicySchema,
   type ClaudeCloudOffloadPolicy,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import { T, useGT, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 

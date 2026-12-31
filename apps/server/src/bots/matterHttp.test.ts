@@ -1,12 +1,10 @@
 import { expect, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  type AuthEnvironmentScope,
-  DEFAULT_PHONE_SETTINGS,
-} from "@t3tools/contracts";
+import type { AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_PHONE_SETTINGS } from "@t3tools/contracts/matterPhone";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as Auth from "../auth/EnvironmentAuth.ts";
 import * as ClaudeCloud from "../cloud/ClaudeCloudService.ts";

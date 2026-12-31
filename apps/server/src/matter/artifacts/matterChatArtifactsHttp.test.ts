@@ -1,18 +1,19 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
+import { AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { MatterArtifactShareOrigin } from "@t3tools/contracts/matterArtifactLinks";
 import {
-  AuthSessionId,
-  MatterArtifactShareOrigin,
   MatterChatArtifactShare,
   MatterChatArtifactDetail,
-  type MatterBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Clock from "effect/Clock";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import { vi } from "vite-plus/test";
 import * as Auth from "../../auth/EnvironmentAuth.ts";
 import * as Addons from "../../bots/AddonConfigService.ts";

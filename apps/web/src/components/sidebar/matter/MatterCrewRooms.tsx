@@ -4,7 +4,8 @@ import {
   roomGroups,
   type RoomGroup,
 } from "@t3tools/client-runtime/matter/room-discussions";
-import type { BotIdentity, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";

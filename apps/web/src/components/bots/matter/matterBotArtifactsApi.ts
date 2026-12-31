@@ -1,15 +1,15 @@
 import {
   MatterBotArtifact,
-  type MatterBotArtifactCreateRequest,
   MatterBotArtifactDetail,
+  MatterBotArtifactShareResult,
+  MatterBotArtifactShareStatus,
+  MatterBotTrashedArtifact,
+  type MatterBotArtifactCreateRequest,
   type MatterBotArtifactAccessRequest,
   type MatterBotArtifactOperatorUpdateRequest,
   type MatterBotArtifactShare,
   type MatterBotArtifactShareRequest,
-  MatterBotArtifactShareResult,
-  MatterBotArtifactShareStatus,
-  MatterBotTrashedArtifact,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import { listensOnLoopback, normalizeHostname } from "@t3tools/shared/hostClassification";
 import {
   prepareArtifactReview,

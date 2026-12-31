@@ -2,12 +2,12 @@
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import type { CanvasChangedEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type {
-  CanvasChangedEvent,
   DesignFrame,
   DesignLayer,
   DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { makeCanvasLibraryStore } from "./canvasLibraryStore.ts";

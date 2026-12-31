@@ -11,13 +11,12 @@ import type { SteerReceipt } from "@t3tools/client-runtime/matter/steer-receipt"
 import { canForkProjectedAssistantItem } from "@t3tools/client-runtime/state/thread-workflows";
 import { approvedPlanMarkdown } from "@t3tools/client-runtime/matter/plan-approval";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
-import type { MessageId, TurnItemId } from "@t3tools/contracts";
+import type { MessageId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { composerFileLinksToPlainText } from "@t3tools/shared/composerInlineTokens";
 import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
-import { hasThreadLinks, threadLinkRefs } from "@t3tools/shared/threadLinks";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages, plural, part, n } from "gt-react-native";
 import {
   Fragment,
@@ -48,11 +47,11 @@ import { SelectableMarkdownText } from "../../../../native/SelectableMarkdownTex
 import type { SelectableMarkdownTextProps } from "../../../../native/SelectableMarkdownText.types";
 import { withChipIcon } from "../../../../native/useEnrichedLinkVariants";
 import { appAtomRegistry } from "../../../../state/atom-registry";
-import { readThreadShell, useLiveThreadLinkLabels } from "../../../../state/entities";
+import { readThreadShell } from "../../../../state/entities";
+import { useLiveThreadLinkLabels } from "../../../threads/useLiveThreadLinkLabels";
 import { useV2ItemSupport } from "../../../../state/v2-item-support";
 import { useThreadChipIcons } from "../../../threads/useThreadChipIcons";
 import { useModelMentions } from "../../../../state/model-mentions";
-import { useLinkedEnvironments } from "../../../../state/peerLinks";
 import { environmentThreadDetails } from "../../../../state/threads";
 import { MatterReplyHighlight } from "../../replies/MatterReplyHighlight.matter";
 import {
@@ -1300,12 +1299,6 @@ export function ChatAssistantMarkdown(props: {
   const markdown = useLiveThreadLinkLabels(
     bubbleTextWidth === undefined ? props.markdown : glueLinkSeparators(props.markdown),
     environmentId,
-    useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? environmentId : null,
-      hasThreadLinks(props.markdown)
-        ? threadLinkRefs(props.markdown, environmentId).map((ref) => ref.environmentId)
-        : [],
-    ),
   );
   const models = useModelMentions(environmentId, markdown);
   const chipIcons = useThreadChipIcons(environmentId, markdown);

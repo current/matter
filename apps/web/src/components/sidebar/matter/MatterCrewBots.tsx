@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mcb-*`, `msr-*` and `mts-*` classes come from the fork stylesheets matterCrewSidebar.css, matter/sidebar-rail.css and matter/timeline-sidebar.css, which load outside Tailwind. */
 import { useAtomValue } from "@effect/atom-react";
-import type { BotIdentity, ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import { Link, linkOptions, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   botDigests,

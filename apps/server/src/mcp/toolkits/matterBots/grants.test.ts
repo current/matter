@@ -2,20 +2,20 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import { expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  type MatterBot,
-  type MatterBotRoom,
-  matterBotMainThreadId,
-  matterRoomThreadId,
   EventId,
   MessageId,
-  OrchestratorMcpFailure,
-  type OrchestratorMcpSaveScheduledTaskInput,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type MatterBotRoom, matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import { type MatterBot, matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import {
+  OrchestratorMcpFailure,
+  type OrchestratorMcpSaveScheduledTaskInput,
+} from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

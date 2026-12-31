@@ -2,7 +2,7 @@
 // preview and commit, so undo is the inspector's; Shift snaps angles to 15° and points to the
 // layer's edges and centre; a press on the line adds a stop, dragging one off removes it.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   useEffect,
   useLayoutEffect,

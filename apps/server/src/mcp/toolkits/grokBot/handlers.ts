@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type BotActivityState, type BotMessage } from "@t3tools/contracts";
+import type { BotActivityState, BotMessage } from "@t3tools/contracts/matterBots";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";

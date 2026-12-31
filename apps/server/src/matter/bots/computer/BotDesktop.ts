@@ -5,7 +5,10 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeReadline from "node:readline";
-import { MATTER_DESKTOP_FILE_BYTES, MatterDesktopFilename } from "@t3tools/contracts";
+import {
+  MATTER_DESKTOP_FILE_BYTES,
+  MatterDesktopFilename,
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import type { BrowserContext, Download, Frame, LaunchOptions, Page } from "playwright-core";
 import { MatterBotError } from "../MatterBotStore.ts";

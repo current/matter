@@ -1,28 +1,33 @@
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_DRIVER_KIND,
-  type EnvironmentId,
-  type ModelSelection,
-  type ServerSettings,
-  type ProjectId,
-  resolveProjectProviderInstanceEnabled,
-  type UsageLimitsReport,
-  type ProviderInstanceId,
-  type ProviderConsumeResetCreditInput,
-  type ServerProviderSlashCommand,
-  isProviderAvailable,
-  PROVIDER_DISPLAY_NAMES,
-  type ServerProvider,
-  type ServerProviderUsageLimits,
-  type ServerProviderUsageWindow,
-  type UsageLimitSourceAccount,
-  type UsageLimitSourceSnapshot,
-  type UsageLimitSourceSnapshots,
   isClaudeCodeDriver,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  UsageLimitsReport,
+  ProviderConsumeResetCreditInput,
+  ServerProviderUsageLimits,
+  ServerProviderUsageWindow,
+  UsageLimitSourceAccount,
+  UsageLimitSourceSnapshot,
+  UsageLimitSourceSnapshots,
+} from "@t3tools/contracts/providerUsageLimits";
+import {
+  type ServerProviderSlashCommand,
+  type ServerProvider,
+  isProviderAvailable,
+} from "@t3tools/contracts/server";
+import {
+  type ServerSettings,
+  resolveProjectProviderInstanceEnabled,
+} from "@t3tools/contracts/settings";
 
 import * as DateTime from "effect/DateTime";
 
-import { isLocalLoopbackHost, isWildcardHost } from "./hostClassification.ts";
+import { isMachineLocalUrlHost } from "./hostClassification.ts";
 
 const MINUTE = 60_000;
 
@@ -95,6 +100,8 @@ export function exhaustedUsageWindow(
   provider: ServerProvider | undefined,
   now: number,
   model?: string | null,
+  /** Matter: also counts a used-up window the account may go past at extra cost. */
+  countOverage = false,
 ) {
   const accountWindows = planUsageWindows(provider?.driver, provider?.usageLimits?.windows ?? []);
   const windows = model == null ? accountWindows : modelUsageWindows(provider, model);
@@ -105,6 +112,7 @@ export function exhaustedUsageWindow(
   const exhausted = windows.filter(
     (window) =>
       !(hasClaudePlanWindows && window.id === "monthly_spend") &&
+      (countOverage || window.overageAllowed !== true) &&
       (window.usedPercent ?? 0) >= 100 &&
       (!window.resetsAt ||
         !Number.isFinite(Date.parse(window.resetsAt)) ||
@@ -159,6 +167,24 @@ export function exhaustedUsageWindow(
   return exhausted[0];
 }
 
+/** Matter: the included usage is gone and the account goes on at extra cost. */
+export const isOnPaidOverage = (
+  provider: ServerProvider | undefined,
+  now: number,
+  model: string | null,
+): boolean =>
+  !exhaustedUsageWindow(provider, now, model) &&
+  exhaustedUsageWindow(provider, now, model, true) !== undefined;
+
+/**
+ * Matter: whether work may go to this account by itself while it is on paid overage. Only the
+ * user's own tick counts: `mattrDelegationAllowPayPerUse` is on in installs that never asked.
+ */
+export const mayUsePaidOverage = (
+  settings: Pick<ServerSettings, "mattrDelegationAllowedPayPerUseInstanceIds">,
+  instanceId: ProviderInstanceId,
+): boolean => settings.mattrDelegationAllowedPayPerUseInstanceIds.includes(instanceId);
+
 interface AccountChoiceInput {
   readonly providers: readonly ServerProvider[];
   readonly now: number;
@@ -190,19 +216,44 @@ function isUsableSelection(candidate: ModelSelection, input: AccountChoiceInput)
  * provider's default model.
  */
 export function availableAccountSelection(
-  input: AccountChoiceInput & { readonly selection: ModelSelection; readonly exhausted?: boolean },
+  input: AccountChoiceInput & {
+    readonly selection: ModelSelection;
+    readonly exhausted?: boolean;
+    readonly offersOverage?: boolean;
+  },
 ): ModelSelection | null {
-  if (!input.settings?.fallbackToAvailableAccounts) return null;
+  const { settings } = input;
+  if (!settings?.fallbackToAvailableAccounts) return null;
   const provider = input.providers.find((entry) => entry.instanceId === input.selection.instanceId);
   if (!provider) return null;
-  if (!input.exhausted && !exhaustedUsageWindow(provider, input.now, input.selection.model)) {
-    return null;
-  }
+  const stopped =
+    input.exhausted === true ||
+    exhaustedUsageWindow(provider, input.now, input.selection.model) !== undefined;
+  if (!stopped && !isOnPaidOverage(provider, input.now, input.selection.model)) return null;
   // Matter: never switches onto an instance the user excluded; picking it by hand still works.
-  const excluded = new Set<string>(input.settings.fallbackExcludedInstanceIds);
+  const excluded = new Set<string>(settings.fallbackExcludedInstanceIds);
+  const candidates = automaticFallbackSelections(
+    input.selection,
+    provider,
+    input.providers,
+    input.now,
+  ).filter(
+    (candidate) => !excluded.has(candidate.instanceId) && isUsableSelection(candidate, input),
+  );
+  const included = candidates.find(
+    ({ instanceId, model }) =>
+      !isOnPaidOverage(
+        input.providers.find((entry) => entry.instanceId === instanceId),
+        input.now,
+        model,
+      ),
+  );
+  if (included || !stopped) return included ?? null;
+  // Paid overage only for an account that has stopped, and only onto one the user ticked, or for
+  // an offer the user presses.
   return (
-    automaticFallbackSelections(input.selection, provider, input.providers, input.now).find(
-      (candidate) => !excluded.has(candidate.instanceId) && isUsableSelection(candidate, input),
+    candidates.find(
+      ({ instanceId }) => input.offersOverage === true || mayUsePaidOverage(settings, instanceId),
     ) ?? null
   );
 }
@@ -218,12 +269,14 @@ export function resolveNewThreadModelSelection(
   const unchanged = { selection, fallback: null };
   if (input.explicitSelection || !selection) return unchanged;
   const provider = input.providers.find((entry) => entry.instanceId === selection.instanceId);
-  const window = exhaustedUsageWindow(provider, input.now, selection.model);
+  const stopped = exhaustedUsageWindow(provider, input.now, selection.model);
+  const window = stopped ?? exhaustedUsageWindow(provider, input.now, selection.model, true);
   if (!provider || !window) return unchanged;
   const replacement =
-    (input.fallbackSelection && isUsableSelection(input.fallbackSelection, input)
+    (stopped && input.fallbackSelection && isUsableSelection(input.fallbackSelection, input)
       ? input.fallbackSelection
-      : null) ?? availableAccountSelection({ ...input, selection, exhausted: true });
+      : null) ??
+    availableAccountSelection({ ...input, selection, exhausted: stopped !== undefined });
   if (!replacement) return unchanged;
   return {
     selection: replacement,
@@ -375,7 +428,7 @@ export function collectExternalUsageLinks(
   for (const presentation of presentations.values()) {
     for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
       const external = provider.usageLimits?.externalUsage;
-      if (external && provider.auth.status === "authenticated") {
+      if (external && provider.auth.status !== "unauthenticated") {
         const account = accountLabel(
           provider.displayName ?? provider.instanceId,
           presentation.entry.target.label,
@@ -472,13 +525,9 @@ function hubIdentity(environmentId: EnvironmentId, source: UsageLimitSourceSnaps
   // The server supplies canonical endpoints; native URL polyfills can misparse IPv6 hosts.
   const endpoint = source.endpoint;
   const host = endpoint?.match(/^https?:\/\/(\[[\da-f:.]+\]|[^:/?#@]+)(?::\d+)?(?:\/|$)/)?.[1];
-  const local =
-    !host ||
-    isLocalLoopbackHost(host) ||
-    isWildcardHost(host) ||
-    // Each machine resolves these to itself too; shared host classification leaves them out.
-    /\.localhost\.*$|^\[::ffff:(?:127\.|7f[\da-f]{2}:)/i.test(host);
-  return endpoint && !local ? endpoint : `${environmentId}:${source.id}`;
+  return endpoint && host && !isMachineLocalUrlHost(host)
+    ? endpoint
+    : `${environmentId}:${source.id}`;
 }
 
 export interface LimitAccount {
@@ -1034,14 +1083,85 @@ function poolWindows(accounts: readonly LimitAccount[], now: number): readonly L
   return pools.sort((left, right) => compareUsageWindows(driver, left, right));
 }
 
-function limitsNotice(limits: ServerProviderUsageLimits): string | null {
+const DEFAULT_LIMIT_NOTICE_COPY = {
+  needsUsageAccess: () => "Allow usage access to show this agent's limits.",
+  unsupported: () => "This account has no subscription limits.",
+  probeFailed: () => "Could not read limits.",
+  noLimitsReported: () => "No limits reported.",
+  unreadProviders: (source: string, providers: string) =>
+    `${source}: No Codex, Claude, or Grok accounts. Skipped ${providers}.`,
+  noAccountsReported: (source: string) => `${source}: No accounts reported.`,
+};
+
+type LimitNoticeCopy = typeof DEFAULT_LIMIT_NOTICE_COPY;
+
+export function limitsNotice(
+  limits: ServerProviderUsageLimits,
+  copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
+): string | null {
+  if (limits.needsUsageAccess) {
+    return copy.needsUsageAccess();
+  }
   if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? "This account has no subscription limits.";
+    return limits.unavailable.message ?? copy.unsupported();
   }
   if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? "Could not read limits.";
+    return limits.unavailable.message ?? copy.probeFailed();
   }
-  return limits.windows.length === 0 ? "No limits reported." : null;
+  return limits.windows.length === 0 ? copy.noLimitsReported() : null;
+}
+
+export function collectLimitNotices(
+  presentations: LimitPresentations,
+  copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
+): readonly string[] {
+  const label = (environmentLabel: string, subject: string) =>
+    presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
+  const notices = new Set<string>();
+  // A failed hub read needs no notice when another report already shows the account's row.
+  const failedAccounts = unshownFailedHubAccounts(presentations);
+  for (const presentation of presentations.values()) {
+    const environmentLabel = presentation.entry.target.label;
+    for (const provider of accountsWithLimits(presentation.serverConfig?.providers ?? [])) {
+      const limits = provider.usageLimits;
+      if (limits?.usageAccessDenied) continue;
+      // A bare unsupported means the account has no limits; an external usage link shows its message.
+      if (
+        limits?.unavailable?.reason === "unsupported" &&
+        (!limits.unavailable.message ||
+          (limits.externalUsage && provider.auth.status !== "unauthenticated"))
+      ) {
+        continue;
+      }
+      const notice = limits ? limitsNotice(limits, copy) : null;
+      const name = provider.displayName?.trim() || String(provider.driver);
+      if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
+    }
+    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      if (source.error) {
+        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
+      } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
+        notices.add(
+          copy.unreadProviders(
+            label(environmentLabel, source.label),
+            source.unreadProviders.join(", "),
+          ),
+        );
+      } else if (
+        (source.kind === "http" ? (source.quotaAccounts?.length ?? 0) : source.accounts.length) ===
+        0
+      ) {
+        notices.add(copy.noAccountsReported(label(environmentLabel, source.label)));
+      }
+      for (const account of source.accounts) {
+        const name = failedAccounts.get(account);
+        if (name === undefined) continue;
+        const notice = limitsNotice(account.usageLimits, copy);
+        notices.add(`${label(environmentLabel, source.label)} · ${name}: ${notice}`);
+      }
+    }
+  }
+  return [...notices];
 }
 
 export function remainingPercent(window: ServerProviderUsageWindow): number {

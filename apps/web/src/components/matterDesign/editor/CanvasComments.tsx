@@ -1,4 +1,8 @@
-import type { CanvasCommentChangeInput, CanvasCommentThread, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  CanvasCommentChangeInput,
+  CanvasCommentThread,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   useEffect,
   useEffectEvent,

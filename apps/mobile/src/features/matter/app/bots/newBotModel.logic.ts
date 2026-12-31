@@ -6,12 +6,10 @@ import {
   newBotProvidersForCwd,
   preferredNewBotModel,
 } from "@t3tools/client-runtime/matter/new-bot-models";
-import type {
-  MatterNewBotModel,
-  ModelSelection,
-  ProjectId,
-  ServerConfig,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterNewBotModel } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { DEFAULT_VARIANT_CHOICE_ID } from "@t3tools/shared/model";
 
 import { buildModelOptions, type ModelOption } from "../../../../lib/modelOptions";

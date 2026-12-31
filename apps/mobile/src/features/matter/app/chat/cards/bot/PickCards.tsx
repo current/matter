@@ -8,16 +8,16 @@ import {
   priceLevelText,
   telUrl,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   matterBotCardActions,
-  type EnvironmentId,
   type MatterBotCard,
   type MatterBotComparisonOption,
   type MatterBotImage,
   type MatterBotPlace,
   type MatterBotPlacePayload,
   type MatterBotProduct,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useState, type ReactNode } from "react";

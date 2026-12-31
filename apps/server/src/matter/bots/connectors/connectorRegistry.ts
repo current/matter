@@ -1,8 +1,10 @@
-import { MatterBotApiInstall, parseBotPresetServer } from "@t3tools/contracts";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
+import { MatterBotApiInstall } from "@t3tools/contracts/matterBotConnections";
+import { parseBotPresetServer } from "@t3tools/contracts/matterBotMcpPresets";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import { vault } from "./connectorVault.ts";
 import { apiPrefix, callApi } from "./httpApiConnector.ts";
-import type { MatterBot } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Effect from "effect/Effect";
@@ -113,7 +115,7 @@ export const makeRegistry = Effect.gen(function* () {
       if (
         !preset &&
         transport.type === "http" &&
-        initial.mcpGatewayEnabled &&
+        managedCapabilityDenial(settings.managedPolicy, "mcpGateway") === undefined &&
         parseCredentialDestination(transport.url)
       ) {
         const target = { name: server, transport };

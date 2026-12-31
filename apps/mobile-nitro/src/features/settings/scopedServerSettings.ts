@@ -1,12 +1,11 @@
 import type { ScopedMobileSettingsTarget } from "@t3tools/client-runtime/matter/scoped-settings";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
 import {
-  isManagedSettingPath,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-  type EnvironmentId,
-  type ProjectId,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { msg } from "gt-i18n";
 
 import type { MessageResolver } from "../../i18n/messages.ts";
@@ -14,7 +13,9 @@ import type { MessageResolver } from "../../i18n/messages.ts";
 export {
   planMobileScopedSettingsClear,
   planMobileScopedSettingsPatch,
+  planServerSettingsWrites,
   resolveMobileSettingsTargets,
+  type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "@t3tools/client-runtime/matter/scoped-settings";
 

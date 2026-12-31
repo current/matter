@@ -1,10 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type MatterBot,
-  type ScheduledTask,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
 import { useGT, useMessages } from "gt-react";
 import { useContext, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";

@@ -1,6 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mob-*`, `mts-*` and `mfs-*` classes come from fork stylesheets (matter/onboarding.css, matter/timeline-sidebar.css), which load outside Tailwind. */
-import type { MatterBotAvatar as MatterBotAvatarValue, ServerProvider } from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts/matterNativeBots";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { resolveProviderInstanceDisplayName as agentName } from "@t3tools/client-runtime/state/provider-instance-display";
 import { T, useGT } from "gt-react";
 import { ArrowUpIcon, ChevronRightIcon, PlusIcon } from "lucide-react";

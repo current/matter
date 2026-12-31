@@ -1,4 +1,7 @@
-import type { MatterVoiceLibraryPage, MatterVoiceLibraryVoice } from "@t3tools/contracts";
+import type {
+  MatterVoiceLibraryPage,
+  MatterVoiceLibraryVoice,
+} from "@t3tools/contracts/matterVoice";
 import { useGT } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";

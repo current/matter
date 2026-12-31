@@ -2,7 +2,7 @@ import {
   DEFAULT_MATTER_GLOBAL_VOICE_SETTINGS,
   MatterGlobalVoiceSettings,
   type MatterGlobalVoiceConfigurationResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
 import * as Schema from "effect/Schema";
 import { msg, getMessages } from "gt-react";
 import { nativeVoiceRuntime, probeNativeVoiceRuntime } from "./voiceNativeRuntime";

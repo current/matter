@@ -9,13 +9,14 @@ import type {
   CommandId,
   EnvironmentId,
   MessageId,
+  PlanId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type {
   OrchestrationV2PlanArtifact,
   OrchestrationV2ProjectedTurnItem,
-  PlanId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 
 const DEFAULT_INTERACTION_MODE: ProviderInteractionMode = "default";
 

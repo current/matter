@@ -3,7 +3,7 @@ import {
   MATTER_AI_STATUS_PHASE_HOLD_MS,
   type MatterAiStatusPhase,
 } from "@t3tools/client-runtime/matter/ai-status";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { useGT, useMessages } from "gt-react-native";
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";

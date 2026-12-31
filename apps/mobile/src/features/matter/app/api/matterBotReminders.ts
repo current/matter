@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   isMatterReminderTime,
   matterBotMainThreadId,
+  MatterBotReminders,
   type MatterBot,
   type MatterBotReminderRequest,
-  MatterBotReminders,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import { matterBotsRequest } from "./matterBots";

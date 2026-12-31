@@ -6,7 +6,7 @@ import {
   withMatterAccountSwitchable,
 } from "@t3tools/client-runtime/matter/delegation-settings";
 import { resolveProviderInstanceDisplayName } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 
 import { MSection } from "../../ui/MList";

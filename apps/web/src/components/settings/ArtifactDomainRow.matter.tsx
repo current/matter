@@ -1,4 +1,4 @@
-import { MatterArtifactShareOrigin } from "@t3tools/contracts";
+import { MatterArtifactShareOrigin } from "@t3tools/contracts/matterArtifactLinks";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useState } from "react";

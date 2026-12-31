@@ -1,13 +1,13 @@
 // oxlint-disable effecttsgo/global-timers -- Electron shortcut and IPC callbacks run outside Effect.
-import { MATTER_GLOBAL_VOICE_VERSION } from "@t3tools/contracts";
-import type {
-  MatterGlobalVoiceCommand,
-  MatterGlobalVoiceConfigurationResult,
-  MatterGlobalVoiceHostEvent,
-  MatterGlobalVoicePresentation,
-  MatterGlobalVoiceShortcut,
-  MatterGlobalVoiceStart,
-} from "@t3tools/contracts";
+import {
+  MATTER_GLOBAL_VOICE_VERSION,
+  type MatterGlobalVoiceCommand,
+  type MatterGlobalVoiceConfigurationResult,
+  type MatterGlobalVoiceHostEvent,
+  type MatterGlobalVoicePresentation,
+  type MatterGlobalVoiceShortcut,
+  type MatterGlobalVoiceStart,
+} from "@t3tools/contracts/matterGlobalVoice";
 import {
   canCancelVoiceWork,
   updateVoiceWork,

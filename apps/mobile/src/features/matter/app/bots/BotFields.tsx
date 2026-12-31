@@ -3,13 +3,10 @@ import { switchBotModelSelection } from "@t3tools/client-runtime/matter/new-bot-
 import type { MenuAction } from "@react-native-menu/menu";
 import { botRoleGroups, botRoles, type BotRole } from "@t3tools/client-runtime/matter/bot-presets";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type {
-  EnvironmentId,
-  MatterBotAvatar as MatterBotAvatarValue,
-  ProjectId,
-  ProviderInstanceId,
-  ProviderOptionSelection,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts/matterNativeBots";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { createModelSelection } from "@t3tools/shared/model";
 import { useGT, useMessages } from "gt-react-native";
 import { useState } from "react";

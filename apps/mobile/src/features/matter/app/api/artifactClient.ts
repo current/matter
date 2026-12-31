@@ -1,11 +1,13 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   MatterBotArtifactDetail,
   MatterBotArtifact,
-  MatterChatArtifact,
   MatterBotTrashedArtifact,
+} from "@t3tools/contracts/matterBotArtifacts";
+import type {
+  MatterChatArtifact,
   MatterChatArtifactDetail,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import {
   prepareArtifactReview,
   type ArtifactReview,

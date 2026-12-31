@@ -1,19 +1,22 @@
 import {
-  ASIDE_ADDON_ID,
-  ASIDE_THREAD_ID_PREFIX,
-  type AsidePendingQuestion,
   MessageId,
   NodeId,
-  type OrchestrationV2PlanStep,
-  type OrchestrationV2TurnItem,
-  type OrchestrationV2TurnItemStatus,
   PlanId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   RunId,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  ASIDE_ADDON_ID,
+  ASIDE_THREAD_ID_PREFIX,
+  type AsidePendingQuestion,
+} from "@t3tools/contracts/matterAside";
+import type {
+  OrchestrationV2PlanStep,
+  OrchestrationV2TurnItem,
+  OrchestrationV2TurnItemStatus,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { dynamicToolTitle, formatReadToolLabel } from "@t3tools/shared/toolActivity";
 import { omitToolOutputImageData } from "@t3tools/shared/toolOutput";
 import { FILE_HEADERS_ONLY, formatPatch, structuredPatch } from "diff";

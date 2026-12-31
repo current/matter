@@ -1,4 +1,5 @@
-import type { GuestRespondRequest, OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { GuestRespondRequest } from "@t3tools/contracts/guestShare";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import {
   buildPendingUserInputAnswers,
   isPendingUserInputOptionSelected,

@@ -1,12 +1,12 @@
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
 import type {
   ClaudeCloudAccountStatus,
   ClaudeCloudBlocker,
   ClaudeCloudOffloadAdvice,
   ClaudeCloudOffloadPolicy,
-  HostPowerSnapshot,
-  HostPressure,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { HostPressure } from "@t3tools/contracts/resourceTelemetry";
 
 // Cloud sessions spend the same plan limits as local work, so a nearly spent account stays local.
 const SESSION_LIMIT_PERCENT = 80;

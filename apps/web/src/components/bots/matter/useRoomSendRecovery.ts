@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  MatterBotRoomDetail,
-  MatterBotRoomMessage,
-  MatterBotWithActivity,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotRoomDetail, MatterBotRoomMessage } from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";

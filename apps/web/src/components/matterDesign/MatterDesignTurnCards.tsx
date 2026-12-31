@@ -1,4 +1,4 @@
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { lazy, Suspense, use } from "react";
 
 import { useIsAddonEnabled } from "../../addons/useAddonRegistry";

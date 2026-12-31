@@ -18,12 +18,12 @@ import {
   worktreesLeft,
 } from "@t3tools/client-runtime/matter/worktree-space";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   MATTER_WORKTREE_UNUSED_DAYS,
   type MatterUnusedWorktree,
   type MatterWorktreeSpaceResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterWorktreeSpace";
 import { formatBytes } from "@t3tools/shared/formatBytes";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { use, useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";

@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { plainErrorText } from "@t3tools/client-runtime/matter/plain-error";
-import { ENVIRONMENT_NAME_MAX_LENGTH, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ENVIRONMENT_NAME_MAX_LENGTH } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect } from "react";
 

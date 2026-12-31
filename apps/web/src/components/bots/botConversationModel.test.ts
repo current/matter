@@ -3,7 +3,7 @@ import {
   type BotIdentity,
   type BotMessage,
   type BotProviderDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

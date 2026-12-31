@@ -1,4 +1,5 @@
-import { type MatterOrchestratorAsk, MessageId, ThreadId } from "@t3tools/contracts";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterOrchestratorAsk } from "@t3tools/contracts/matterOrchestrator";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

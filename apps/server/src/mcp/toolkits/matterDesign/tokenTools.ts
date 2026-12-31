@@ -1,6 +1,9 @@
-import { CanvasId, CanvasSetTokensInput, OrchestratorMcpFailure } from "@t3tools/contracts";
+import { CanvasId, CanvasSetTokensInput } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Prompt, Tool } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Prompt from "effect/ai/Prompt";
+import * as Tool from "effect/ai/Tool";
 
 import * as MatterDesignService from "../../../matter/design/MatterDesignService.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";

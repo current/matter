@@ -9,8 +9,8 @@ import {
   type CanvasSubmitRenderInput,
   type CanvasVideoFormat,
   type CanvasWork,
-  type DesignFrame,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 
 import {

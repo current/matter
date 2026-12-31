@@ -2,7 +2,11 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
-import type { CanvasComponent, CanvasComponentChangeInput, CanvasWork } from "@t3tools/contracts";
+import type {
+  CanvasComponent,
+  CanvasComponentChangeInput,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

@@ -3,19 +3,17 @@ import * as NodeCrypto from "node:crypto";
 import * as PlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
-import { describe, expect, it } from "@effect/vitest";
-import {
-  matterBotMainThreadId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ScheduledTaskId,
-  ThreadId,
-  type MatterBot,
-  type MatterRoutineTriggerInput,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+import { describe, expect, it, vi } from "@effect/vitest";
+import { ProjectId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { MatterRoutineTriggerInput } from "@t3tools/contracts/matterRoutineTriggers";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ScheduledTask,
+  ScheduledTaskError,
+  ScheduledTaskUpsertInput,
+} from "@t3tools/contracts/scheduledTask";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -23,6 +21,7 @@ import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 import * as Ref from "effect/Ref";
 import * as SqlClient from "effect/sql/SqlClient";
+import type * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 import { liveThreadShell } from "../../mcp/McpToolAccess.testkit.ts";
@@ -43,6 +42,7 @@ import * as Artifacts from "./artifacts/MatterBotArtifacts.ts";
 import * as Database from "./MatterBotDatabase.ts";
 import * as Bots from "./MatterBotService.ts";
 import * as Gmail from "./gmail/MatterBotGmailService.ts";
+import { readHealth } from "./matterBotHealth.ts";
 import { extractWatchValue, lookupJson } from "./matterRoutineExtract.ts";
 import * as RoutineEvents from "./MatterRoutineEvents.ts";
 import { routineMatches, type MatterEvent } from "./MatterRoutineEvents.ts";
@@ -306,6 +306,8 @@ const gmailFixture = (
     failPage: -1,
     pageSize: 1,
     duringSearch: Effect.void,
+    usageCap: null as number | null,
+    usageLimits: undefined as ServerProvider["usageLimits"],
   };
   const layer = Layer.mergeAll(
     Layer.mock(Bots.MatterBotService)({
@@ -320,12 +322,14 @@ const gmailFixture = (
               mainThreadId: botThread,
               providerInstanceId: base.modelSelection.instanceId,
               model: "replay",
+              usageCap: state.usageCap,
             }) as MatterBot,
         ),
     }),
     Layer.mock(Registry.ProviderRegistry)({
-      getProviders: Effect.succeed([
+      getProviders: Effect.sync(() => [
         {
+          usageLimits: state.usageLimits,
           instanceId: base.modelSelection.instanceId,
           driver: ProviderDriverKind.make("replay"),
           enabled: true,
@@ -366,6 +370,132 @@ const gmailFixture = (
   );
   return { state, calls, layer };
 };
+
+describe("next runs Matter moves on purpose", () => {
+  const daily = { type: "fixed_time", timeOfDay: "09:00" } as const;
+  const id = ScheduledTaskId.make("routine:held");
+  const ordinaryId = ScheduledTaskId.make("task:ordinary");
+  const failingWatch = {
+    schedule: { type: "interval", everyMs: 15 * 60_000 },
+    matterTrigger: { type: "watch", url: "https://example.test", extract: { kind: "page" } },
+  } as const;
+  const failingFetch = () =>
+    Effect.succeed({
+      status: "error",
+      message: "Unavailable",
+      retryAfterMs: 2 * 60 * 60_000,
+    } as const);
+  const setZone = (zone: string) => Effect.sync(() => vi.stubEnv("TZ", zone));
+  const setTime = (time: string) => TestClock.setTime(Date.parse(time));
+  /** The next runs once a poll at `time` has settled, on a server that just started. */
+  const poll = (
+    gmail: ReturnType<typeof gmailFixture>,
+    time: string,
+    settled: (task: ScheduledTask) => boolean,
+    before: (
+      tasks: Tasks.ScheduledTaskService["Service"],
+    ) => Effect.Effect<unknown, ScheduledTaskError | SqlError.SqlError> = () => Effect.void,
+  ) =>
+    Effect.gen(function* () {
+      const h = yield* harness;
+      return yield* Effect.gen(function* () {
+        const tasks = yield* Tasks.ScheduledTaskService;
+        yield* before(tasks);
+        yield* setTime(time);
+        yield* runDue(h.tick);
+        const list = yield* tasks.subscribeList().pipe(
+          Stream.map((result) => result.tasks),
+          Stream.filter((all) => all.some((task) => task.id === id && settled(task))),
+          Stream.runHead,
+        );
+        const all = list._tag === "Some" ? list.value : [];
+        const next = (taskId: string) => all.find((task) => task.id === taskId)?.nextRunAt;
+        return { held: next(id), ordinary: next(ordinaryId), prompts: yield* Ref.get(h.prompts) };
+      }).pipe(
+        Effect.provide(h.layer.pipe(Layer.provide(gmail.layer))),
+        Effect.provideService(MatterRoutineWatchFetch, failingFetch),
+      );
+    });
+  const restoreZone = Effect.addFinalizer(() => Effect.sync(() => vi.unstubAllEnvs()));
+
+  it.effect.each([
+    { why: "usage", until: "2026-12-10T14:37:00.000Z", routine: { schedule: daily } },
+    { why: "cap", until: "2026-12-11T00:00:00.000Z", routine: { schedule: daily } },
+    { why: "back-off", until: "2026-12-10T11:00:00.000Z", routine: failingWatch },
+  ] as const)("survive a restart and a zone change ($why)", ({ why, until, routine }) =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* restoreZone;
+      yield* setZone("UTC");
+      yield* setTime("2026-12-10T08:45:00.000Z");
+      const gmail = gmailFixture();
+      if (why === "usage")
+        gmail.state.usageLimits = {
+          checkedAt: start,
+          windows: [
+            { id: "week", kind: "weekly", label: "Weekly", usedPercent: 100, resetsAt: until },
+          ],
+        };
+      if (why === "cap") gmail.state.usageCap = 1;
+      const moved = yield* poll(
+        gmail,
+        "2026-12-10T09:00:00.000Z",
+        (task) => task.nextRunAt === until,
+        (tasks) =>
+          tasks.upsert({ ...base, ...routine, id, botId: "scout" }).pipe(
+            Effect.andThen(sql`INSERT INTO matter_bot_turns VALUES('one','scout','2026-12-10')`),
+            Effect.andThen(
+              tasks.upsert({
+                ...base,
+                id: ordinaryId,
+                schedule: { type: "fixed_time", timeOfDay: "23:00" },
+              }),
+            ),
+          ),
+      );
+      expect(moved).toEqual({ held: until, ordinary: "2026-12-10T23:00:00.000Z", prompts: [] });
+
+      // A routine parked by a version from before holds has only its usage park.
+      if (why === "usage") yield* sql`DELETE FROM matter_routine_holds`;
+      const restarted = yield* poll(gmail, "2026-12-10T10:00:00.000Z", () => true);
+      expect(restarted).toEqual(moved);
+
+      // An ordinary routine still follows the machine to its new zone.
+      yield* setZone("America/Chicago");
+      const rezoned = yield* poll(gmail, "2026-12-10T10:05:00.000Z", () => true);
+      expect(rezoned).toEqual({ held: until, ordinary: "2026-12-11T05:00:00.000Z", prompts: [] });
+      const { parked } = yield* readHealth(sql, {
+        id: "scout",
+        mainThreadId: botThread,
+        usageCap: null,
+      } as MatterBot);
+      expect(parked).toEqual(why === "back-off" ? [] : [{ id, title: base.title, resume: until }]);
+
+      if (why !== "usage") return;
+      // The parked run is caught up as the limit resets.
+      const ran = yield* poll(gmail, until, (task) => task.lastRunAt === until);
+      expect(ran.prompts).toEqual([base.prompt]);
+    }).pipe(Effect.provide(layerReaderDatabase)),
+  );
+
+  it.effect("does not keep a back-off saved while the clock was ahead", () =>
+    Effect.gen(function* () {
+      yield* restoreZone;
+      yield* setZone("UTC");
+      yield* setTime("2027-12-10T08:45:00.000Z");
+      const gmail = gmailFixture();
+      yield* poll(
+        gmail,
+        "2027-12-10T09:00:00.000Z",
+        (task) => task.nextRunAt === "2027-12-10T11:00:00.000Z",
+        (tasks) => tasks.upsert({ ...base, ...failingWatch, id, botId: "scout" }),
+      );
+      const right = yield* poll(gmail, "2026-12-10T09:00:00.000Z", () => true);
+      expect(right.held).toBe("2026-12-10T09:15:00.000Z");
+    }).pipe(Effect.provide(layerReaderDatabase)),
+  );
+});
+
 const pollInbox = (h: Effect.Success<typeof harness>) =>
   TestClock.adjust("15 minutes").pipe(Effect.andThen(runDue(h.tick)));
 

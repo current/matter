@@ -2,13 +2,15 @@ import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   matterAttentionChats,
   nextAttentionKey,
+  stoppedBlocked,
 } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { BotInboxItem } from "@t3tools/client-runtime/matter/bot-inbox";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { needsYouChats } from "@t3tools/client-runtime/matter/needs-you";
 import type { MatterOrchestratorRowSummary } from "@t3tools/client-runtime/matter/timeline-feed";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";
@@ -105,6 +107,7 @@ export interface MatterNeedsYouChat {
   readonly ref: ScopedThreadRef;
   readonly title: string;
   readonly failed: boolean;
+  readonly blocked: boolean;
   /** A bot that waits; the list names it, not the thread. */
   readonly botId: string | null;
 }
@@ -144,7 +147,9 @@ export function matterNeedsYouChats(
     ({ key, ref, item, botId }) => {
       const bot = botId === null ? null : botPinKey(ref.environmentId, botId);
       if (bot !== null && (inbox.needsBots.has(bot) || inbox.snoozedBots.has(bot))) return [];
-      return [{ key, ref, title: item.title, failed: item.failed, botId }];
+      return [
+        { key, ref, title: item.title, failed: item.failed, blocked: stoppedBlocked(item), botId },
+      ];
     },
   );
   const bots = inboxCards(inbox, away).map((item) => ({
@@ -157,6 +162,7 @@ export function matterNeedsYouChats(
           ? item.chatTitle
           : item.botId,
     failed: item.kind === "card" && item.card.state === "failed",
+    blocked: false,
     botId: item.botId,
   }));
   return [...bots, ...chats];

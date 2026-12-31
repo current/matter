@@ -1,4 +1,4 @@
-import { isMatterBotFamilyThread } from "@t3tools/contracts";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import type { MatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
 

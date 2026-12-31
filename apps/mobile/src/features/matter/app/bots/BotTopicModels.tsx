@@ -1,5 +1,7 @@
 import { describeSavedModel } from "@t3tools/client-runtime/model-traits";
-import { MATTER_BOT_MODEL_BATCH, type ModelSelection, type ServerConfig } from "@t3tools/contracts";
+import { MATTER_BOT_MODEL_BATCH } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 

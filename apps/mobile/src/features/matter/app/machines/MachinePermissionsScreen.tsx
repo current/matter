@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { useRemoteConnectionStatus } from "../../../../state/use-remote-environment-registry";
 import { useMatterRoute, type SettingsStackParamList } from "../navigation/matterRoutes";

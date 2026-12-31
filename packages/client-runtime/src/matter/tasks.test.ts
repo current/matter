@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/global-date -- Due dates are local calendar days.
-import { EnvironmentId, ThreadId, type MatterTask, type RunId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, type RunId } from "@t3tools/contracts/baseSchemas";
+import type { MatterTask } from "@t3tools/contracts/matterTasks";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -107,6 +108,7 @@ describe("linked thread state", () => {
     expect(taskThreadState(shell("working"), statusOf)).toBe("running");
     expect(taskThreadState(shell("preparing"), statusOf)).toBe("running");
     expect(taskThreadState(shell("failed"), statusOf)).toBe("failed");
+    expect(taskThreadState(shell("blocked"), statusOf)).toBe("blocked");
     expect(taskThreadState(shell("ready"), statusOf)).toBe("done");
     expect(taskThreadState(shell("offline"), statusOf)).toBe("idle");
   });

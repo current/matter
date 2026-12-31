@@ -1,6 +1,7 @@
 import { deriveLiveActivitySummary } from "@t3tools/client-runtime/matter/live-activity-summary";
 import { toolGroupAction } from "@t3tools/client-runtime/work-log/presentation";
-import type { OrchestrationV2TurnItem, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import {
   cleanIntentLabel,
   conciseLivePhrase,

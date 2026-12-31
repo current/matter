@@ -1,4 +1,4 @@
-import type { MatterTaskStatus } from "@t3tools/contracts";
+import type { MatterTaskStatus } from "@t3tools/contracts/matterTasks";
 import { useGT } from "gt-react";
 
 export function useTaskStatusLabel() {

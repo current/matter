@@ -1,5 +1,5 @@
 import { CommonActions } from "@react-navigation/native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../../../state/atom-registry";
 import { matterNavigationRef } from "../navigation/matterLinking";

@@ -1,14 +1,13 @@
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { defaultBotInstructions } from "@t3tools/client-runtime/matter/bot-presets";
 import { buildMatterThreadItem } from "@t3tools/client-runtime/matter/timeline-feed";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   matterBotMainThreadId,
   matterBotTopicThreadId,
-  ProjectId,
-  ProviderInstanceId,
   type MatterBotActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../../../../lib/scopedEntities";

@@ -1,13 +1,10 @@
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  EnvironmentId,
-  MessageId,
-  type OrchestrationV2Run,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

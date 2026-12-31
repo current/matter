@@ -1,13 +1,11 @@
 import "../../../index.css";
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type MatterBotConnection,
-  type MatterBotConnectionsState,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotConnection,
+  MatterBotConnectionsState,
+} from "@t3tools/contracts/matterBotConnections";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { MATTER_GOOGLE_GUIDE_URL } from "@t3tools/shared/matterLinks";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";

@@ -17,14 +17,14 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  type EnvironmentId,
   GUEST_SHARE_DEFAULT_DAYS,
   type GuestShareAccess,
   type GuestShareDays,
-  type ScopedThreadRef,
   type ThreadGuestShare,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/guestShare";
 import * as DateTime from "effect/DateTime";
 import { msg } from "gt-i18n";
 import { useState } from "react";
@@ -38,12 +38,12 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { environmentThreadDetails } from "../../state/threads.ts";
-import { Switch } from "../settings/controls.tsx";
 import { useDeadlinePassed } from "../../lib/useDeadlinePassed.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { chooseOption, copyText, shareUrl, showAlert } from "../../ui/uikit.ts";
 
@@ -74,13 +74,20 @@ export function ThreadGuestShareScreen() {
   const { environmentId, threadId } = params;
   const [threadRef] = useState<ScopedThreadRef>(() => ({ environmentId, threadId }));
   // Read the share as the detail has it; from the thread list the detail loads only now.
-  const thread = useAtomValue(environmentThreadDetails.threadAtom(threadRef));
+  // Only the share, not the whole thread: a running agent changes the thread many times a second.
+  const guestShare = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread?.projection.thread.guestShare ?? null,
+  );
+  const threadLoaded = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) => thread !== null,
+  );
   const threadDeleted = useAtomValue(
     environmentThreadDetails.statusAtom(threadRef),
     (status) => status === "deleted",
   );
   const threadLoadError = useAtomValue(environmentThreadDetails.errorAtom(threadRef));
-  const guestShare = thread?.projection.thread.guestShare ?? null;
   const shareExpired = useDeadlinePassed(
     guestShare?.expiresAt ? Date.parse(guestShare.expiresAt) : null,
   );
@@ -103,7 +110,14 @@ export function ThreadGuestShareScreen() {
   const copyEnded = useDeadlinePassed(copiedAt === null ? null : copiedAt + COPY_FEEDBACK_MS);
   const copied = copiedAt !== null && !copyEnded;
   const creating = state.status === "creating";
-  const threadLoaded = thread !== null;
+  const createdAtMs = state.status === "created" ? Date.parse(state.share.createdAt) : null;
+  const threadMovedOn = useAtomValue(
+    environmentThreadDetails.threadAtom(threadRef),
+    (thread) =>
+      thread !== null &&
+      createdAtMs !== null &&
+      DateTime.toEpochMillis(thread.projection.thread.updatedAt) >= createdAtMs,
+  );
 
   const create = async () => {
     if (hasPendingMessages) {
@@ -160,10 +174,7 @@ export function ThreadGuestShareScreen() {
     state.status === "created" &&
     !createdExpired &&
     !threadDeleted &&
-    (thread === null ||
-      DateTime.toEpochMillis(thread.projection.thread.updatedAt) <
-        Date.parse(state.share.createdAt) ||
-      activeShare?.id === state.share.id)
+    (!threadMovedOn || activeShare?.id === state.share.id)
       ? state
       : null;
 
@@ -299,7 +310,12 @@ export function ThreadGuestShareScreen() {
                 <Text fontSize={14} color={theme.foreground} layout={{ flex: 1 }}>
                   {guestLinkHideEarlierLabel(m)}
                 </Text>
-                <Switch value={hideEarlier} disabled={creating} onChange={setHideEarlier} />
+                <Switch
+                  value={hideEarlier}
+                  disabled={creating}
+                  accessibilityTitle={guestLinkHideEarlierLabel(m)}
+                  onChange={setHideEarlier}
+                />
               </View>
               <Text fontSize={12} color={theme.muted} numberOfLines={0} layout={{ paddingLeft: 4 }}>
                 {guestLinkHideEarlierNote(m)}

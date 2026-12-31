@@ -18,25 +18,30 @@ import * as Clock from "effect/Clock";
 import {
   CommandId,
   RunId,
-  type MatterVoiceWork,
   MessageId,
   ProjectId,
-  ProviderRequestKind,
   RuntimeRequestId,
   ThreadId,
-  type ModelSelection,
-  type RuntimeMode,
-  type ServerProvider,
-  type ServerSettings as ServerSettingsContract,
-  type TextGeneratorConfig,
-  isClaudeCodeDriver,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { MatterVoiceWork } from "@t3tools/contracts/matterVoiceSession";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderRequestKind, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type {
+  ServerSettings as ServerSettingsContract,
+  TextGeneratorConfig,
+} from "@t3tools/contracts/settings";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serverSettings";
 import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
-import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
+import {
+  isOnPaidOverage,
+  mayUsePaidOverage,
+  resolveNewThreadModelSelection,
+} from "@t3tools/shared/usageLimits";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -51,7 +56,9 @@ import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 
 import type {
   VoiceAssistantClientAction,
@@ -1761,6 +1768,7 @@ const make = Effect.gen(function* () {
     activeThreadId: string | null,
   ) {
     const now = DateTime.toEpochMillis(yield* DateTime.now);
+    const activeInstanceId = yield* threadInstanceId(activeThreadId);
     return chooseVoiceDelegationInstance({
       candidates: rankByUsagePace(providers, now).map(({ provider }) => ({
         instanceId: provider.instanceId,
@@ -1770,9 +1778,19 @@ const make = Effect.gen(function* () {
       excludedInstanceIds: [
         ...(settings?.mattrDelegationExcludedInstanceIds ?? []),
         ...(settings?.fallbackExcludedInstanceIds ?? []),
+        // An account Voice picks by itself never spends past its included usage.
+        ...providers
+          .filter(
+            (provider) =>
+              requestedDriver === null &&
+              provider.instanceId !== activeInstanceId &&
+              isOnPaidOverage(provider, now, null) &&
+              !(settings !== null && mayUsePaidOverage(settings, provider.instanceId)),
+          )
+          .map((provider) => provider.instanceId),
       ],
       requestedDriver,
-      threadInstanceId: yield* threadInstanceId(activeThreadId),
+      threadInstanceId: activeInstanceId,
     });
   });
 

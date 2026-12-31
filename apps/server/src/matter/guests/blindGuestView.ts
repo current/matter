@@ -1,25 +1,26 @@
 import {
-  type GuestShareCutoff,
   type NodeId,
-  type OrchestrationMessageContext,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2Notification,
-  type OrchestrationV2PlanArtifact,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2Run,
-  type OrchestrationV2Subagent,
-  type OrchestrationV2ThreadHistoryPage,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
   type RunId,
-  RuntimeRequestId,
-  type ThreadGuestShare,
   type ThreadId,
   type TurnItemId,
-} from "@t3tools/contracts";
+  RuntimeRequestId,
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { GuestShareCutoff, ThreadGuestShare } from "@t3tools/contracts/guestShare";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2Notification,
+  OrchestrationV2PlanArtifact,
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2ProviderThread,
+  OrchestrationV2Run,
+  OrchestrationV2Subagent,
+  OrchestrationV2ThreadHistoryPage,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { PLAN_IMPLEMENTATION_PROMPT_PREFIX } from "@t3tools/shared/matterPlanApproval";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

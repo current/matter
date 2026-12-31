@@ -1,26 +1,24 @@
 import { createdDiscussion } from "@t3tools/client-runtime/matter/room-discussions";
 import { useIsFocused } from "@react-navigation/native";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterMessageReaction } from "@t3tools/contracts/matterBotReactions";
 import {
   MatterBotRoomAttachments,
   MatterBotRoomGoal,
   MatterBotRoomGoalRequest,
   MatterBotRoomMessage,
-  MatterMessageReaction,
   MatterBotRoomReplyRequest,
   MatterBotRoom,
-} from "@t3tools/contracts";
+  type MatterBotDiscussionCreateRequest,
+  type MatterBotRoomControlRequest,
+  type MatterBotRoomCreateRequest,
+  type MatterBotRoomDetail,
+  type MatterBotRoomReceiptRequest,
+  type MatterBotRoomUpdateRequest,
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 import * as Effect from "effect/Effect";
-import type {
-  EnvironmentId,
-  MatterBotDiscussionCreateRequest,
-  MatterBotRoomControlRequest,
-  MatterBotRoomCreateRequest,
-  MatterBotRoomDetail,
-  MatterBotRoomReceiptRequest,
-  MatterBotWithActivity,
-  MatterBotRoomUpdateRequest,
-} from "@t3tools/contracts";
 import { useEffect, useEffectEvent, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 

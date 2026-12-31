@@ -5,7 +5,7 @@ import {
   type CanvasTokenOperation,
   type CanvasWork,
   type CanvasWorkSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { resolveDesignToken } from "@t3tools/shared/matterDesign/designCanvasTokens";
 import { useGT, plural, part } from "gt-react";
 import { Link2OffIcon, LinkIcon } from "lucide-react";

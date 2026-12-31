@@ -1,10 +1,5 @@
-import {
-  NodeId,
-  ProviderThreadId,
-  RunAttemptId,
-  ThreadId,
-  type TurnTokenUsage,
-} from "@t3tools/contracts";
+import { NodeId, ProviderThreadId, RunAttemptId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
 import { expect, it } from "vite-plus/test";
 
 import { botChatUsage, botSessionCost } from "./matterBotUsage.logic";

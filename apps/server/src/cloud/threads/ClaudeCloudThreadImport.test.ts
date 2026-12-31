@@ -1,17 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import {
-  claudeCloudInstanceId,
-  type ClaudeCloudRemoteSession,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ClaudeCloudRemoteSession } from "@t3tools/contracts/matterClaudeCloud";
+import { claudeCloudInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { TestClock } from "effect/testing";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";

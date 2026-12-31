@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MatterBotTopicCreateRequest,
   matterBotMainThreadId,
-  type OrchestrationV2ProjectedTurnItem,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as Schema from "effect/Schema";
 import type { ChatFileAttachment } from "../../types";
 import { directReactionId } from "../bots/matter/matterBotReactions.logic";

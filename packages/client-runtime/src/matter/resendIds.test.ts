@@ -1,13 +1,15 @@
 import {
   CommandId,
   EnvironmentId,
-  OrchestrationV2DispatchCommandError,
-  OrchestrationV2ThreadLaunchError,
   ProjectId,
   ScheduledTaskId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import {
+  OrchestrationV2DispatchCommandError,
+  OrchestrationV2ThreadLaunchError,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { EnvironmentRpcUnavailableError } from "../rpc/client.ts";

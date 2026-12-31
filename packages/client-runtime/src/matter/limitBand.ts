@@ -1,10 +1,8 @@
-import type {
-  ModelSelection,
-  ProjectId,
-  ServerProvider,
-  ServerProviderUsageWindow,
-  ServerSettings,
-} from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   availableAccountSelection,
   exhaustedUsageWindow,
@@ -113,16 +111,21 @@ export function deriveMatterLimitBand(input: {
         projectId: input.projectId ?? null,
         selection,
         exhausted: true,
+        offersOverage: true,
       })
     : null;
   const targetProvider = candidate
     ? input.providers.find((entry) => entry.instanceId === candidate.instanceId)
     : undefined;
+  // An account at its limit that may go over it still beats one that has stopped.
+  const targetHasRoom =
+    candidate !== null &&
+    targetProvider !== undefined &&
+    (!isNearLimit(targetProvider, candidate.model, input.now) ||
+      (exhausted !== undefined &&
+        bindingWindow(targetProvider, candidate.model, input.now)?.overageAllowed === true));
   const target =
-    candidate &&
-    targetProvider &&
-    !isNearLimit(targetProvider, candidate.model, input.now) &&
-    (input.canSwitchTo?.(targetProvider) ?? true)
+    candidate && targetProvider && targetHasRoom && (input.canSwitchTo?.(targetProvider) ?? true)
       ? candidate
       : null;
   return { window, blocked: exhausted !== undefined, target };

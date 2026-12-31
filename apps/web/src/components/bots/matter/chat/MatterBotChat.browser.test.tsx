@@ -11,8 +11,8 @@ import {
   RunId,
   ThreadId,
   TurnItemId,
-  type MatterBotAvatar as MatterBotAvatarValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterBotAvatar as MatterBotAvatarValue } from "@t3tools/contracts/matterNativeBots";
 import * as DateTime from "effect/DateTime";
 import { type LegendListRef } from "@legendapp/list/react";
 import { useGT } from "gt-react";

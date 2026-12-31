@@ -302,3 +302,14 @@ describe("Nitro chat scroll bridge", () => {
     expect(session.measure({ ...metrics, anchorTop: 160, lineDelta: 30, top: 660 }).top).toBe(690);
   });
 });
+
+it("jumps to a picked row while following, and leaves the reader there", () => {
+  const session = open("jump");
+  session.jump("old");
+  const running = { ...rows, working: true, kind: "work" as const };
+  session.update(running);
+  expect(session.measure({ ...metrics, top: 1800, userTop: -1, userHeight: 0 }).seekIndex).toBe(0);
+  const shown = { ...metrics, top: 400, userTop: 300 };
+  expect(session.measure(shown)).toMatchObject({ top: 300, seekIndex: -1, following: false });
+  expect(session.measure({ ...shown, top: 300, end: 3000 }).top).toBe(300);
+});

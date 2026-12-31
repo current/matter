@@ -1,6 +1,6 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import type { MatterBot } from "@t3tools/contracts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { ServerSettingsService } from "../../../serverSettings.ts";
 import { MatterBotConnections } from "../connections/MatterBotConnections.ts";
 import { makeBotSessionStamps } from "../connections/botSessionRules.ts";

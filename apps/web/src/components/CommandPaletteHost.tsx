@@ -2,6 +2,8 @@ import { useRef, type ReactNode } from "react";
 
 import {
   dispatchCommandPalette,
+  getCommandPaletteReturnFocus,
+  isCommandPalettePopupMounted,
   useCommandPaletteMount,
   useCommandPaletteStore,
 } from "../commandPaletteStore";
@@ -52,7 +54,17 @@ export function CommandPalette({ children }: { children: ReactNode }) {
             eventDetails.cancel();
             return;
           }
+          const closedBeforePopupMounted = !open && !isCommandPalettePopupMounted();
           setOpen(open);
+          if (closedBeforePopupMounted) {
+            requestAnimationFrame(() => {
+              if (useCommandPaletteStore.getState().open || isCommandPalettePopupMounted()) return;
+              const target = getCommandPaletteReturnFocus();
+              if (target instanceof HTMLElement && target.isConnected) {
+                target.focus();
+              }
+            });
+          }
         }}
       >
         <div className="contents" inert={state.open}>

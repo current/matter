@@ -3,16 +3,15 @@ import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAda
 import {
   CommandId,
   EventId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  matterRoomThreadId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ScheduledTaskId,
+  RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { formatGeneratedBranchName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
@@ -843,6 +842,91 @@ it.live("a message to another provider after Stop during setup waits, so nothing
   ),
 );
 
+it.live.each([
+  // The agent already works in the worktree, so its packages must still finish installing.
+  {
+    name: "leaves a background setup script running",
+    holdsAgent: false,
+    expected: { phase: "done", script: "done", keepsWorktree: true },
+  },
+  {
+    name: "cancels a setup script the agent waits for",
+    holdsAgent: true,
+    expected: { phase: "cancelled", script: "skipped", keepsWorktree: false },
+  },
+])("Stop $name", ({ holdsAgent, expected }) =>
+  withGitRepo("launch-stop-setup-", ({ repo }) =>
+    Effect.gen(function* () {
+      const scriptStarted = yield* Deferred.make<void>();
+      const scriptExited = yield* Deferred.make<void>();
+      const fixture = makeLaunchFixture({
+        workspaceRoot: repo,
+        runSetup: ({ worktreePath }) =>
+          Effect.succeed({
+            status: "started" as const,
+            scriptId: "install",
+            scriptName: "Install",
+            scriptCommand: "npm install",
+            terminalId: "setup-install",
+            cwd: worktreePath,
+            async: !holdsAgent,
+            completion: Deferred.succeed(scriptStarted, undefined).pipe(
+              Effect.andThen(Deferred.await(scriptExited)),
+              Effect.as({ exitCode: 0, durationMs: 0 }),
+            ),
+          }),
+      });
+      yield* Effect.gen(function* () {
+        const launches = yield* ThreadLaunch.ThreadLaunchService;
+        const tracker = yield* WorktreeSetupTracker.WorktreeSetupTracker;
+        const threads = yield* ThreadManagement.ThreadManagementService;
+        const { threadId, projection } = yield* launches.launch(
+          launchInput({
+            command: "command:launch:stop-setup",
+            thread: "thread:stop-setup",
+            message: "Start",
+            workspace: { type: "worktree", baseRef: "main" },
+          }),
+        );
+        yield* Deferred.await(scriptStarted);
+        if (!holdsAgent) {
+          assert.equal((yield* preparationSettled(threadId)).runs[0]?.status, "starting");
+        }
+        yield* threads.dispatch({
+          type: "run.interrupt",
+          commandId: CommandId.make("command:stop-setup"),
+          threadId,
+          runId: projection.runs[0]!.id,
+        });
+        yield* threads.streamStoredEventsFrom({ threadId }).pipe(
+          Stream.filter(
+            ({ event }) =>
+              event.type === "run.updated" &&
+              (event.payload.status === "interrupted" || event.payload.status === "cancelled"),
+          ),
+          Stream.runHead,
+        );
+        if (!holdsAgent) yield* Deferred.succeed(scriptExited, undefined);
+        const setup = yield* tracker.stream({ threadId }).pipe(
+          Stream.filter((snapshot) => snapshot !== null && snapshot.phase !== "running"),
+          Stream.runHead,
+          Effect.map(Option.getOrThrow),
+        );
+        yield* tracker.awaitWorkspaceRelease(threadId);
+        const { thread } = yield* threads.getThreadProjection(threadId);
+        assert.deepEqual(
+          {
+            phase: setup!.phase,
+            script: setup!.stages.find((stage) => stage.id === "setup-script")!.status,
+            keepsWorktree: thread.worktreePath !== null,
+          },
+          expected,
+        );
+      }).pipe(Effect.provide(fixture.layer));
+    }),
+  ),
+);
+
 const launchInExistingTaskFolder = <E>(
   prefix: string,
   run: (folder: {
@@ -1339,7 +1423,10 @@ it.live("only the matching discussion can provision, deliver and replay a bot's 
           type: "thread.metadata.update",
           threadId,
           commandId: CommandId.make("command:append"),
-          continuation: { messageId: MessageId.make("private"), text: "private" },
+          continuation: {
+            messageId: MessageId.make("private"),
+            resumeRunId: RunId.make("private"),
+          },
         })
         .pipe(Effect.flip);
       assert.equal(

@@ -1,7 +1,7 @@
 import type { ArtifactRevision } from "@t3tools/shared/matterArtifactReader";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FileSystem from "effect/FileSystem";
-import { identity } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Path from "effect/Path";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -144,7 +144,7 @@ export const optional = Effect.map(
       configured: Effect.succeed(false),
       hosted: null,
       claimHosted: Effect.fn("ArtifactSharePublisher.claimHosted")(() => noHost),
-      serialize: identity,
+      serialize: Function.identity,
     }),
   ),
 );

@@ -2,7 +2,7 @@ import type {
   MatterBotCalendarAccess as AccessRequest,
   MatterBotCalendarDiscovery,
   MatterBotCalendarState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCalendar";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";
 import { gmailErrorCode } from "./matterBotGmailApi";

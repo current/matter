@@ -1,15 +1,13 @@
-import type {
-  ClaudeCloudAccountStatus,
-  ClaudeCloudAddonSettings as ClaudeCloudSettingsValue,
-  ClaudeCloudOffloadAdvice,
-  ClaudeCloudOffloadPolicy,
-  ClaudeCloudSettingsPatch,
-  ClaudeCloudStatus,
-} from "@t3tools/contracts";
 import {
+  type ClaudeCloudAccountStatus,
+  type ClaudeCloudAddonSettings as ClaudeCloudSettingsValue,
+  type ClaudeCloudOffloadAdvice,
+  type ClaudeCloudOffloadPolicy,
+  type ClaudeCloudSettingsPatch,
+  type ClaudeCloudStatus,
   CLAUDE_CLOUD_DELEGATION_RULES_MAX_LENGTH,
   ClaudeCloudOffloadPolicy as OffloadPolicySchema,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useState } from "react";
 

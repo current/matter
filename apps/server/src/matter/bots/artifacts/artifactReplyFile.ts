@@ -1,8 +1,8 @@
+import { AgentChatFileAttachment } from "@t3tools/contracts/chatAttachment";
 import {
-  AgentChatFileAttachment,
   MatterBotArtifactCreateRequest,
   type MatterBotArtifactDetail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import { artifactFileStem } from "@t3tools/shared/matterArtifactFile";
 import { artifactDocxBytes, DOCX_MIME } from "@t3tools/shared/matterArtifactDocx";
 import { readTableDocument, tableCsv } from "@t3tools/shared/matterArtifactTable";

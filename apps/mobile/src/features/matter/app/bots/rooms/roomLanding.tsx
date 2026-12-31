@@ -10,7 +10,7 @@ import {
   type RoomLiveRow,
   type RoomPost,
 } from "@t3tools/client-runtime/matter/bot-landing";
-import type { MatterBotAvatar as BotAvatar } from "@t3tools/contracts";
+import type { MatterBotAvatar as BotAvatar } from "@t3tools/contracts/matterNativeBots";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {

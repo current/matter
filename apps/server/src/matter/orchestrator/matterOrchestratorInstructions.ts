@@ -1,4 +1,4 @@
-import type { MatterOrchestratorAsk } from "@t3tools/contracts";
+import type { MatterOrchestratorAsk } from "@t3tools/contracts/matterOrchestrator";
 
 /** What every turn of a thread in Orchestrate mode reads; the eval imports it as is. */
 const MATTER_ORCHESTRATOR_INSTRUCTIONS = `You lead this thread as its orchestrator. You coordinate; subagents implement.

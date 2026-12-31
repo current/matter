@@ -1,5 +1,5 @@
 import { connectorApproval } from "@t3tools/client-runtime/matter/bot-cards";
-import { AuthAccessWriteScope } from "@t3tools/contracts";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import { useGT } from "gt-react";
 import { useEnvironmentScope } from "../../../../state/session";
 import { Input } from "../../../ui/input";

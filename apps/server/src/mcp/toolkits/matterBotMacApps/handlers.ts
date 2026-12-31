@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, type RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import * as MacApps from "../../../matter/bots/macApps/MatterBotMacAppsService.ts";
 import type { Input, Operation } from "../../../matter/bots/macApps/operations.ts";

@@ -1,6 +1,6 @@
 // What opens the update dialog, the choice to update when the chats finish, and what the last
 // update brought. Apart from the dialog, which loads after the first screen.
-import { MatterWhatsNewEntry } from "@t3tools/contracts";
+import { MatterWhatsNewEntry } from "@t3tools/contracts/matterWhatsNew";
 import { type MatterWhatsNew } from "@t3tools/shared/matterWhatsNew";
 import * as Schema from "effect/Schema";
 import { useSyncExternalStore } from "react";

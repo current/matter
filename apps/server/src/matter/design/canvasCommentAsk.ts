@@ -1,9 +1,9 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   CanvasCommentChangeInput,
   CanvasCommentThread,
   CanvasWork,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 
 /** Older messages beyond this are left out of the ask, newest kept. */
 const MAX_TRANSCRIPT_CHARS = 12_000;

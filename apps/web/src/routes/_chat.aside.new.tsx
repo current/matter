@@ -1,4 +1,4 @@
-import { ASIDE_ADDON_ID } from "@t3tools/contracts";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
 import { createFileRoute } from "@tanstack/react-router";
 
 import { useIsAddonEnabled } from "../addons/useAddonRegistry";

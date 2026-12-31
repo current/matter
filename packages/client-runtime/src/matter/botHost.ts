@@ -1,4 +1,4 @@
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 
 /** The computer this device creates new bots on, when the person chose one. */
 export const BOT_DEFAULT_HOST_STORAGE_KEY = "mattr:bots:default-host:v1";

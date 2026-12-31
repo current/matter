@@ -1,6 +1,6 @@
 import { Ajv } from "ajv";
 import { hashToolInput } from "@t3tools/provider-core/server/McpProviderSessions";
-import type { MatterBotConnectionTool } from "@t3tools/contracts";
+import type { MatterBotConnectionTool } from "@t3tools/contracts/matterBotConnections";
 
 type Args = Record<string, unknown>;
 export type Entry = MatterBotConnectionTool & { server: string; id: string };

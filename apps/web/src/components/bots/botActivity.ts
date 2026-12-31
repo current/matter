@@ -1,4 +1,4 @@
-import type { BotActivityState } from "@t3tools/contracts";
+import type { BotActivityState } from "@t3tools/contracts/matterBots";
 import { msg } from "gt-react";
 
 export const BOT_ACTIVITY_LABELS: Readonly<Record<BotActivityState, string>> = {

@@ -1,10 +1,10 @@
 import * as Publisher from "./ArtifactSharePublisher.ts";
 import { decodeHostedKey, hostedUrl, isHostedKey } from "./HostedPages.ts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   MatterChatArtifactShareRequest,
   MatterChatArtifactDetail,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

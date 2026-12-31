@@ -1,4 +1,7 @@
-import { AGENTMAIL_FREE_INBOX_LIMIT, type MatterBotEmailAccountInbox } from "@t3tools/contracts";
+import {
+  AGENTMAIL_FREE_INBOX_LIMIT,
+  type MatterBotEmailAccountInbox,
+} from "@t3tools/contracts/matterBotEmail";
 import { T, useGT, Var } from "gt-react";
 import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";

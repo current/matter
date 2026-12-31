@@ -2,7 +2,7 @@
 // and a label with the component glyph and name, and component rows dragged from the Components
 // panel drop onto frames as fresh instances. Mounted inside the selection overlay.
 
-import type { DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_INSTANCE_OF_ATTRIBUTE,
   designComponentWouldCycle,

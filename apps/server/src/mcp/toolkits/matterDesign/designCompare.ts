@@ -1,15 +1,17 @@
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   designCompareViewport,
-  OrchestratorMcpFailure,
   resolveDesignFrameLiveUrl,
-  type DesignFrame,
-  type PreviewAutomationError,
-  type PreviewAutomationOperation,
-  type PreviewAutomationResizeResult,
-  type PreviewAutomationSnapshot,
-  type PreviewAutomationStatus,
-  type PreviewTabId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designLiveUrl";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { PreviewTabId } from "@t3tools/contracts/preview";
+import type {
+  PreviewAutomationError,
+  PreviewAutomationOperation,
+  PreviewAutomationResizeResult,
+  PreviewAutomationSnapshot,
+  PreviewAutomationStatus,
+} from "@t3tools/contracts/previewAutomation";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 

@@ -6,7 +6,7 @@ import type {
   ClaudeCloudRemoteSessionsResponse,
   ClaudeCloudSettingsPatch,
   ClaudeCloudStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import { matterErrorText } from "./matterErrorText";
 
 import { type MatterApiConfig, matterApiRequest } from "./matterApi";

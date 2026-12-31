@@ -8,7 +8,7 @@ import {
   type CanvasTokenKind,
   type CanvasTokenOperation,
   type CanvasWork,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   designTokenCycles,
   designTokenModes,

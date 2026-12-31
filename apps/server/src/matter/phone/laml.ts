@@ -1,7 +1,7 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/node-builtin-import, effecttsgo/extends-native-error -- Small REST client at the adapter boundary; the call session drives it from callbacks.
 import * as NodeCrypto from "node:crypto";
 
-import type { PhoneProvider } from "@t3tools/contracts";
+import type { PhoneProvider } from "@t3tools/contracts/matterPhone";
 
 /**
  * A Twilio-compatible ("LaML") REST client: SignalWire's compatibility API and Twilio itself

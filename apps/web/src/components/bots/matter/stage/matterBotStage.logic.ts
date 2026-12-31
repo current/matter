@@ -2,7 +2,7 @@ import {
   isMatterBotControlStep,
   type MatterBotComputerSleepReason,
   type MatterBotComputerStep,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotComputerSteps";
 
 export type StageTrailFilter = "all" | "browser" | "control";
 

@@ -4,12 +4,12 @@ import type {
   BotCardStatusKey,
   CardTone,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterBotCardActionName,
   MatterBotCardKind,
   MatterBotCardOf,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 import type { useGT } from "gt-react-native";

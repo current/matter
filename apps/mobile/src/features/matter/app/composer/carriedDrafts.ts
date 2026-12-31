@@ -1,10 +1,6 @@
-import type {
-  EnvironmentId,
-  MessageId,
-  ProjectId,
-  RuntimeMode,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, MessageId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 
 import type { TurnCommandMetadata } from "../../../../lib/commandMetadata";
 import { scopedProjectKey, scopedThreadKey } from "../../../../lib/scopedEntities";

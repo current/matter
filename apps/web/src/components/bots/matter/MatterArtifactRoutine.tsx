@@ -1,4 +1,6 @@
-import type { MatterBotArtifact, ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import { useGT, useMessages } from "gt-react";
 import { useEnvironmentQuery } from "../../../state/query";
 import { serverEnvironment } from "../../../state/server";

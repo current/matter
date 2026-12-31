@@ -1,9 +1,10 @@
 import { ReadAloudSection } from "../../../../../settings/ReadAloudSection";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
-import { CLOUD_SPEECH_LABELS, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CLOUD_SPEECH_LABELS } from "@t3tools/contracts/speech";
 import { speechModelDownloadPercent } from "@t3tools/shared/speech";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from "expo-audio";
 import type { SFSymbol } from "expo-symbols";
 import { msg, useGT, useMessages, type Msg } from "gt-react-native";

@@ -5,11 +5,9 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  isManagedDriverAllowed,
-  type ProviderAuthResponse,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { isManagedDriverAllowed } from "@t3tools/contracts/managedPolicy";
+import type { ProviderAuthResponse } from "@t3tools/contracts/providerSetup";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT } from "gt-react-native";
 import { useRef, useState } from "react";
 
@@ -19,7 +17,7 @@ import { environmentPresentations } from "../../../../../state/presentation";
 import { useEnvironmentQuery } from "../../../../../state/query";
 import { serverEnvironment } from "../../../../../state/server";
 import { useAtomCommand } from "../../../../../state/use-atom-command";
-import { CLAUDE_DRIVER } from "../../../../settings/claude-accounts";
+import { CLAUDE_DRIVER } from "./claudeAccounts";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 
 /** Whether the app can sign a provider in or out itself. */

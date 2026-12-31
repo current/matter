@@ -4,11 +4,11 @@ import {
   hostedStorageNote,
   shareHostName,
 } from "@t3tools/client-runtime/matter/share-hosting";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterArtifactHosting,
   MatterArtifactLinkHost,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterArtifactLinks";
 import { useRouter } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 

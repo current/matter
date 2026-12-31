@@ -1,15 +1,12 @@
 import { assert, it } from "@effect/vitest";
+import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_DEFAULT_SETTINGS,
   type ClaudeCloudAddonSettings,
   type ClaudeCloudStatus,
-  EnvironmentId,
-  NodeId,
-  type OrchestratorMcpDelegateTaskResult,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
+import type { OrchestratorMcpDelegateTaskResult } from "@t3tools/contracts/orchestratorMcp";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

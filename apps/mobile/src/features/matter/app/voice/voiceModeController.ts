@@ -19,7 +19,7 @@ import {
   type VoiceRuntimeEvent,
   type VoiceRuntimeState,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { voiceLocalCommand } from "../../../../../../../matter/voice-assistant/voiceLocalCommand";
 import {

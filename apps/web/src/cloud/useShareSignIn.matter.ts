@@ -4,7 +4,7 @@ import {
   settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { useT3ConnectAuthPrompt } from "../components/clerk/useT3ConnectAuthPrompt";

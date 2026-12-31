@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, ProjectId, RunId } from "@t3tools/contracts";
+import { ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import {

@@ -2,9 +2,9 @@ import { isRoomPass, isPlaceholderText, stripNoResponseReply } from "./turns/sil
 import {
   matterBotRoomDeliveryBody,
   matterBotRoomRecipients,
-  type MatterBot,
   type MatterBotRoomMessage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 
 type Member = Pick<MatterBot, "id" | "handle" | "name">;
 

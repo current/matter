@@ -1,5 +1,5 @@
 import type { BotDigest } from "@t3tools/client-runtime/matter/bot-digest";
-import type { MatterBotActivity } from "@t3tools/contracts";
+import type { MatterBotActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react-native";
 import { Pressable, useColorScheme } from "react-native";
 

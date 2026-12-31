@@ -1,5 +1,5 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBotRoomMessage } from "@t3tools/contracts";
+import type { MatterBotRoomMessage } from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, TextInput, View } from "react-native";

@@ -1,7 +1,8 @@
 import { decisionHeading } from "./decisionCopy";
 import { DecisionVisuals } from "./DecisionVisuals";
 import { DecisionPlanActions } from "./DecisionPlanActions";
-import type { EnvironmentId, MatterDecision, MatterDecisionAction } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision, MatterDecisionAction } from "@t3tools/contracts/matterDecisions";
 import { useGT } from "gt-react";
 import { useState } from "react";
 import { Button } from "../ui/button";
@@ -106,7 +107,6 @@ export function MatterDecisionRow({
       <label key={o.id} className="flex items-center gap-2 rounded-md p-1 hover:bg-muted">
         {multi ? (
           <Checkbox
-            variant="contrast"
             checked={picked.includes(o.id)}
             onCheckedChange={(checked) =>
               setPicked(checked ? [...picked, o.id] : picked.filter((id) => id !== o.id))

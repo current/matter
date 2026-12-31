@@ -14,13 +14,15 @@ import {
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
-import { matterBotFamilyBotId, type ScopedProjectRef, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 import { machinesAwayAtom } from "../../state/presentation";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { useGT, plural, part } from "gt-react";
 import { CheckIcon, ArrowRightIcon, GitBranchIcon, MonitorIcon } from "lucide-react";
 import { useState } from "react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useDelegatedUnderParent, useQuietThreadShells } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";

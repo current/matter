@@ -1,4 +1,5 @@
-import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { useEffect, useEffectEvent, useId, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet, View, type ColorValue } from "react-native";

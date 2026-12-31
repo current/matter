@@ -45,7 +45,7 @@ import {
 import { createVoicePhraseChunker, type VoicePhraseChunker } from "./voicePhraseChunker.ts";
 import { createVoiceTtsPool, type VoiceTtsPool, type VoiceTtsSpeaker } from "./voiceTts.ts";
 
-import { MATTER_VOICE_ENDPOINTS } from "@t3tools/contracts";
+import { MATTER_VOICE_ENDPOINTS } from "@t3tools/contracts/matterVoiceSession";
 import { voiceSpeech } from "./voiceSpeech.ts";
 import { deepgramProblem, voiceModelProblem } from "./voiceProblems.ts";
 import { formatVoiceAnswerForSpeech } from "./voiceWork.ts";

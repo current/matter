@@ -1,12 +1,11 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   MatterBotReactions,
   MatterRoomReactions,
-  type EnvironmentId,
   type MatterBotReactionRequest,
   type MatterRoomReactionRequest,
   type MatterMessageReaction,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotReactions";
 import * as Schema from "effect/Schema";
 
 export type ReactionTarget = { botId: string; threadId: ThreadId } | { roomId: string };

@@ -1,9 +1,9 @@
+import { RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import {
   ASIDE_THREAD_ID_PREFIX,
-  RuntimeRequestId,
   type AsidePendingQuestion,
   type AsideTranscriptResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 import { asideQuestionId, type AsideActivity } from "@t3tools/client-runtime/matter/aside";
 import { msg } from "gt-react";
 

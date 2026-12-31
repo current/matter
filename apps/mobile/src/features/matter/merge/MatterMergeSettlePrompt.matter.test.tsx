@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, type ServerConfig } from "@t3tools/contracts";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import type { ReactNode } from "react";
 import { act } from "react";

@@ -2,14 +2,11 @@ import {
   botModelSelectionAction,
   switchBotModelSelection,
 } from "@t3tools/client-runtime/matter/new-bot-models";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  matterBotMainThreadId,
-  ProjectId,
-  ProviderInstanceId,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { expect, it } from "vite-plus/test";
 
 import {

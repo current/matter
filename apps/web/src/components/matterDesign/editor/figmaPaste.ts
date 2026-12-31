@@ -2,15 +2,15 @@
 // layers (anything else, or into a selection), then the fonts it names are added to the work
 // and one toast lists what could not come over.
 
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   DESIGN_CANVAS_MAX_SOURCE_BYTES,
   DESIGN_FRAME_MAX_HEIGHT,
   DESIGN_FRAME_MAX_WIDTH,
   DESIGN_FRAME_MIN_SIZE,
-  type CanvasWork,
   type DesignFrame,
   type DesignLayerEdit,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { msg, plural, part } from "gt-react";

@@ -1,10 +1,8 @@
 import { it } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  type ResolvedMcpServer,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { suggestedSharedMcpScope } from "@t3tools/shared/matterSharedMcp";
 import * as Effect from "effect/Effect";
 import { describe, expect } from "vite-plus/test";

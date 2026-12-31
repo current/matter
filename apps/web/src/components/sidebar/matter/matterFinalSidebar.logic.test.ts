@@ -1,12 +1,7 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../../../test-fixtures";
@@ -210,6 +205,20 @@ describe("subagent trees", () => {
     const index = indexChildrenByParent(children);
     const needsChildParents = parentsWithNeedsChild(index);
     expect([...needsChildParents].toSorted()).toEqual(["local:archived", parent.key, settled.key]);
+  });
+
+  it("doesn't raise a parent for a subagent that was not allowed to do something", () => {
+    const stopped = under(
+      item("stopped", {
+        ...subagentOf("parent"),
+        source: { latestRunPermissionDenied: true } as NonNullable<
+          ThreadFixtureOverrides["source"]
+        >,
+      }),
+      parent.key,
+    );
+    expect(stopped.needsKind).toBe("blocked");
+    expect(parentsWithNeedsChild(indexChildrenByParent([stopped])).size).toBe(0);
   });
 
   it("labels children with elapsed time, a raised hand, or done", () => {

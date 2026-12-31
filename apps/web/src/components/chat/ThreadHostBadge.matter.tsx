@@ -1,9 +1,6 @@
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { T, Var, useGT } from "gt-react";
 import { useIsClaudeCloudThread } from "../../lib/claudeCloudThread.matter";
 import { useEnvironment, usePrimaryEnvironmentId } from "../../state/environments";

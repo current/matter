@@ -1,10 +1,8 @@
-import {
-  NodeId,
-  ThreadId,
-  type EnvironmentId,
-  type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { NodeId, ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import type { ReactNode } from "react";
 import { act } from "react";

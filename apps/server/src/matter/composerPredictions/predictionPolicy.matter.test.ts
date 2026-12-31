@@ -1,16 +1,13 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  type OrchestrationV2RuntimeRequest,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { MessageId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2RuntimeRequest,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 
 import {
@@ -56,6 +53,33 @@ describe("predictionRoutes", () => {
     provider("claude-alt", "claudeAgent"),
     provider("codex", "codex"),
   ];
+
+  it("never spends past an account's included usage unless the user allows it", () => {
+    const overage = provider("overage", "claudeAgent", {
+      usageLimits: {
+        checkedAt: "2026-11-26T11:00:00.000Z",
+        windows: [
+          {
+            id: "seven_day",
+            kind: "weekly",
+            label: "Weekly",
+            usedPercent: 100,
+            overageAllowed: true,
+          },
+        ],
+      },
+    });
+    const input = {
+      providers: [overage],
+      threadInstanceId: overage.instanceId,
+      excludedInstanceIds: [],
+      nowMs,
+    };
+    assert.deepStrictEqual(routeIds(input), []);
+    assert.deepStrictEqual(routeIds({ ...input, mayUsePaidOverage: () => true }), [
+      "claude:overage:claude-sonnet-5-5",
+    ]);
+  });
 
   it("keeps an account on its own endpoint to its own threads", () => {
     const gateway = provider("gateway", "claudeAgent", {

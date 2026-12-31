@@ -1,4 +1,5 @@
-import type { CanvasPage, DesignFrame } from "@t3tools/contracts";
+import type { CanvasPage } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { expect, it } from "vite-plus/test";
 
 import { answerCanvasRenderRequest } from "./canvasExport";

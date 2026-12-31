@@ -6,15 +6,16 @@ import {
   EnvironmentId,
   MessageId,
   NodeId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -117,6 +118,8 @@ function timelineCtx(options?: {
     onRespondToApproval: undefined,
     citationRequest: null,
     onReplyToResponse: undefined,
+    onCiteAssistantText: undefined,
+    onAskAssistantTextInSideChat: undefined,
     listRef: { current: null },
     timestampFormat: options?.timestampFormat ?? "24-hour",
     routeThreadKey: `${ENVIRONMENT}:${THREAD}`,

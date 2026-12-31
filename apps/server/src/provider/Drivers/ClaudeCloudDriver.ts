@@ -1,10 +1,10 @@
 import {
   CLAUDE_CLOUD_DRIVER_KIND,
   claudeCloudAccountInstanceId,
-  type ClaudeSettings,
-  type OrchestrationV2ProviderCapabilities,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ClaudeSettings } from "@t3tools/contracts/settings";
 import {
   defaultProviderContinuationIdentity,
   type ProviderDriver,

@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { matterBotFamilyBotId } from "@t3tools/contracts";
+import { matterBotFamilyBotId } from "@t3tools/contracts/orchestrationV2";
 import { linkOptions } from "@tanstack/react-router";
 
 /**

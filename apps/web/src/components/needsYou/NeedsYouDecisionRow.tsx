@@ -1,6 +1,6 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 
 import { useThreadActions } from "../../hooks/useThreadActions";

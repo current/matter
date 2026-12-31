@@ -1,14 +1,10 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  EnvironmentId,
-  NodeId,
-  ProjectId,
-  ThreadId,
-  type ProjectScript,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { EnvironmentId, NodeId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectScript } from "@t3tools/contracts/project";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -394,7 +390,7 @@ describe("MatterThreadRibbon", () => {
       <Ribbon width={1200} onRunProjectScript={onRunProjectScript} />,
     );
     await page.getByRole("button", { name: "More thread actions" }).click();
-    await expect.element(page.getByRole("menuitem", { name: "Open in Cursor" })).toBeVisible();
+    await expect.element(page.getByRole("menuitem", { name: "Open in Grok Build" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Open in…" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Run dev" })).toBeVisible();
     await expect.element(page.getByRole("menuitem", { name: "Project actions" })).toBeVisible();

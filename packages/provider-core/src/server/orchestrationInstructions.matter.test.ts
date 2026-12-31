@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest";
 
 import {
   acpEffectiveInteractionMode,
-  buildT3AcpInstructions,
+  t3AcpInstructions,
   t3AcpPromptWithInstructions,
   withMatterGoalModeInstructions,
 } from "./orchestrationInstructions.ts";
@@ -40,8 +40,8 @@ describe("Matter interaction mode instructions", () => {
   it("keeps ACP's Default mode text for Goal, since Goal edits like Default", () => {
     const state = { hasT3Mcp: false, hasDeviceTools: false, hasBrowserTools: false } as const;
     assert.equal(
-      buildT3AcpInstructions({ ...state, interactionMode: "goal" }),
-      buildT3AcpInstructions({ ...state, interactionMode: "default" }),
+      t3AcpInstructions({ ...state, interactionMode: "goal" }),
+      t3AcpInstructions({ ...state, interactionMode: "default" }),
     );
     const leavingPlan = t3AcpPromptWithInstructions({
       prompt: "go",
@@ -91,9 +91,9 @@ describe("Matter interaction mode instructions", () => {
       toolExposure: "deferred-proxy",
     } as const;
     const plain = { ...proxy, toolExposure: undefined };
-    assert.include(buildT3AcpInstructions(proxy), "tool_call({ name, arguments })");
-    assert.include(buildT3AcpInstructions(proxy), "matter_artifact_create");
-    assert.notInclude(buildT3AcpInstructions(plain), "tool_call(");
+    assert.include(t3AcpInstructions(proxy), "tool_call({ name, arguments })");
+    assert.include(t3AcpInstructions(proxy), "matter_artifact_create");
+    assert.notInclude(t3AcpInstructions(plain), "tool_call(");
 
     assert.equal(
       t3AcpPromptWithInstructions({ prompt: "Hi.", state: proxy, systemPromptState: proxy }),

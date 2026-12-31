@@ -1,4 +1,4 @@
-import { type MatterBotCard } from "@t3tools/contracts";
+import type { MatterBotCard } from "@t3tools/contracts/matterBotCards";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

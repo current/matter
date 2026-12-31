@@ -8,7 +8,7 @@ import { useQueuedThreadKeys } from "../../../../state/use-thread-outbox";
 import { useThreadListSelection } from "../../../threads/ThreadListSelectionBar";
 import { useThreadListSnoozePresets } from "../../../threads/useThreadList";
 import { useIsFocused } from "@react-navigation/native";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { LegendList } from "@legendapp/list/react-native";
 import { useGT } from "gt-react-native";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";

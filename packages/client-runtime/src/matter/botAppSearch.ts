@@ -1,18 +1,20 @@
 import * as Schema from "effect/Schema";
 import { parseGoogleCallbackInput } from "@t3tools/shared/matterBotConnections";
 import {
+  parseGoogleBotConnection,
+  type MatterBotConnection,
+  type MatterBotConnectionsState,
+  type MatterBotConnectionServer,
+  type MatterBotConnectionTool,
+} from "@t3tools/contracts/matterBotConnections";
+import {
   MATTER_BOT_MCP_PRESETS,
   matterBotPresetNeedsClient,
   MatterBotPresetResult,
-  parseGoogleBotConnection,
   searchMatterBotMcpPresets,
-  type MatterBotConnection,
-  type MatterBotConnectionsState,
   type MatterBotMcpPreset,
   type MatterBotPresetInstall,
-  type MatterBotConnectionServer,
-  type MatterBotConnectionTool,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotMcpPresets";
 
 export const INTEGRATION_GALLERY_CATEGORIES = [
   "all",

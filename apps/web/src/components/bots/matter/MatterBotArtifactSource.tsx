@@ -1,4 +1,4 @@
-import type { MatterBotArtifact } from "@t3tools/contracts";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";
 import { useGT } from "gt-react";
 import {

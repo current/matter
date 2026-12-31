@@ -1,4 +1,5 @@
-import type { OrchestrationV2Run, ThreadId, ScheduledTaskId } from "@t3tools/contracts";
+import type { ThreadId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { BOT_ROUTINE_SILENT_REPLY_GUIDANCE } from "../botSystemPrompt.ts";

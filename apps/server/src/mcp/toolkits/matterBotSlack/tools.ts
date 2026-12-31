@@ -1,6 +1,9 @@
-import { OrchestratorMcpFailure, TrimmedNonEmptyString } from "@t3tools/contracts";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Slack from "../../../matter/bots/slack/MatterBotSlackService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";

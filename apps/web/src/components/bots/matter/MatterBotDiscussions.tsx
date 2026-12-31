@@ -5,12 +5,12 @@ import {
   roomDisplayTitle,
   roomRoot,
 } from "@t3tools/client-runtime/matter/room-discussions";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type MatterBotRoom,
-  type MatterBotDiscussionCreateRequest,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotRoom,
+  MatterBotDiscussionCreateRequest,
+} from "@t3tools/contracts/matterBotRooms";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { CheckIcon, ChevronDownIcon, PlusIcon } from "lucide-react";

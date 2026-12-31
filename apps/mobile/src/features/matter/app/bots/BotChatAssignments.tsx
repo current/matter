@@ -1,14 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterBotAssignment,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotAssignment } from "@t3tools/contracts/matterNativeBots";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT } from "gt-react-native";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { View } from "react-native";
@@ -27,7 +25,7 @@ import {
 } from "../../../../state/session";
 import { useShellRemovedThread } from "../../../../state/shell";
 import { environmentThreadDetails } from "../../../../state/threads";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { matterBotsActions, useMachineBot, type MachineBot } from "../api/matterBots";
 import { ScrollWell } from "../chat/cards/ScrollWell";
 import { SettledRow } from "../chat/cards/SettledRow";

@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts";
+import type { MatterTaskStatus, MatterTaskThreadRef } from "@t3tools/contracts/matterTasks";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useGT, useMessages } from "gt-react-native";
 import { useEffect, useState } from "react";

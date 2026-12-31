@@ -3,7 +3,7 @@
 // words while they are heard and sent, words that reached nobody, and the turns older sessions
 // saved on the chat's machine. The web app and the phone share it, each feeding it its own session.
 
-import { matterVoiceMessageTurn } from "@t3tools/contracts";
+import { matterVoiceMessageTurn } from "@t3tools/contracts/matterVoice";
 import { withoutSpeechTags } from "@t3tools/shared/matterSpeechTags";
 import * as DateTime from "effect/DateTime";
 

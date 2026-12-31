@@ -1,4 +1,4 @@
-import type { DesignLayerEdit } from "@t3tools/contracts";
+import type { DesignLayerEdit } from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_LAYER_ATTRIBUTE } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { useState } from "react";
 import { useGT, plural, part } from "gt-react";

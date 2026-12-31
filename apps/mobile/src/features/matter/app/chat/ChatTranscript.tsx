@@ -30,13 +30,11 @@ import {
   type ThreadHistoryAutoLoadViewport,
   type ThreadSyncError,
 } from "@t3tools/client-runtime/state/threads";
-import {
-  isDelegatedAppThread,
-  PROVIDER_DISPLAY_NAMES,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import { isDelegatedAppThread } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useGT, useMessages } from "gt-react-native";
 import {
   use,
@@ -100,7 +98,7 @@ import {
   finishThreadMessageJump,
   pendingThreadMessageJump,
   subscribeThreadMessageJump,
-} from "../../../threads/threadMessageJump";
+} from "@t3tools/client-runtime/thread-message-jump";
 import {
   finishThreadRequestFocus,
   matchesThreadRequestFocus,

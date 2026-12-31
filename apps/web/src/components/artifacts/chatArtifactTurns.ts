@@ -1,6 +1,6 @@
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
 import { isCompleteTurnItemRow } from "@t3tools/client-runtime/state/threads";
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import { artifactPlainText } from "@t3tools/shared/matterArtifactExcerpt";
 import { chatArtifactFromToolItem } from "@t3tools/shared/toolOutput";
 

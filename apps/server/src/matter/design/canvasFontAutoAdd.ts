@@ -1,5 +1,6 @@
 import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
-import type { CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredFontFamilies } from "@t3tools/shared/matterDesign/designCanvasFonts";
 import { designFontFamily } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import type { makeCanvasFontService } from "./canvasFonts.ts";

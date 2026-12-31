@@ -1,9 +1,7 @@
-import type {
-  PlanId,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { PlanId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   nextInteractionMode,
   providerHasNativeGoals,

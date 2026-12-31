@@ -3,9 +3,9 @@ import {
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-  type MatterDecision,
-  type WorkflowRun,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
+import type { WorkflowRun } from "@t3tools/contracts/workflow";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildNeedsYou } from "./needsYou.ts";

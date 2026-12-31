@@ -1,11 +1,10 @@
 import { openDiscussions, roomRoot } from "@t3tools/client-runtime/matter/room-discussions";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterBotDiscussionCreateRequest,
-  type MatterBotRoom,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotDiscussionCreateRequest,
+  MatterBotRoom,
+} from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 

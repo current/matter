@@ -1,4 +1,5 @@
-import { Schema, SchemaTransformation } from "effect";
+import * as Schema from "effect/Schema";
+import * as SchemaTransformation from "effect/SchemaTransformation";
 import { ProjectId, ThreadId, TrimmedNonEmptyString } from "../baseSchemas.ts";
 import {
   DESIGN_CANVAS_MAX_FRAMES,

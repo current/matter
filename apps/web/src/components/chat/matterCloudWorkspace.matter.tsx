@@ -1,14 +1,14 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   CLAUDE_CLOUD_DRIVER_KIND,
   claudeCloudAccountInstanceId,
   claudeCloudInstanceId,
-  type EnvironmentId,
   isClaudeCodeDriver,
-  type ModelSelection,
-  type ProviderInstanceId,
-  RuntimeMode,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
 import { useEffect } from "react";

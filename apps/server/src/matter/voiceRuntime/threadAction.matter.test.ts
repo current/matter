@@ -1,13 +1,8 @@
 import { assert, it } from "@effect/vitest";
-import {
-  MATTER_GLOBAL_VOICE_FIXTURES as fixtures,
-  matterBotMainThreadId,
-  EnvironmentId,
-  NodeId,
-  ThreadId,
-  ProjectId,
-  RunId,
-} from "@t3tools/contracts";
+import { EnvironmentId, NodeId, ThreadId, ProjectId, RunId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_GLOBAL_VOICE_FIXTURES as fixtures } from "@t3tools/contracts/matterGlobalVoice";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { MatterVoiceWork } from "@t3tools/contracts/matterVoiceSession";
 import * as Effect from "effect/Effect";
 import * as Clock from "effect/Clock";
 import type {
@@ -211,7 +206,6 @@ it.effect("commits each action once, reports actual delivery, and rechecks held 
 );
 
 import { formatVoiceAnswerForSpeech, VoiceWork } from "./voiceWork.ts";
-import type { MatterVoiceWork } from "@t3tools/contracts";
 it("tracks four independent results in reverse order and cancels only the requested run", async () => {
   const jobs = new VoiceWork();
   const events: MatterVoiceWork[] = [];

@@ -1,10 +1,7 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveMatterLimitBand } from "./limitBand.ts";
@@ -102,6 +99,20 @@ describe("deriveMatterLimitBand", () => {
   it("names the exhausted window when the account is blocked", () => {
     const result = band([account("claudeAgent", [session(100), weekly(99)])]);
     expect(result).toMatchObject({ blocked: true, window: { id: "five_hour" } });
+  });
+
+  it("warns without blocking when the account may go over its limit", () => {
+    const result = band([account("claudeAgent", [weekly(100, { overageAllowed: true })])]);
+    expect(result).toMatchObject({ blocked: false, window: { id: "seven_day" } });
+  });
+
+  it("offers an account in overage only once the current one is blocked", () => {
+    const overage = account("claude-alt-2", [weekly(100, { overageAllowed: true })]);
+    expect(band([account("claudeAgent", [weekly(96)]), overage])?.target).toBeNull();
+    expect(band([account("claudeAgent", [weekly(100)]), overage])?.target).toEqual({
+      ...selection,
+      instanceId: "claude-alt-2",
+    });
   });
 
   it("ignores windows that already reset", () => {

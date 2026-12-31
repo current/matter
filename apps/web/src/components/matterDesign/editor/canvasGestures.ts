@@ -1,7 +1,7 @@
 // The geometry of canvas gestures, apart from React: resize handles, drag positions, and where a
 // dragged flow layer would drop inside its layout.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_LAYER_ATTRIBUTE,
   DESIGN_VOID_TAGS,

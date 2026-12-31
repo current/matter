@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { compactAge } from "@t3tools/client-runtime/matter/timeline-feed";
 import { readWorkflowQuestion } from "@t3tools/client-runtime/workflows";
-import type { EnvironmentId, WorkflowQuestion, WorkflowRun } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { WorkflowQuestion, WorkflowRun } from "@t3tools/contracts/workflow";
 import { useGT } from "gt-react";
 import { WorkflowIcon } from "lucide-react";
 import { useState } from "react";

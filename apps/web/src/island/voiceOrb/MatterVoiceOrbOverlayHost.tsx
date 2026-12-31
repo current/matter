@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import {
   bargeInVoiceAssistant,

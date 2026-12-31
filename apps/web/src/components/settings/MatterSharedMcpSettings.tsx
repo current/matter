@@ -1,4 +1,5 @@
-import { DEFAULT_SERVER_SETTINGS, type MatterSharedMcpScope } from "@t3tools/contracts";
+import type { MatterSharedMcpScope } from "@t3tools/contracts/matterSharedMcp";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { suggestedSharedMcpScope } from "@t3tools/shared/matterSharedMcp";
 import { useGT } from "gt-react";
 

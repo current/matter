@@ -1,4 +1,4 @@
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import {
   DESIGN_HOVER_STYLE_ATTRIBUTES,

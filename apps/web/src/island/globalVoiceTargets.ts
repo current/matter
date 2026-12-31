@@ -1,10 +1,7 @@
-import {
-  isMatterBotFamilyThread,
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type EnvironmentId,
-  type MatterGlobalVoiceDestination,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterGlobalVoiceDestination } from "@t3tools/contracts/matterGlobalVoice";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { voiceName } from "@t3tools/client-runtime/matter/global-voice";
 import { matterApiConfigFor } from "../addons/matterApi";
 import { appAtomRegistry } from "../rpc/atomRegistry";

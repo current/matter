@@ -6,14 +6,14 @@ import {
   type BotCardAction,
   type BotCardActOutcome,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   matterBotCardActions,
-  type EnvironmentId,
   type MatterBotCard as Card,
   type MatterBotCardActionName,
   type MatterBotCardKind,
   type MatterBotCardRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { connectCardTarget } from "@t3tools/shared/matterBotConnections";
 import type { SFSymbol } from "expo-symbols";
 import { useGT } from "gt-react-native";

@@ -1,5 +1,5 @@
 import type { MenuAction } from "@react-native-menu/menu";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useGT, useMessages } from "gt-react-native";
 import type { ReactNode } from "react";
 import { useColorScheme } from "react-native";
@@ -37,7 +37,9 @@ export function NeedsYouMenu(props: {
     subtitle: gt`Sign in needed on ${{ site: bot.signInSite ?? "" }}`,
     image: matterSymbol("machine"),
   }));
-  const failed = matterStateWord("failed", useMessages());
+  const m = useMessages();
+  const failed = matterStateWord("failed", m);
+  const blocked = matterStateWord("needs", m, "blocked");
   const waiting = gt`Waiting on you`;
   const botName = (chat: (typeof chats)[number]) =>
     chat.botId === null
@@ -49,7 +51,13 @@ export function NeedsYouMenu(props: {
   const actions: MenuAction[] = chats.slice(0, MAX_ITEMS).map((chat) => ({
     id: chat.key,
     title: botName(chat) ?? chat.title,
-    subtitle: chat.failed ? failed : botName(chat) ? chat.title || waiting : waiting,
+    subtitle: chat.failed
+      ? failed
+      : chat.blocked
+        ? blocked
+        : botName(chat)
+          ? chat.title || waiting
+          : waiting,
     image: matterSymbol(chat.failed ? "warning" : "needsYou"),
   }));
   return (

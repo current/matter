@@ -18,15 +18,23 @@ export function resolveDesktopBaseDir(input: {
   readonly platform: NodeJS.Platform;
   readonly t3Home: Option.Option<string>;
 }): string {
-  return Option.getOrElse(normalizeConfiguredBaseDir(input.t3Home), () =>
-    resolveMatterHome({
+  const configured = normalizeConfiguredBaseDir(input.t3Home);
+  if (Option.isNone(configured)) {
+    return resolveMatterHome({
       app: "desktop",
       homeDirectory: input.homeDirectory,
       joinPath: input.joinPath,
       platform: input.platform,
       state: input.isDevelopment ? "dev" : "userdata",
-    }),
-  );
+    });
+  }
+  const baseDir = configured.value;
+  // Same rule as the server's resolveBaseDir, or the two would keep their state in different folders.
+  if (baseDir === "~") return input.homeDirectory;
+  if (baseDir.startsWith("~/") || baseDir.startsWith("~\\")) {
+    return input.joinPath(input.homeDirectory, baseDir.slice(2));
+  }
+  return baseDir;
 }
 
 export function resolveDesktopStateDir(input: {

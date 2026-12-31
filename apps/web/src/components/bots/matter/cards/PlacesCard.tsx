@@ -1,4 +1,4 @@
-import type { MatterBotPlace } from "@t3tools/contracts";
+import type { MatterBotPlace } from "@t3tools/contracts/matterBotCards";
 import { useGT } from "gt-react";
 import { MapPinIcon, CheckIcon } from "lucide-react";
 import { useState } from "react";

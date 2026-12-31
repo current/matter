@@ -1,14 +1,10 @@
 import "../../../index.css";
 import "../../../../../../matter/design.css";
 
-import {
-  type CanvasWork,
-  type DesignFrame,
-  EnvironmentId,
-  ProjectId,
-  type ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

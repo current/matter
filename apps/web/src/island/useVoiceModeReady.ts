@@ -5,9 +5,9 @@ import {
   voiceModeWorks,
   type VoiceModeKeys,
 } from "@t3tools/client-runtime/matter/voice-runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useSyncExternalStore } from "react";
 
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";

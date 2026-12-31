@@ -12,7 +12,7 @@ import {
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { observeResize } from "../../lib/observeResize";
 import { useMatterThreadRibbonEnabled } from "./matterThreadRibbon.logic";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 // Matter's shell slides inline panels by their gap margin as well as their width.
 const PANEL_WIDTH_TRANSITION_PROPERTIES = new Set(["width", "margin-inline-start", "margin-left"]);

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export function settingsTargetsForProject<T extends { readonly environmentId: EnvironmentId }>(
   targets: readonly T[],

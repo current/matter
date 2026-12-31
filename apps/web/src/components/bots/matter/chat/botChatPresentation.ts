@@ -3,8 +3,8 @@ import {
   matterBotLiveFace,
   type MatterBotAvatarState,
 } from "@t3tools/client-runtime/matter/bot-avatar/motion";
-import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { MatterBotActivity, MatterBotAvatar } from "@t3tools/contracts/matterNativeBots";
+import * as Atom from "effect/reactivity/Atom";
 import type { useGT } from "gt-react";
 import { createContext, type ReactNode } from "react";
 

@@ -1,13 +1,14 @@
 import {
-  ChatAttachmentId,
-  type CanvasWork,
-  type ChatAttachment,
-  DESIGN_CANVAS_DISABLED_MESSAGE,
   MessageId,
-  OrchestratorMcpFailure,
-  type ThreadId,
   ThreadId as ThreadIdSchema,
-} from "@t3tools/contracts";
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId, type ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import {
+  type CanvasWork,
+  DESIGN_CANVAS_DISABLED_MESSAGE,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

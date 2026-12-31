@@ -4,7 +4,7 @@ import {
   pinnedBotsFirst,
   primaryBotsFirst,
 } from "@t3tools/client-runtime/matter/bot-pins";
-import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts";
+import type { BotIdentity, BotPendingRequest } from "@t3tools/contracts/matterBots";
 
 export function botKey(
   bot: Pick<BotIdentity, "providerId" | "accountScopeId" | "remoteBotId">,

@@ -9,9 +9,11 @@ import {
 } from "@t3tools/client-runtime/state/presentation";
 import { createMachinesAwayAtom } from "@t3tools/client-runtime/matter/machines-away";
 import { createMcpFailuresAtom } from "@t3tools/client-runtime/tools-settings";
-import type { EnvironmentId, HostPressure, ServerConfig } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { HostPressure } from "@t3tools/contracts/resourceTelemetry";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { shallow } from "zustand/shallow";
 
 import { environmentCatalog } from "../connection/catalog";

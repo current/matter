@@ -2,9 +2,9 @@ import {
   AuthFilesystemReadScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
-  matterBotMainThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { useParams, useSearch } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";

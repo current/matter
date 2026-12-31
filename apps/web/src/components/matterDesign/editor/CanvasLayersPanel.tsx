@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   memo,
   useEffect,
@@ -472,7 +472,6 @@ function LayersPanelBody({ className }: { className?: string | undefined }) {
     const element = list.current;
     const box = event.currentTarget.getBoundingClientRect();
     // How fast the pointer moves: "inside" needs it slow.
-    // oxlint-disable-next-line react/purity -- read in the dragover handler, never during render
     const now = performance.now();
     const last = motion.current;
     const distance = last ? Math.hypot(event.clientX - last.x, event.clientY - last.y) : 0;

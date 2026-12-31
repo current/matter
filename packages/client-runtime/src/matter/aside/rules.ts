@@ -3,7 +3,7 @@ import type {
   AsidePendingQuestion,
   AsideSession,
   AsideTranscriptResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAside";
 
 import {
   resolvePendingUserInputAnswer,

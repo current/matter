@@ -1,5 +1,7 @@
 import { createBotTransfer } from "@t3tools/client-runtime/matter/bot-transfer";
-import { type MatterBot, MatterBotConnectionsState, MatterBotGmailState } from "@t3tools/contracts";
+import { MatterBotConnectionsState } from "@t3tools/contracts/matterBotConnections";
+import { MatterBotGmailState } from "@t3tools/contracts/matterBotGmail";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
 
 import { matterApiRequest, type MatterApiConfig } from "../../../addons/matterApi";

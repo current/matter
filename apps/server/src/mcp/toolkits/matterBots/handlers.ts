@@ -8,18 +8,20 @@ import { searchMemoryNotes } from "../../../matter/bots/memory/memoryQuery.ts";
 import type * as Addons from "../../../bots/AddonConfigService.ts";
 import { fromJsonStringPretty } from "@t3tools/shared/schemaJson";
 import * as Schema from "effect/Schema";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotMemoryLine } from "@t3tools/contracts/matterBotCards";
 import {
   MATTER_ROOM_THREAD_PREFIX,
+  matterRoomThreadBinding,
+} from "@t3tools/contracts/matterBotRooms";
+import {
   type MatterBot,
+  type MatterBotRecallHit,
   MatterBotCreateRequest,
   MatterBotRememberRequest,
-  type MatterBotMemoryLine,
-  type MatterBotRecallHit,
-  type ThreadId,
-  matterRoomThreadBinding,
-  type OrchestrationV2Run,
-  OrchestratorMcpFailure,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import {

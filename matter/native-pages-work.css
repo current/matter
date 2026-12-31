@@ -390,6 +390,19 @@ html[data-matter-native] [data-matter-usage-section="breakdown"] > :first-child 
   margin-block: -5px -3px;
 }
 
+/* Under every view of the page, one row on a card of its own: the way to the year in review. */
+html[data-matter-native] [data-matter-usage-wrapped] {
+  padding: 11px 16px;
+  border: 1px solid var(--mla-card-line);
+  border-radius: 13px;
+  background: var(--mla-card);
+  box-shadow: var(--mla-card-shadow);
+  font-size: 13px;
+}
+html[data-matter-native] [data-matter-usage-wrapped]:hover {
+  background: color-mix(in srgb, var(--foreground) 4%, var(--mla-card));
+}
+
 /* The total and the chart are one card: the total is its header, the chart its body. */
 html[data-matter-native] :is([data-matter-usage-total], [data-matter-usage-chart]) {
   border: 1px solid var(--mla-card-line);

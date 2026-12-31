@@ -1238,44 +1238,6 @@ html[data-matter-native] [data-theme-search-empty] > :last-child {
    Providers dialogs
    ====================================================================================== */
 
-/* ---------- The selected provider's header: its account line, not a Status row ---------- */
-
-/* A plain status (no warning, notice or action) only repeats the list row, so the header carries
-   it as the account line under the name, the way Internet Accounts heads an account. */
-html[data-matter-native] [data-mla-settings] [data-mns-provider-status="plain"] {
-  display: none;
-}
-html[data-matter-native]
-  [data-mla-settings]
-  [data-slot="settings-group"]
-  > [data-mns-provider-status="plain"]
-  + * {
-  background-image: none;
-}
-/* The title block lets its caption wrap onto its own line, after the version and actions. */
-html[data-matter-native]
-  [data-mla-settings]
-  [data-mns-provider-head]
-  > [data-settings-scroll-target]
-  > :has(> [data-mns-provider-caption]) {
-  display: contents;
-}
-html[data-matter-native] [data-mla-settings] [data-mns-provider-caption] {
-  display: flex;
-  min-width: 0;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  align-items: baseline;
-  order: 1;
-  column-gap: 6px;
-  margin-top: -2px;
-  /* Under the name: past titleIconNode's fixed size-5 box and the h2's gap-2. */
-  padding-inline-start: calc(1.25rem + 8px);
-  color: var(--mla-ink-3);
-  font-size: 12px;
-  line-height: 16px;
-}
-
 /* ---------- Accent color: a kit swatch, like Appearance's shell colors ---------- */
 
 /* Unset, an empty swatch ring holding its plus; set, a well of the color. */
@@ -1289,6 +1251,10 @@ html[data-matter-native] [data-mns-accent-swatch] {
   border-radius: 999px;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground) 14%, transparent);
   color: var(--mla-ink-3);
+}
+html[data-matter-native] [data-mns-accent-swatch] > span {
+  width: 100%;
+  height: 100%;
 }
 html[data-matter-native] [data-mns-accent-swatch] > svg {
   width: 12px;
@@ -1493,6 +1459,30 @@ html[data-matter-native]
   [data-slot="dialog-popup"]
   [data-mns-row-group]
   > [data-slot="settings-row"]
+  [data-settings-row-description] {
+  color: var(--mla-ink-3);
+  font-size: 11.5px;
+  line-height: 15px;
+}
+
+/* Add a provider groups its own rows, so there the group is the raised card. */
+html[data-matter-native] [data-slot="dialog-popup"] [data-mns-row-card] {
+  border-color: var(--mla-card-line);
+  border-radius: var(--mns-form-radius);
+  background: var(--mnpa-group);
+  box-shadow: none;
+}
+html[data-matter-native] [data-slot="dialog-popup"] [data-mns-row-card] [data-slot="settings-row"] {
+  padding: 10px 14px;
+}
+html[data-matter-native] [data-slot="dialog-popup"] [data-mns-row-card] h3 {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+}
+html[data-matter-native]
+  [data-slot="dialog-popup"]
+  [data-mns-row-card]
   [data-settings-row-description] {
   color: var(--mla-ink-3);
   font-size: 11.5px;
@@ -1981,11 +1971,8 @@ html[data-matter-native] [data-mns-map-details] > * > :is(.mb-1, .mb-2):last-chi
   margin-bottom: 0;
 }
 
-/* A provider's model list starts on the group's text edge: the bulk toggle and each row's star
-   give back their ghost padding. */
-html[data-matter-native] [data-mns-models-bulk] {
-  margin-inline-start: -8px;
-}
+/* A provider's model list starts on the group's text edge: each row's star gives back its ghost
+   padding. */
 html[data-matter-native] [data-model-slug] > :first-child {
   margin-inline-start: -4px;
 }
@@ -2005,14 +1992,4 @@ html[data-matter-native] [data-theme-editor-body] {
 /* The sign-in step is one row: the sheet hugs it instead of holding an empty well open. */
 html[data-matter-native] [data-slot="dialog-panel"]:has([data-mns-row-group="signin"]) {
   min-height: 0;
-}
-/* "Signed in as" keeps the address on its line and truncates it, as an account row does. */
-html[data-matter-native] [data-mns-account-email] {
-  display: flex;
-  min-width: 0;
-  gap: 0.25em;
-  white-space: nowrap;
-}
-html[data-matter-native] [data-mns-account-email] > * {
-  min-width: 0;
 }

@@ -1,11 +1,11 @@
 import * as Database from "./MatterBotDatabase.ts";
 import { expect, it } from "@effect/vitest";
+import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import {
-  matterRoomThreadId,
   OrchestrationV2DomainEventJson,
   type OrchestrationV2StoredEvent,
-  type MatterBot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

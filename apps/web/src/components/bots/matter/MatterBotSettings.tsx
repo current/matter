@@ -5,16 +5,17 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  MatterBotConnectionsState,
-  MatterBotGmailState,
-  type AddonId,
-  type AddonListResponse,
-  type EnvironmentId,
-  type MatterBotReplyMode,
-  type MatterBotUpdateRequest,
-  type MatterBotWithActivity,
-  type ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AddonId, AddonListResponse } from "@t3tools/contracts/matterAddons";
+import { MatterBotConnectionsState } from "@t3tools/contracts/matterBotConnections";
+import { MatterBotGmailState } from "@t3tools/contracts/matterBotGmail";
+import type {
+  MatterBotReplyMode,
+  MatterBotUpdateRequest,
+  MatterBotWithActivity,
+} from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { botModelChangePreview, visibleBotGrants } from "@t3tools/shared/matterBotGrantsCopy";
 import { createModelSelection } from "@t3tools/shared/model";

@@ -1,4 +1,4 @@
-import type { RunId, RuntimeRequestId } from "@t3tools/contracts";
+import type { RunId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 
 import {

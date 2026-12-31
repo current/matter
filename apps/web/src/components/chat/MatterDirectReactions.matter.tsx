@@ -1,9 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type {
-  MatterBotReactions,
-  OrchestrationV2ProjectedTurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotReactions } from "@t3tools/contracts/matterBotReactions";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useOwnerWindow } from "../../lib/ownerWindow";

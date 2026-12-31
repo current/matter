@@ -15,16 +15,14 @@ import { scopeTool, catalog } from "../connectors/lazyToolCatalog.ts";
 import { MatterBotGmailService } from "../gmail/MatterBotGmailService.ts";
 import { MatterBotCalendarService } from "../calendar/MatterBotCalendarService.ts";
 import { expect, it } from "@effect/vitest";
+import { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
-  ProviderInstanceId,
   MatterBotCardContent,
   matterBotCardActions,
-  matterBotMainThreadId,
-  RunId,
-  type MatterBot,
   type MatterBotCardActionRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

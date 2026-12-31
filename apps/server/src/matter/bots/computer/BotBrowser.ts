@@ -1,4 +1,4 @@
-import { isMatterComputerText, MATTER_COMPUTER_TEXT } from "@t3tools/contracts";
+import { isMatterComputerText, MATTER_COMPUTER_TEXT } from "@t3tools/contracts/matterNativeBots";
 import type { BrowserContext, Page } from "playwright-core";
 
 export const botViewport = { width: 1280, height: 800 };

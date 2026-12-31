@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import { countMatterPreviousAgents } from "@t3tools/client-runtime/matter/whisper";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT, useMessages } from "gt-react-native";
 
 import * as Dialog from "../../../components/ui/Dialog";

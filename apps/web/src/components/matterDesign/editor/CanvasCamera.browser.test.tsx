@@ -2,7 +2,8 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
-import type { CanvasPage, CanvasWork, DesignFrame } from "@t3tools/contracts";
+import type { CanvasPage, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 const native = vi.hoisted(() => ({

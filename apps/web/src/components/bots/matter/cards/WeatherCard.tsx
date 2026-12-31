@@ -1,4 +1,4 @@
-import type { MatterBotWeatherCondition } from "@t3tools/contracts";
+import type { MatterBotWeatherCondition } from "@t3tools/contracts/matterBotCards";
 import {
   forecastTemperature,
   forecastTemperatureBound,

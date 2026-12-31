@@ -1,5 +1,10 @@
 import type { MatterReplyRole } from "@t3tools/client-runtime/matter/message-reply";
-import type { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import type {
+  EnvironmentId,
+  MessageId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
 import * as Haptics from "expo-haptics";
 import { useGT } from "gt-react-native";
 import { Pressable, type ColorValue } from "react-native";

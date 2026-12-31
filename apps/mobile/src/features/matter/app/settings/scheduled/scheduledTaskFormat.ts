@@ -2,7 +2,7 @@ import {
   reportedScheduledRunStatus,
   type ScheduledTask,
   type ScheduledTaskThreadMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { msg, part, plural } from "gt-react-native";
 

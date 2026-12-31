@@ -39,7 +39,7 @@ export default function UserMessageReviewCommentCard({
 
   return (
     <div
-      className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3"
+      className="space-y-2 rounded-lg border border-border/70 bg-background/70 p-3 [--code-block-backdrop:color-mix(in_srgb,var(--background)_70%,var(--message-surface))]"
       data-matter-context-card=""
     >
       <div className="space-y-1">

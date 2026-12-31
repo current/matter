@@ -1,22 +1,26 @@
+import { useAtomValue } from "@effect/atom-react";
 import { createResendIds } from "@t3tools/client-runtime/matter/resend-ids";
-import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
+import {
+  type EnvironmentThread,
+  threadRuntimeIsActive,
+} from "@t3tools/client-runtime/state/models";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope, type EnvironmentId, type PlanId } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, PlanId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopedThreadKey } from "../../../lib/scopedEntities";
 import { uuidv4 } from "../../../lib/uuid";
 import { useEnvironmentScope } from "../../../state/session";
-import { threadEnvironment } from "../../../state/threads";
+import { environmentThreadDetails, threadEnvironment } from "../../../state/threads";
 import { useAtomCommand } from "../../../state/use-atom-command";
 import { updateComposerDraftSettings } from "../../../state/use-composer-drafts";
-import {
-  useSelectedThreadPendingRequests,
-  useSelectedThreadProjection,
-} from "../../../state/use-thread-detail";
+import { useSelectedThreadPendingRequests } from "../../../state/use-thread-detail";
 import { useThreadSelection } from "../../../state/use-thread-selection";
 import { approveMatterPlanMobile, resolveMobileProposedPlanArtifact } from "./matterPlanApproval";
 
 const approvals = createResendIds(uuidv4);
+const NO_THREAD_ATOM = Atom.make<EnvironmentThread | null>(null);
 
 export type MatterPlanApproveResult = AtomCommandResult<unknown, unknown>;
 
@@ -25,8 +29,12 @@ export function useMatterProposedPlanApprove(input: {
   readonly planId?: PlanId | undefined;
   readonly markdown: string;
 }): ((planMarkdown: string) => Promise<MatterPlanApproveResult>) | null {
-  const { selectedThread } = useThreadSelection();
-  const threadProjection = useSelectedThreadProjection();
+  const { selectedThread, selectedThreadDetailRef } = useThreadSelection();
+  const threadProjection = useAtomValue(
+    selectedThreadDetailRef === null
+      ? NO_THREAD_ATOM
+      : environmentThreadDetails.threadAtom(selectedThreadDetailRef),
+  );
   const pendingRequests = useSelectedThreadPendingRequests();
   const canOperateThread = useEnvironmentScope(input.environmentId, AuthOrchestrationOperateScope);
   const setInteractionMode = useAtomCommand(threadEnvironment.setInteractionMode, {

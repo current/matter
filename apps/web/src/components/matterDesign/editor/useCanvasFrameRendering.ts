@@ -1,4 +1,4 @@
-import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayerTree } from "@t3tools/contracts/matterDesign/designCanvas";
 import { useLayoutEffect, useRef } from "react";
 import {
   attachDesignFrameRenderer,

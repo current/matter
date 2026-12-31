@@ -3,7 +3,8 @@ import {
   createSessionPrewarmGate,
 } from "@t3tools/client-runtime/matter/session-prewarm";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, MatterSessionPrewarmInput } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterSessionPrewarmInput } from "@t3tools/contracts/matterSessionPrewarm";
 
 import { connectionAtomRuntime } from "../../connection/runtime.ts";
 import { appAtomRegistry } from "../../state/registry.ts";

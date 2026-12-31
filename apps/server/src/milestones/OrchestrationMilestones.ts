@@ -1,16 +1,16 @@
+import type { GuestMessageId, GuestShareId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { guestShareAccess } from "@t3tools/contracts/guestShare";
 import {
-  type GuestMessageId,
-  type GuestShareId,
-  guestShareAccess,
   type MilestoneActor,
   type MilestoneEvent,
-  MilestoneId,
   type MilestoneInputKind,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2RuntimeRequest,
-  type ThreadId,
-} from "@t3tools/contracts";
+  MilestoneId,
+} from "@t3tools/contracts/milestones";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2RuntimeRequest,
+} from "@t3tools/contracts/orchestrationV2";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -137,14 +137,11 @@ const make = Effect.gen(function* () {
       switch (event.type) {
         case "run.updated": {
           const run = event.payload;
-          // A queued run cancelled before it started, or a silent bot turn, did no work worth telling of.
-          if (
-            run.startedAt === null ||
-            run.completedAt === null ||
-            run.marksUnread === false ||
-            !isNew(run.completedAt)
-          )
+          // A silent bot turn did no work worth telling of.
+          if (run.completedAt === null || run.marksUnread === false || !isNew(run.completedAt))
             return;
+          // Nor did a queued run cancelled before it started.
+          if (run.startedAt === null && run.status === "cancelled") return;
           if (
             run.status !== "completed" &&
             run.status !== "failed" &&
@@ -154,8 +151,11 @@ const make = Effect.gen(function* () {
             return;
           }
           const thread = yield* projections.getThread(event.threadId);
+          // Retrying a worktree setup ends the same run again, and the hub drops an id it has seen.
+          const settledId =
+            run.startedAt === null ? `${run.id}:${DateTime.formatIso(run.completedAt)}` : run.id;
           out.push({
-            ...envelope(`thread.run_settled:${run.id}`, thread, run.completedAt, {
+            ...envelope(`thread.run_settled:${settledId}`, thread, run.completedAt, {
               type: "agent",
               id: run.providerInstanceId,
             }),

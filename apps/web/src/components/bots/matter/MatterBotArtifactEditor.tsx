@@ -2,7 +2,7 @@ import {
   exceedsMatterArtifactLimit,
   type MatterBotArtifact,
   type MatterBotArtifactDetail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotArtifacts";
 import { useBlocker } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import {

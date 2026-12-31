@@ -4,17 +4,17 @@ import {
   roomRoot,
   roomPolicyScope,
 } from "@t3tools/client-runtime/matter/room-discussions";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
   MATTER_BOT_ROOM_DEFAULT_MAX_MESSAGES,
   MATTER_BOT_ROOM_DEFAULT_MAX_ROUNDS,
   MATTER_BOT_ROOM_MAX_MEMBERS,
   MATTER_BOT_ROOM_MIN_MEMBERS,
   matterBotRoomDefault,
   type MatterBotRoom,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT } from "gt-react";
 import { useState } from "react";

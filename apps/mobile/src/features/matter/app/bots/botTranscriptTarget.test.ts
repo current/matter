@@ -1,9 +1,5 @@
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  matterBotTopicThreadId,
-  ProjectId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, matterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
 import { expect, it } from "vite-plus/test";
 
 import { makeThreadShellFixture } from "../../../../test-fixtures";

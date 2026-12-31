@@ -1,4 +1,5 @@
-import type { MessageId, OrchestrationV2TurnItem } from "@t3tools/contracts";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 
 /** Claude's quick reply to a message sent while it was busy, posted beside the running turn. */
 export interface MatterSideAnswer {

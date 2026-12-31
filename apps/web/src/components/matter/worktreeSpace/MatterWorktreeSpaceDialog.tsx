@@ -15,11 +15,11 @@ import {
   worktreesLeft,
 } from "@t3tools/client-runtime/matter/worktree-space";
 import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   MATTER_WORKTREE_UNUSED_DAYS,
   type MatterUnusedWorktree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterWorktreeSpace";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from "react";
 

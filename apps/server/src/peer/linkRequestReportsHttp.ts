@@ -1,14 +1,13 @@
-import {
-  PEER_LINK_REQUESTS_STREAM_ROUTE,
-  PeerLinkRequestReport,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PeerLinkRequestReport } from "@t3tools/contracts/orchestratorMcp";
+import { PEER_LINK_REQUESTS_STREAM_ROUTE } from "@t3tools/contracts/peerLink";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import { eventStreamResponse } from "../eventStreamResponse.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";

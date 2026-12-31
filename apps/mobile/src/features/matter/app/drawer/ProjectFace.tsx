@@ -5,7 +5,7 @@ import {
   isProjectFaviconFallbackUrl,
 } from "@t3tools/shared/projectFavicon";
 import { resolveProjectFaviconColorScheme } from "@t3tools/shared/projectFaviconColorScheme";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { Image } from "expo-image";
 import type { SFSymbol } from "expo-symbols";
 import { StyleSheet, useColorScheme, View } from "react-native";

@@ -1,5 +1,5 @@
 import type { RoomGroup } from "@t3tools/client-runtime/matter/room-discussions";
-import type { MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useLocale } from "gt-react-native";
 import { Pressable, useColorScheme } from "react-native";
 

@@ -8,15 +8,17 @@ import {
   GuestShareId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
+  RunId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2RuntimeRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2RuntimeRequest,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
@@ -816,10 +818,38 @@ it.live("runs the provider's own turn before a guest who can't see it", () =>
       );
       assert.equal(started().at(-1), "held");
       yield* endTurn(turns.at(-1)!);
+
+      // The run it waited for is gone: it still goes on, after the turn it can't see.
+      yield* say("unseen", "owner");
+      yield* worker.drain();
+      yield* askAsGuest("orphan");
+      const orphan = (yield* orchestrator.getThreadRecords(threadId, ["runs"])).runs.find(
+        (run) => run.userMessageId === "message:orphan",
+      )!;
+      yield* (yield* EventSink.EventSinkV2).write({
+        events: [
+          {
+            id: EventId.make("event:restart:orphan"),
+            type: "run.updated",
+            threadId,
+            runId: orphan.id,
+            occurredAt: orphan.requestedAt,
+            payload: { ...orphan, queueHeld: true },
+          },
+        ],
+      });
+      yield* orchestrator.recoverDelegatedTask(threadId, { sourceRunId: RunId.make("run:gone") });
+      yield* worker.drain();
+      assert.equal(started().at(-1), "unseen");
+      assert.equal(yield* statusOf("orphan"), "queued");
+      yield* startingTurn(endTurn(turns.at(-1)!));
+      assert.equal(started().at(-1), "orphan");
+      assert.deepEqual(steers, []);
+      yield* endTurn(turns.at(-1)!);
       assert.isTrue(
         turns.every(({ turn }) =>
           turn.message.keepsWakesApart === undefined
-            ? ["earlier", "wake", "owner"].includes(turn.message.text)
+            ? ["earlier", "wake", "owner", "unseen"].includes(turn.message.text)
             : turn.message.keepsWakesApart === "guest",
         ),
       );

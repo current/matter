@@ -1,9 +1,9 @@
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  type MatterBotGmailDiscovery,
-  type MatterBotGmailState,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotGmailDiscovery,
+  MatterBotGmailState,
+} from "@t3tools/contracts/matterBotGmail";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

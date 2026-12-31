@@ -4,13 +4,11 @@ import {
   type MatterThreadItem,
   type MatterTimelineRowState,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import {
-  isMatterBotTopicThreadId,
-  MATTER_ROOM_THREAD_PREFIX,
-  type OrchestrationV2ProjectedTurnItem,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { AsyncResult } from "effect/reactivity";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import { isMatterBotTopicThreadId } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg } from "gt-react-native";
 
 import { mSource as m } from "gt-react-native";

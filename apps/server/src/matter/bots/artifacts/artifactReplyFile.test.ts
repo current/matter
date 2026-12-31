@@ -1,5 +1,5 @@
 import { expect, it } from "@effect/vitest";
-import type { MatterBotArtifactDetail } from "@t3tools/contracts";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import { artifactReplyFile } from "./artifactReplyFile.ts";
 
 const doc: MatterBotArtifactDetail = {

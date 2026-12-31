@@ -1,4 +1,7 @@
-import type { CanvasCommentAuthor, CanvasCommentThread } from "@t3tools/contracts";
+import type {
+  CanvasCommentAuthor,
+  CanvasCommentThread,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useState, type ReactNode } from "react";
 import { useGT, useMessages } from "gt-react";
 import { AgentBotIcon, PersonIcon, Tick02Icon } from "../icons";

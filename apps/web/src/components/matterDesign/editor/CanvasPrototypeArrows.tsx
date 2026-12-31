@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { designFrameLinks } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { memo, useLayoutEffect, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -67,6 +67,7 @@ export const CanvasPrototypeArrows = memo(function CanvasPrototypeArrows({
       setBoxes(next);
     });
     return () => cancelAnimationFrame(id);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- an edit or a frame's first render moves the measured layers
   }, [camera, domVersion, elementFor, frames, linkKey, root]);
 
   if (links.length === 0) return null;

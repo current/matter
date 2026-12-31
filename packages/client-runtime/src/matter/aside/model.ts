@@ -1,4 +1,4 @@
-import { AsideEffort } from "@t3tools/contracts";
+import { AsideEffort } from "@t3tools/contracts/matterAside";
 
 /** One readable model identity for every Aside surface: "GPT-6.2 Sol · High". */
 

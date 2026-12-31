@@ -5,16 +5,16 @@ import {
   parseAddressList,
   type EmailDraftProblem,
 } from "@t3tools/client-runtime/matter/bot-cards";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_COUNT,
   MATTER_BOT_EMAIL_ATTACHMENT_MAX_TOTAL_BYTES,
   matterBotCardActions,
   matterBotEmailDraftSupports,
-  type EnvironmentId,
   type MatterBotCardDraftEdit,
   type MatterBotCardOf,
   type MatterBotEmailDraftAttachment,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import { useGT, part, plural } from "gt-react-native";
 import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";

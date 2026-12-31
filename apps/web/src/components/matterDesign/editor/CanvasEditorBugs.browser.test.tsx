@@ -2,7 +2,11 @@ import "../../../index.css";
 import "../../../../../../matter/design.css";
 import "../../../../../../matter/design-editor.css";
 
-import type { CanvasCommentThread, CanvasEditLayersInput, CanvasWork } from "@t3tools/contracts";
+import type {
+  CanvasCommentThread,
+  CanvasEditLayersInput,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { serializeDesignLayers } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { useImperativeHandle } from "react";
 import { userEvent } from "vite-plus/test/browser";

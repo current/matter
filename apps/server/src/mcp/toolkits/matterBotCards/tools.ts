@@ -1,3 +1,4 @@
+import { PositiveInt, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   MatterBotCard,
   MatterBotChartPayload,
@@ -27,12 +28,12 @@ import {
   MatterBotTablePayload,
   MatterBotTimeSlotsPayload,
   MatterBotWeatherPayload,
-  OrchestratorMcpFailure,
-  PositiveInt,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Cards from "../../../matter/bots/cards/MatterBotCardService.ts";
 import * as Service from "../../../matter/bots/MatterBotService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";

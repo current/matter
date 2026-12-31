@@ -5,7 +5,7 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeUtil from "node:util";
-import type { IMessageEntry } from "@t3tools/contracts";
+import type { IMessageEntry } from "@t3tools/contracts/matterBotIMessage";
 
 import * as Schema from "effect/Schema";
 

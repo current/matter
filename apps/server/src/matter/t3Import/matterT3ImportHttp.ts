@@ -2,12 +2,14 @@ import {
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
+import {
   MATTER_T3_IMPORT_PATH,
   type MatterT3ImportErrorCode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterT3Import";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import { authenticate, catchAuthErrors, json } from "../../bots/matterHttp.ts";
 import * as MatterT3ImportService from "./MatterT3ImportService.ts";

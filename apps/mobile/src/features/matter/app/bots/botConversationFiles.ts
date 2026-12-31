@@ -1,13 +1,13 @@
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotArtifact } from "@t3tools/contracts/matterBotArtifacts";
 import type {
-  AssetResource,
-  ChatAttachment,
-  MatterBotArtifact,
-  MessageId,
   OrchestrationV2CheckpointScope,
   OrchestrationV2ProjectedTurnItem,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { renderCodexInlineDirectivesAsMarkdown } from "@t3tools/shared/codexMarkdownDirectives";
 import { resolveMarkdownLinkPath } from "@t3tools/shared/fileLinks";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";

@@ -1,5 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mla-*` classes come from matter/native-mac.css, which loads outside Tailwind. */
 import { Link, useLocation, useNavigate, useRouter } from "@tanstack/react-router";
+import { isHiddenSettingsPhrase } from "@t3tools/client-runtime/hidden-settings";
 import { resolveEventKeys } from "@t3tools/shared/keybindings";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon, XIcon, PanelLeftIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 } from "react";
 
 import { APP_DISPLAY_NAME, APP_VERSION } from "../../../branding";
+import { updateClientSettings } from "../../../hooks/useSettings";
 import { useOwnerWindow } from "../../../lib/ownerWindow";
 import { requestWorkspaceFocus, workspaceAreaProps } from "../../../lib/workspaceFocus";
 import { GlobalVoiceInputIndicator } from "../../chat/GlobalVoiceInputIndicator";
@@ -417,7 +419,13 @@ function MatterNativeSettingsNav({
             type="text"
             value={query}
             onChange={(event) => {
-              setQuery(event.currentTarget.value);
+              const next = event.currentTarget.value;
+              if (isHiddenSettingsPhrase(next)) {
+                void updateClientSettings({ hiddenSettingsUnlocked: true });
+                openResult({ id: "hidden-settings", title: "", to: "/settings/labs" });
+                return;
+              }
+              setQuery(next);
               setActiveIndex(0);
             }}
             onKeyDown={onSearchKeyDown}

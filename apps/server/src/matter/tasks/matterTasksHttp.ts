@@ -1,14 +1,13 @@
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   MatterTaskCreateRequest,
   MatterTaskReorderRequest,
   MatterTaskUpdateRequest,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import {
   authenticate,

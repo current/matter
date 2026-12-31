@@ -1,4 +1,5 @@
-import type { PreviewViewportSetting, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PreviewViewportSetting } from "@t3tools/contracts/preview";
 import { useGT } from "gt-react";
 import { Columns2Icon, LayersIcon, XIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode, type Ref, type RefObject } from "react";

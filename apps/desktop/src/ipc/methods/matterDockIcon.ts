@@ -1,4 +1,4 @@
-import { DesktopDockIconSchema, type DesktopDockIcon } from "@t3tools/contracts";
+import { DesktopDockIconSchema, type DesktopDockIcon } from "@t3tools/contracts/ipc";
 import { systemPreferences } from "electron";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

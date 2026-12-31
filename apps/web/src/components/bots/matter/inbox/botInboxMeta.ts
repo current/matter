@@ -1,4 +1,5 @@
-import { matterBotMainThreadId, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import { linkOptions } from "@tanstack/react-router";
 import type { useGT } from "gt-react";
 

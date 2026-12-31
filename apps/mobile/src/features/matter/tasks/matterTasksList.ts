@@ -10,16 +10,16 @@ import {
   type MatterTaskThreadState,
 } from "@t3tools/client-runtime/matter/tasks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterTask,
   MatterTaskPriority,
   MatterTaskStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterTasks";
 import { msg, type Msg } from "gt-react-native";
 
 import type { MessageResolver } from "../../../i18n/messages";
-import { resolveThreadListRowStatus } from "@t3tools/client-runtime/state/thread-status";
+import { matterRowStatus } from "@t3tools/client-runtime/matter/timeline-feed";
 import { isMatterTasksApiError, isMatterTasksUnreachable } from "./matterTasksWire";
 
 /** A task with the environment whose server keeps it: each server holds its own list. */
@@ -72,7 +72,7 @@ export function awaitingTaskKeys(
   const ids = awaitingTaskIds(
     entries.map((entry) => entry.task),
     threads,
-    resolveThreadListRowStatus,
+    matterRowStatus,
   );
   return new Set(entries.filter((entry) => ids.has(entry.task.id)).map((entry) => entry.key));
 }
@@ -92,7 +92,7 @@ export function linkedTaskThread(
   if (task.linkedThreadRef === null) return null;
   const thread = threadsByKey.get(taskThreadKey(task.linkedThreadRef)) ?? null;
   if (thread === null) return null;
-  const state = taskThreadState(thread, resolveThreadListRowStatus);
+  const state = taskThreadState(thread, matterRowStatus);
   return { thread, state, label: taskThreadStateLabel(state, thread, resolve) };
 }
 
@@ -116,7 +116,7 @@ function taskThreadStateLabel(
     case "running":
       return resolve(msg({ context: "an agent thread is working on a task" })`Running`);
     case "needs":
-      switch (resolveThreadListRowStatus(thread)) {
+      switch (matterRowStatus(thread)) {
         case "approval":
           return resolve(msg({ context: "a task's thread waits for an approval" })`Approval`);
         case "input":
@@ -130,6 +130,12 @@ function taskThreadStateLabel(
       return resolve(msg("Plan ready"));
     case "done":
       return resolve(msg({ context: "an agent thread finished its work" })`Done`);
+    case "blocked":
+      return resolve(
+        msg({
+          context: "a thread's agent stopped on something it was not allowed to do",
+        })`Blocked`,
+      );
     case "failed":
       return resolve(msg({ context: "an agent thread stopped with an error" })`Failed`);
     default:

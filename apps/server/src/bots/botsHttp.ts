@@ -1,29 +1,33 @@
 import {
-  AddonReconnectRequest,
-  AddonSetEnabledRequest,
-  AddonUpdateConfigRequest,
-  ASIDE_ADDON_ID,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
   AuthSettingsWriteScope,
-  BotCancelRequest,
-  BotEvent,
-  BotRespondRequest,
-  BotSendMessageRequest,
-  MATTER_PHONE_ADDON_ID,
-  MAX_BOT_MESSAGES_PAGE,
-  CLAUDE_CLOUD_ADDON_ID,
+} from "@t3tools/contracts/auth";
+import {
+  AddonReconnectRequest,
+  AddonSetEnabledRequest,
+  AddonUpdateConfigRequest,
   findAddonManifest,
   isAddonSupportedOnHostOs,
   type AddonEntry,
   type AddonListResponse,
   type AddonRuntimeStatus,
+} from "@t3tools/contracts/matterAddons";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
+import {
+  BotCancelRequest,
+  BotEvent,
+  BotRespondRequest,
+  BotSendMessageRequest,
+  MAX_BOT_MESSAGES_PAGE,
   type BotsErrorCode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
+import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts/matterClaudeCloud";
+import { MATTER_PHONE_ADDON_ID } from "@t3tools/contracts/matterPhone";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as ClaudeCloudService from "../cloud/ClaudeCloudService.ts";
 import * as ClaudeCloudSessionsApi from "../cloud/ClaudeCloudSessionsApi.ts";

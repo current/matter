@@ -9,10 +9,7 @@ import {
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SettingsGroup } from "./SettingsGroup";
 import { SETTINGS_NAV_LABELS, type SettingsPath } from "./settingsSearch";
-import {
-  useHasMcpGatewayEnvironment,
-  useHasSecretProvidersEnvironment,
-} from "./useAvailableSettingsSearchItems";
+import { useHasSecretProvidersEnvironment } from "./useAvailableSettingsSearchItems";
 
 /** The pages a section opens, as one group of rows. Pages this setup doesn't have are left out. */
 export function SettingsDestinations({
@@ -24,15 +21,10 @@ export function SettingsDestinations({
 }) {
   const m = useMessages();
   const hasSecrets = useHasSecretProvidersEnvironment();
-  const hasMcpServers = useHasMcpGatewayEnvironment();
   return (
     <SettingsGroup>
       {pages
-        .filter(
-          (to) =>
-            (to !== "/settings/secrets" || hasSecrets) &&
-            (to !== "/settings/tools" || hasMcpServers),
-        )
+        .filter((to) => to !== "/settings/secrets" || hasSecrets)
         .map((to) => (
           <SettingsDestination
             key={to}

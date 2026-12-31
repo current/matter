@@ -1,14 +1,14 @@
 import {
   type EnvironmentId,
-  type ProviderApprovalDecision,
-  RuntimeRequestId,
   type ThreadId,
-} from "@t3tools/contracts";
+  RuntimeRequestId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import type {
   ThreadPendingApproval,
   ThreadPendingUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react";
 import { type ReactNode, useState } from "react";
 

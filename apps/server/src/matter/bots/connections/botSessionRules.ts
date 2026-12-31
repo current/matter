@@ -1,4 +1,5 @@
-import type { MatterBotConnection, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import type { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotConnection } from "@t3tools/contracts/matterBotConnections";
 import * as Effect from "effect/Effect";
 import { leftOutWhole } from "./botConnectionPolicy.ts";
 

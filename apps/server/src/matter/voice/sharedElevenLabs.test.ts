@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
-import { MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts";
+import { MATTER_READ_ALOUD_VOICE } from "@t3tools/contracts/readAloud";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";

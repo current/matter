@@ -1,4 +1,4 @@
-import type { BotActivityState } from "@t3tools/contracts";
+import type { BotActivityState } from "@t3tools/contracts/matterBots";
 
 import { cn } from "../../lib/utils";
 import type { BotAvatarProps } from "./BotAvatarRenderer";

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { pickMachine } from "@t3tools/client-runtime/matter/machine-scope";
 import { buildProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { isSettingsScopeConfigPending } from "@t3tools/client-runtime/state/shared-settings";
@@ -179,6 +179,7 @@ export function useSettingsEnvironmentFilter() {
       selectProject,
       getSelectedProjectKey,
       selectAll: () => setSelectedIds(null),
+      selectOnly: (environmentId: EnvironmentId) => setSelectedIds(new Set([environmentId])),
       toggleEnvironment: (environmentId: EnvironmentId) =>
         setSelectedIds((current) =>
           pickMachine(current, availableTargets, environmentId, environments),

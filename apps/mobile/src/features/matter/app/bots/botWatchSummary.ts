@@ -7,9 +7,9 @@ import {
 import type {
   MatterRoutineIncident,
   MatterRoutineWatchState,
-  OrchestrationV2ConversationMessage,
-  ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { OrchestrationV2ConversationMessage } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { msg, type M } from "gt-react-native";
 
 const labels = {

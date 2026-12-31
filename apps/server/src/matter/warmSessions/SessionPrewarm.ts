@@ -1,9 +1,5 @@
-import {
-  ProviderSessionId,
-  ProviderThreadId,
-  type MatterSessionPrewarmInput,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { ProviderSessionId, ProviderThreadId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterSessionPrewarmInput } from "@t3tools/contracts/matterSessionPrewarm";
 import { readOnly } from "@t3tools/shared/nodeSqliteClient";
 import * as SqlClient from "effect/sql/SqlClient";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
@@ -155,6 +151,7 @@ const make = Effect.gen(function* () {
       if (nowMs - at >= PREWARM_COOLDOWN_MS) lastPrewarmMs.delete(id);
     }
     yield* warm(request).pipe(
+      Effect.scoped,
       Effect.catchCause((cause) =>
         Effect.logDebug("matter.session-prewarm.failed", { threadId: request.threadId, cause }),
       ),

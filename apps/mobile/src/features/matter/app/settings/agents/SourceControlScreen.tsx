@@ -1,8 +1,6 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type {
-  ProjectScopedServerSettingKey,
-  SourceControlProviderDiscoveryItem,
-} from "@t3tools/contracts";
+import type { ProjectScopedServerSettingKey } from "@t3tools/contracts/settings";
+import type { SourceControlProviderDiscoveryItem } from "@t3tools/contracts/sourceControl";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import type { ReactNode } from "react";

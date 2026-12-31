@@ -2,15 +2,15 @@
 import * as NodeCrypto from "node:crypto";
 import * as NodePath from "node:path";
 import * as NodeSocket from "@effect/platform-node/NodeSocket";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type {
-  MatterBot,
   MatterBotSlackChannel,
   MatterBotSlackConnectionState,
   MatterBotSlackStatus,
   MatterBotSlackTokensRequest,
-  OrchestrationV2Run,
-  RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotSlack";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { OrchestrationV2Run } from "@t3tools/contracts/orchestrationV2";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import type * as Duration from "effect/Duration";

@@ -1,4 +1,7 @@
-import { MATTER_REACTION_EMOJI, type MatterMessageReaction } from "@t3tools/contracts";
+import {
+  MATTER_REACTION_EMOJI,
+  type MatterMessageReaction,
+} from "@t3tools/contracts/matterBotReactions";
 import type { useGT } from "gt-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {

@@ -7,7 +7,8 @@ import {
   type MatterRecapProblem,
   type MatterRecapView,
 } from "@t3tools/client-runtime/matter/thread-recap";
-import type { EnvironmentId, MatterThreadRecap, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { MatterThreadRecap } from "@t3tools/contracts/matterThreadRecap";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react-native";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";

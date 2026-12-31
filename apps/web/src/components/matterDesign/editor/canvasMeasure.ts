@@ -1,7 +1,7 @@
 // Rectangle maths and DOM measurement for the canvas editor: screen and world boxes, the ⌥ distance
 // lines, and how a layer's position is read from its element.
 
-import type { DesignViewport } from "@t3tools/contracts";
+import type { DesignViewport } from "@t3tools/contracts/matterDesign/designCanvas";
 
 /** A box in screen pixels (viewport-local) or in world (design) pixels. */
 export type MeasureRect = { x: number; y: number; width: number; height: number };

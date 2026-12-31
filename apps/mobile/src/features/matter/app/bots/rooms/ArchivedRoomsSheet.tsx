@@ -4,7 +4,7 @@ import {
   roomDisplayTitle,
 } from "@t3tools/client-runtime/matter/room-discussions";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useMachineNames } from "../../machines/useMachineNames";
 import { useEnvironmentsWithScope } from "../../../../../state/session";
 import { useGT, useLocale } from "gt-react-native";

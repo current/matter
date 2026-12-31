@@ -1,12 +1,11 @@
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
 import {
   MATTER_ROUTINE_INPUT_LIMIT,
-  matterBotMainThreadId,
-  type MatterBot,
   type MatterRoutineInput,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
   type ScheduledTaskWithInputsUpsertInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
 
 import type { useScheduledTaskThread } from "../../../../settings/scheduled-task-editor";

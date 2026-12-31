@@ -1,11 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mlf-*`, `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-feed.css, matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
-import {
-  CLAUDE_CLOUD_DRIVER_KIND,
-  resolveEnvironmentMachineKind,
-  type EnvironmentId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { toServerClock } from "@t3tools/client-runtime/clock";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { CLAUDE_CLOUD_DRIVER_KIND } from "@t3tools/contracts/matterClaudeCloudInstances";
+import { resolveEnvironmentMachineKind, type ServerProvider } from "@t3tools/contracts/server";
 import { foldSearchText } from "@t3tools/shared/path";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { NeedsYouSidebarRow } from "../../needsYou/NeedsYouSidebarRow";
@@ -287,6 +285,10 @@ export function needsLabel(kind: MatterTimelineNeedsKind, gt: GT, count = 1): st
       return gt({ context: "a thread is waiting for the user to approve an action" })`Approval`;
     case "input":
       return gt({ context: "a thread is waiting for the user to answer a question" })`Question`;
+    case "blocked":
+      return gt({
+        context: "a thread's agent stopped on something it was not allowed to do",
+      })`Blocked`;
     case "limited":
       return gt({ context: "a thread stopped at its provider's usage limit" })`Usage limit`;
     case "subagent":
@@ -632,7 +634,10 @@ function TimelineRowView({
     item.ref,
     !leaving && state.tone === "running" && !cloud && !preparing,
   );
-  const quietFor = quietSince === null ? null : compactAge(quietSince, nowMs);
+  const quietFor =
+    quietSince === null
+      ? null
+      : compactAge(quietSince, toServerClock(item.ref.environmentId, nowMs));
   const subagentCount =
     state.tone === "running" || state.tone === "background" ? subagentsRunning : 0;
   // A quiet run's count stays in its summary: "+3" after No activity reads as activity.

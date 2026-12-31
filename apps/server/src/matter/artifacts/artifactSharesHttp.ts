@@ -2,15 +2,17 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+} from "@t3tools/contracts/auth";
+import {
   MATTER_ARTIFACT_SHARES_PATH,
   type MatterArtifactSharedItem,
   type MatterArtifactSharedList,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import { isHostedPageId } from "@t3tools/shared/matterShareHost";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as SqlClient from "effect/sql/SqlClient";
 import { failEnvironmentScopeRequired } from "../../auth/http.ts";
 import {

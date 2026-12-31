@@ -1,11 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import {
-  matterBotMainThreadId,
-  ThreadId,
-  type EnvironmentId,
-  type MatterBot,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { create } from "zustand";
 
 import { composerDraftHasUserContent, useComposerDraftStore } from "../../../composerDraftStore";

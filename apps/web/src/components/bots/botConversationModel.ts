@@ -4,7 +4,7 @@ import type {
   BotMessage,
   BotPendingRequest,
   BotProviderDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 
 import { botNeedsAttention } from "../sidebar/matter/matterBots.logic";
 

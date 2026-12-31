@@ -1,4 +1,5 @@
-import type { CanvasPage, CanvasPageIcon, ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
+import type { CanvasPage, CanvasPageIcon } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import type { CanvasPageListItem } from "@t3tools/shared/matterDesign/designCanvasPages";
 import type { useGT } from "gt-react";
 

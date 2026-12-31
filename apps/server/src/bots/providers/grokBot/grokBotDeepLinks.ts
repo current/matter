@@ -1,4 +1,4 @@
-import { GROK_BOT_DEFAULT_CDP_PORT, grokBotLaunchCommand } from "@t3tools/contracts";
+import { GROK_BOT_DEFAULT_CDP_PORT, grokBotLaunchCommand } from "@t3tools/contracts/matterAddons";
 
 export { GROK_BOT_DEFAULT_CDP_PORT };
 export const GROK_BOT_APP_PATH = "/Applications/Grok Bot.app";

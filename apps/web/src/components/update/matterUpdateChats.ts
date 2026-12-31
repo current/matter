@@ -4,8 +4,9 @@ import {
   type MatterUnfinishedChat,
 } from "@t3tools/client-runtime/matter/update-wait";
 import { presentThreadShell } from "@t3tools/client-runtime/state/models";
-import { type EnvironmentId, matterRoomThreadBinding } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterRoomThreadBinding } from "@t3tools/contracts/matterBotRooms";
+import * as Atom from "effect/reactivity/Atom";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentIdsKey } from "../../state/environmentAtomList";

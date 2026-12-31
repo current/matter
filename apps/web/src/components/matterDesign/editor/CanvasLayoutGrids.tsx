@@ -2,7 +2,7 @@
 // and the 1px pixel grid from 800% zoom. Both are placed with the camera's CSS variables, so
 // pans and zooms move them without a render.
 
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { selectionKey } from "../canvasStores";
 import { useCanvasEditor } from "./CanvasEditorContext";

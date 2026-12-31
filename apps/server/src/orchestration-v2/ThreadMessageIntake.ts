@@ -1,17 +1,16 @@
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { remapComposerContextAttachments } from "@t3tools/shared/composerContextReferences";
 import { appendUserInputAttachmentPaths } from "../provider/userInputAttachments.ts";
-import {
-  AuthProvidersManageScope,
-  type ChatAttachment,
-  type CommandId,
-  type ModelSelection,
-  type OrchestrationV2Command,
-  type ProjectId,
-} from "@t3tools/contracts";
-import { availableAccountSelection } from "@t3tools/shared/usageLimits";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { availableAccountSelection, isOnPaidOverage } from "@t3tools/shared/usageLimits";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
 import * as Schema from "effect/Schema";
 import { extractedTextPath } from "../attachmentPaths.ts";
@@ -152,8 +151,36 @@ const readAccountChoice = Effect.fn("ThreadMessageIntake.readAccountChoice")(fun
     Effect.flatMap((registry) => registry.getProviders),
   );
   const now = DateTime.toEpochMillis(yield* DateTime.now);
-  return (selection: ModelSelection, projectId: ProjectId) =>
-    availableAccountSelection({ selection, providers, now, settings, projectId }) ?? selection;
+  return {
+    choose: (selection: ModelSelection, projectId: ProjectId) =>
+      availableAccountSelection({ selection, providers, now, settings, projectId }) ?? selection,
+    onOverage: ({ instanceId, model }: ModelSelection) =>
+      isOnPaidOverage(
+        providers.find((provider) => provider.instanceId === instanceId),
+        now,
+        model,
+      ),
+  };
+});
+
+/** Chats whose user picked an account that was already on paid overage; it stays theirs. */
+const overagePicks = new Map<ThreadId, ProviderInstanceId>();
+
+/** `leaves`: another account has included usage, so a new chat is on this one only by choice. */
+const keepsOveragePick = Effect.fn("ThreadMessageIntake.keepsOveragePick")(function* (
+  threadId: ThreadId,
+  { instanceId }: ModelSelection,
+  leaves: boolean,
+) {
+  if (overagePicks.get(threadId) === instanceId) return true;
+  const threads = yield* ThreadManagement.ThreadManagementService;
+  const { runs } = yield* threads
+    .getThreadRecords(threadId, ["runs"], { latestRunLimit: 1 })
+    .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+  const last = runs[0];
+  if (last === undefined ? !leaves : last.providerInstanceId === instanceId) return false;
+  overagePicks.set(threadId, instanceId);
+  return true;
 });
 
 const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount")(function* (
@@ -169,8 +196,8 @@ const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount
   ) {
     return { command, fallback: undefined };
   }
-  const choose = yield* readAccountChoice();
-  if (choose === null) return { command, fallback: undefined };
+  const accounts = yield* readAccountChoice();
+  if (accounts === null) return { command, fallback: undefined };
   const threads = yield* ThreadManagement.ThreadManagementService;
   const records = yield* threads
     .getThreadRecords(command.threadId, [])
@@ -178,7 +205,10 @@ const withAvailableAccount = Effect.fn("ThreadMessageIntake.withAvailableAccount
   if (records === null) return { command, fallback: undefined };
   const { thread } = records;
   const selection = command.modelSelection ?? thread.modelSelection;
-  const next = choose(selection, thread.projectId);
+  const next = accounts.choose(selection, thread.projectId);
+  if (!accounts.onOverage(selection)) overagePicks.delete(command.threadId);
+  else if (yield* keepsOveragePick(command.threadId, selection, next !== selection))
+    return { command, fallback: undefined };
   return {
     command: next === selection ? command : { ...command, modelSelection: next },
     fallback:
@@ -219,7 +249,8 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
     yield* AttachmentClaims.validateAttachmentLimits(Object.values(incomingByQuestionId).flat());
     const claimedPaths: string[] = [];
     const prepared = yield* Effect.gen(function* () {
-      const attachmentsByQuestionId: import("@t3tools/contracts").UserInputAttachments = {};
+      const attachmentsByQuestionId: import("@t3tools/contracts/providerPolicy").UserInputAttachments =
+        {};
       for (const [questionId, attachments] of Object.entries(incomingByQuestionId)) {
         const claimed = yield* AttachmentClaims.claimPendingAttachments({
           threadId: command.threadId,
@@ -322,16 +353,35 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
       }
     }
   }
-  const claim = yield* AttachmentClaims.claimPendingAttachments({
-    threadId: command.threadId,
-    attachments: command.attachments ?? [],
-  }).pipe(Effect.result);
+  // Register cleanup as the claim completes. A live confirmation may cancel a
+  // retry before dispatch starts, or while it waits for the thread lock.
+  const claim = yield* Effect.acquireRelease(
+    AttachmentClaims.claimPendingAttachments({
+      threadId: command.threadId,
+      attachments: command.attachments ?? [],
+    }),
+    (claimed, exit) => {
+      if (!Exit.hasInterrupts(exit) || claimed.claimedPaths.length === 0) return Effect.void;
+      // The stored message decides, not the receipt: a failed read must keep the files.
+      return Effect.gen(function* () {
+        const messageId =
+          command.type === "message.dispatch"
+            ? command.messageId
+            : (yield* threads.getThreadRecords(command.threadId, ["runs"], {
+                runIds: [command.runId],
+              })).runs[0]?.userMessageId;
+        const stored =
+          messageId === undefined
+            ? undefined
+            : (yield* threads.getMessagesById(command.threadId, [messageId])).get(messageId);
+        yield* releaseUnusedClaims(claimed.claimedPaths, stored?.attachments ?? []);
+      }).pipe(Effect.ignore({ log: "Warn" }));
+    },
+    { interruptible: true },
+  ).pipe(Effect.result);
   if (claim._tag === "Failure") {
     // A retry can lose access to the upload after the first send or edit committed its own copy.
-    if (
-      (command.type === "message.dispatch" || command.type === "queued-run.edit") &&
-      (yield* threads.hasReceipt(command.commandId))
-    ) {
+    if (yield* threads.hasReceipt(command.commandId)) {
       return yield* threads.dispatch(command);
     }
     return yield* claim.failure;
@@ -367,7 +417,7 @@ export const dispatchCommand = Effect.fn("ThreadMessageIntake.dispatchCommand")(
           : Effect.void,
       ),
     );
-});
+}, Effect.scoped);
 
 class AttachmentSendConflictError extends Schema.TaggedError<AttachmentSendConflictError>()(
   "AttachmentSendConflictError",
@@ -435,11 +485,14 @@ export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(functi
   requested: ThreadLaunch.ThreadLaunchInput,
 ) {
   const launches = yield* ThreadLaunch.ThreadLaunchService;
-  const choose = yield* readAccountChoice();
-  const input =
-    choose === null
-      ? requested
-      : { ...requested, modelSelection: choose(requested.modelSelection, requested.projectId) };
+  const accounts = yield* readAccountChoice();
+  const selection = requested.modelSelection;
+  const next = accounts?.choose(selection, requested.projectId) ?? selection;
+  // Whoever launches settled the account first, so one on overage is here by choice.
+  const picked = next !== selection && accounts?.onOverage(selection) === true;
+  if (picked && requested.threadId !== undefined)
+    overagePicks.set(requested.threadId, selection.instanceId);
+  const input = picked || next === selection ? requested : { ...requested, modelSelection: next };
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {
     return yield* launches.launch(input);

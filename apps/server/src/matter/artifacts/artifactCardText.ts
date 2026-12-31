@@ -1,4 +1,4 @@
-import type { MatterChatArtifact } from "@t3tools/contracts";
+import type { MatterChatArtifact } from "@t3tools/contracts/matterChatArtifacts";
 import { artifactPlainText } from "@t3tools/shared/matterArtifactExcerpt";
 import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 

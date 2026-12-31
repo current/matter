@@ -3,12 +3,11 @@ import {
   groupMatterAsks,
   matterAskFirstLine,
 } from "@t3tools/client-runtime/matter/orchestrator-asks";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   MatterOrchestratorAsk,
   MatterOrchestratorAskState,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterOrchestrator";
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
 import type { SFSymbol } from "expo-symbols";
 import { part, plural, useGT } from "gt-react-native";

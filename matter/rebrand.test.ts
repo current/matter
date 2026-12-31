@@ -383,24 +383,24 @@ describe("matter/rebrand", () => {
 
   it("words Matter Connect for people, also where JSX wraps a sentence", () => {
     const source = (path: string) => {
-      const file = NodePath.join(REPO_ROOT, "apps/web/src", path);
+      const file = NodePath.join(REPO_ROOT, path);
       const code = NodeFS.readFileSync(file, "utf8");
       const shown = rebrandSource(code, file);
       expect(shown.split("\n")).toHaveLength(code.split("\n").length);
       return shown.replace(/\s+/g, " ");
     };
-    const linking = source("cloud/linkEnvironment.ts");
+    const linking = source("packages/client-runtime/src/cloudLink.ts");
     expect(linking).not.toMatch(/relay client[^"]*\."/i);
-    const remove = source("components/clerk/RemoveT3ConnectEnvironmentDialog.tsx");
+    const remove = source("apps/web/src/components/clerk/RemoveT3ConnectEnvironmentDialog.tsx");
     expect(remove).toContain("keeps its place there. Remove it in");
     expect(remove).not.toMatch(/Deregister|host space/);
-    const account = source("components/clerk/T3ConnectUserProfilePage.tsx");
+    const account = source("apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx");
     expect(account).toContain("Your other devices can no longer reach it through Matter Connect.");
     expect(account).not.toMatch(/managed tunnel|host space/i);
-    const access = source("components/settings/ConnectionsSettings.tsx");
+    const access = source("apps/web/src/components/settings/ConnectionsSettings.tsx");
     expect(access).not.toMatch(/\b(?:this|your) computer/i);
 
-    const empty = source("components/HostedEmptyState.tsx");
+    const empty = source("apps/web/src/components/HostedEmptyState.tsx");
     expect(empty).toContain("<T>No machine connected</T>");
     const file = NodePath.join(REPO_ROOT, "apps/web/src/i18n/translations/fr.json");
     const french = JSON.parse(rebrandSource(NodeFS.readFileSync(file, "utf8"), file));
@@ -955,5 +955,13 @@ describe("matter/rebrand desktop copy", () => {
       dataFormat: "MESSAGE_TREE",
     });
     expect(desktopDe[desktopStartKey]).toBe("Matter konnte nicht starten");
+  });
+
+  it("has renamed the phones' Wrapped bundle, which no build plugin reads", () => {
+    const bundle = NodePath.join(
+      REPO_ROOT,
+      "apps/mobile/src/features/wrapped/wrappedWebBundle.generated.json",
+    );
+    expect(NodeFS.readFileSync(bundle, "utf8")).not.toContain("T3 Code");
   });
 });

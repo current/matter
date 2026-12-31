@@ -9,7 +9,7 @@ import type {
   PullRequestActivity,
   PullRequestComment,
   PullRequestDetail,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { part, plural, useGT, useMessages } from "gt-react-native";
 import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

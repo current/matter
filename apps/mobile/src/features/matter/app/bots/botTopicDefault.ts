@@ -7,16 +7,14 @@ import {
   resolveActiveThreadRun,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
+import type { MatterBotTopic, MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
   isLiveSubagentShell,
   isMatterBotDirectChat,
-  isProviderAvailable,
-  type MatterBotTopic,
-  type MatterBotWithActivity,
-  type ModelSelection,
   type OrchestrationV2ThreadProjection,
-  type ServerConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { isProviderAvailable, type ServerConfig } from "@t3tools/contracts/server";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 
 import { buildModelOptions, serverConfigForCwd } from "../../../../lib/modelOptions";

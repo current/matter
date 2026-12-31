@@ -1,4 +1,8 @@
 import type {
+  CanvasHandoffInput,
+  CanvasHandoffPrompt,
+} from "@t3tools/contracts/matterDesign/canvasHandoff";
+import type {
   CanvasAddFontInput,
   CanvasAssetData,
   CanvasAssetInput,
@@ -14,13 +18,9 @@ import type {
   CanvasEditResult,
   CanvasFolder,
   CanvasFontCatalog,
-  CanvasHandoffInput,
-  CanvasHandoffPrompt,
   CanvasImportImageInput,
   CanvasImportProjectTokensInput,
   CanvasImportProjectTokensResult,
-  CanvasImportSnapshotInput,
-  CanvasImportSnapshotResult,
   CanvasListInput,
   CanvasListResult,
   CanvasPageChangeInput,
@@ -37,7 +37,11 @@ import type {
   CanvasTurnActivityResult,
   CanvasWork,
   CanvasWorkInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type {
+  CanvasImportSnapshotInput,
+  CanvasImportSnapshotResult,
+} from "@t3tools/contracts/matterDesign/previewSnapshot";
 
 /** One environment's Matter Design methods. The Shell's RPC client implements it per environment. */
 export interface MatterDesignApi {

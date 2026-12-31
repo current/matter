@@ -1,4 +1,4 @@
-import type { MatterRoutineWatchState } from "@t3tools/contracts";
+import type { MatterRoutineWatchState } from "@t3tools/contracts/matterRoutineTriggers";
 
 export function watchReplyRetry(
   watch: MatterRoutineWatchState | undefined,

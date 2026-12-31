@@ -1,9 +1,8 @@
 import type { TransferAdapters } from "@t3tools/client-runtime/matter/bot-transfer";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterBotArtifact, MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import {
-  type EnvironmentId,
   MatterBot,
-  MatterBotArtifact,
-  MatterBotArtifactDetail,
   MatterBotFleetHealthResponse,
   matterBotMainThreadId,
   MatterBotMemoryFile,
@@ -12,7 +11,7 @@ import {
   MatterBotTopics,
   MatterBotWithActivity,
   MatterDesktopFilename,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { createTransferDocuments } from "@t3tools/shared/matterBotTransferDocuments";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";

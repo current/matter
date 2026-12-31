@@ -1,8 +1,11 @@
-import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { finishThreadMessageJump, pendingThreadMessageJump } from "../../threads/threadMessageJump";
+import {
+  finishThreadMessageJump,
+  pendingThreadMessageJump,
+} from "@t3tools/client-runtime/thread-message-jump";
 import {
   clearMatterReply,
   jumpToMatterReplyTarget,

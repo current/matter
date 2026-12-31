@@ -1,4 +1,4 @@
-import type { EnvironmentConnectReachability } from "@t3tools/contracts";
+import type { EnvironmentConnectReachability } from "@t3tools/contracts/environmentHttp";
 import { type M, msg } from "gt-react";
 
 type Unreachable = Extract<EnvironmentConnectReachability, { status: "unreachable" }>;

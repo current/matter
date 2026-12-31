@@ -1,23 +1,21 @@
 import { VoiceLeases, VoiceOutbound } from "./voiceTransport.ts";
 import { VoiceWork } from "./voiceWork.ts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
-  MatterVoiceStart,
-  MatterVoiceCommand,
   MatterGlobalVoiceStart,
   MatterGlobalVoiceActionResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterGlobalVoice";
+import { matterVoiceActionId } from "@t3tools/contracts/matterVoice";
+import { MatterVoiceStart, MatterVoiceCommand } from "@t3tools/contracts/matterVoiceSession";
 import * as Schema from "effect/Schema";
-import { AuthOrchestrationOperateScope, matterVoiceActionId } from "@t3tools/contracts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import * as Effect from "effect/Effect";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Queue from "effect/Queue";
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-  HttpServerResponse,
-} from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerRespondable from "effect/http/HttpServerRespondable";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 import * as Socket from "effect/socket/Socket";
 
 import {
@@ -243,7 +241,10 @@ export function makeVoiceRuntimeRoute(
           let earlyBytes = 0;
           let lastRelease = 0;
           const work = assistant.runtime.work;
-          const read = (event: import("@t3tools/contracts").MatterVoiceWork, cancel = false) =>
+          const read = (
+            event: import("@t3tools/contracts/matterVoiceSession").MatterVoiceWork,
+            cancel = false,
+          ) =>
             work
               ? new Promise<import("./voiceWork.ts").WorkSnapshot | null>((resolve) =>
                   runFork(work(event, cancel).pipe(Effect.timeout("4 seconds"))).addObserver(

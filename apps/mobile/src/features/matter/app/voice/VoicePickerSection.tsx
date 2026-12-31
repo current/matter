@@ -1,6 +1,6 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import { useIsFocused } from "@react-navigation/native";
-import type { MatterVoiceList, MatterVoiceOption } from "@t3tools/contracts";
+import type { MatterVoiceList, MatterVoiceOption } from "@t3tools/contracts/matterVoice";
 import { createAudioPlayer, type AudioPlayer } from "expo-audio";
 import { useGT } from "gt-react-native";
 import { useEffect, useRef, useState } from "react";

@@ -1,4 +1,8 @@
-import { GUEST_ROUTE_PREFIX, GUEST_SHARE_PARAM, ThreadGuestShareAccess } from "@t3tools/contracts";
+import {
+  GUEST_ROUTE_PREFIX,
+  GUEST_SHARE_PARAM,
+  ThreadGuestShareAccess,
+} from "@t3tools/contracts/guestShare";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

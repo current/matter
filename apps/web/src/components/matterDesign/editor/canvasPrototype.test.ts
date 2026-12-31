@@ -1,4 +1,4 @@
-import type { DesignFrame } from "@t3tools/contracts";
+import type { DesignFrame } from "@t3tools/contracts/matterDesign/designCanvas";
 import { parseDesignLinkTransition } from "@t3tools/shared/matterDesign/designCanvasPrototype";
 import { describe, expect, it } from "vite-plus/test";
 import {

@@ -11,7 +11,9 @@ import {
   latestProviderTurnTokenUsage,
   type ContextWindowSnapshot,
 } from "@t3tools/client-runtime/state/context-window";
-import { EnvironmentId, type PhoneCall, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 import { usageLimitDisplayPercent } from "@t3tools/shared/usageLimits";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { useGT } from "gt-react";
@@ -639,10 +641,12 @@ function isCallStatusLive(call: PhoneCall, reconnecting: boolean, asking: boolea
 }
 
 function CallElapsed({ call }: { call: PhoneCall }) {
-  if (call.answeredAt === null) return null;
+  const environmentId = usePrimaryEnvironmentId();
+  if (call.answeredAt === null || environmentId === null) return null;
   return (
     <span className="msb-q msb-call-time">
       <AgentElapsed
+        environmentId={environmentId}
         agent={{ status: "running", startedAt: call.answeredAt, completedAt: null }}
         compact
       />

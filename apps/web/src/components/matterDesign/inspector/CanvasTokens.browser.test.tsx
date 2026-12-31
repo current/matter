@@ -1,6 +1,6 @@
 import "../../../index.css";
 
-import type { CanvasToken, CanvasWork } from "@t3tools/contracts";
+import type { CanvasToken, CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

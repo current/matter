@@ -1,5 +1,5 @@
 import { linkedChatsWarning } from "@t3tools/client-runtime/matter/linked-chats";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Option from "effect/Option";
 
 import { matterApiConfigFor, matterApiRequest } from "../addons/matterApi";

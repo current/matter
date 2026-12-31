@@ -1,4 +1,5 @@
-import type { PhoneCall, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PhoneCall } from "@t3tools/contracts/matterPhone";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { getPhoneCallsState, resetPhoneCallsForTests, syncPhoneCalls } from "./phoneApi";

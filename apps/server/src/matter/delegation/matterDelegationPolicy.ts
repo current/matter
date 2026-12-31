@@ -1,12 +1,11 @@
 import {
   CLAUDE_CLOUD_DRIVER_KIND,
   claudeCloudAccountInstanceId,
-  isProviderAvailable,
-  type OrchestratorMcpProviderCapability,
-  type ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { OrchestratorMcpProviderCapability } from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isProviderAvailable, type ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { payPerUseNeedsOptIn, rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 
 import { matterDelegationAtCapacity } from "./matterDelegationQueueHooks.ts";
@@ -25,7 +24,7 @@ export const MATTER_DELEGATION_EXCLUDED_CONSTRAINT =
   "The user keeps this instance out of delegation; delegate_task to it fails with instance_excluded.";
 
 export const MATTER_DELEGATION_PAY_PER_USE_CONSTRAINT =
-  "This account is billed per use and the user has not added it to the delegation pool; delegate_task to it fails with instance_excluded.";
+  "This account bills per use now (it has no included usage, or used it up) and the user has not allowed that in the delegation pool; delegate_task to it fails with instance_excluded.";
 
 /** Delegation spreads work by usage left, so agents see usage whenever it is on. */
 export const matterUsageVisible = (settings: DelegationSettings): boolean =>
@@ -44,16 +43,21 @@ export const matterDelegationExcludes = (
     claudeCloudAccountInstanceId(instanceId) ?? instanceId,
   );
 
-/** An account billed per use needs a tick in the pool, except as the account the caller runs on. */
+/**
+ * An account billed per use, or past its included usage, needs a tick in the pool, except as the
+ * account the caller runs on.
+ */
 export const matterDelegationNeedsOptIn = (
   settings: DelegationSettings,
   provider: ServerProvider | undefined,
   callerInstanceId: ProviderInstanceId | undefined,
+  // oxlint-disable-next-line effecttsgo/global-date -- plain callers ask about this moment
+  now: number = Date.now(),
 ): boolean =>
   settings.mattrMultiProviderDelegation &&
   provider !== undefined &&
   provider.instanceId !== callerInstanceId &&
-  payPerUseNeedsOptIn(settings, provider);
+  payPerUseNeedsOptIn(settings, provider, now);
 
 /** Pace ranking belongs to multi-provider delegation, like exclusions. */
 const matterDelegationRanksByPace = (
@@ -125,7 +129,7 @@ export const matterDelegationExcludedMessage = (instanceId: ProviderInstanceId):
   `The user excluded ${instanceId} from delegation in Settings → Threads. Pick another provider from orchestrator_capabilities, or do the work yourself; don't retry ${instanceId}.`;
 
 export const matterDelegationPayPerUseMessage = (instanceId: ProviderInstanceId): string =>
-  `${instanceId} is billed per use, and the user has not ticked it in the delegation pool in Settings → Threads. Pick another provider from orchestrator_capabilities, or do the work yourself; don't retry ${instanceId}.`;
+  `${instanceId} bills per use now (it has no included usage, or used it up), and the user has not ticked it in the delegation pool in Settings → Threads. Pick another provider from orchestrator_capabilities, or do the work yourself; don't retry ${instanceId}.`;
 
 /** Instances a delegated child can start on right now: enabled, installed, healthy and signed in. */
 const isDelegationReady = (provider: ServerProvider): boolean =>
@@ -141,6 +145,7 @@ export interface MatterDelegationPool {
   readonly excluded: ReadonlyArray<ProviderInstanceId>;
 }
 
+/** Read once per session, so an account past its included usage stays in; each launch checks that. */
 export function matterDelegationPool(
   providers: ReadonlyArray<ServerProvider>,
   settings: Pick<

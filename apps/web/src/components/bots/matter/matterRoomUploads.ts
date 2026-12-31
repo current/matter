@@ -1,11 +1,13 @@
 import {
   getProviderAttachmentLimitError,
-  MATTER_ROOM_FILE_LIMIT,
-  MatterBotRoomAttachments,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import {
+  MATTER_ROOM_FILE_LIMIT,
+  MatterBotRoomAttachments,
+} from "@t3tools/contracts/matterBotRooms";
 import * as Schema from "effect/Schema";
 
 import {

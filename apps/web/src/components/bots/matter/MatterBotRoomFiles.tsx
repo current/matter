@@ -1,4 +1,6 @@
-import type { EnvironmentId, MatterBotRoomAttachments, ScopedThreadRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotRoomAttachments } from "@t3tools/contracts/matterBotRooms";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT } from "gt-react";
 import { FileTextIcon, ImageIcon, RefreshCwIcon, XIcon } from "lucide-react";

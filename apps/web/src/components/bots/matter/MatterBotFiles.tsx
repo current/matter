@@ -1,11 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
-import {
-  AuthOrchestrationReadScope,
-  type MessageId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
 import { useGT, useMessages } from "gt-react";
 import {

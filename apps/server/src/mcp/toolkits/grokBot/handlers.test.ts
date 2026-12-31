@@ -1,12 +1,11 @@
 import { assert, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  ThreadId,
-  type BotActivityState,
-  type BotMessage,
-  type BotSendMessageRequest,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  BotActivityState,
+  BotMessage,
+  BotSendMessageRequest,
+} from "@t3tools/contracts/matterBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";

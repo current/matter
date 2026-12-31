@@ -3,10 +3,12 @@ import type {
   MatterBotConnection,
   MatterBotConnectionServer,
   MatterBotConnectionTool,
+  MatterBotToolMode,
+} from "@t3tools/contracts/matterBotConnections";
+import type {
   MatterBotGmailDiscovery,
   MatterBotGmailState,
-  MatterBotToolMode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotGmail";
 
 export const TOOL_MODES: ReadonlyArray<MatterBotToolMode> = ["allow", "ask", "off"];
 export type ToolFilter = "all" | MatterBotToolMode;

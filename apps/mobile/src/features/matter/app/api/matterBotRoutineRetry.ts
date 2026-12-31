@@ -1,9 +1,9 @@
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 import {
-  matterBotMainThreadId,
   type MatterRoutineRetryRequest,
   MatterRoutineRetryResponse,
-  type RunId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
 import * as Schema from "effect/Schema";
 
 import { isMatterBotsRequestError, matterBotsRequest } from "./matterBots";

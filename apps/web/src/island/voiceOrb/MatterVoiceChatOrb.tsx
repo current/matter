@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { canCancelVoiceWork } from "../../../../../matter/voice-assistant/voiceSessionView";
 import { revealVoiceRequest } from "./showPendingRequestCard";
 import { useGT } from "gt-react";

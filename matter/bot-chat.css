@@ -422,13 +422,26 @@ html.dark[data-theme-id]:not([data-theme-id=""]) [data-matter-bot-presentation] 
 
 /* A bubble's code block drops its language row: the badge goes and actions float in the corner. */
 [data-matter-bot-presentation] [data-message-role="assistant"] .chat-markdown-codeblock {
+  --code-block-backdrop: var(--mbc-bubble);
   position: relative;
+}
+[data-matter-bot-presentation] [data-message-role="user"] .chat-markdown-codeblock {
+  --code-block-backdrop: var(--mbc-user-bubble);
 }
 [data-matter-bot-presentation] [data-message-role="assistant"] .chat-markdown-codeblock-header {
   position: absolute;
   z-index: 1;
   top: 4px;
   inset-inline-end: 4px;
+  background: none;
+}
+[data-matter-bot-presentation]
+  [data-message-role="assistant"]
+  .chat-markdown-codeblock-header::before,
+[data-matter-bot-presentation]
+  [data-message-role="assistant"]
+  .chat-markdown-codeblock-header::after {
+  content: none;
 }
 [data-matter-bot-presentation]
   [data-message-role="assistant"]

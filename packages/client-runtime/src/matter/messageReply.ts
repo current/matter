@@ -1,12 +1,14 @@
 import {
-  type ComposerContextRecord,
   type EnvironmentId,
   type MessageId,
-  type OrchestrationMessageContext,
-  type ResponseContextRecord,
   type ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  ComposerContextRecord,
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+} from "@t3tools/contracts/composerContext";
 import {
   assistantCitationsToPlainText,
   createAssistantTextSelector,

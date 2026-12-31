@@ -1,19 +1,15 @@
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { useAtomMount } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { asideSessionIdOfThread } from "@t3tools/client-runtime/matter/aside";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { NavigationRouteContext, useIsFocused } from "@react-navigation/native";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  EnvironmentId,
-  isProviderNativeSubagentThread,
-  MATTER_ROOM_THREAD_PREFIX,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import { isProviderNativeSubagentThread } from "@t3tools/contracts/orchestrationV2";
 import { readAloudController } from "../../../read-aloud/playback";
 import { use, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";

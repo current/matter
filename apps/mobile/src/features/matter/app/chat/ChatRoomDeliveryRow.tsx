@@ -1,9 +1,9 @@
+import { AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationReadScope,
   MATTER_ROOM_THREAD_PREFIX,
   parseMatterBotRoomDelivery,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotRooms";
 import { useGT } from "gt-react-native";
 import { use, useEffect, useRef, useState, type ComponentRef } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

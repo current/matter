@@ -1,4 +1,4 @@
-import type { MatterBotRememberOperation as MemoryOperation } from "@t3tools/contracts";
+import type { MatterBotRememberOperation as MemoryOperation } from "@t3tools/contracts/matterNativeBots";
 import {
   botMemoryBudget,
   MEMORY_ARCHIVE_RESPONSE_MAX_BYTES,

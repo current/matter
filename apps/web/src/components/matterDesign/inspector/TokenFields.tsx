@@ -1,4 +1,4 @@
-import type { CanvasTokenKind } from "@t3tools/contracts";
+import type { CanvasTokenKind } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   ALargeSmallIcon,
   HashIcon,

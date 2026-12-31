@@ -1,5 +1,8 @@
 import * as NodeVM from "node:vm";
-import { isMatterComputerText, matterBotComputerViewerUrl } from "@t3tools/contracts";
+import {
+  isMatterComputerText,
+  matterBotComputerViewerUrl,
+} from "@t3tools/contracts/matterNativeBots";
 import { expect, it } from "vite-plus/test";
 import { computerViewerHtml } from "./botComputerHttp.ts";
 

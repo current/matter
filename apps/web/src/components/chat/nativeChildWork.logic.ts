@@ -1,4 +1,4 @@
-import type { OrchestrationV2NativeChildStep } from "@t3tools/contracts";
+import type { OrchestrationV2NativeChildStep } from "@t3tools/contracts/orchestrationV2";
 
 export type NativeChildToolVerb =
   | "read"

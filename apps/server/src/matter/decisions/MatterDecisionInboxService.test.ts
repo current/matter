@@ -2,17 +2,14 @@ import * as Auth from "../../auth/EnvironmentAuth.ts";
 import { decisionRoutes } from "./matterDecisionsHttp.ts";
 import * as HttpRouter from "effect/http/HttpRouter";
 import { expect, it } from "@effect/vitest";
+import { AuthSessionId, EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import {
-  AuthSessionId,
-  EventId,
   OrchestrationV2AppThreadJson,
   type OrchestrationV2StoredEvent,
-  MatterDecision,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   type OrchestrationV2AppThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import { makeThread } from "../../../testkit/PersistenceFixtures.ts";

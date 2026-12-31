@@ -1,10 +1,10 @@
 import {
-  ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES,
   type MatterT3ImportAvailability,
-  MatterT3ImportErrorCode,
   type MatterT3ImportResult,
   type MatterT3ImportStatus,
-} from "@t3tools/contracts";
+  MatterT3ImportErrorCode,
+} from "@t3tools/contracts/matterT3Import";
+import { ORCHESTRATION_V2_HANDOFF_BLOCKING_RUN_STATUSES } from "@t3tools/contracts/orchestrationV2";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { isMatterStateDir } from "@t3tools/shared/matterHome";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";

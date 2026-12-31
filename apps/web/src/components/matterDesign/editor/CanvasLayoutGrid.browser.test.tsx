@@ -19,7 +19,7 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("~/localApi", () => ({ ensureLocalApi: () => native, readLocalApi: () => native }));
 
-import type { DesignLayoutGrid } from "@t3tools/contracts";
+import type { DesignLayoutGrid } from "@t3tools/contracts/matterDesign/designCanvas";
 import { flushCanvasCameras } from "./canvasCamera";
 import {
   element,

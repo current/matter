@@ -4,7 +4,7 @@ import {
   type AddonEntry,
   type AddonManifest,
   type AddonRuntimeStatusKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterAddons";
 import { msg } from "gt-i18n";
 
 /** Translated copy for an add-on; the manifest's English is the fallback. */

@@ -1,13 +1,13 @@
+import type { ProviderSessionId } from "@t3tools/contracts/baseSchemas";
+import type { MatterSessionPrewarmInput } from "@t3tools/contracts/matterSessionPrewarm";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  MatterSessionPrewarmInput,
-  ModelSelection,
   OrchestrationV2AppThread,
   OrchestrationV2ProviderSession,
   OrchestrationV2ProviderThread,
-  ProviderDriverKind,
-  ProviderInteractionMode,
-  ProviderSessionId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
 
 import { WARM_DRIVERS } from "./warmSessionPolicy.ts";
 

@@ -1,6 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- mk-row comes from matter/kit.css. */
 import { extractReplyExcerpt } from "@t3tools/client-runtime/matter/message-reply";
-import type { MatterBotArtifact, MatterBotArtifactCreateRequest } from "@t3tools/contracts";
+import type {
+  MatterBotArtifact,
+  MatterBotArtifactCreateRequest,
+} from "@t3tools/contracts/matterBotArtifacts";
 import { matterArtifactStarters } from "@t3tools/shared/matterArtifactStarters";
 import { extractMatterUiExcerpt } from "@t3tools/shared/matterJsonRenderCatalog";
 import { useSearch } from "@tanstack/react-router";

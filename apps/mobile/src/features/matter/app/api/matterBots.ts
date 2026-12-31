@@ -3,45 +3,45 @@ import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { executeMatterEnvironmentRequest } from "@t3tools/client-runtime/matter-voice-http";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  MatterBotEmailMessageSummary,
+  MatterBotEmailStatus,
+} from "@t3tools/contracts/matterBotEmail";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  isMatterBotFamilyThread,
+  MatterBotTemplateApplied,
+  MatterBotTemplateExport,
+  type MatterBotTemplateApply,
+} from "@t3tools/contracts/matterBotTemplates";
+import type { BotListResponse } from "@t3tools/contracts/matterBots";
+import {
   matterBotMainThreadId,
   MatterBotFleetHealthResponse,
   MatterBotHostStatus,
   MatterBotMemoryFile,
-  MatterBotTemplateApplied,
-  MatterBotTemplateExport,
   MatterBotTopics,
   MatterBotWithActivity,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
-import type {
-  BotListResponse,
-  EnvironmentId,
-  MatterBot,
-  MatterBotActivity,
-  MatterBotTopicModels,
-  ProjectId,
-  ThreadId,
-  MatterBotCreateRequest,
-  MatterBotEmailMessageSummary,
-  MatterBotEmailStatus,
-  MatterBotRecallHit,
-  MatterBotRestoreRequest,
-  MatterBotMemoryWriteRequest,
-  MatterBotTemplateApply,
-  MatterBotUpdateRequest,
-  ScheduledTask,
-} from "@t3tools/contracts";
+  type MatterBot,
+  type MatterBotActivity,
+  type MatterBotTopicModels,
+  type MatterBotCreateRequest,
+  type MatterBotRecallHit,
+  type MatterBotRestoreRequest,
+  type MatterBotMemoryWriteRequest,
+  type MatterBotUpdateRequest,
+} from "@t3tools/contracts/matterNativeBots";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { useAtomValue } from "@effect/atom-react";
 import * as Effect from "effect/Effect";
 import { AppState } from "react-native";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { fetch as expoFetch } from "expo/fetch";
 import { useEffect, useEffectEvent, useSyncExternalStore } from "react";
 

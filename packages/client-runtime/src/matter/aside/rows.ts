@@ -1,4 +1,5 @@
-import type { AsideTranscriptResponse, OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts";
+import type { AsideTranscriptResponse } from "@t3tools/contracts/matterAside";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 
 /** An Aside chat's turn items as the rows Matter's transcripts draw. */
 export type AsideTranscriptRow = OrchestrationV2ProjectedTurnItem;

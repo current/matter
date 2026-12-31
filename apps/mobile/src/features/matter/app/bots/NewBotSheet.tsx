@@ -15,12 +15,9 @@ import {
 } from "@t3tools/client-runtime/matter/bot-templates";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
 import { usePreferredBotMachine } from "./botHost";
-import {
-  AuthOrchestrationOperateScope,
-  matterBotMainThreadId,
-  type EnvironmentId,
-  type MatterBot,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";

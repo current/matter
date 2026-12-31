@@ -2,8 +2,8 @@ import type {
   ChildThreadApproval,
   ChildThreadUserInput,
 } from "@t3tools/client-runtime/state/thread-requests";
-import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { EnvironmentId, NodeId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";

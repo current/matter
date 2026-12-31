@@ -1,17 +1,17 @@
 import { roomDisplayTitle } from "@t3tools/client-runtime/matter/room-discussions";
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MatterBotRoom } from "@t3tools/contracts/matterBotRooms";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
 import {
   MatterBot,
-  MatterBotRoom,
   MatterBotTopicCreateRequest,
   matterBotMainThreadId,
-  type BotIdentity,
-  type EnvironmentId,
   type MatterBotWithActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import type { IslandBot, IslandBotCommand } from "../../../../matter/island/types";
 import { matterApiConfigFor } from "../addons/matterApi";

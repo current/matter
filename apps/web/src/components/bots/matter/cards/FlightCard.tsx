@@ -3,7 +3,7 @@ import type {
   MatterBotFlightEnd,
   MatterBotFlightLeg,
   MatterBotFlightStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotCards";
 import { cardFileName, flightStatusTone } from "@t3tools/client-runtime/matter/bot-cards";
 import { useGT } from "gt-react";
 import { PlaneIcon } from "lucide-react";

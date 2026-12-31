@@ -1,5 +1,6 @@
 import { designBreakpointWidthOfAttribute } from "@t3tools/shared/matterDesign/designCanvasBreakpoints";
-import type { CanvasToken, DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { CanvasToken } from "@t3tools/contracts/matterDesign/canvasLibrary";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "@t3tools/shared/matterDesign/designCanvasLayers";
 import { DESIGN_SHADER_TAG } from "@t3tools/shared/matterDesign/designCanvasShaders";
 import {

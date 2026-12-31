@@ -1,10 +1,6 @@
-import {
-  CommandId,
-  MATTER_ROOM_THREAD_PREFIX,
-  RunId,
-  ThreadId,
-  type OrchestrationV2StoredEvent,
-} from "@t3tools/contracts";
+import { CommandId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import type { OrchestrationV2StoredEvent } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";

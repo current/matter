@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { shortMachineNames } from "@t3tools/client-runtime/matter/host-label";
 import { useMemo } from "react";
 

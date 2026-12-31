@@ -1,4 +1,4 @@
-import type { MatterWhatsNewEntry, MatterWhatsNewPlace } from "@t3tools/contracts";
+import type { MatterWhatsNewEntry, MatterWhatsNewPlace } from "@t3tools/contracts/matterWhatsNew";
 
 import { MATTER_REPOSITORY } from "./matterLinks.ts";
 

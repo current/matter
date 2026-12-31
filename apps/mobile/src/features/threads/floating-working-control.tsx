@@ -2,7 +2,7 @@ import { useJumpLabel } from "../matter/app/chat/useJumpLabel";
 import type { ChatScrollState } from "@t3tools/client-runtime/matter/chat-scroll";
 import { toServerClock } from "@t3tools/client-runtime/clock";
 import { formatWorkingDurationLabel } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { SubagentPillSegment } from "@t3tools/client-runtime/state/thread-subagents";
 import { GlassContainer } from "expo-glass-effect";
 import { useGT, useMessages, plural, part } from "gt-react-native";

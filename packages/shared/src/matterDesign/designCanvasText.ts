@@ -2,7 +2,10 @@
 // and agents' HTML need no new node type. Editor, agent reads, code export and store share
 // these rules so they agree on what one text block is.
 
-import type { DesignLayer, DesignLayerAppliedEdit } from "@t3tools/contracts";
+import type {
+  DesignLayer,
+  DesignLayerAppliedEdit,
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { DESIGN_VOID_TAGS, declaredStyles, designStyleKey } from "./designCanvasLayers.ts";
 
 type Nodes = ReadonlyMap<string, DesignLayer>;

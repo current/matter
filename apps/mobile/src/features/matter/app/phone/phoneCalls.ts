@@ -4,7 +4,7 @@ import {
   isPhoneCallLive,
   type PhoneCall,
   type PhoneTranscriptLine,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 
 export { formatPhoneNumber, isPhoneCallHungUpByUser };
 

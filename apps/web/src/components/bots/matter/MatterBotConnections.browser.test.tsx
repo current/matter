@@ -1,13 +1,9 @@
 import "../../../index.css";
-import {
-  EnvironmentId,
-  ThreadId,
-  ProjectId,
-  ProviderInstanceId,
-  type MatterBotWithActivity,
-  type MatterBotConnection,
-  type MatterBotCardOf,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotCardOf } from "@t3tools/contracts/matterBotCards";
+import type { MatterBotConnection } from "@t3tools/contracts/matterBotConnections";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "../../../../test/render";

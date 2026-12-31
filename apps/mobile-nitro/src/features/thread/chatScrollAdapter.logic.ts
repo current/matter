@@ -102,6 +102,7 @@ export class NitroChatScrollSession {
   private message = -1;
   private unread: string | null = null;
   private seekingCard = false;
+  private jumpTo: string | null = null;
 
   streamRevision(revision: number) {
     if (!this.timeline) return;
@@ -137,7 +138,13 @@ export class NitroChatScrollSession {
     this.anchor = this.visibleKey === undefined ? -1 : rows.keys.indexOf(this.visibleKey);
     const target = this.opening && !this.fromComposer ? this.unreadRow(rows) : null;
     this.unread = target;
-    this.message = target === null || target === "end" ? rows.user : rows.keys.indexOf(target);
+    const jump = this.jumpTo === null ? -1 : rows.keys.indexOf(this.jumpTo);
+    this.message =
+      jump >= 0
+        ? jump
+        : target === null || target === "end"
+          ? rows.user
+          : rows.keys.indexOf(target);
     this.host?.measureChat(rows.keys.length, this.message, rows.answer, rows.card, this.anchor);
   }
 
@@ -173,6 +180,12 @@ export class NitroChatScrollSession {
     this.pending = signal.kind;
     this.request();
   };
+
+  /** Shows a row from its top once it is listed, and leaves it there as if the reader had scrolled. */
+  jump(key: string) {
+    this.jumpTo = key;
+    this.request();
+  }
 
   update(rows: Timeline) {
     const previous = this.timeline;
@@ -213,6 +226,8 @@ export class NitroChatScrollSession {
           action = "restore";
       } else if (rows.openAtLastUserMessage && id) action = "open";
     }
+    const jumps = event === "layout" && !selected && this.jumpTo !== null && id === this.jumpTo;
+    if (jumps) action = "input";
     const reader = event === "input" || event === "scroll";
     const queueBeforeInput = reader && action === "queue";
     if (reader || event === "latest") {
@@ -232,20 +247,24 @@ export class NitroChatScrollSession {
       metrics.cardHeight <= 0;
     const seek = selected
       ? -1
-      : seekCard
-        ? rows.card
-        : action === "restore" && this.anchor >= 0 && anchorTop < 0
-          ? this.anchor
-          : id &&
-              userHeight <= 0 &&
-              rows.enabled &&
-              (action === "open" ||
-                action === "unread" ||
-                action === "send" ||
-                action === "retry" ||
-                (action === "dequeue" && !this.state.movedQueues.includes(id)))
-            ? this.message
-            : -1;
+      : jumps
+        ? userHeight <= 0
+          ? this.message
+          : -1
+        : seekCard
+          ? rows.card
+          : action === "restore" && this.anchor >= 0 && anchorTop < 0
+            ? this.anchor
+            : id &&
+                userHeight <= 0 &&
+                rows.enabled &&
+                (action === "open" ||
+                  action === "unread" ||
+                  action === "send" ||
+                  action === "retry" ||
+                  (action === "dequeue" && !this.state.movedQueues.includes(id)))
+              ? this.message
+              : -1;
     if (seek >= 0) {
       this.seekingCard = seekCard;
       return {
@@ -258,9 +277,10 @@ export class NitroChatScrollSession {
       };
     }
     if (id || reader || action === "latest") this.opening = false;
+    if (jumps || event === "input" || event === "latest") this.jumpTo = null;
     this.pending = "layout";
     const delta =
-      reader || selected
+      reader || selected || jumps
         ? 0
         : this.seekingCard
           ? top - this.state.top
@@ -275,7 +295,7 @@ export class NitroChatScrollSession {
         .map(([key]) => key),
       selected,
       viewport,
-      top,
+      top: jumps ? userTop : top,
       end,
       anchorDelta: delta,
       message:

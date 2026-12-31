@@ -1,4 +1,4 @@
-import { NodeId, ProviderThreadId, RunAttemptId, RunId } from "@t3tools/contracts";
+import { NodeId, ProviderThreadId, RunAttemptId, RunId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

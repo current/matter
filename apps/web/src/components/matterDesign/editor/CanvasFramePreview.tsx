@@ -1,4 +1,4 @@
-import type { CanvasFramePreview as Preview } from "@t3tools/contracts";
+import type { CanvasFramePreview as Preview } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { memo, useLayoutEffect, useRef } from "react";
 import {
   renderDesignFrame,

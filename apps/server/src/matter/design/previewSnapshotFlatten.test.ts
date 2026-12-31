@@ -1,4 +1,7 @@
-import { PreviewSnapshot, type PreviewSnapshotElement } from "@t3tools/contracts";
+import {
+  PreviewSnapshot,
+  type PreviewSnapshotElement,
+} from "@t3tools/contracts/matterDesign/previewSnapshot";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

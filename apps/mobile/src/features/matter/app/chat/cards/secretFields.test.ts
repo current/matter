@@ -1,4 +1,6 @@
-import { SecretProviderId, SecretProviderKind, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { SecretProviderId } from "@t3tools/contracts/secretReference";
+import { SecretProviderKind } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -31,6 +33,7 @@ describe("secret card", () => {
       {
         key: "",
         label: "OpenAI API key",
+        labelDirection: "ltr",
         placeholder: "Paste the secret",
         secret: true,
         optional: false,
@@ -46,6 +49,7 @@ describe("secret card", () => {
       {
         key: "email",
         label: "Email",
+        labelDirection: "ltr",
         placeholder: "",
         secret: false,
         optional: false,
@@ -56,6 +60,7 @@ describe("secret card", () => {
       {
         key: "password",
         label: "Password",
+        labelDirection: "ltr",
         placeholder: "••••",
         secret: true,
         optional: false,

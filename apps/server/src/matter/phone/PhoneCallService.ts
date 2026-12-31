@@ -6,20 +6,19 @@ import * as NodeHttp from "node:http";
 import * as NodePath from "node:path";
 
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AddonRuntimeStatus } from "@t3tools/contracts/matterAddons";
 import {
   checkPhoneNumber,
-  CommandId,
   DEFAULT_PHONE_SETTINGS,
   formatPhoneNumber,
   isPhoneCallHungUpByUser,
   isPhoneCallLive,
   MATTER_PHONE_ADDON_ID,
-  MessageId,
   PHONE_BLOCKED_REASON,
   phoneResultMessageId,
   phoneResultUpdateMessageId,
   phoneSetupMissing,
-  type AddonRuntimeStatus,
   PhoneCall,
   type PhoneCallEvent,
   type PhoneCallOutcome,
@@ -29,8 +28,7 @@ import {
   type PhoneSettingsResponse,
   type PhoneTranscriptLine,
   type PhoneTransferState,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterPhone";
 import * as ByteSize from "effect/ByteSize";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

@@ -2,7 +2,7 @@ import { useAtomSet } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isVoiceKeyMissingError } from "@t3tools/client-runtime/matter/voice-runtime";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react";
 
 import { voiceOrbState } from "../../../../../matter/voice-assistant/voiceOrbState";

@@ -11,15 +11,14 @@ import {
   type AsideSendMode,
   type AsideTranscriptRow,
 } from "@t3tools/client-runtime/matter/aside";
+import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
 import type {
   AsideChild,
   AsidePendingQuestion,
   AsideSession,
   AsideTranscriptImage,
-  EnvironmentId,
-  MessageId,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/matterAside";
+import * as Atom from "effect/reactivity/Atom";
 import { AppState } from "react-native";
 import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 

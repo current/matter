@@ -1,18 +1,22 @@
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   exceedsMatterArtifactLimit,
   MATTER_BOT_MAX_ARTIFACTS,
+  MatterBotArtifactCreateRequest,
+} from "@t3tools/contracts/matterBotArtifacts";
+import {
   MATTER_BOT_MEMORY_PATH_PATTERN,
   MatterBot,
-  MatterBotArtifactCreateRequest,
   MatterBotMemoryWriteRequest,
   MatterBotReplyMode,
   MatterBotScratchpadItem,
+} from "@t3tools/contracts/matterNativeBots";
+import {
   MIN_SCHEDULED_TASK_INTERVAL_MS,
   ScheduledTask,
   ScheduledTaskSendMode,
   ScheduledTaskThreadMode,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

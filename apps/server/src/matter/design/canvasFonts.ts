@@ -16,7 +16,7 @@ import {
   type CanvasAssetUpload,
   type CanvasFontCatalog,
   type CanvasFontFamily,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   bytesSource,
   readFontFileInfo,
@@ -30,7 +30,8 @@ import {
   type FontHttpPolicy,
   type FontHttpResponse,
 } from "./canvasFontHttp.ts";
-import { Effect, Schema } from "effect";
+import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import postcss, { type AtRule } from "postcss";
 import { writeFileStringAtomically } from "./atomicWrite.ts";
 

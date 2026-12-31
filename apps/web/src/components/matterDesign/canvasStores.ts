@@ -1,4 +1,5 @@
-import type { CanvasStreamEvent, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { CanvasStreamEvent } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { useEffect, useState } from "react";
 import { create } from "zustand";
 

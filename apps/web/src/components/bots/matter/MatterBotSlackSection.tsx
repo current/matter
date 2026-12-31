@@ -1,4 +1,4 @@
-import type { MatterBotWithActivity } from "@t3tools/contracts";
+import type { MatterBotWithActivity } from "@t3tools/contracts/matterNativeBots";
 import { T, useGT } from "gt-react";
 import { ChevronDownIcon, LockIcon } from "lucide-react";
 import { useState } from "react";

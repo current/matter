@@ -8,7 +8,7 @@ import {
 import { createChatResendIds } from "@t3tools/client-runtime/matter/resend-ids";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { MatterTask, MatterTaskThreadRef } from "@t3tools/contracts";
+import type { MatterTask, MatterTaskThreadRef } from "@t3tools/contracts/matterTasks";
 
 import { buildProjectThreadStartTurnInput } from "../../../lib/projectThreadStartTurn";
 import { uuidv4 } from "../../../lib/uuid";

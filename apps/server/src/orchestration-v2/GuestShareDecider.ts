@@ -1,22 +1,26 @@
+import type { GuestMessageId } from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type {
+  GuestMessageAttribution,
+  OrchestrationMessageContext,
+} from "@t3tools/contracts/composerContext";
 import {
-  type ChatAttachment,
   type GuestShareCutoff,
+  type ThreadGuestMessage,
+  type ThreadGuestShare,
   GUEST_MESSAGE_MAX_LENGTH,
   GUEST_PARTICIPANT_LIMIT,
   GUEST_PENDING_ATTACHMENT_BYTES_LIMIT,
   GUEST_PENDING_MESSAGE_LIMIT,
   GUEST_RESOLVED_MESSAGE_LIMIT,
-  type GuestMessageAttribution,
-  type GuestMessageId,
   guestShareAccess,
   guestShareParticipants,
   isGuestShareExpired,
-  type OrchestrationMessageContext,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ServerCommand,
-  type ThreadGuestMessage,
-  type ThreadGuestShare,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/guestShare";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ServerCommand,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 
@@ -249,7 +253,9 @@ export function decideGuestShareCommand(input: {
       });
     }
     case "thread.guest-share.close":
-      return share === null ? Result.succeed(thread) : withShare(null);
+      return share === null || (command.shareId !== undefined && command.shareId !== share.id)
+        ? Result.succeed(thread)
+        : withShare(null);
     case "thread.guest-share.redeem": {
       if (
         thread.archivedAt !== null ||

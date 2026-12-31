@@ -1,7 +1,11 @@
 import { useFocusEffect } from "@react-navigation/native";
 import type { PullRequestChecksLine } from "@t3tools/client-runtime/matter/pull-request-conversation";
 import type { PullRequestRowStatus } from "@t3tools/client-runtime/matter/pull-request-row";
-import type { PullRequestCheck, PullRequestListEntry, PullRequestState } from "@t3tools/contracts";
+import type {
+  PullRequestCheck,
+  PullRequestListEntry,
+  PullRequestState,
+} from "@t3tools/contracts/pullRequest";
 import * as WebBrowser from "expo-web-browser";
 import type { SFSymbol } from "expo-symbols";
 import { msg, type useMessages } from "gt-react-native";

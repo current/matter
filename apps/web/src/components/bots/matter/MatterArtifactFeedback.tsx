@@ -1,4 +1,5 @@
-import type { MatterBotArtifactDetail, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterBotArtifactDetail } from "@t3tools/contracts/matterBotArtifacts";
 import { T, useGT } from "gt-react";
 import { MessageSquarePlusIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";

@@ -1,4 +1,4 @@
-import type { CanvasWork } from "@t3tools/contracts";
+import type { CanvasWork } from "@t3tools/contracts/matterDesign/canvasLibrary";
 import { msg, useGT } from "gt-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 

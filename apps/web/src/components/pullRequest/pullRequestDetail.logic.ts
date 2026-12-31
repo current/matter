@@ -13,6 +13,7 @@ import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
 import { expandGithubEmojiAliases } from "@t3tools/client-runtime/pull-request-markdown";
 import { pullRequestReviewerEntries } from "@t3tools/client-runtime/pull-request-reviewers";
 import { matchesPullRequestCommentFilter } from "@t3tools/client-runtime/pull-request-activity-filter";
+import type { GuideDiffFocus } from "@t3tools/client-runtime/review-guide-tour";
 import { orderByTime } from "@t3tools/client-runtime/time-order";
 import {
   allowedPullRequestUpdateMethods,
@@ -33,10 +34,14 @@ import {
   type ChangeRequestTerminology,
 } from "@t3tools/client-runtime/source-control-clients";
 import * as Schema from "effect/Schema";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
-  GitCommandError,
+  type PullRequestContextMetadata,
+} from "@t3tools/contracts/composerContext";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import { GitCommandError, type VcsRef } from "@t3tools/contracts/git";
+import {
   PullRequestDetail,
   PullRequestOperationError,
   type PullRequestAction,
@@ -46,22 +51,21 @@ import {
   type PullRequestComment,
   type PullRequestActivity,
   type PullRequestCommit,
-  type PullRequestContextMetadata,
   type PullRequestDetailView,
   type PullRequestMergeability,
   type PullRequestReaction,
   type PullRequestMergeMethod,
   type PullRequestRef,
-  type RepositoryIdentity,
   type PullRequestConversationThread,
   type PullRequestReviewThread,
   type PullRequestState,
   type PullRequestUpdateMethod,
-  SourceControlProviderKind,
-  type ThreadLinkedPullRequest,
-  type ThreadPullRequestLink,
-  type VcsRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type {
+  ThreadLinkedPullRequest,
+  ThreadPullRequestLink,
+} from "@t3tools/contracts/threadPullRequest";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeysEqual,
@@ -74,12 +78,6 @@ import type { MessageResolver } from "~/i18n/messages";
 import { inferReviewCommentFenceLanguage, type ReviewCommentContext } from "~/reviewCommentContext";
 
 import { changeRequestTermKind } from "./changeRequestTerm";
-
-export {
-  readPullRequestDetailSnapshot,
-  resolveDisplayedPullRequestDetail,
-  writePullRequestDetailSnapshot,
-} from "./pullRequestDetailSnapshot.matter";
 
 export const PULL_REQUEST_MERGE_METHOD_LABELS: Record<PullRequestMergeMethod, string> = {
   merge: msg("Merge"),
@@ -390,9 +388,13 @@ export function resolveThreadPanelPullRequestAction(
   return canPerformPullRequestAction(detail, "merge") ? "merge" : null;
 }
 
+// One saved order for the Summary comments and the Timeline, kept across pull requests.
+export const PULL_REQUEST_COMMENT_ORDER_STORAGE_KEY = "t3code:pull-request-comment-order:v1";
+export const PullRequestCommentOrderSchema = Schema.Literals(["newest", "oldest"]);
+
 export function orderPullRequestComments<T extends { readonly createdAt: string }>(
   comments: ReadonlyArray<T>,
-  order: "newest" | "oldest",
+  order: typeof PullRequestCommentOrderSchema.Type,
 ): ReadonlyArray<T> {
   return order === "newest" ? comments.toReversed() : comments;
 }
@@ -1370,6 +1372,13 @@ export function buildPullRequestContext(input: PullRequestContextMetadata): Revi
   return pullRequestContextComment(input, []);
 }
 
+/** A file the Code tab is asked to show, at one of its lines when given. `nonce` tells asks apart. */
+export interface PullRequestCodeReveal {
+  readonly path: string;
+  readonly at?: GuideDiffFocus | undefined;
+  readonly nonce: number;
+}
+
 /** A remark the reader can bring into the chat: a conversation on a line, or one comment. */
 export type PullRequestChatSubject = Extract<PullRequestFinding, { kind: "thread" | "comment" }>;
 
@@ -1538,7 +1547,7 @@ export function buildAddSelectionToAgentHandoff(input: {
   readonly request: string;
 }): FixFindingsHandoff {
   return {
-    prompt: bounded(input.request),
+    prompt: input.request,
     reviewComments: [
       pullRequestContextComment(input, []),
       {
@@ -1718,6 +1727,12 @@ export function resolvePullRequestReferenceHost(
   const host = sourceControlClients.get(identity.provider).checkoutChangeRequestHost(identity);
   return host === null ? reference : { ...reference, host };
 }
+
+export {
+  readPullRequestDetailSnapshot,
+  resolveDisplayedPullRequestDetail,
+  writePullRequestDetailSnapshot,
+} from "./pullRequestSnapshotStorage";
 
 export function pullRequestTabUsesActivity(tab: PullRequestDetailTab): boolean {
   return tab !== "guide" && tab !== "artifacts";

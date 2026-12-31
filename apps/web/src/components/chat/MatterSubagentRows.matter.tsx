@@ -7,16 +7,14 @@ import {
   matterSubagentTone,
   type MatterSubagentBatchNames,
 } from "@t3tools/client-runtime/matter/subagent-rows";
-import {
-  ASIDE_ADDON_ID,
-  ThreadId,
-  type EnvironmentId,
-  type OrchestrationV2RemoteTaskChild,
-  type OrchestrationV2TurnItem,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ASIDE_ADDON_ID } from "@t3tools/contracts/matterAside";
+import type {
+  OrchestrationV2RemoteTaskChild,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { part, plural, useGT, useMessages } from "gt-react";
 import { BotIcon, ChevronRightIcon, GlobeIcon } from "lucide-react";
 import { type ReactNode, type TransitionEvent, useState } from "react";

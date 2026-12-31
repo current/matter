@@ -1,12 +1,10 @@
 import { botTalkTurn } from "./globalBotTalk";
-import {
-  MATTER_VOICE_VOICES_PATH,
-  type EnvironmentId,
-  type MatterBotMessageResult,
-  type MatterBotWithActivity,
-  type MatterVoiceList,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotMessageResult,
+  MatterBotWithActivity,
+} from "@t3tools/contracts/matterNativeBots";
+import { MATTER_VOICE_VOICES_PATH, type MatterVoiceList } from "@t3tools/contracts/matterVoice";
 import { useGT } from "gt-react";
 import { useEffect, useEffectEvent } from "react";
 

@@ -2,15 +2,12 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeWorkerThreads from "node:worker_threads";
 import { expect, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  EnvironmentId,
-  MATTER_ARTIFACT_SHARES_PATH,
-  type MatterBot,
-} from "@t3tools/contracts";
+import { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { MATTER_ARTIFACT_SHARES_PATH } from "@t3tools/contracts/matterChatArtifacts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import { HttpRouter } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";

@@ -1,4 +1,5 @@
-import type { MatterRoutineEventType, ScheduledTask } from "@t3tools/contracts";
+import type { MatterRoutineEventType } from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { Pressable, PlatformColor, StyleSheet, View } from "react-native";
 

@@ -1,19 +1,15 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { revisionedQuery } from "@t3tools/client-runtime/state/revisionedQuery";
 import { sessionDeniesScope } from "@t3tools/client-runtime/state/session";
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  BotListResponse,
-  type AddonListResponse,
-  type BotIdentity,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AddonListResponse } from "@t3tools/contracts/matterAddons";
+import { BotListResponse, type BotIdentity } from "@t3tools/contracts/matterBots";
 import { linkOptions } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useContext } from "react";
 
 import { MatterApiError, matterApiConfigFor, matterApiRequest } from "../../../addons/matterApi";

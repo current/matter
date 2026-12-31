@@ -1,8 +1,9 @@
 import {
+  stoppedBlocked,
   timelineRaisesHand,
   type MatterThreadItem,
 } from "@t3tools/client-runtime/matter/timeline-feed";
-import { matterBotMainThreadId } from "@t3tools/contracts";
+import { matterBotMainThreadId } from "@t3tools/contracts/matterNativeBots";
 
 import { buildChatsList, type ChatRowSources, type ChatsListEntry } from "../chats/chatsTimeline";
 
@@ -58,7 +59,7 @@ export function homeBotItems(
         pinned: false,
         snoozed: false,
         attention: needs ? "needs" : running ? "running" : base.attention,
-        needsKind: needs?.needsKind ?? null,
+        needsKind: needs?.needsKind ?? (unread.some(stoppedBlocked) ? "blocked" : null),
         runningSince: running?.runningSince ?? null,
         waitsOnBackground: running ? running.waitsOnBackground : false,
         // A failure nobody has read is the bot's own whichever chat it is in; a read one is only

@@ -7,7 +7,7 @@ import {
   DESIGN_KEYFRAMES_MAX_STEPS,
   type DesignKeyframes,
   type DesignLayerTree,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_GROUP_HOVER_STYLE_ATTRIBUTE,
   DESIGN_HOVER_GROUP_ATTRIBUTE,

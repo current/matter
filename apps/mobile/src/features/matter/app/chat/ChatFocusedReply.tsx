@@ -1,5 +1,6 @@
 import { resolveReplyRole } from "@t3tools/client-runtime/matter/message-reply";
-import { PROVIDER_DISPLAY_NAMES, type ResponseContextRecord } from "@t3tools/contracts";
+import type { ResponseContextRecord } from "@t3tools/contracts/composerContext";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
 import { BlurView } from "expo-blur";
 import { useGT } from "gt-react-native";
 import { use, useState } from "react";

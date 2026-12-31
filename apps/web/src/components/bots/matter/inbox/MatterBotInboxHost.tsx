@@ -1,4 +1,5 @@
-import { ThreadId, type EnvironmentId, type MatterBotInboxReply } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotInboxReply } from "@t3tools/contracts/matterBotInbox";
 import { useRouter, type AnyRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { CircleCheckIcon, ShieldQuestionIcon } from "lucide-react";

@@ -1,6 +1,6 @@
+import { grokBotCdpPortFromConfig } from "@t3tools/contracts/matterAddons";
 import {
   NO_BOT_PROVIDER_CAPABILITIES,
-  grokBotCdpPortFromConfig,
   type BotActivityState,
   type BotAvatar,
   type BotConversation,
@@ -9,7 +9,7 @@ import {
   type BotMessagePart,
   type BotPendingRequest,
   type BotProviderCapabilities,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

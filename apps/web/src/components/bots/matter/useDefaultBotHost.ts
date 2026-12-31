@@ -2,7 +2,8 @@ import {
   BOT_DEFAULT_HOST_STORAGE_KEY,
   defaultBotHost,
 } from "@t3tools/client-runtime/matter/bot-host";
-import { resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 
 import { useLocalStorage } from "../../../hooks/useLocalStorage";

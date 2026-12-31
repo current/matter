@@ -1,11 +1,11 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { MatterDecision } from "@t3tools/contracts/matterDecisions";
 import type {
-  EnvironmentId,
-  MatterDecision,
-  ScopedThreadRef,
   WorkflowQuestion,
   WorkflowRun,
   WorkflowRunsSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/workflow";
 
 import { scopedThreadKey, scopeThreadRef } from "../environment/index.ts";
 import {

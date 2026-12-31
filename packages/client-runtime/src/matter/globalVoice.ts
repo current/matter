@@ -1,4 +1,4 @@
-import type { MatterGlobalVoiceDestination } from "@t3tools/contracts";
+import type { MatterGlobalVoiceDestination } from "@t3tools/contracts/matterGlobalVoice";
 
 export interface VoiceCandidate extends MatterGlobalVoiceDestination {
   readonly aliases?: readonly string[];

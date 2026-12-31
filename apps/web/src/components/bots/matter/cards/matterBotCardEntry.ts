@@ -1,5 +1,6 @@
-import type { OrchestrationV2TurnItem, ScopedThreadRef } from "@t3tools/contracts";
-import { parseMatterBotCardReceiptId } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { parseMatterBotCardReceiptId } from "@t3tools/contracts/matterBotCards";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { matterCardFromToolItem } from "@t3tools/shared/matterBotCardOutput";
 
 /** The card a finished card tool placed; the timeline draws it on its own row, as the card. */

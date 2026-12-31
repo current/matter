@@ -1,11 +1,10 @@
 import { assert, describe, it } from "@effect/vitest";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
   type ServerSettings as ServerSettingsType,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,6 +45,8 @@ const provider = (
 });
 
 const on = { mattrMultiProviderDelegation: true, mattrDelegationBalanceByPace: true };
+
+const now = Date.parse("2026-12-31T00:00:00.000Z");
 
 describe("Matter delegation policy", () => {
   it("lists ready instances in the pool and keeps excluded ones out", () => {
@@ -118,16 +119,43 @@ describe("Matter delegation policy", () => {
       pool: [claudeMain],
       excluded: [apiId],
     });
-    assert.isTrue(matterDelegationNeedsOptIn(settings, api, claudeMain));
+    assert.isTrue(matterDelegationNeedsOptIn(settings, api, claudeMain, now));
     // A chat already running on the account can start children on it.
-    assert.isFalse(matterDelegationNeedsOptIn(settings, api, apiId));
+    assert.isFalse(matterDelegationNeedsOptIn(settings, api, apiId, now));
     for (const allowed of [
       { ...settings, mattrDelegationAllowPayPerUse: true },
       { ...settings, mattrDelegationAllowedPayPerUseInstanceIds: [apiId] },
     ]) {
-      assert.isFalse(matterDelegationNeedsOptIn(allowed, api, claudeMain));
+      assert.isFalse(matterDelegationNeedsOptIn(allowed, api, claudeMain, now));
       assert.deepEqual(matterDelegationPool(providers, allowed).pool, [claudeMain, apiId]);
     }
+  });
+
+  it("refuses an account past its included usage until the user ticks it", () => {
+    const copilotId = ProviderInstanceId.make("githubCopilot");
+    const copilot = (usedPercent: number) =>
+      provider(copilotId, {
+        usageLimits: {
+          checkedAt: "2026-12-31T00:00:00.000Z",
+          windows: [
+            { id: "premium", kind: "monthly", label: "Monthly", usedPercent, overageAllowed: true },
+          ],
+        },
+      });
+    // An install that keeps pay-per-use accounts allowed has not agreed to paid overage.
+    const settings = { ...DEFAULT_SERVER_SETTINGS, mattrDelegationAllowPayPerUse: true };
+    for (const install of [settings, DEFAULT_SERVER_SETTINGS]) {
+      assert.isFalse(matterDelegationNeedsOptIn(install, copilot(99), claudeMain, now));
+      assert.isTrue(matterDelegationNeedsOptIn(install, copilot(100), claudeMain, now));
+      assert.isFalse(matterDelegationNeedsOptIn(install, copilot(100), copilotId, now));
+      const ticked = { ...install, mattrDelegationAllowedPayPerUseInstanceIds: [copilotId] };
+      assert.isFalse(matterDelegationNeedsOptIn(ticked, copilot(100), claudeMain, now));
+    }
+    // The session's pool outlives the month, so it stays listed there.
+    assert.include(
+      matterDelegationPool([provider(claudeMain), copilot(100)], settings).pool,
+      copilotId,
+    );
   });
 
   it("applies exclusions only while delegation is on", () => {

@@ -1,15 +1,14 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import { SHORT_PROVIDER_NAME } from "../../matterProviderNames";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { primaryUsageMeterWindows } from "@t3tools/client-runtime/matter/limit-band";
 import { compactAge, type MatterListFilter } from "@t3tools/client-runtime/matter/timeline-feed";
 import { resolveListedAncestorThreadRef } from "@t3tools/client-runtime/state/threads";
 import { remainingPercent } from "@t3tools/shared/usageLimits";
-import { claudeCloudAccountInstanceId } from "@t3tools/contracts";
-import type {
-  ProviderDriverKind,
-  ServerProvider,
-  ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+import { claudeCloudAccountInstanceId } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import type { MatterThreadItem } from "./matterSidebar.logic";
 
@@ -89,7 +88,11 @@ export interface MatterRowStatus {
 export function subagentStatus(child: MatterThreadItem, nowMs: number): MatterRowStatus {
   if (child.attention === "needs") return { tone: "needs", age: null };
   if (child.attention === "running") {
-    return { tone: "running", age: compactAge(child.runningSince ?? child.activityAt, nowMs) };
+    const since = child.runningSince ?? child.activityAt;
+    return {
+      tone: "running",
+      age: compactAge(since, toServerClock(child.ref.environmentId, nowMs)),
+    };
   }
   if (child.failed) return { tone: "failed", age: null };
   return { tone: "done", age: null };

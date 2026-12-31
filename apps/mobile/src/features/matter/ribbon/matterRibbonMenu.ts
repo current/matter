@@ -1,5 +1,5 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
-import type { VcsStatusResult } from "@t3tools/contracts";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import { msg } from "gt-react-native";
 
 import type { AppBarMenu, AppBarMenuItem } from "../../../components/ui/AppBar.types";

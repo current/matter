@@ -6,7 +6,8 @@ import {
   type SecretRequestItem,
   type SecretRequestSource,
 } from "@t3tools/client-runtime/secret-request";
-import type { SecretProviderId, SecretRequestAnswerInput } from "@t3tools/contracts";
+import type { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type { SecretRequestAnswerInput } from "@t3tools/contracts/secretRequest";
 import type { MenuAction } from "@react-native-menu/menu";
 
 type Resolve = Parameters<typeof secretRequestInputs>[1];

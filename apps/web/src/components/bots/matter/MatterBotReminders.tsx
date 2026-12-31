@@ -1,11 +1,12 @@
+import { toDateTimeLocalValue } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type MatterBot,
-  type MatterBotReminder,
-  type MatterBotReminderRequest,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBot,
+  MatterBotReminder,
+  MatterBotReminderRequest,
+} from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import { PlusIcon, RotateCwIcon } from "lucide-react";
 import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
@@ -16,7 +17,6 @@ import { getDocumentActivity, subscribeDocumentActivity } from "../../../lib/doc
 import { randomUUID } from "../../../lib/utils";
 import { useEnvironmentScope } from "../../../state/session";
 import { formatDateTimeTimestamp } from "../../../timestampFormat";
-import { toDateTimeLocalValue } from "../../settings/scheduledTasksSettings.logic";
 import { SettingsRow, SettingsSection } from "../../settings/settingsLayout";
 import { Button } from "../../ui/button";
 import {

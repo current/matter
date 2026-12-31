@@ -1,4 +1,6 @@
-import { PROVIDER_DISPLAY_NAMES, type ProviderDriverKind, type ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useThreadShell } from "~/state/entities";
 import { useEnvironmentProviders } from "~/state/environments";
 import { useCanvasCache } from "../canvasWorkCache";

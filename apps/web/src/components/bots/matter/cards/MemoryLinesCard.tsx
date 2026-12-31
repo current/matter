@@ -1,4 +1,5 @@
-import type { EnvironmentId, MatterBotMemoryLine } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { MatterBotMemoryLine } from "@t3tools/contracts/matterBotCards";
 import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";

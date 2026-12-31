@@ -1,6 +1,6 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbs-*` and `mk-*` classes come from the fork stylesheets matter/bot-stage.css and matter/kit.css, which load outside Tailwind. */
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import type { MatterBot } from "@t3tools/contracts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
 import { useGT } from "gt-react";
 import {
   FullscreenIcon,

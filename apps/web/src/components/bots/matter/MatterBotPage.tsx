@@ -1,16 +1,13 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { transferComputer } from "@t3tools/client-runtime/matter/bot-transfer";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import { ThreadId, type EnvironmentId, type MessageId } from "@t3tools/contracts/baseSchemas";
+import type { AddonListResponse } from "@t3tools/contracts/matterAddons";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   matterBotMainThreadId,
-  ThreadId,
-  type AddonListResponse,
-  type EnvironmentId,
   type MatterBotMemoryOwnerScope,
   type MatterBotWithActivity,
-  type MessageId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
 import { useGT } from "gt-react";

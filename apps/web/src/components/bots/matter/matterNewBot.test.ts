@@ -4,16 +4,10 @@ import {
   newBotProjects,
   newBotScope,
 } from "@t3tools/client-runtime/matter/bot-presets";
-import {
-  EnvironmentId,
-  matterBotMainThreadId,
-  ProjectId,
-  ThreadId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type MatterBot,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { matterBotMainThreadId, type MatterBot } from "@t3tools/contracts/matterNativeBots";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { expect, it } from "vite-plus/test";
 
 import { readComposerDraftPrompt, useComposerDraftStore } from "../../../composerDraftStore";

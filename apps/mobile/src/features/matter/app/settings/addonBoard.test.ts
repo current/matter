@@ -1,4 +1,4 @@
-import { MATTER_ADDON_MANIFESTS, type AddonListResponse } from "@t3tools/contracts";
+import { MATTER_ADDON_MANIFESTS, type AddonListResponse } from "@t3tools/contracts/matterAddons";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { createAddonBoard } from "./addonBoard";

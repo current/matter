@@ -11,12 +11,9 @@ import {
   workflowOpeningHeadline,
   type RuntimeSubagent,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import type {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useGT, useMessages, plural, part } from "gt-react";
 import { ChevronRightIcon, WorkflowIcon } from "lucide-react";
 import { use, useRef, useState } from "react";
@@ -164,7 +161,9 @@ export function MatterWorkflowOpeningBlock(props: Props) {
             </span>
           ) : (
             <span data-matter-wl-duration>
-              {group?.workflow.startedAt ? <AgentElapsed agent={group.workflow} /> : null}
+              {group?.workflow.startedAt ? (
+                <AgentElapsed environmentId={props.environmentId} agent={group.workflow} />
+              ) : null}
             </span>
           )}
         </CollapsibleTrigger>
@@ -370,7 +369,11 @@ function MatterWorkflowMemberRow(props: {
       }
       status={member.status}
       mode="workflow-member"
-      elapsed={settled && member.startedAt ? <AgentElapsed agent={member} /> : null}
+      elapsed={
+        settled && member.startedAt ? (
+          <AgentElapsed environmentId={props.environmentId} agent={member} />
+        ) : null
+      }
       openable={threadId !== null}
       leaving={props.leaving === true}
     />
@@ -414,7 +417,7 @@ function MatterWorkflowMemberRow(props: {
           )}
           providers={props.providers}
           driver={props.driver}
-          elapsed={<AgentElapsed agent={member} />}
+          elapsed={<AgentElapsed environmentId={props.environmentId} agent={member} />}
           status={member.status}
           result={member.result ?? member.error}
           progress={member.progress}

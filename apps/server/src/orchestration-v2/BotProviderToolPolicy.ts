@@ -1,4 +1,5 @@
-import type { MatterBot, MatterBotChannelOrigin } from "@t3tools/contracts";
+import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
+import type { MatterBotChannelOrigin } from "@t3tools/contracts/orchestrationV2";
 import { botStateTools, type BotToolPolicy } from "@t3tools/provider-core/server/botPolicy";
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 

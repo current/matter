@@ -1,16 +1,18 @@
 // "Copy as code" for the editor's copy menu and the agents' code read tool: pure, no DOM, and
 // every design value escaped.
 
+import type {
+  CanvasComponent,
+  CanvasToken,
+  CanvasTokenMode,
+  CanvasWork,
+} from "@t3tools/contracts/matterDesign/canvasLibrary";
 import {
   DESIGN_CANVAS_MAX_DEPTH,
-  type CanvasComponent,
-  type CanvasToken,
-  type CanvasTokenMode,
-  type CanvasWork,
   type DesignFrame,
   type DesignKeyframes,
   type DesignLayer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import {
   DESIGN_INSTANCE_KEY_ATTRIBUTE,
   DESIGN_INSTANCE_OF_ATTRIBUTE,

@@ -1,9 +1,9 @@
-import {
-  type MatterBotConnection,
-  type MatterBotConnectionTool,
-  type MatterBotToolMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  MatterBotConnection,
+  MatterBotConnectionTool,
+  MatterBotToolMode,
+} from "@t3tools/contracts/matterBotConnections";
 
 /** A whole-server driver can neither sign in from chat nor enforce an Off rule. */
 export const leftOutWhole = (connection: MatterBotConnection) =>

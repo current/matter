@@ -1,8 +1,6 @@
-import {
-  MATTER_ROOM_THREAD_PREFIX,
-  OrchestratorMcpFailure,
-  type MatterChatArtifactDetail,
-} from "@t3tools/contracts";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
+import type { MatterChatArtifactDetail } from "@t3tools/contracts/matterChatArtifacts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import * as Effect from "effect/Effect";
 import { artifactPage, foldPage, unfoldPage } from "../../../matter/artifacts/artifactPage.ts";
 import { MatterChatArtifacts } from "../../../matter/artifacts/MatterChatArtifacts.ts";

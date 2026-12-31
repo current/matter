@@ -8,14 +8,16 @@ import {
 import type {
   EnvironmentId,
   MessageId,
-  OrchestrationMessageContext,
-  ResponseContextRecord,
   ThreadId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationMessageContext,
+  ResponseContextRecord,
+} from "@t3tools/contracts/composerContext";
 import { useSyncExternalStore } from "react";
 
-import { requestThreadMessageJump } from "../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 
 /*
  * Matter's in-chat replies on mobile. A pending reply lives per composer draft key (the thread's

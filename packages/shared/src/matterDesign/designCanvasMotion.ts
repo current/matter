@@ -6,7 +6,7 @@ import {
   type DesignFrame,
   type DesignKeyframes,
   type DesignLayer,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterDesign/designCanvas";
 import { declaredStyles } from "./designCanvasLayers.ts";
 
 /** A layer's style while the pointer is over it. */

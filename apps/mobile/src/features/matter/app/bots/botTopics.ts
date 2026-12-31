@@ -3,9 +3,9 @@ import {
   backgroundWorkNeedsUserAction,
 } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { MATTER_ROOM_THREAD_PREFIX } from "@t3tools/contracts/matterBotRooms";
 import {
-  isListedThreadLineage,
-  MATTER_ROOM_THREAD_PREFIX,
   matterBotMainThreadId,
   matterBotTopicThreadId,
   type MatterBotActivity,
@@ -13,8 +13,8 @@ import {
   type MatterBotTopicCreateRequest,
   type MatterBotTopics,
   type MatterBotWithActivity,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterNativeBots";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
 
 type Owner = {
   readonly environmentId: ScopedThreadRef["environmentId"];

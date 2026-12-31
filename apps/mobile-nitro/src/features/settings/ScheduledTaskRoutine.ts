@@ -2,9 +2,8 @@ import { botWatchProgress, formatCheckWindow } from "@t3tools/client-runtime/mat
 import {
   MATTER_WATCH_MIN_INTERVAL_MS,
   type MatterRoutineEventType,
-  type ScheduledTask,
-  type ScheduledTaskUpsertSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterRoutineTriggers";
+import type { ScheduledTask, ScheduledTaskUpsertSchedule } from "@t3tools/contracts/scheduledTask";
 import * as Equal from "effect/Equal";
 import { msg } from "gt-i18n";
 

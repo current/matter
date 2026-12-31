@@ -1,4 +1,4 @@
-import type { DesignFrame, DesignLayer } from "@t3tools/contracts";
+import type { DesignFrame, DesignLayer } from "@t3tools/contracts/matterDesign/designCanvas";
 import { describe, expect, it } from "vite-plus/test";
 import { pathEditOperations, svgPathIds } from "./canvasPathEdit";
 import { parsePathData } from "./canvasPenTool";

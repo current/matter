@@ -1,12 +1,12 @@
 import { render } from "../../../test/render";
+import { MATTER_ADDON_MANIFESTS } from "@t3tools/contracts/matterAddons";
 import {
-  MATTER_ADDON_MANIFESTS,
   NO_BOT_PROVIDER_CAPABILITIES,
   type BotEvent,
   type BotIdentity,
   type BotMessage,
   type BotProviderDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBots";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

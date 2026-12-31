@@ -1,6 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mfs`, `mts-*` and `mlf` classes come from the fork stylesheets matter/sidebar.css, matter/timeline-sidebar.css and matter/timeline-feed.css, which load outside Tailwind. */
 import { render } from "../../../test/render";
-import { MATTER_ADDON_MANIFESTS, type AddonEntry, type AddonManifest } from "@t3tools/contracts";
+import {
+  MATTER_ADDON_MANIFESTS,
+  type AddonEntry,
+  type AddonManifest,
+} from "@t3tools/contracts/matterAddons";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 

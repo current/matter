@@ -4,7 +4,8 @@ import {
   isAsideUnread,
   type AsideActivity,
 } from "@t3tools/client-runtime/matter/aside";
-import type { AsideChild, AsideSession, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AsideChild, AsideSession } from "@t3tools/contracts/matterAside";
 import { useGT, useMessages } from "gt-react-native";
 import { useLayoutEffect, useState } from "react";
 import { PlatformColor, Pressable, StyleSheet, View } from "react-native";

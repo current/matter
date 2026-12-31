@@ -34,7 +34,7 @@ import {
   SettingsSection,
 } from "./settingsLayout";
 import { SettingsDestinations } from "./SettingsDestinations";
-import { useSearchableSetting } from "./settingsSearch";
+import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { MatterPanelAnimationsSetting } from "./MatterPanelAnimationsSetting";
 import { MatterAccountMarkSetting } from "./MatterAccountMarkSetting";
 import { MatterAiStatusSetting } from "./MatterAiStatusSetting";
@@ -112,6 +112,7 @@ const EFFORT_DISPLAY_LABELS: Record<EffortDisplay, string | Msg> = {
 };
 
 export function AppearanceSettingsPanel() {
+  const subsection = useSettingsSubsection();
   const searchableSetting = useSearchableSetting();
   const {
     appearanceMode,
@@ -174,7 +175,7 @@ export function AppearanceSettingsPanel() {
 
   return (
     <SettingsPageContainer>
-      <SettingsSection id="appearance" title={gt`Colors & themes`} variant="plain" hideTitle>
+      <SettingsSection {...subsection("appearance")} variant="plain" hideTitle>
         <ThemeLibrary
           appearanceMode={appearanceMode}
           customThemes={customThemes}

@@ -1,11 +1,11 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Hash the pairing identifier synchronously within the SQLite transaction.
 import * as NodeCrypto from "node:crypto";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   MatterMessageReaction,
   MatterReactionEmoji,
   MatterRoomReactionRequest,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterBotReactions";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
 import { MatterBotError } from "./MatterBotStore.ts";

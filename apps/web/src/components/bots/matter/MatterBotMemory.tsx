@@ -1,11 +1,10 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mbp-*` classes come from the fork stylesheet matter/bots.css, which loads outside Tailwind. */
-import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
-  type MatterBotMemoryFile,
-  type MatterBotMemoryOwnerScope,
-  type MatterBotWithActivity,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type {
+  MatterBotMemoryFile,
+  MatterBotMemoryOwnerScope,
+  MatterBotWithActivity,
+} from "@t3tools/contracts/matterNativeBots";
 import { replaceThreadLinks } from "@t3tools/shared/threadLinks";
 import { useSearch } from "@tanstack/react-router";
 import { FileTextIcon, PlusIcon, TriangleAlertIcon } from "lucide-react";

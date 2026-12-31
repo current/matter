@@ -1,15 +1,17 @@
 diff --git a/dev/lib/edit-map.js b/dev/lib/edit-map.js
+index 983d0556e2713dc92982faa6a09b1093ef4d02db..2089a45b9b2cc67299c7ddb1eb492938d685b6ae 100644
 --- a/dev/lib/edit-map.js
 +++ b/dev/lib/edit-map.js
-@@ -34,6 +34,7 @@ export class EditMap {
+@@ -34,6 +34,8 @@ export class EditMap {
       * @type {Array<Change>}
       */
      this.map = []
++    /** The change at each index, so an edit does not search all earlier ones. */
 +    this.byIndex = new Map()
    }
  
    /**
-@@ -124,6 +125,7 @@ export class EditMap {
+@@ -124,6 +126,7 @@ export class EditMap {
  
      // Truncate everything.
      this.map.length = 0
@@ -17,7 +19,7 @@ diff --git a/dev/lib/edit-map.js b/dev/lib/edit-map.js
    }
  }
  
-@@ -137,32 +139,21 @@ export class EditMap {
+@@ -137,32 +140,21 @@ export class EditMap {
   * @returns {undefined}
   */
  function addImplementation(editMap, at, remove, add) {
@@ -50,18 +52,20 @@ diff --git a/dev/lib/edit-map.js b/dev/lib/edit-map.js
 +    change[2].push(...add)
 +    return
    }
- 
+-
 -  editMap.map.push([at, remove, add])
-+  const created = [at, remove, add]
-+  editMap.byIndex.set(at, created)
-+  editMap.map.push(created)
++  /** @type {Change} */
++  const added = [at, remove, add]
++  editMap.byIndex.set(at, added)
++  editMap.map.push(added)
  }
  
  // /**
 diff --git a/dev/lib/syntax.js b/dev/lib/syntax.js
+index 71693081622ef30d536e339eb11147488b067fdd..524a9a5a944cdf8a56342479f4bb0b839909e5cb 100644
 --- a/dev/lib/syntax.js
 +++ b/dev/lib/syntax.js
-@@ -46,6 +46,10 @@
+@@ -46,6 +46,10 @@ function tokenizeTable(effects, ok, nok) {
    let sizeB = 0
    /** @type {boolean | undefined} */
    let seen
@@ -72,7 +76,7 @@ diff --git a/dev/lib/syntax.js b/dev/lib/syntax.js
  
    return start
  
-@@ -223,6 +227,21 @@
+@@ -223,6 +227,21 @@ function tokenizeTable(effects, ok, nok) {
     * @type {State}
     */
    function headRowData(code) {
@@ -94,7 +98,7 @@ diff --git a/dev/lib/syntax.js b/dev/lib/syntax.js
      if (
        code === codes.eof ||
        code === codes.verticalBar ||
-@@ -585,6 +604,21 @@
+@@ -585,6 +604,21 @@ function tokenizeTable(effects, ok, nok) {
     * @type {State}
     */
    function bodyRowData(code) {
@@ -116,7 +120,7 @@ diff --git a/dev/lib/syntax.js b/dev/lib/syntax.js
      if (
        code === codes.eof ||
        code === codes.verticalBar ||
-@@ -618,6 +652,75 @@
+@@ -618,6 +652,75 @@ function tokenizeTable(effects, ok, nok) {
  
      return bodyRowData(code)
    }
@@ -192,7 +196,68 @@ diff --git a/dev/lib/syntax.js b/dev/lib/syntax.js
  }
  
  /** @type {Resolver} */
+diff --git a/lib/edit-map.js b/lib/edit-map.js
+index ecc8bce784d29a48e0869be1c4a2dd5ccf1d3d01..f767e6ede4464a2d65d33721211c7cf904798f9c 100644
+--- a/lib/edit-map.js
++++ b/lib/edit-map.js
+@@ -34,6 +34,8 @@ export class EditMap {
+      * @type {Array<Change>}
+      */
+     this.map = [];
++    /** The change at each index, so an edit does not search all earlier ones. */
++    this.byIndex = new Map();
+   }
+ 
+   /**
+@@ -117,6 +119,7 @@ export class EditMap {
+ 
+     // Truncate everything.
+     this.map.length = 0;
++    this.byIndex.clear();
+   }
+ }
+ 
+@@ -130,29 +133,20 @@ export class EditMap {
+  * @returns {undefined}
+  */
+ function addImplementation(editMap, at, remove, add) {
+-  let index = 0;
+-
+   /* c8 ignore next 3 -- `resolve` is never called without tables, so without edits. */
+   if (remove === 0 && add.length === 0) {
+     return;
+   }
+-  while (index < editMap.map.length) {
+-    if (editMap.map[index][0] === at) {
+-      editMap.map[index][1] += remove;
+-
+-      // To do: before not used by tables, use when moving to micromark.
+-      // if (before) {
+-      //   add.push(...editMap.map[index][2])
+-      //   editMap.map[index][2] = add
+-      // } else {
+-      editMap.map[index][2].push(...add);
+-      // }
+-
+-      return;
+-    }
+-    index += 1;
++  const change = editMap.byIndex.get(at);
++  if (change) {
++    change[1] += remove;
++    change[2].push(...add);
++    return;
+   }
+-  editMap.map.push([at, remove, add]);
++  /** @type {Change} */
++  const added = [at, remove, add];
++  editMap.byIndex.set(at, added);
++  editMap.map.push(added);
+ }
+ 
+ // /**
 diff --git a/package.json b/package.json
+index 89261b93d743af1eaa786e230c84737398250989..458a8c80e6d0be22a2c596fb4faae7efff86aa8d 100644
 --- a/package.json
 +++ b/package.json
 @@ -27,7 +27,7 @@

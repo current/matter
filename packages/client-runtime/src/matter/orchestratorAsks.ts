@@ -3,7 +3,7 @@ import type {
   MatterOrchestratorAskState,
   MatterOrchestratorThreadsResponse,
   MatterOrchestratorThreadSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterOrchestrator";
 
 /**
  * Whether a composer offers Orchestrate. The Labs switch decides; a machine from before the switch

@@ -1,14 +1,13 @@
 import { readSideAnswer, sideAnswerMessageId } from "@t3tools/client-runtime/matter/side-answer";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
-  EnvironmentId,
-  isMatterBotFamilyThread,
   MATTER_VOICE_CHAT_PATH,
   matterVoiceActionId,
-  ThreadId,
   type MatterVoiceChatRequest,
   type MatterVoiceChatResult,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterVoice";
+import { isMatterBotFamilyThread } from "@t3tools/contracts/orchestrationV2";
 import { useEffect, useEffectEvent } from "react";
 import { mSource as m, msg } from "gt-react";
 

@@ -1,11 +1,13 @@
+import { CLAUDE_CLOUD_ADDON_ID } from "@t3tools/contracts/matterClaudeCloud";
 import {
-  CLAUDE_CLOUD_ADDON_ID,
   CLAUDE_CLOUD_DRIVER_KIND,
   claudeCloudInstanceId,
+} from "@t3tools/contracts/matterClaudeCloudInstances";
+import {
   ProviderDriverKind,
-  resolveProviderInstanceEnabled,
   type ProviderInstanceConfig,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { resolveProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

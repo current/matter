@@ -1,3 +1,4 @@
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   MatterChatArtifact,
   MatterChatArtifactDetail,
@@ -6,8 +7,7 @@ import {
   type MatterChatArtifactCreateRequest,
   type MatterChatArtifactUpdateRequest,
   type MatterChatArtifactShareRequest,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterChatArtifacts";
 import * as Schema from "effect/Schema";
 import {
   artifactPdfName,

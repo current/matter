@@ -2,7 +2,10 @@ import {
   isInMatterDelegationPool,
   matterDelegationPoolPatch,
 } from "@t3tools/client-runtime/matter/delegation-settings";
-import { DEFAULT_SERVER_SETTINGS, MAX_MATTER_DELEGATION_PER_ACCOUNT } from "@t3tools/contracts";
+import {
+  DEFAULT_SERVER_SETTINGS,
+  MAX_MATTER_DELEGATION_PER_ACCOUNT,
+} from "@t3tools/contracts/settings";
 import { useGT } from "gt-react";
 
 import type { ProviderInstanceEntry } from "../../providerInstances";

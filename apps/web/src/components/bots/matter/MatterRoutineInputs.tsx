@@ -1,14 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
+import { AuthOrchestrationOperateScope, AuthOrchestrationReadScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  AuthOrchestrationOperateScope,
-  AuthOrchestrationReadScope,
   MATTER_BOT_MAX_ARTIFACT_VERSIONS,
-  MATTER_ROUTINE_INPUT_LIMIT,
   MatterBotArtifact,
-  type EnvironmentId,
+} from "@t3tools/contracts/matterBotArtifacts";
+import {
+  MATTER_ROUTINE_INPUT_LIMIT,
   type MatterRoutineInput,
   type ScheduledTask,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { T, useGT } from "gt-react";

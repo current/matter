@@ -3,18 +3,19 @@ import { openScratchpad } from "./turns/dailyCheckIn.ts";
 import { routineContext, noteReplyElsewhere } from "./turns/routineContext.ts";
 import * as Adapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as SqlClient from "effect/sql/SqlClient";
+import type { RunId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
 import {
-  isMatterRoomThread,
   MATTER_ROOM_THREAD_PREFIX,
   matterRoomThreadBinding,
-  type MatterBotRecallHit,
+} from "@t3tools/contracts/matterBotRooms";
+import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
+import type { MatterBotRecallHit } from "@t3tools/contracts/matterNativeBots";
+import {
+  isMatterRoomThread,
   type OrchestrationV2AppThread,
   type OrchestrationV2ThreadShell,
-  type RunId,
   type OrchestrationV2Run,
-  type ScheduledTaskId,
-  isClaudeCodeDriver,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

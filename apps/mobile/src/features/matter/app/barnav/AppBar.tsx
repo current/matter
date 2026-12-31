@@ -1,5 +1,5 @@
 import { chatRowTime, useChatRowTimeLabel } from "../chats/chatRowTime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { openNewChat } from "../composer/newChatFocus";
 import { MATTER_MARK_PATH } from "@t3tools/shared/matterMark";
 import { requireNativeView } from "expo";

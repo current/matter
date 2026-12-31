@@ -1,7 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- the `mts-*`, `mfs-*` and `mk-*` classes come from the fork stylesheets matter/timeline-sidebar.css, matter/sidebar.css and matter/kit.css, which load outside Tailwind. */
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { botPinKey } from "@t3tools/client-runtime/matter/bot-pins";
-import type { BotIdentity, ProviderDriverKind } from "@t3tools/contracts";
+import type { BotIdentity } from "@t3tools/contracts/matterBots";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import {

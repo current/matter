@@ -2,7 +2,7 @@ import { tableCsv, type ArtifactTable } from "@t3tools/shared/matterArtifactTabl
 
 import { artifactFile } from "../api/artifactSharing";
 
-export { exceedsMatterArtifactLimit as exceedsArtifactLimit } from "@t3tools/contracts";
+export { exceedsMatterArtifactLimit as exceedsArtifactLimit } from "@t3tools/contracts/matterBotArtifacts";
 
 export type TableFormat = "csv" | "xlsx";
 

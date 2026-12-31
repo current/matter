@@ -1,4 +1,7 @@
-import type { MatterChatArtifact, MatterChatArtifactDetail } from "@t3tools/contracts";
+import type {
+  MatterChatArtifact,
+  MatterChatArtifactDetail,
+} from "@t3tools/contracts/matterChatArtifacts";
 import { artifactPdfName } from "@t3tools/shared/matterArtifactFile";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { artifactSourceView } from "@t3tools/shared/matterArtifactMedia";

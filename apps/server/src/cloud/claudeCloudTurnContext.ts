@@ -1,8 +1,8 @@
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   ClaudeCloudAddonSettings,
   ClaudeCloudOffloadAdvice,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/matterClaudeCloud";
 import * as Effect from "effect/Effect";
 
 /**

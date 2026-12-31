@@ -1,9 +1,6 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
-  type ProjectId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import { resolveWorktreeCleanup } from "@t3tools/shared/projectSettings";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import { resolveMobileSettingsTargets, type ScopedSettingsEnvironment } from "./scopedSettings.ts";
@@ -160,4 +157,49 @@ it("keeps a project's earlier change, which its machine replaces whole", async (
   await vi.advanceTimersByTimeAsync(5_000);
   await answer(4, false);
   expect(overrides(5)).toEqual({ defaultAutoPull: false, defaultRuntimeMode: "full-access" });
+});
+
+it("keeps the other cleanup rules while a few of them are saved", async () => {
+  const { shown, writes, answer, add } = setup();
+  const defaults = DEFAULT_SERVER_SETTINGS.storageCleanup;
+  const environment = resolveMobileSettingsTargets([machine(first)], null);
+  add(environment, { patch: { storageCleanup: { worktreeOnMerge: true } } });
+  expect(shown(environment)?.storageCleanup).toEqual({ ...defaults, worktreeOnMerge: true });
+  // Both wait for the first answer, and neither drops the other's rule.
+  add(environment, { patch: { storageCleanup: { worktreeOnDelete: true } } });
+  add(environment, { patch: { storageCleanup: { worktreeAfterDays: 9 } } });
+  const saved = { worktreeOnDelete: true, worktreeAfterDays: 9 };
+  expect(shown(environment)?.storageCleanup).toEqual({
+    ...defaults,
+    ...saved,
+    worktreeOnMerge: true,
+  });
+  await answer(0);
+  expect(writes()[1]?.[0]?.patch.storageCleanup).toEqual(saved);
+});
+
+it("keeps a project's other cleanup rules while a few of them are saved", async () => {
+  const { shown, writes, answer, add } = setup();
+  const checkout = resolveMobileSettingsTargets(
+    [machine(second)],
+    [{ environmentId: second, id: project }],
+  );
+  const before = resolveWorktreeCleanup(checkout[0]!.settings, null);
+  const edit = (rules: Partial<typeof before>) =>
+    add(checkout, { patch: { worktreeCleanup: { mode: "custom", rules } } });
+  edit({ worktreeUnchanged: true });
+  edit({ worktreeOnMerge: true });
+  edit({ worktreeOnDelete: true });
+  const rules = {
+    ...before,
+    worktreeUnchanged: true,
+    worktreeOnMerge: true,
+    worktreeOnDelete: true,
+  };
+  expect(shown(checkout)?.worktreeCleanup).toEqual({ mode: "custom", rules });
+  await answer(0);
+  expect(writes()[1]?.[0]?.patch.projectSettingsOverrides?.[project]?.worktreeCleanup).toEqual({
+    mode: "custom",
+    rules,
+  });
 });

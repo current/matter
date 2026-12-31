@@ -87,7 +87,6 @@ export function RecipeCard({ card }: BotCardViewProps<"recipe">) {
                   <label data-mbc-ingredient="" htmlFor={id}>
                     <Checkbox
                       id={id}
-                      variant="contrast"
                       checked={have.has(item.index)}
                       onCheckedChange={(checked) => toggle(item.index, checked === true)}
                     />

@@ -1,10 +1,10 @@
 import { legacyId, matchesLegacyAccount, legacyBinding } from "../connectors/legacyAccount.ts";
-import {
-  type MatterBotGmailDiscovery,
-  type MatterBotGmailAccess,
-  type MatterBotGmailMode,
-  type MatterBotGmailState,
-} from "@t3tools/contracts";
+import type {
+  MatterBotGmailDiscovery,
+  MatterBotGmailAccess,
+  MatterBotGmailMode,
+  MatterBotGmailState,
+} from "@t3tools/contracts/matterBotGmail";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
