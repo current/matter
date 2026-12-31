@@ -1031,16 +1031,12 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/prod-resources/browser-secret/**/*",
   "!apps/desktop/prod-resources/apple-speech",
   "!apps/desktop/prod-resources/apple-speech/**/*",
-<<<<<<< refs/up/ours
   "!apps/desktop/prod-resources/matter-permission-guide",
   "!apps/desktop/prod-resources/matter-permission-guide/**/*",
   "!apps/desktop/prod-resources/matter-voice",
   "!apps/desktop/prod-resources/matter-voice/**/*",
-||||||| refs/up/base
-=======
   "!apps/desktop/prod-resources/mac-modifier-pair",
   "!apps/desktop/prod-resources/mac-modifier-pair/**/*",
->>>>>>> refs/up/theirs
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
@@ -1178,17 +1174,14 @@ export const LINUX_REQUIRED_RESOURCE_EXECUTABLES = [
 export const MAC_APPLE_SPEECH_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/apple-speech", to: "apple-speech" },
 ] as const;
-<<<<<<< refs/up/ours
 export const MAC_PERMISSION_GUIDE_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/matter-permission-guide", to: "matter-permission-guide" },
 ] as const;
 export const MAC_MATTER_VOICE_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/matter-voice", to: "matter-voice" },
-||||||| refs/up/base
-=======
+] as const;
 const MAC_MODIFIER_PAIR_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/mac-modifier-pair", to: "mac-modifier-pair" },
->>>>>>> refs/up/theirs
 ] as const;
 
 export interface MacPasskeySigningConfiguration {
@@ -2704,7 +2697,6 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
   );
 });
 
-<<<<<<< refs/up/ours
 export const stagePermissionGuide = Effect.fn("stagePermissionGuide")(function* (input: {
   readonly repoRoot: string;
   readonly stageResourcesDir: string;
@@ -2754,8 +2746,9 @@ export const stageMatterVoice = Effect.fn("stageMatterVoice")(function* (input: 
       { cwd: input.repoRoot },
     ),
     { label: "build macOS voice helper", verbose: input.verbose },
-||||||| refs/up/base
-=======
+  );
+});
+
 const stageMacModifierPair = Effect.fn("stageMacModifierPair")(function* (input: {
   readonly repoRoot: string;
   readonly stageResourcesDir: string;
@@ -2778,7 +2771,6 @@ const stageMacModifierPair = Effect.fn("stageMacModifierPair")(function* (input:
       { cwd: input.repoRoot },
     ),
     { label: "build macOS modifier-pair helper", verbose: input.verbose },
->>>>>>> refs/up/theirs
   );
 });
 
@@ -3140,13 +3132,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
-<<<<<<< refs/up/ours
       ...(platform === "mac" ? MAC_PERMISSION_GUIDE_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_MATTER_VOICE_EXTRA_RESOURCES : []),
-||||||| refs/up/base
-=======
       ...(platform === "mac" ? MAC_MODIFIER_PAIR_EXTRA_RESOURCES : []),
->>>>>>> refs/up/theirs
       ...(platform === "win" ? WINDOWS_SERVER_EXTRA_RESOURCES : []),
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],
@@ -3174,29 +3162,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.afterPack = path.join(repoRoot, "scripts/macos-after-pack.ts");
     buildConfig.mac = {
       target: target === "dmg" ? [target, "zip"] : [target],
-<<<<<<< refs/up/ours
       icon: path.join(repoRoot, "assets/matter/MatterDark.icon"),
       extraResources: [{ from: path.join(repoRoot, "assets/matter/dock"), to: "matter-dock" }],
-||||||| refs/up/base
-      icon: "icon.icns",
-=======
-      icon: "icon.icns",
-      // Without an asset catalog, macOS 26 and newer draw some sizes of our .icns on a grey tile.
-      extraResources: [
-        {
-          from: path.join(
-            repoRoot,
-            "assets",
-            updateChannel === "nightly" ? "nightly" : "prod",
-            "Assets.car",
-          ),
-          to: "Assets.car",
-        },
-      ],
->>>>>>> refs/up/theirs
       category: "public.app-category.developer-tools",
       extendInfo: {
-        CFBundleIconName: "app-icon",
         // macOS 26 offers Messages/Mail codes in every text field unless opted out.
         NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac: true,
         NSLocalNetworkUsageDescription:
@@ -4461,7 +4430,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     arch: options.arch,
     verbose: options.verbose,
   });
-<<<<<<< refs/up/ours
   yield* stagePermissionGuide({
     repoRoot,
     stageResourcesDir,
@@ -4470,10 +4438,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     verbose: options.verbose,
   });
   yield* stageMatterVoice({
-||||||| refs/up/base
-=======
+    repoRoot,
+    stageResourcesDir,
+    platform: options.platform,
+    arch: options.arch,
+    verbose: options.verbose,
+  });
   yield* stageMacModifierPair({
->>>>>>> refs/up/theirs
     repoRoot,
     stageResourcesDir,
     platform: options.platform,

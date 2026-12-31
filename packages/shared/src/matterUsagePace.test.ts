@@ -72,6 +72,13 @@ describe("usage pace", () => {
     });
   });
 
+  it("ranks an account in overage after ones with allowance left, before ones that stop", () => {
+    const overage = account("copilot", [{ ...weekly(100, 24), overageAllowed: true }], "copilot");
+    const stopped = account("claude-full", [weekly(100, 24)]);
+    expect(usagePace(overage, now)).toMatchObject({ leftPercentPerHour: 0, nearLimit: false });
+    expect(ids([stopped, overage, main])).toEqual(["claudeAgent", "copilot", "claude-full"]);
+  });
+
   it("skips model-scoped windows unless that model is the target", () => {
     expect(usagePace(main, now).nearLimit).toBe(false);
     const fable = usagePace(main, now, "claude-fable-5-2");

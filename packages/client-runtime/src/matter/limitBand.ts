@@ -116,11 +116,15 @@ export function deriveMatterLimitBand(input: {
   const targetProvider = candidate
     ? input.providers.find((entry) => entry.instanceId === candidate.instanceId)
     : undefined;
+  // An account at its limit that may go over it still beats one that has stopped.
+  const targetHasRoom =
+    candidate !== null &&
+    targetProvider !== undefined &&
+    (!isNearLimit(targetProvider, candidate.model, input.now) ||
+      (exhausted !== undefined &&
+        bindingWindow(targetProvider, candidate.model, input.now)?.overageAllowed === true));
   const target =
-    candidate &&
-    targetProvider &&
-    !isNearLimit(targetProvider, candidate.model, input.now) &&
-    (input.canSwitchTo?.(targetProvider) ?? true)
+    candidate && targetProvider && targetHasRoom && (input.canSwitchTo?.(targetProvider) ?? true)
       ? candidate
       : null;
   return { window, blocked: exhausted !== undefined, target };

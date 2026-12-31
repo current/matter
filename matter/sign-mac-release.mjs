@@ -112,10 +112,11 @@ async function signApp(appPath) {
     optionsForFile: () => ({ hardenedRuntime: false, timestamp: "none" }),
   });
   run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appPath]);
-  // An app without its permission guide or voice helper still builds and runs, so check them here.
+  // An app without one of its native helpers still builds and runs, so check them here.
   for (const helper of [
     "matter-permission-guide/matter-permission-guide.dylib",
     "matter-voice/matter-voice",
+    "mac-modifier-pair/t3-mac-modifier-pair",
   ]) {
     run("codesign", ["--verify", "--strict", NodePath.join(appPath, "Contents/Resources", helper)]);
   }

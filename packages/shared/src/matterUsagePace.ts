@@ -43,7 +43,15 @@ export function usagePace(provider: ServerProvider, now: number, model?: string)
   // An empty model id matches no model- or provider-scoped window, leaving the account-wide ones.
   for (const window of modelUsageWindows(provider, model ?? "")) {
     const refilled = upcomingReset(window, now) === null && window.resetsAt !== undefined;
-    if (!refilled && 100 - window.usedPercent <= NEAR_LIMIT_LEFT_PERCENT) nearLimit = true;
+    // An account allowed past its limit keeps working; its pace of 0 still ranks it after any
+    // account with allowance left.
+    if (
+      !refilled &&
+      window.overageAllowed !== true &&
+      100 - window.usedPercent <= NEAR_LIMIT_LEFT_PERCENT
+    ) {
+      nearLimit = true;
+    }
     const rate = windowRate(window, now);
     if (rate !== null && (leftPercentPerHour === null || rate < leftPercentPerHour)) {
       leftPercentPerHour = rate;
