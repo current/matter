@@ -3736,7 +3736,6 @@ it.effect(
             state,
             idleTimeoutMs: 1000,
             serverSettingsLayer: ServerSettings.layerTest({
-              mcpGatewayEnabled: true,
               mcpServers: {
                 executor: { enabled: true, transport },
                 disabled: { enabled: false, transport },

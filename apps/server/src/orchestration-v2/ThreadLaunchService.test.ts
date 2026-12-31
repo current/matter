@@ -6,6 +6,7 @@ import {
   MessageId,
   ProjectId,
   ScheduledTaskId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts/baseSchemas";
 import { matterRoomThreadId } from "@t3tools/contracts/matterBotRooms";
@@ -1422,7 +1423,10 @@ it.live("only the matching discussion can provision, deliver and replay a bot's 
           type: "thread.metadata.update",
           threadId,
           commandId: CommandId.make("command:append"),
-          continuation: { messageId: MessageId.make("private"), text: "private" },
+          continuation: {
+            messageId: MessageId.make("private"),
+            resumeRunId: RunId.make("private"),
+          },
         })
         .pipe(Effect.flip);
       assert.equal(

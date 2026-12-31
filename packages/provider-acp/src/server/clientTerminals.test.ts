@@ -304,7 +304,10 @@ describe("AcpClientTerminals", () => {
         getOutputFd: () => Stream.empty,
         unref: Effect.succeed(Effect.void),
       });
-      const terminals = yield* makeAcpClientTerminals({ defaultCwd: process.cwd() }).pipe(
+      const terminals = yield* makeAcpClientTerminals({
+        defaultCwd: process.cwd(),
+        providerSessionId: "provider/session",
+      }).pipe(
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,
           ChildProcessSpawner.make(() => Effect.succeed(child)),
@@ -359,6 +362,7 @@ describe("AcpClientTerminals", () => {
         );
         const terminals = yield* makeAcpClientTerminals({
           defaultCwd: process.cwd(),
+          providerSessionId: "provider/session",
           shellCommands: true,
           forceKillAfter: "150 millis",
         }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
