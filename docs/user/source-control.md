@@ -33,35 +33,15 @@ For version 8+, save the server's web URL including any subpath and a repository
 
 ## Show Git actions
 
-<<<<<<< refs/up/ours
-New installs show a **Commit** button in the chat header, with **Commit and push** and **Create pull request** in its menu. When the header is narrow, the same actions are in the **More** menu. Installs from before this keep **Git actions** hidden until you turn them on. To show or hide them, use **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
-
-Select **Cancel** during **Push** or **Commit and push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
-||||||| refs/up/base
-Web and desktop hide **Git actions** by default, even after an update if you have no saved preference. To show the row, turn on **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**.
-
-Select **Cancel** during **Push** or **Commit & push** to stop the action. This keeps any completed commits and won't undo a push the remote already accepted.
-=======
-On web and desktop enable **Settings → Appearance → Thread details → Git actions**. Canceling a push leaves completed commits and any accepted push in place.
->>>>>>> refs/up/theirs
+New installs show a **Commit** button in the chat header, with **Commit and push** and **Create pull request** in its menu. When the header is narrow, the same actions are in the **More** menu. Installs from before this keep **Git actions** hidden until you turn them on. To show or hide them, use **Git actions** in the thread details card's right-click menu or in **Settings → Appearance → Thread details**. Canceling a push leaves completed commits and any accepted push in place.
 
 ## Start, clone, or publish a project
 
-<<<<<<< refs/up/ours
-- **New project**: Run **New project** from the command palette (`Cmd/Ctrl+K`) or **Add Project** to initialize a new Git repo in `~/.matter/projects/<slug>` (`~/.antimatter/projects/<slug>` on a Mac) with a README, icon, and first commit (optionally creating a private GitHub repo).
-- **Clone**: Use **Add Project** to pick a host (enable non-GitHub hosts in **Settings → Source control & issues**) or paste a Git URL or web page URL. Cloning runs in the background so you can draft your first prompt immediately; falls back to HTTPS if SSH auth fails, and to SSH if GitHub HTTPS auth fails. Enable **Clone into host folders** (**Settings → Threads**, or **Source control** on mobile) for `ghq`-style `<host>/<owner>/<repo>` paths.
-- **Publish**: For a local repo without a remote, choose **Publish Repository** in [Git actions](#show-git-actions) to create the remote, add `origin`, and push commits.
-||||||| refs/up/base
-- **New project**: Run **New project** from the command palette (`Cmd/Ctrl+K`) or **Add Project** to initialize a new Git repo in `~/.t3/projects/<slug>` with a README, icon, and first commit (optionally creating a private GitHub repo).
-- **Clone**: Use **Add Project** to pick a host (enable non-GitHub hosts in **Settings → Source control & issues**) or paste a Git URL or web page URL. Cloning runs in the background so you can draft your first prompt immediately; falls back to HTTPS if SSH auth fails, and to SSH if GitHub HTTPS auth fails. Enable **Clone into host folders** (**Settings → Threads**, or **Source control** on mobile) for `ghq`-style `<host>/<owner>/<repo>` paths.
-- **Publish**: For a local repo without a remote, choose **Publish Repository** in [Git actions](#show-git-actions) to create the remote, add `origin`, and push commits.
-=======
-Choose **Add Project** to select a host or paste a Git URL. **New project** initializes a repository under `~/.t3/projects`. For a local repo without a remote, **Git actions → Publish Repository** adds `origin` and pushes your commits.
->>>>>>> refs/up/theirs
+Choose **Add Project** to select a host or paste a Git URL. **New project** initializes a repository under `~/.matter/projects` (`~/.antimatter/projects` on a Mac). For a local repo without a remote, **Git actions → Publish Repository** adds `origin` and pushes your commits.
 
 ## Review turn changes
 
-On web or desktop open **Diff** in the right panel. In the source picker choose **Latest turn** or **Turn** and a number. Select lines and leave comments, then send the collected feedback from the composer. These comments go to the agent.
+On web or desktop open **Diff** in the right panel. To jump straight to one turn, click the changed files under its reply. If you don't see them, turn on **Settings → Chat → What changed after each turn**. In the source picker choose **Latest turn** or **Turn** and a number. Select lines and leave comments, then send the collected feedback from the composer. These comments go to the agent.
 
 - **Uncommitted** shows working changes. **Changes** compares against the base branch. **Commits** lists up to 100 recent local commits. Use the repository picker for [multi-repo projects](./multi-repo-projects.md).
 - Search loaded files with `Cmd/Ctrl+F`. Change layout, colors or whitespace handling in **Settings → Diffs & pull requests**.
@@ -78,19 +58,7 @@ Use **Git actions** to commit, push and open a PR. In **Pull requests**, draft c
 
 Manage PRs in **Linked items**. Ask the parent agent to watch a PR or toggle the eye in thread details. Required checks passing, failures, approval requests, reviews, comments, conflicts and merge or closure can wake the agent. Toggle off to stop watching without stopping the thread.
 
-<<<<<<< refs/up/ours
-- **Agent PR tools**: Agents can read, open, update, comment on, and merge PRs in the thread's repo using your configured sign-in (refusing merges if the head moved since last read).
-- **Watch / babysit a PR**: Ask an agent to watch or babysit a PR (or toggle it in **Linked items** / click the eye icon in thread details). The server checks watched PRs every 2 minutes. On hosts like Forgejo that offer separate check results but no live updates, it also polls running checks every 30 seconds. It wakes the agent when a check fails or needs maintainer approval, required checks pass, someone else comments or reviews, a conflict appears, the PR leaves the merge queue, or the PR merges or closes.
-  - Watched threads stay in the **Working** section while checks run (or until merge/close if the agent is waiting to act) and never auto-archive.
-  - Watching stops automatically on merge/close, Stop, archiving or hiding the thread, 10 comment-only wakes in a row, or 8 consecutive read failures. Subagents cannot watch PRs—the parent thread watches instead.
-||||||| refs/up/base
-- **Agent PR tools**: Agents can read, open, update, comment on, and merge PRs in the thread's repo using your configured sign-in (refusing merges if the head moved since last read).
-- **Watch / babysit a PR**: Ask an agent to watch or babysit a PR (or toggle it in **Linked items** / click the eye icon in thread details). The server checks watched PRs every 2 minutes. On hosts like Forgejo that offer separate check results but no live updates, it also polls running checks every 30 seconds. It wakes the agent when a check fails or needs maintainer approval, required checks pass, someone else comments or reviews, a conflict appears, the PR leaves the merge queue, or the PR merges or closes.
-  - Watched threads stay in the **Working** section while checks run (or until merge/close if the agent is waiting to act) and never auto-settle.
-  - Watching stops automatically on merge/close, Stop, settle/archive, 10 comment-only wakes in a row, or 8 consecutive read failures. Subagents cannot watch PRs—the parent thread watches instead.
-=======
-Watching also ends on merge, close, Stop, settlement, archive, ten consecutive comment-only wakes or eight consecutive read failures. Unsupported hosts can save links without tracking status.
->>>>>>> refs/up/theirs
+Watched threads never archive by themselves. Watching also ends on merge, close, Stop, archiving or hiding the thread, ten consecutive comment-only wakes or eight consecutive read failures. Unsupported hosts can save links without tracking status.
 
 ## GitHub stacks
 

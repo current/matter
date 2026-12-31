@@ -17,9 +17,9 @@ Open **Settings → Maintenance → Diagnostics** (select an environment) to ins
 - Live server logs and recent failures
 - Trace spans and CPU/memory resource history
 - Running child processes (with controls to signal or stop them)
-- **OpenTelemetry export** (OTLP HTTP endpoints; see [Send traces to your own collector](./telemetry.md#send-traces-to-your-own-collector))
+- **OpenTelemetry export** (OTLP HTTP endpoints; see [Export diagnostics](./telemetry.md#send-traces-to-your-own-collector))
 
-On mobile, startup crashes from the last 7 days are recorded under **Settings → Diagnostics** for bug reports.
+On mobile, startup crashes from the last 7 days are recorded under **Settings → About → Diagnostics** for bug reports.
 
 ## Inspect local trace files (`t3 trace`)
 
@@ -40,10 +40,10 @@ Open the command palette (`Cmd/Ctrl+K`) → **Triage an issue**. Describe the pr
 If the app won't start or in-app triage fails, run:
 
 ```sh
-npx t3 triage
+t3 triage
 # Or choose a specific CLI agent and model:
-npx t3 triage --agent codex --model <model-id>
-npx t3 triage --agent antigravity
+t3 triage --agent codex --model <model-id>
+t3 triage --agent antigravity
 ```
 
-Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; T3's managed ACP runtime does not include the standalone terminal CLI).
+Supports Claude Code, Codex, and standalone Antigravity (`agy` on `PATH` with its own sign-in; Matter's managed ACP runtime does not include the standalone terminal CLI).

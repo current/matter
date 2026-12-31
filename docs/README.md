@@ -30,21 +30,4 @@ The rest of these docs come from T3 Code. They apply to Matter too, but many sti
 
 ### Runbooks
 
-<<<<<<< refs/up/ours
-- [00 · Development and local builds](./operations/00_development.md)
-- [01 · Dev container](./operations/01_devcontainer.md)
-- [02 · T3 Connect setup](./operations/02_connect-setup.md)
-- [03 · Release](./operations/03_release.md)
-- [04 · Observability](./operations/04_observability.md)
-- [05 · Relay observability](./operations/05_relay-observability.md)
-- [Shared pages on share.matter.pm](./operations/matter-share.md)
-||||||| refs/up/base
-- [00 · Development and local builds](./operations/00_development.md)
-- [01 · Dev container](./operations/01_devcontainer.md)
-- [02 · T3 Connect setup](./operations/02_connect-setup.md)
-- [03 · Release](./operations/03_release.md)
-- [04 · Observability](./operations/04_observability.md)
-- [05 · Relay observability](./operations/05_relay-observability.md)
-=======
-[Connect setup](operations/02_connect-setup.md) · [Release](operations/03_release.md) · [Server diagnostics](operations/04_observability.md) · [Relay diagnostics](operations/05_relay-observability.md)
->>>>>>> refs/up/theirs
+[Connect setup](operations/02_connect-setup.md) · [Release](operations/03_release.md) · [Server diagnostics](operations/04_observability.md) · [Relay diagnostics](operations/05_relay-observability.md) · [Shared pages on share.matter.pm](operations/matter-share.md)
