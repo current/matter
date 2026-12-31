@@ -920,13 +920,7 @@ export const CodexSettings = makeProviderSettingsSchema(
         title: "Account folder",
         description: "Separate sign-in for a second account.",
         providerSettingsForm: {
-<<<<<<< refs/up/ours
-          placeholder: "~/.codex-matter/personal",
-||||||| refs/up/base
-          placeholder: "~/.codex-t3/personal",
-=======
           placeholder: "Optional",
->>>>>>> refs/up/theirs
           clearWhenEmpty: "omit",
         },
       }),
@@ -1619,16 +1613,8 @@ export const ServerSettings = Schema.Struct({
   ),
 
   worktreesDirectory: TrimmedString.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
-<<<<<<< refs/up/ours
-  /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
-  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-||||||| refs/up/base
-  /** macOS only, Labs beta: clone new worktrees from a cached checkout instead of writing every file. */
-  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-=======
   /** Prepare new worktrees while typing or, on macOS, clone them from a cached checkout. */
-  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
->>>>>>> refs/up/theirs
+  fastWorktreeCheckout: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   /** Labs: deletes tool calls and reasoning of idle threads, and tool output from before a compaction. */
   deleteOldToolCalls: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /** Server-maintained history keeps old worktrees eligible for cleanup and review diffs. */
@@ -1807,15 +1793,7 @@ export const ServerSettings = Schema.Struct({
   backgroundCompactionEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-<<<<<<< refs/up/ours
-  /** Labs: T3 handles HTTP sign-in and starts known Claude command servers on demand. */
-  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-||||||| refs/up/base
-  /** Labs: T3 handles HTTP sign-in and starts known Claude command servers on demand. */
-  mcpGatewayEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-=======
   /** T3 Code's command servers that start with every session; the others start on first use. */
->>>>>>> refs/up/theirs
   eagerMcpServers: Schema.Array(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** Matter: run one copy of each shareable stdio MCP server per machine or project, reached over HTTP. */
   matterSharedMcpEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
@@ -2629,17 +2607,11 @@ export const ServerSettingsPatch = Schema.Struct({
   workflowSkippedRunsKept: Schema.optionalKey(WorkflowSkippedRunsKept),
   promptSuggestionsEnabled: Schema.optionalKey(Schema.Boolean),
   backgroundCompactionEnabled: Schema.optionalKey(Schema.Boolean),
-<<<<<<< refs/up/ours
-  mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpEnabled: Schema.optionalKey(Schema.Boolean),
   matterOrchestrateEnabled: Schema.optionalKey(Schema.Boolean),
   matterLiveStatusNarrationEnabled: Schema.optionalKey(Schema.Boolean),
   claudeSideAnswersEnabled: Schema.optionalKey(Schema.Boolean),
   matterSharedMcpScopes: Schema.optionalKey(Schema.Record(Schema.String, MatterSharedMcpScope)),
-||||||| refs/up/base
-  mcpGatewayEnabled: Schema.optionalKey(Schema.Boolean),
-=======
->>>>>>> refs/up/theirs
   eagerMcpServers: Schema.optionalKey(Schema.Array(Schema.String)),
   setMcpServerEager: Schema.optionalKey(
     Schema.Struct({ name: Schema.String, eager: Schema.Boolean }),

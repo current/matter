@@ -21,14 +21,23 @@ import { EnvironmentRegistry } from "./connection/index.ts";
 import { ManagedRelay } from "./relay/index.ts";
 import { layerRemoteHttpClient } from "./rpc/index.ts";
 
-import { linkEnvironmentToCloud, unlinkEnvironmentFromCloud } from "./linkEnvironment";
-import { readCloudLinkState, unlinkEnvironmentFromCloud } from "./cloudLink.ts";
+import {
+  linkEnvironmentToCloud,
+  readCloudLinkState,
+  unlinkEnvironmentFromCloud,
+} from "./cloudLink.ts";
 
 const TARGET = {
   environmentId: "environment-1",
   label: "Desktop",
   httpBaseUrl: "http://127.0.0.1:3000",
   wsBaseUrl: "ws://127.0.0.1:3000",
+};
+
+const RELAY_HOST = {
+  relayUrl: "https://relay.example.test",
+  m: mSource,
+  prepareTunnel: () => Effect.void,
 };
 
 const SAVED_SERVICE_TARGET = {
@@ -217,7 +226,7 @@ describe("readCloudLinkState", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       yield* withServices(
-        unlinkEnvironmentFromCloud({
+        unlinkEnvironmentFromCloud(RELAY_HOST, {
           target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
           clerkToken: "clerk-token",
           linkedRelayUrl: "https://relay.t3.codes",
@@ -245,7 +254,7 @@ describe("readCloudLinkState", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       yield* withServices(
-        unlinkEnvironmentFromCloud({
+        unlinkEnvironmentFromCloud(RELAY_HOST, {
           target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
           clerkToken: "clerk-token",
         }),
@@ -276,7 +285,7 @@ describe("readCloudLinkState", () => {
       vi.stubGlobal("fetch", fetchMock);
 
       yield* withServices(
-        unlinkEnvironmentFromCloud({
+        unlinkEnvironmentFromCloud(RELAY_HOST, {
           target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
           clerkToken: "clerk-token",
           linkedRelayUrl: "https://relay.example.test",
@@ -329,7 +338,7 @@ describe("readCloudLinkState", () => {
       );
 
       yield* withServices(
-        linkEnvironmentToCloud({
+        linkEnvironmentToCloud(RELAY_HOST, {
           target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
           clerkToken: "clerk-token",
           mode: "publish_only",
@@ -349,14 +358,12 @@ describe("readCloudLinkState", () => {
 describe("unlinkEnvironmentFromCloud", () => {
   const unlink = (input: { readonly throughTunnel?: boolean }) =>
     withServices(
-      unlinkEnvironmentFromCloud(
-        { relayUrl: "https://relay.example.test", m: mSource, prepareTunnel: () => Effect.void },
-        {
-          target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
-          clerkToken: "clerk-token",
-          ...input,
-        },
-      ),
+      unlinkEnvironmentFromCloud(RELAY_HOST, {
+        target: { environmentId: EnvironmentId.make(TARGET.environmentId) },
+        clerkToken: "clerk-token",
+        linkedRelayUrl: null,
+        ...input,
+      }),
     );
 
   it.effect("removes the link from T3 Connect when the tunnel closes before it can answer", () =>

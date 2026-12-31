@@ -21,6 +21,7 @@ import {
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
 } from "@t3tools/contracts/worktreeSetup";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
+import { rebrandTimelineServerText } from "./matter/timelineServerText.ts";
 import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
@@ -59,7 +60,7 @@ export function systemNoticeLabel(message: string, resolve: M = mSource): string
           "Checkpoint skipped: over 256 MB of new data in a project folder. Its changes in this turn can't be shown as a diff, and a rewind may not restore it. To save checkpoints again, add large build or cache folders to .gitignore.",
         ),
       )
-    : message;
+    : rebrandTimelineServerText(message);
 }
 
 const PROJECT_CLONE_STAGE_LABELS: Record<ProjectCloneStage, string | Msg> = {
