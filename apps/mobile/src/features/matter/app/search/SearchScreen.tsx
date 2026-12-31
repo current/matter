@@ -15,7 +15,7 @@ import {
   steadyNavigationThreadShellsAtom,
 } from "../../../../state/threads";
 import { useWorkspaceEnvironments } from "../../../../state/workspace";
-import { requestThreadMessageJump } from "../../../threads/threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "../../../threads/useThreadListSearchMatches";
 import { CustomSnoozeSheet } from "../../../threads/CustomSnoozeSheet";
 import { useStableCallback } from "../../../../lib/useStableCallback";
@@ -65,6 +65,7 @@ import {
 
 const RECENT_CHATS = 8;
 const NO_PROJECTS: ReadonlyArray<EnvironmentProject> = [];
+const NO_PROJECT_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_ENVIRONMENT_LABELS: ReadonlyMap<EnvironmentId, string> = new Map();
 
 /**
@@ -104,6 +105,7 @@ export function SearchScreen() {
   const { search, searchMatches: matchByKey } = useThreadListSearchMatches({
     threads: shells,
     projects: NO_PROJECTS,
+    projectDisplayNameByKey: NO_PROJECT_NAMES,
     environmentLabelsById: NO_ENVIRONMENT_LABELS,
     environmentIds,
     projectRefs: null,

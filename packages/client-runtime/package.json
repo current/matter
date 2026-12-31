@@ -425,6 +425,10 @@
       "types": "./src/matter/connectSession.ts",
       "default": "./src/matter/connectSession.ts"
     },
+    "./matter/store-listing": {
+      "types": "./src/matter/storeListing.ts",
+      "default": "./src/matter/storeListing.ts"
+    },
     "./matter/share-hosting": {
       "types": "./src/matter/shareHosting.ts",
       "default": "./src/matter/shareHosting.ts"

@@ -363,7 +363,7 @@ export function useThreadComposerSource(input: {
       selection: modelSelection,
       reported: reportedModel,
       setOptions: (options) => {
-        rememberModelOptions(modelSelection.instanceId, modelSelection.model, options);
+        rememberModelOptions({ ...modelSelection, options });
         selectThreadModel({ ...ref, draftKey }, { ...modelSelection, options }, messages);
       },
       options: modelOptions,

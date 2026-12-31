@@ -436,7 +436,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     items: upstreamThreadListItems,
     layout: threadListLayout,
     threads: launchingThreads,
-    projectNameByKey: projectTitleByProjectKey,
+    projectNameByKey: projectDisplayNameByKey,
     now,
     selectedThreadKey,
   });

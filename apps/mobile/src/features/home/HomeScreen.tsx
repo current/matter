@@ -594,7 +594,7 @@ export function HomeScreen(props: HomeScreenProps) {
     items: upstreamThreadListItems,
     layout: threadListLayout,
     threads: props.threads,
-    projectNameByKey: projectTitleByProjectKey,
+    projectNameByKey: projectDisplayNameByKey,
     now,
     selectedThreadKey,
   });

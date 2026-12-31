@@ -137,6 +137,19 @@ export function isPendingUserInputOptionSelected(
   );
 }
 
+/** Whether a question with a limit has all its picks, so only picked options can still change. */
+export function pendingUserInputPicksFull(
+  question: PendingUserInputQuestion,
+  draft: PendingUserInputDraftAnswer | undefined,
+): boolean {
+  return (
+    question.multiSelect === true &&
+    question.maxSelections !== undefined &&
+    normalizeSelectedOptionValues(question, draft?.selectedOptionValues).length >=
+      question.maxSelections
+  );
+}
+
 /** Toggles an offered option. An unknown option returns the same draft. */
 export function togglePendingUserInputOptionSelection(
   question: PendingUserInputQuestion,

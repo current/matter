@@ -14,7 +14,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
-import type { EnvironmentId, MessageId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2PromptSuggestion } from "@t3tools/contracts/orchestrationV2";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -699,36 +699,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     voiceInput.state.phase === "post-processing";
   // The spoken message is the content, so Send takes the slot an empty draft gives to Stop or Resume.
   const dictationOwnsSend = isRecordingDictation || voiceInput.sendPending;
-<<<<<<< refs/up/ours
   const { usesLargeControls } = useComposerChrome();
-||||||| refs/up/base
-  const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
-  const showAttachmentStrip =
-    isExpanded ||
-    stripAttachments.some((attachment) => voiceMessageDuration(attachment) !== null) ||
-    queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
-  const offeredPromptSuggestion =
-    draftMessage.length === 0 ? (props.promptSuggestion ?? null) : null;
-  const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
-  const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
-  const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
-=======
-  const isExpanded = isFocused || settingsSheetPresentation.keepsComposerExpanded;
-  const showAttachmentStrip =
-    isExpanded ||
-    stripAttachments.some((attachment) => voiceMessageDuration(attachment) !== null) ||
-    queuedEditAttachments.some((attachment) => voiceMessageDuration(attachment) !== null);
-  const [replacedSuggestion, setReplacedSuggestion] = useState<{
-    runId: RunId | undefined;
-    height: number;
-    rowWidth: number;
-  } | null>(null);
-  const offeredPromptSuggestion =
-    draftMessage.length === 0 ? (props.promptSuggestion?.text ?? null) : null;
-  const editorPlaceholder = offeredPromptSuggestion ?? props.placeholder;
-  const editorPlaceholderHint = offeredPromptSuggestion === null ? undefined : gt`Space to use`;
-  const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
->>>>>>> refs/up/theirs
   const showsCommandMenu =
     !isEditorLocked &&
     composerMenu.trigger !== null &&
@@ -744,7 +715,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
         onDismiss={voiceInput.cancel}
       />
     ) : null;
-<<<<<<< refs/up/ours
   const [editorContentHeight, setEditorContentHeight] = useState(0);
   const editorInset = 4;
   const minEditorHeight = Math.max(38, Math.ceil(bodyText.lineHeight * 1.35) + 2 * editorInset);
@@ -752,37 +722,6 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const editorHeight = Math.max(
     minEditorHeight,
     Math.min(maxEditorHeight, editorContentHeight + 2 * editorInset),
-||||||| refs/up/base
-  const [compactRowWidth, setCompactRowWidth] = useState(0);
-  const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
-  // Animate only while typing; a thread switch or restored draft lands in place.
-  const compactEditor = useCompactComposerEditor(
-    bodyText,
-    draftMessage.length > 0 || offeredPromptSuggestion !== null,
-    Platform.OS === "ios" && isFocused,
-  );
-  useAnimatedReaction(
-    () => compactEditor.rowHeight.get(),
-    (height) => rowHeight?.set(height),
-=======
-  const [compactRowWidth, setCompactRowWidth] = useState(0);
-  const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
-  // Animate only while typing; a thread switch or restored draft lands in place.
-  const compactEditor = useCompactComposerEditor(
-    bodyText,
-    draftMessage.length > 0 || offeredPromptSuggestion !== null,
-    Platform.OS === "ios" && isFocused,
-    // Kept through a clear too: the editor reports the offer's own height only frames later.
-    replacedSuggestion &&
-      replacedSuggestion.runId === props.promptSuggestion?.runId &&
-      replacedSuggestion.rowWidth === compactRowWidth
-      ? replacedSuggestion.height
-      : 0,
-  );
-  useAnimatedReaction(
-    () => compactEditor.rowHeight.get(),
-    (height) => rowHeight?.set(height),
->>>>>>> refs/up/theirs
   );
   const matterPrediction = useMatterComposerPrediction({
     props,
@@ -1298,25 +1237,10 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
                     perfProbe?.key();
                     // Native readOnly blocks new input. Events already accepted before a queued send still belong to this draft.
                     if (composerLocked || !ownsActiveDraft()) return;
-<<<<<<< refs/up/ours
                     if (props.canOperateThread) {
                       prewarmThreadSession(props.environmentId, {
                         threadId: props.selectedThread.id,
                       });
-||||||| refs/up/base
-=======
-                    // Keep the space the user started typing in, even when the first edit fits inline.
-                    if (draftMessage.length === 0) {
-                      setReplacedSuggestion(
-                        offeredPromptSuggestion !== null && compactEditor.isExpanded
-                          ? {
-                              runId: props.promptSuggestion?.runId,
-                              height: compactEditor.contentHeight,
-                              rowWidth: compactRowWidth,
-                            }
-                          : null,
-                      );
->>>>>>> refs/up/theirs
                     }
                     // Mobile has no Tab key; a leading space has no other use in an empty draft.
                     if (

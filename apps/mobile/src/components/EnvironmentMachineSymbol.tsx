@@ -5,50 +5,8 @@ import { useMessages } from "gt-react-native";
 
 import { SymbolView, type AppSymbolName } from "./ui/AppSymbol";
 
-<<<<<<< refs/up/ours
-export const ENVIRONMENT_MACHINE_SYMBOLS = {
-  server: "server.rack",
-  cloud: "cloud.fill",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-} as const satisfies Record<EnvironmentMachineKind, AppSymbolName>;
-
-const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string | Msg> = {
-  server: msg({ context: "machine type" })`Server`,
-  cloud: msg("Cloud VM"),
-  linux: msg("Linux/WSL"),
-  desktop: msg({ context: "machine type" })`Desktop`,
-  laptop: msg("Laptop"),
-  "mac-mini": msg("Mini PC"),
-  "mac-studio": msg("Workstation"),
-};
-||||||| refs/up/base
-export const ENVIRONMENT_MACHINE_SYMBOLS = {
-  server: "server.rack",
-  cloud: "cloud",
-  linux: "terminal",
-  desktop: "desktopcomputer",
-  laptop: "laptopcomputer",
-  "mac-mini": "macmini",
-  "mac-studio": "macstudio",
-} as const satisfies Record<EnvironmentMachineKind, AppSymbolName>;
-
-const ENVIRONMENT_MACHINE_KIND_LABELS: Record<EnvironmentMachineKind, string | Msg> = {
-  server: msg({ context: "machine type" })`Server`,
-  cloud: msg("Cloud VM"),
-  linux: msg("Linux/WSL"),
-  desktop: msg({ context: "machine type" })`Desktop`,
-  laptop: msg("Laptop"),
-  "mac-mini": msg("Mini PC"),
-  "mac-studio": msg("Workstation"),
-};
-=======
 export const ENVIRONMENT_MACHINE_SYMBOLS: typeof MACHINE_SYMBOLS &
   Record<EnvironmentMachineKind, AppSymbolName> = MACHINE_SYMBOLS;
->>>>>>> refs/up/theirs
 
 export function EnvironmentMachineSymbol(props: {
   readonly kind: EnvironmentMachineKind;

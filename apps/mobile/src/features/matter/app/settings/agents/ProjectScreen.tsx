@@ -220,6 +220,7 @@ function ProjectContent(props: {
         members: targets.map((member) => ({ ...member, environmentLabel: labelFor(member) })),
         groupMemberCount: members.length,
         hasOtherMembers: props.hasOtherMembers,
+        checkouts: members,
         displayName,
         threads,
         unloadedThreadCount: readUnloadedThreadCount(targets, threads),

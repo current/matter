@@ -78,7 +78,7 @@ vi.mock("../../files/FileMarkdownPreview", () => ({
 vi.mock("../../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: (props: { markdown: string }) => <p>{props.markdown}</p>,
 }));
-vi.mock("../../../state/entities", () => ({
+vi.mock("../../threads/useLiveThreadLinkLabels", () => ({
   useLiveThreadLinkLabels: (markdown: string) => markdown,
 }));
 vi.mock("../../../native/useOpenPullRequest", () => ({

@@ -4,7 +4,7 @@ import * as Sharing from "expo-sharing";
 import * as WebBrowser from "expo-web-browser";
 import { Linking } from "react-native";
 
-import { removeDocumentPickerCacheFiles } from "../../../../../../lib/composerImages";
+import { removePickerCacheFiles } from "../../../../../../lib/composerImages";
 import { beginForegroundHandoff } from "../../../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../../../lib/uuid";
 
@@ -72,7 +72,7 @@ export async function pickCardFiles(): Promise<readonly PickedCardFile[] | null>
       }),
     );
   } finally {
-    await removeDocumentPickerCacheFiles(result.assets.map((asset) => asset.uri));
+    await removePickerCacheFiles(result.assets.map((asset) => asset.uri));
   }
 }
 

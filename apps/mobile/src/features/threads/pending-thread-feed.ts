@@ -88,39 +88,12 @@ export function createThreadFeedGrouping() {
       readonly failedRunIds?: ReadonlySet<RunId>;
     },
   ): ReadonlyArray<GroupedThreadFeedRow> => {
-<<<<<<< refs/up/ours
-    // Folding can hide the last answer. Only that answer owns the run's footer.
-    const lastAnswer = new Map<RunId, string>();
-    for (const entry of options.unfoldedFeed ?? feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        entry.message.sideAnswer === undefined &&
-        !isAsyncFeedMessage(entry.message)
-      ) {
-        lastAnswer.set(entry.message.runId, entry.message.id);
-      }
-    }
-||||||| refs/up/base
-    // Folding can hide the last answer. Only that answer owns the run's footer.
-    const lastAnswer = new Map<RunId, string>();
-    for (const entry of options.unfoldedFeed ?? feed) {
-      if (
-        entry.type === "message" &&
-        entry.message.role === "assistant" &&
-        entry.message.runId &&
-        !isAsyncFeedMessage(entry.message)
-      ) {
-        lastAnswer.set(entry.message.runId, entry.message.id);
-      }
-    }
-=======
     // Folding can hide the last answer. Only that answer owns the response's footer.
     const terminalAnswers = terminalAnswerIds(
-      options.unfoldedFeed ?? feed.filter((entry) => entry.type === "message"),
+      (options.unfoldedFeed ?? feed.filter((entry) => entry.type === "message")).filter(
+        (entry) => entry.type !== "message" || entry.message.sideAnswer === undefined,
+      ),
     );
->>>>>>> refs/up/theirs
     const groupingMessage = (index: number) => {
       const entry = feed[index];
       return entry?.type === "message" &&

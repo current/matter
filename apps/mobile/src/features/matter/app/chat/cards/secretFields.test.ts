@@ -33,6 +33,7 @@ describe("secret card", () => {
       {
         key: "",
         label: "OpenAI API key",
+        labelDirection: "ltr",
         placeholder: "Paste the secret",
         secret: true,
         optional: false,
@@ -48,6 +49,7 @@ describe("secret card", () => {
       {
         key: "email",
         label: "Email",
+        labelDirection: "ltr",
         placeholder: "",
         secret: false,
         optional: false,
@@ -58,6 +60,7 @@ describe("secret card", () => {
       {
         key: "password",
         label: "Password",
+        labelDirection: "ltr",
         placeholder: "••••",
         secret: true,
         optional: false,

@@ -9,15 +9,10 @@ import { useControlTheme } from "./useControlTheme";
 export type { ThemedSwitchProps } from "./NativeSwitch.types";
 
 export function ThemedSwitch(props: ThemedSwitchProps) {
-  const { themeId } = useControlTheme();
   if (Platform.OS === "android") {
     return <NativeSwitch {...props} />;
   }
 
-<<<<<<< refs/up/ours
-  // The default accent is ink, near-white in dark like the thumb: its switches stay the system's green.
-||||||| refs/up/base
-=======
   return <IosSwitch {...props} />;
 }
 
@@ -27,13 +22,14 @@ export function ThemedSwitch(props: ThemedSwitchProps) {
  * new value. Keeping the picked value for that commit leaves nothing to send back.
  */
 function IosSwitch(props: ThemedSwitchProps) {
+  const { themeId } = useControlTheme();
   const [picked, setPicked] = useState<{ readonly value: boolean } | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- ends the picked value once its commit reached the native switch, so a refused change shows
   useLayoutEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- The next commit must take the caller's value again.
     if (picked !== null) setPicked(null);
   }, [picked]);
->>>>>>> refs/up/theirs
+  // The default accent is ink, near-white in dark like the thumb: its switches stay the system's green.
   return (
     <Switch
       {...props}

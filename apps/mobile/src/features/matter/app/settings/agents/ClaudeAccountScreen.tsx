@@ -20,7 +20,7 @@ import {
   DEFAULT_CLAUDE_INSTANCE_ID,
   planClaudeAccountSave,
   type ClaudeAccountDraft,
-} from "../../../../settings/claude-accounts";
+} from "./claudeAccounts";
 import type { SettingsTarget } from "../../../../settings/settings-environment-filter";
 import type { MatterSettingsStackParamList } from "../MatterSettingsTab";
 import { MNoteRow, MTextFieldRow } from "../kit/MSettingsRows";

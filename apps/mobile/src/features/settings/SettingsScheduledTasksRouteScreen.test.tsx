@@ -18,15 +18,9 @@ const { Children, mocks } = vi.hoisted(() => ({
   mocks: {
     upsert: vi.fn(),
     alert: vi.fn(),
-<<<<<<< refs/up/ours
     setEnabled: vi.fn(),
-||||||| refs/up/base
-    tasks: [] as ScheduledTask[],
-=======
     confirm: vi.fn(),
     preventRemove: null as ((event: { data: { action: unknown } }) => void) | null,
-    tasks: [] as ScheduledTask[],
->>>>>>> refs/up/theirs
     timePicker: null as {
       value: Date;
       onValueChange: (event: unknown, selected: Date) => void;
@@ -43,16 +37,10 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@react-navigation/native", () => ({
   useNavigation: () => ({ isFocused: () => false }),
-<<<<<<< refs/up/ours
-  usePreventRemove: () => {},
-  useFocusEffect: () => {},
-||||||| refs/up/base
-  usePreventRemove: () => {},
-=======
   usePreventRemove: (_prevent: boolean, callback: NonNullable<typeof mocks.preventRemove>) => {
     mocks.preventRemove = callback;
   },
->>>>>>> refs/up/theirs
+  useFocusEffect: () => {},
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("@expo/ui/community/datetime-picker", () => ({
@@ -61,14 +49,8 @@ vi.mock("@expo/ui/community/datetime-picker", () => ({
     return null;
   },
 }));
-<<<<<<< refs/up/ours
 vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
-||||||| refs/up/base
-vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert }));
-=======
 vi.mock("../../components/ui/Dialog", () => ({ alert: mocks.alert, confirm: mocks.confirm }));
->>>>>>> refs/up/theirs
 vi.mock("../../components/ui/AppText", () => ({ AppText: Children }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/EnvironmentMachineSymbol", () => ({
@@ -227,21 +209,23 @@ beforeEach(() => {
     lastRunError: null,
     runCount: 0,
   };
-<<<<<<< refs/up/ours
   mocks.setEnabled.mockReset().mockResolvedValue({ _tag: "Success" });
   appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [task] }));
-||||||| refs/up/base
-  mocks.tasks = [task];
-=======
-  mocks.tasks = [task];
   mocks.upsert.mockResolvedValue({ _tag: "Success", value: { task } });
->>>>>>> refs/up/theirs
   const draft = editDraft(task);
   startScheduledTaskEditor({
     environmentId: EnvironmentId.make("environment"),
     environmentLabel: "Environment",
-    draft: { ...draft, schedule: { ...draft.schedule, intervalMinutes: "60" } },
+    draft,
   });
+  updateScheduledTaskEditor(
+    (editor) =>
+      editor && {
+        ...editor,
+        draft: { ...editor.draft, schedule: { ...draft.schedule, intervalMinutes: "60" } },
+      },
+    null,
+  );
   act(() =>
     root.render(
       <RegistryContext.Provider value={appAtomRegistry}>
@@ -285,7 +269,6 @@ describe("scheduled task batched edits", () => {
       }),
     });
   });
-<<<<<<< refs/up/ours
   it("blocks a stale save before React sees new inputs and allows only a pause from the list", async () => {
     const task = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.task;
     if (!task) throw new Error("Missing task");
@@ -372,11 +355,11 @@ describe("scheduled task batched edits", () => {
     });
   });
 
-||||||| refs/up/base
-=======
   it("keeps changes another client saved while the form was open", async () => {
-    const live = { ...mocks.tasks[0]!, prompt: "Prompt from another client", enabled: false };
-    mocks.tasks = [live];
+    const saved = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current?.draft.task;
+    if (!saved) throw new Error("Missing task");
+    const live = { ...saved, prompt: "Prompt from another client", enabled: false };
+    act(() => appAtomRegistry.set(tasksAtom, AsyncResult.success({ tasks: [live] })));
     await act(async () => button("Interval").click());
     await act(async () => button("Save changes").click());
     expect(mocks.upsert).toHaveBeenCalledOnce();
@@ -395,7 +378,6 @@ describe("scheduled task batched edits", () => {
     await act(async () => button("Save changes").click());
     expect(mocks.upsert.mock.calls.map(([{ input }]) => input.id)).toEqual([undefined, "task"]);
   });
->>>>>>> refs/up/theirs
   it("keeps a fixed time on a DST spring-forward day in the phone's zone", () => {
     const editor = appAtomRegistry.get(scheduledTaskEditorSessionAtom)?.current;
     if (!editor) throw new Error("Missing editor");

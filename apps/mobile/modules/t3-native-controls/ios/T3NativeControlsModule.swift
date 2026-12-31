@@ -82,7 +82,10 @@ public final class T3NativeControlsModule: Module {
       ViewName("ScrollEdgeBleed")
     }
 
-<<<<<<< refs/up/ours
+    View(T3TitleMenuTapAreaInstaller.self) {
+      ViewName("TitleMenuTapArea")
+    }
+
     View(T3TopEdgeBlurView.self) {
       ViewName("TopEdgeBlur")
       Prop("appearance") { (view: T3TopEdgeBlurView, value: String) in view.appearance = value }
@@ -173,12 +176,6 @@ public final class T3NativeControlsModule: Module {
     }.runOnQueue(.main)
 
     AsyncFunction("isRootPageMissing") { T3RootPage.isMissing() }.runOnQueue(.main)
-||||||| refs/up/base
-=======
-    View(T3TitleMenuTapAreaInstaller.self) {
-      ViewName("TitleMenuTapArea")
-    }
->>>>>>> refs/up/theirs
 
     AsyncFunction("generateDpopKey") { T3DpopKeys.generate() }
 

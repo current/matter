@@ -8,7 +8,7 @@ import { getDocumentAsync } from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
-import { removeDocumentPickerCacheFiles } from "../../../../lib/composerImages";
+import { removePickerCacheFiles } from "../../../../lib/composerImages";
 import { beginForegroundHandoff } from "../../../../lib/foreground-handoff";
 import { uuidv4 } from "../../../../lib/uuid";
 
@@ -37,7 +37,7 @@ export async function pickBotTemplate(): Promise<
       return readBotTemplate(asset.name, new Uint8Array(MATTER_BOT_TEMPLATE_MAX_BYTES + 1));
     return readBotTemplate(asset.name, await file.bytes());
   } finally {
-    await removeDocumentPickerCacheFiles([asset.uri]);
+    await removePickerCacheFiles([asset.uri]);
   }
 }
 

@@ -28,7 +28,7 @@ export interface EnvironmentStatusLine {
 }
 
 export const CONNECTION_ROUTE_ICONS = {
-  relay: "cloud",
+  relay: "cloud.fill",
   loopback: "desktopcomputer",
   lan: "wifi",
   tailnet: "point.3.connected.trianglepath.dotted",

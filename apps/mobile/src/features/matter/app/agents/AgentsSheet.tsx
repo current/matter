@@ -381,7 +381,7 @@ function AgentRow(props: {
   const gt = useGT();
   const m = useMessages();
   const subagent = row.subagent ?? shellSubagent(row);
-  const elapsed = useSubagentElapsed(row, true);
+  const elapsed = useSubagentElapsed(target.environmentId, row, true);
   const child: SubagentThreadTarget | null =
     row.subagent !== null
       ? subagentThreadTarget(
@@ -537,7 +537,7 @@ function WorkflowRow(props: {
   const { row, group, open } = entry;
   const gt = useGT();
   const m = useMessages();
-  const elapsed = useSubagentElapsed(row, true);
+  const elapsed = useSubagentElapsed(target.environmentId, row, true);
   const subagent = row.rawSubagent ?? row.subagent;
   const stop = useSubagentStop({ environmentId: target.environmentId, subagent });
   if (subagent === null) return null;
@@ -585,6 +585,7 @@ function MemberRow(props: {
   );
   const at = (iso: string | null) => (iso === null ? null : DateTime.makeUnsafe(iso));
   const elapsed = useSubagentElapsed(
+    target.environmentId,
     {
       status: member.status,
       startedAt: at(member.startedAt),

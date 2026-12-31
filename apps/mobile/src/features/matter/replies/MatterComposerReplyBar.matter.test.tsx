@@ -30,7 +30,10 @@ vi.mock("../../../components/ui/AppText", () => ({
   AppText: ({ children }: Children) => <span>{children}</span>,
 }));
 
-import { finishThreadMessageJump, pendingThreadMessageJump } from "../../threads/threadMessageJump";
+import {
+  finishThreadMessageJump,
+  pendingThreadMessageJump,
+} from "@t3tools/client-runtime/thread-message-jump";
 import { MatterComposerReplyBar } from "./MatterComposerReplyBar.matter";
 import { MatterSentReplyHeader } from "./MatterSentReplyHeader.matter";
 import {

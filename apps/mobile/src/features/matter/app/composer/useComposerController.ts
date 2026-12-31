@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
-import { isSkillReloadCommand } from "@t3tools/client-runtime/providerSkills";
+import { skillReloadRefresh } from "@t3tools/client-runtime/providerSkills";
 import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import {
@@ -619,12 +619,13 @@ export function useComposerController(input: {
     // A message that starts no run (a command, a queued follow-up) releases the arrow.
     runWaitRef.current = setTimeout(() => setAwaitingRun(false), RUN_REPORT_WAIT_MS);
     const target = sent.value.thread;
-    if (isSkillReloadCommand(atSend.text) && source.projectCwd && modelSelection !== null) {
-      void refreshProviders({
-        environmentId: target.environmentId,
-        input: { instanceId: modelSelection.instanceId, cwd: source.projectCwd, fresh: true },
-      });
-    }
+    const skillRefresh = skillReloadRefresh({
+      prompt: atSend.text,
+      environmentId: target.environmentId,
+      instanceId: modelSelection?.instanceId,
+      cwd: source.projectCwd,
+    });
+    if (skillRefresh) void refreshProviders(skillRefresh);
     input.onSent(target);
     // Armed after the send so preference reads and Activity startup don't delay the tap's feedback.
     armAgentAwarenessLiveActivityForLocalWork({

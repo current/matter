@@ -1,6 +1,5 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  isNullableProjectSettingsOverride,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
   type ProjectScopedServerSettingKey,
   type ServerSettings,
@@ -10,10 +9,13 @@ import {
   clearProjectSettingsOverrides,
   resolveProjectSettings,
 } from "@t3tools/shared/projectSettings";
+import * as Equal from "effect/Equal";
 
 import type { EnvironmentConnectionPhase } from "../connection/presentation.ts";
 import type { EnvironmentServerConfig } from "../connection/index.ts";
+import { patchProjectOverrides } from "../scopedSettings.ts";
 import { supportsSharedSettingsSync } from "../state/sharedSettings.ts";
+import { environmentWorktreeCleanupPatch } from "../worktreeCleanupSettings.ts";
 
 export interface ScopedSettingsEnvironment {
   readonly environmentId: EnvironmentId;
@@ -35,6 +37,7 @@ export interface ScopedMobileSettingsTarget<
 const AUTO_SETTLE_SETTING_KEYS: ReadonlySet<string> = new Set([
   "sidebarAutoSettleOnMerge",
   "sidebarAutoSettleAfterDays",
+  "sidebarAutoSettleKeepPullRequests",
   "autoResumeLimitedThreads",
   "snoozeLimitedThreads",
 ]);
@@ -70,7 +73,10 @@ export function planMobileScopedSettingsPatch(
   patch: ServerSettingsPatch,
 ): ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly patch: ServerSettingsPatch }> {
   if (!projectSelected) {
-    return targets.map((target) => ({ environmentId: target.environment.environmentId, patch }));
+    return targets.map((target) => ({
+      environmentId: target.environment.environmentId,
+      patch: environmentWorktreeCleanupPatch(target.environment.serverConfig.settings, patch),
+    }));
   }
   const keys = Object.keys(patch);
   if (
@@ -83,21 +89,12 @@ export function planMobileScopedSettingsPatch(
   const writes = new Map<EnvironmentId, Record<string, unknown>>();
   for (const target of targets) {
     if (target.projectId === null) continue;
-    const current =
-      target.environment.serverConfig.settings.projectSettingsOverrides[target.projectId] ?? {};
-    const next: Record<string, unknown> = { ...current };
-    for (const [key, value] of Object.entries(patch)) {
-      if (
-        value === null &&
-        !isNullableProjectSettingsOverride(key as ProjectScopedServerSettingKey)
-      ) {
-        delete next[key];
-      } else {
-        next[key] = value;
-      }
-    }
     const overrides = writes.get(target.environment.environmentId) ?? {};
-    overrides[target.projectId] = next;
+    overrides[target.projectId] = patchProjectOverrides(
+      target.environment.serverConfig.settings,
+      target.projectId,
+      patch,
+    );
     writes.set(target.environment.environmentId, overrides);
   }
   return [...writes].map(([environmentId, projectSettingsOverrides]) => ({
@@ -157,5 +154,5 @@ export function uniformMobileSetting<K extends keyof ServerSettings>(
   const reference = targets[0];
   if (!reference) return null;
   const value = reference.settings[key];
-  return targets.every((target) => target.settings[key] === value) ? value : null;
+  return targets.every((target) => Equal.equals(target.settings[key], value)) ? value : null;
 }

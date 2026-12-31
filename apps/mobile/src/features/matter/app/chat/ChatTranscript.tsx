@@ -98,7 +98,7 @@ import {
   finishThreadMessageJump,
   pendingThreadMessageJump,
   subscribeThreadMessageJump,
-} from "../../../threads/threadMessageJump";
+} from "@t3tools/client-runtime/thread-message-jump";
 import {
   finishThreadRequestFocus,
   matchesThreadRequestFocus,
