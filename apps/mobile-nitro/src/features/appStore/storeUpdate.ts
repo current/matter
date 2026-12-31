@@ -11,6 +11,9 @@ import { openUrl, t3Platform } from "../../platform/native.ts";
 import { whenLaunchSettled } from "../../platform/startupTrace.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
 
+/** Matter is in no store: the lookups and links here would reach T3 Code's listing. */
+export const HAS_STORE_LISTING: boolean = false;
+
 export const storePlatform = Platform.OS === "ios" ? "ios" : "android";
 
 /** The newer store release this device can install, or null. */
@@ -33,6 +36,7 @@ async function readStoreUpdate(): Promise<string | null> {
 }
 
 export function installStoreUpdateChecks(): () => void {
+  if (!HAS_STORE_LISTING) return () => {};
   const check = createHourlyCheck(async () => {
     appAtomRegistry.set(storeUpdateAtom, await readStoreUpdate());
   });

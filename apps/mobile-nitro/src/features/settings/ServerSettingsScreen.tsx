@@ -15,7 +15,6 @@ import { managedRuntimeModeDenial } from "@t3tools/client-runtime/contract-label
 import type { ModelSettingKey } from "@t3tools/client-runtime/settings-models";
 import { scopedSettingsAreMixed } from "@t3tools/client-runtime/scoped-settings";
 import { settingSwitch } from "@t3tools/client-runtime/scoped-switch";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   TEXT_SETTINGS,
   type TextSettingKey,
@@ -46,8 +45,7 @@ import { Text, View } from "nitro-ui-renderer";
 
 import { useMessages } from "../../i18n/messages.ts";
 import type { ServerSettingsPage, SettingsRoutes } from "../../routes.ts";
-import { appAtomRegistry } from "../../state/registry.ts";
-import { readEnvironmentScope, serverEnvironment } from "../../state/server.ts";
+import { readEnvironmentScope } from "../../state/server.ts";
 import { Button } from "../../ui/Button.tsx";
 import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { Icon } from "../../ui/Icon.tsx";
@@ -76,6 +74,7 @@ import {
   managedSettingReason,
   planAutoSettleSettingsSync,
   resolveMobileSettingsTargets,
+  type ScopedMobileSettingsTarget,
   uniformMobileSetting,
 } from "./scopedServerSettings.ts";
 import { ProjectAccountSection } from "./SourceControlAccounts.tsx";
@@ -1065,7 +1064,8 @@ export function ServerSettingsScreen() {
               )}
             </BranchNamesSection>
             <WorktreeCleanupSection
-              targets={displayTargets}
+              // A cleanup patch holds only the rules it changes, which a waiting write shows as all of them.
+              targets={targets}
               projectSelected={projectSelected}
               disabled={!canWrite || pending}
               managed={managed}

@@ -7,10 +7,12 @@ import {
   savePreferences,
 } from "../../state/preferences.ts";
 import { appAtomRegistry } from "../../state/registry.ts";
+import { HAS_STORE_LISTING } from "./storeUpdate.ts";
 
 export const reviewPrompt = createReviewPrompt({
   load: () =>
-    appAtomRegistry.get(preferencesLoadedAtom) ? readPreferences().reviewPrompt : undefined,
+    HAS_STORE_LISTING && appAtomRegistry.get(preferencesLoadedAtom)
+      ? readPreferences().reviewPrompt : undefined,
   save: (history) => void savePreferences({ reviewPrompt: history }),
   requestReview: () => t3Platform().requestReview(),
 });

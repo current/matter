@@ -613,6 +613,7 @@ function ScheduledTaskEditor(props: {
   const navigation = useNavigation<Navigation>();
   const targets = useAtomValue(settingsTargetsAtom);
   const allProjects = useAtomValue(environmentProjects.projectsAtom);
+  const symbolOf = useEnvironmentSymbol();
   const sessionKey = useId();
 
   // Initialize the shared editor session once per task so sub-pickers (branch, thread, model)
@@ -1050,7 +1051,6 @@ function ScheduledTaskEditor(props: {
               ),
             );
 
-  const symbolOf = useEnvironmentSymbol();
   return (
     <SettingsPage lazy>
       {canOperate ? null : (

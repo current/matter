@@ -29,6 +29,7 @@ import { msg } from "gt-i18n";
 import { useNavigation, useRoute } from "nitro-ui-navigation";
 import { useState } from "react";
 
+import { hasCloudPublicConfig } from "../../cloud/config.ts";
 import { m as mNow, useMessages } from "../../i18n/messages.ts";
 import type { SettingsRoutes } from "../../routes.ts";
 import {
@@ -195,7 +196,7 @@ function Route(props: {
         <GroupedSection
           key="route"
           separated
-          {...(isPairedOverConnect(route)
+          {...(hasCloudPublicConfig && isPairedOverConnect(route)
             ? {
                 footer: m(msg("Removed when you sign out of T3 Connect or switch accounts.")),
               }
@@ -232,7 +233,13 @@ function Route(props: {
         {canPair ? (
           <GroupedSection
             key="pair"
-            footer={m(msg("Pair directly to keep working on this route when T3 Connect is down."))}
+            {...(hasCloudPublicConfig
+              ? {
+                  footer: m(
+                    msg("Pair directly to keep working on this route when T3 Connect is down."),
+                  ),
+                }
+              : {})}
           >
             <GroupedRow
               icon="link"

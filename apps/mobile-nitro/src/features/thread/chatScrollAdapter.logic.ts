@@ -140,7 +140,11 @@ export class NitroChatScrollSession {
     this.unread = target;
     const jump = this.jumpTo === null ? -1 : rows.keys.indexOf(this.jumpTo);
     this.message =
-      jump >= 0 ? jump : target === null || target === "end" ? rows.user : rows.keys.indexOf(target);
+      jump >= 0
+        ? jump
+        : target === null || target === "end"
+          ? rows.user
+          : rows.keys.indexOf(target);
     this.host?.measureChat(rows.keys.length, this.message, rows.answer, rows.card, this.anchor);
   }
 
@@ -248,19 +252,19 @@ export class NitroChatScrollSession {
           ? this.message
           : -1
         : seekCard
-        ? rows.card
-        : action === "restore" && this.anchor >= 0 && anchorTop < 0
-          ? this.anchor
-          : id &&
-              userHeight <= 0 &&
-              rows.enabled &&
-              (action === "open" ||
-                action === "unread" ||
-                action === "send" ||
-                action === "retry" ||
-                (action === "dequeue" && !this.state.movedQueues.includes(id)))
-            ? this.message
-            : -1;
+          ? rows.card
+          : action === "restore" && this.anchor >= 0 && anchorTop < 0
+            ? this.anchor
+            : id &&
+                userHeight <= 0 &&
+                rows.enabled &&
+                (action === "open" ||
+                  action === "unread" ||
+                  action === "send" ||
+                  action === "retry" ||
+                  (action === "dequeue" && !this.state.movedQueues.includes(id)))
+              ? this.message
+              : -1;
     if (seek >= 0) {
       this.seekingCard = seekCard;
       return {

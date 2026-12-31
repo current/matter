@@ -38,12 +38,12 @@ import { appAtomRegistry } from "../../state/registry.ts";
 import { serverEnvironment } from "../../state/server.ts";
 import { environmentServerConfigsAtom } from "../../state/threadList.ts";
 import { environmentThreadDetails } from "../../state/threads.ts";
-import { Switch } from "../settings/controls.tsx";
 import { useDeadlinePassed } from "../../lib/useDeadlinePassed.ts";
 import { Button } from "../../ui/Button.tsx";
 import { Icon } from "../../ui/Icon.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { SegmentedControl } from "../../ui/SegmentedControl.tsx";
+import { Switch } from "../../ui/Switch.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { chooseOption, copyText, shareUrl, showAlert } from "../../ui/uikit.ts";
 
@@ -310,7 +310,12 @@ export function ThreadGuestShareScreen() {
                 <Text fontSize={14} color={theme.foreground} layout={{ flex: 1 }}>
                   {guestLinkHideEarlierLabel(m)}
                 </Text>
-                <Switch value={hideEarlier} disabled={creating} onChange={setHideEarlier} />
+                <Switch
+                  value={hideEarlier}
+                  disabled={creating}
+                  accessibilityTitle={guestLinkHideEarlierLabel(m)}
+                  onChange={setHideEarlier}
+                />
               </View>
               <Text fontSize={12} color={theme.muted} numberOfLines={0} layout={{ paddingLeft: 4 }}>
                 {guestLinkHideEarlierNote(m)}
