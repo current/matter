@@ -76,7 +76,7 @@ describe("predictionRoutes", () => {
       nowMs,
     };
     assert.deepStrictEqual(routeIds(input), []);
-    assert.deepStrictEqual(routeIds({ ...input, mayPayPerUse: () => true }), [
+    assert.deepStrictEqual(routeIds({ ...input, mayUsePaidOverage: () => true }), [
       "claude:overage:claude-sonnet-5-5",
     ]);
   });

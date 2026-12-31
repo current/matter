@@ -62,6 +62,7 @@ export function matterDelegationPoolPatch(
   inPool: boolean,
   now = wallClock(),
 ): Partial<DelegationPoolSettings> {
+  const allowed = settings.mattrDelegationAllowedPayPerUseInstanceIds;
   return {
     mattrDelegationExcludedInstanceIds: withMatterAccountSwitchable(
       settings.mattrDelegationExcludedInstanceIds,
@@ -69,11 +70,14 @@ export function matterDelegationPoolPatch(
       inPool,
     ),
     ...(inPool && UsagePace.payPerUseNeedsOptIn(settings, provider, now)
+      ? { mattrDelegationAllowedPayPerUseInstanceIds: [...allowed, provider.instanceId] }
+      : {}),
+    // The tick also lets account switching and predictions spend, so unticking takes that back.
+    ...(!inPool && allowed.includes(provider.instanceId)
       ? {
-          mattrDelegationAllowedPayPerUseInstanceIds: [
-            ...settings.mattrDelegationAllowedPayPerUseInstanceIds,
-            provider.instanceId,
-          ],
+          mattrDelegationAllowedPayPerUseInstanceIds: allowed.filter(
+            (id) => id !== provider.instanceId,
+          ),
         }
       : {}),
   };

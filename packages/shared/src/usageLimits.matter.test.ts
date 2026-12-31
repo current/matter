@@ -167,19 +167,17 @@ describe("accounts that may go over their limit", () => {
     });
   });
 
-  it("spends overage by itself only where work may pay per use", () => {
+  it("spends overage by itself only on an account the user ticked", () => {
     const providers = [limited, overage("claude-alt"), account("claude-alt-2", 100)];
     const settings = settingsFor(providers, []);
     const input = { selection, providers, now };
     const alt = { ...selection, instanceId: ProviderInstanceId.make("claude-alt") };
+    // Installs from before the pay-per-use setting have it on, and nobody there was asked.
+    const existing = { ...settings, mattrDelegationAllowPayPerUse: true };
     expect(availableAccountSelection({ ...input, settings })).toBeNull();
-    for (const allowed of [
-      { mattrDelegationAllowPayPerUse: true },
-      { mattrDelegationAllowedPayPerUseInstanceIds: [alt.instanceId] },
-    ])
-      expect(
-        availableAccountSelection({ ...input, settings: { ...settings, ...allowed } }),
-      ).toEqual(alt);
+    expect(availableAccountSelection({ ...input, settings: existing })).toBeNull();
+    const ticked = { ...existing, mattrDelegationAllowedPayPerUseInstanceIds: [alt.instanceId] };
+    expect(availableAccountSelection({ ...input, settings: ticked })).toEqual(alt);
     // An offer the user presses is their own choice.
     expect(availableAccountSelection({ ...input, settings, offersOverage: true })).toEqual(alt);
   });

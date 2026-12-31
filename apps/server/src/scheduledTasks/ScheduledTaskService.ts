@@ -1645,6 +1645,10 @@ export const layer = Layer.effect(
       return result.success.code === 0 ? "passed" : "skipped";
     });
 
+    /** Matter: records that a next run is off its schedule on purpose, so `correctSlots` leaves it. */
+    const holdNextRun = (taskId: ScheduledTaskId, until: string, savedAt: string) =>
+      sql`INSERT OR REPLACE INTO matter_routine_holds(task_id,until,saved_at) VALUES(${taskId},${until},${savedAt})`;
+
     const runTask = Effect.fn("ScheduledTaskService.runTask")(function* (
       task: ScheduledTask,
       trigger: "scheduled" | "manual" | "webhook",
@@ -1740,6 +1744,7 @@ export const layer = Layer.effect(
                 const updated =
                   yield* sql`UPDATE scheduled_tasks SET next_run_at=${park.until} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt} RETURNING task_id`;
                 if (updated.length) {
+                  yield* holdNextRun(active.id, park.until, startedAtIso);
                   if (park.usage)
                     yield* sql`INSERT OR REPLACE INTO matter_bot_usage_parks(task_id,resume) VALUES(${active.id},${park.until})`;
                   else yield* sql`DELETE FROM matter_bot_usage_parks WHERE task_id=${active.id}`;
@@ -1951,7 +1956,18 @@ export const layer = Layer.effect(
             watch.delayMs === null
               ? nextRunAt(active, startedAt)
               : iso(DateTime.add(startedAt, { milliseconds: watch.delayMs }));
-          yield* sql`UPDATE scheduled_tasks SET next_run_at=${next} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt}`.pipe(
+          const update = sql`UPDATE scheduled_tasks SET next_run_at=${next} WHERE task_id=${active.id} AND next_run_at IS ${active.nextRunAt} RETURNING task_id`;
+          yield* (
+            next === null || watch.delayMs === null
+              ? update
+              : sql.withTransaction(
+                  update.pipe(
+                    Effect.tap((updated) =>
+                      updated.length ? holdNextRun(active.id, next, startedAtIso) : Effect.void,
+                    ),
+                  ),
+                )
+          ).pipe(
             Effect.mapError((cause) =>
               taskError("Could not reschedule the watch.", { taskId: active.id, cause }),
             ),
@@ -2374,9 +2390,12 @@ export const layer = Layer.effect(
       }>`
         SELECT task_id, schedule_json, next_run_at, last_run_at,
           -- A run that ends after the clock is put back still counted from its start.
-          MAX(updated_at, COALESCE(last_run_at, updated_at)) AS saved_at
+          MAX(updated_at, COALESCE(last_run_at, updated_at), COALESCE(h.saved_at, updated_at)) AS saved_at
         FROM scheduled_tasks
+        LEFT JOIN matter_routine_holds h USING(task_id)
         WHERE enabled = 1 AND next_run_at IS NOT NULL AND last_run_status <> 'running'
+          -- A hold the clock saved while it was ahead is as wrong as any other slot.
+          AND (h.until IS NULL OR h.until <> next_run_at OR h.saved_at > ${iso(now)})
       `.pipe(NodeSqliteClient.readOnly);
       for (const row of rows) {
         const schedule = yield* Effect.option(decodeScheduleJson(row.schedule_json));

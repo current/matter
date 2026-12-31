@@ -39,7 +39,7 @@ import { resolveSpeechPostProcessingModelSelection } from "@t3tools/shared/serve
 import { rankByUsagePace } from "@t3tools/shared/matterUsagePace";
 import {
   isOnPaidOverage,
-  mayPayPerUse,
+  mayUsePaidOverage,
   resolveNewThreadModelSelection,
 } from "@t3tools/shared/usageLimits";
 import * as Config from "effect/Config";
@@ -1785,7 +1785,7 @@ const make = Effect.gen(function* () {
               requestedDriver === null &&
               provider.instanceId !== activeInstanceId &&
               isOnPaidOverage(provider, now, null) &&
-              !(settings !== null && mayPayPerUse(settings, provider.instanceId)),
+              !(settings !== null && mayUsePaidOverage(settings, provider.instanceId)),
           )
           .map((provider) => provider.instanceId),
       ],

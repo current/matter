@@ -1709,11 +1709,14 @@ export const ServerSettings = Schema.Struct({
   mattrDelegationExcludedInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
-  /** Matter: whether accounts billed per use join delegation without being ticked one by one. */
+  /**
+   * Matter: whether accounts billed per use join delegation without being ticked one by one. Never
+   * covers paid overage on a subscription: older installs have this on without having been asked.
+   */
   mattrDelegationAllowPayPerUse: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
-  /** Matter: the accounts billed per use that the user ticked in the delegation pool. */
+  /** Matter: accounts the user ticked in the delegation pool while work on them cost extra. */
   mattrDelegationAllowedPayPerUseInstanceIds: Schema.Array(ProviderInstanceId).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
   ),

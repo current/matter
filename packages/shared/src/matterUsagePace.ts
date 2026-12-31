@@ -2,7 +2,7 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsage
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 
-import { isOnPaidOverage, mayPayPerUse, modelUsageWindows } from "./usageLimits.ts";
+import { isOnPaidOverage, mayUsePaidOverage, modelUsageWindows } from "./usageLimits.ts";
 
 const HOUR = 3_600_000;
 /** A window this close to used up makes its account a last resort, however soon it resets. */
@@ -95,8 +95,8 @@ export function isPayPerUseProvider(
 }
 
 /**
- * Whether delegation leaves this account out until the user ticks it: it bills per use, or with
- * `now`, its included usage is gone and it would go on at extra cost.
+ * Whether delegation leaves this account out until the user ticks it: it bills per use and the
+ * install doesn't allow those anyway, or with `now`, it is on paid overage, which only a tick allows.
  */
 export function payPerUseNeedsOptIn(
   settings: Pick<
@@ -106,8 +106,9 @@ export function payPerUseNeedsOptIn(
   provider: ServerProvider,
   now?: number,
 ): boolean {
+  if (mayUsePaidOverage(settings, provider.instanceId)) return false;
   return (
-    !mayPayPerUse(settings, provider.instanceId) &&
-    (isPayPerUseProvider(provider) || (now !== undefined && isOnPaidOverage(provider, now, null)))
+    (isPayPerUseProvider(provider) && !settings.mattrDelegationAllowPayPerUse) ||
+    (now !== undefined && isOnPaidOverage(provider, now, null))
   );
 }
