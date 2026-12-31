@@ -11,9 +11,12 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import type { AtomCommand } from "./runtime.ts";
 import {
-<<<<<<< refs/up/ours
-  previewFileMimeType,
+  addedOrderIndex,
+  beginAttachmentAddition,
+  endAttachmentAddition,
   formatAttachmentSize,
+  insertInAddedOrder,
+  previewFileMimeType,
   runAttachmentUploadCycle,
 } from "./attachments.ts";
 
@@ -27,17 +30,6 @@ it("keeps small attachments precise and promotes rounded sizes into the next uni
   expect(size(2227, "de-DE")).toBe("2,17 KB");
   expect(size(1024 * 1024 - 512)).toBe("1.0 MB");
 });
-||||||| refs/up/base
-import { previewFileMimeType, runAttachmentUploadCycle } from "./attachments.ts";
-=======
-  addedOrderIndex,
-  beginAttachmentAddition,
-  endAttachmentAddition,
-  insertInAddedOrder,
-  previewFileMimeType,
-  runAttachmentUploadCycle,
-} from "./attachments.ts";
->>>>>>> refs/up/theirs
 
 const environmentId = EnvironmentId.make("environment-1");
 const registry = {} as AtomRegistry.AtomRegistry;

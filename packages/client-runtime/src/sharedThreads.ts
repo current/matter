@@ -38,9 +38,16 @@ export interface SharedThreads {
   readonly unread: ReadonlyArray<UnreadSharedThreads>;
 }
 
-/** By this client's clock, so environments compare. Older ones don't say, and go last. */
+/**
+ * By this client's clock, so environments compare. Links that last until stopped lead, and older
+ * environments, which don't say, go last.
+ */
 const linkEndMs = ({ environmentId, expiresAt }: SharedThread) =>
-  expiresAt === undefined ? 0 : Date.parse(expiresAt) - toServerClock(environmentId, 0);
+  expiresAt === undefined
+    ? 0
+    : expiresAt === null
+      ? Number.MAX_SAFE_INTEGER
+      : Date.parse(expiresAt) - toServerClock(environmentId, 0);
 
 /**
  * The shared threads of several environments as one list, the newest link first. Environments that
@@ -111,14 +118,14 @@ export const guestLinkStatus = (guestName: string | null, resolve: M = mSource):
     ? resolve(msg("Guest link active"))
     : resolve(msg`${{ guestName }} is a guest`);
 
-/** When the link ends, to the minute, or null where the environment doesn't say. */
+/** When the link ends, to the minute, or null where it has no end or the environment doesn't say. */
 export function guestLinkEnd(
   environmentId: EnvironmentId,
-  expiresAt: string | undefined,
+  expiresAt: string | null | undefined,
   nowMs: number,
   resolve: M = mSource,
 ): string | null {
-  if (expiresAt === undefined) return null;
+  if (expiresAt == null) return null;
   const minute = 60_000;
   const endMs = Date.parse(expiresAt);
   const minutesLeft = Math.ceil((endMs - toServerClock(environmentId, nowMs)) / minute);

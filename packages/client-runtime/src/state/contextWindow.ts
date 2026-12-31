@@ -1,4 +1,3 @@
-import { isClaudeCodeDriver } from "@t3tools/contracts/matterClaudeCloudInstances";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   OrchestrationV2ProviderTurn,
@@ -276,46 +275,6 @@ export function hasDismissedResumeCompaction(
   });
 }
 
-<<<<<<< refs/up/ours
-export function resumeCompactionAvailableAtMs(input: {
-  readonly provider: string | null | undefined;
-  readonly usedTokens: number | null | undefined;
-  readonly updatedAt: string | null | undefined;
-  readonly promptCacheTtlMs?: number | undefined;
-}): number | null {
-  if (
-    !isClaudeCodeDriver(input.provider) ||
-    (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
-  ) {
-    return null;
-  }
-
-  const updatedAt = Date.parse(input.updatedAt ?? "");
-  if (!Number.isFinite(updatedAt)) return null;
-  return updatedAt + (input.promptCacheTtlMs ?? CLAUDE_RESUME_COMPACTION_FALLBACK_MS);
-}
-
-||||||| refs/up/base
-export function resumeCompactionAvailableAtMs(input: {
-  readonly provider: string | null | undefined;
-  readonly usedTokens: number | null | undefined;
-  readonly updatedAt: string | null | undefined;
-  readonly promptCacheTtlMs?: number | undefined;
-}): number | null {
-  if (
-    input.provider !== "claudeAgent" ||
-    (input.usedTokens ?? 0) < COMPACTION_SUGGESTION_MIN_TOKENS
-  ) {
-    return null;
-  }
-
-  const updatedAt = Date.parse(input.updatedAt ?? "");
-  if (!Number.isFinite(updatedAt)) return null;
-  return updatedAt + (input.promptCacheTtlMs ?? CLAUDE_RESUME_COMPACTION_FALLBACK_MS);
-}
-
-=======
->>>>>>> refs/up/theirs
 export function shouldOfferResumeCompaction(input: {
   readonly provider: string | null | undefined;
   readonly usedTokens: number | null | undefined;
