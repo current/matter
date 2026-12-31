@@ -1,3 +1,4 @@
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import { MatterBotApiInstall } from "@t3tools/contracts/matterBotConnections";
 import { parseBotPresetServer } from "@t3tools/contracts/matterBotMcpPresets";
 import type { MatterBot } from "@t3tools/contracts/matterNativeBots";
@@ -114,7 +115,7 @@ export const makeRegistry = Effect.gen(function* () {
       if (
         !preset &&
         transport.type === "http" &&
-        initial.mcpGatewayEnabled &&
+        managedCapabilityDenial(settings.managedPolicy, "mcpGateway") === undefined &&
         parseCredentialDestination(transport.url)
       ) {
         const target = { name: server, transport };

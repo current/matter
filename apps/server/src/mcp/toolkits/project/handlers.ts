@@ -892,8 +892,8 @@ export const layer = McpToolAccess.toLayer(ProjectToolkit, {
         return { ...page, projects: page.projects.map(yield* withSavedProjectSettings) };
       }),
     ),
-    (_input, _environmentId, listed) =>
-      Effect.map(McpInvocationContext.McpInvocationContext, (scope) =>
+    (_input, _environmentId, send) =>
+      Effect.zipWith(send, McpInvocationContext.McpInvocationContext, (listed, scope) =>
         scope.thread === undefined
           ? listed
           : { ...listed, projects: listed.projects.map(agentProjectRow) },

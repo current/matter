@@ -1577,7 +1577,6 @@ it.live("a thread still held to a limited link cannot be moved on until it is ad
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-<<<<<<< refs/up/ours
 it.live("a disabled destination provider leaves the thread on the source until enabled", () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -1610,54 +1609,6 @@ it.live("a disabled destination provider leaves the thread on the source until e
   ).pipe(Effect.provide(layerTestHost)),
 );
 
-it.live("a move refused because the branch diverged releases the source thread", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { root, laptopRepo, boxRepo } = yield* makeRepos;
-      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopRepo, turns);
-      yield* linkTo(a.links, b, "full-access");
-      yield* seedThread(a, laptopRepo);
-      // The box has its own commit on the branch the laptop's thread is on.
-      yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(
-        path.join(laptopRepo, "app.ts"),
-        "export const version = 2;\n",
-      );
-      yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-      yield* git(boxRepo, ["add", "."]);
-      yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "main"]);
-||||||| refs/up/base
-it.live("a move refused because the branch diverged releases the source thread", () =>
-  Effect.scoped(
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { root, laptopRepo, boxRepo } = yield* makeRepos;
-      const turns = yield* Ref.make<ReadonlyArray<CapturedTurn>>([]);
-      const b = yield* serveBox(boxRepo, path.join(root, "box-state"), turns);
-      const a = yield* makeLaptop(laptopRepo, turns);
-      yield* linkTo(a.links, b, "full-access");
-      yield* seedThread(a, laptopRepo);
-      // The box has its own commit on the branch the laptop's thread is on.
-      yield* git(laptopRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(
-        path.join(laptopRepo, "app.ts"),
-        "export const version = 2;\n",
-      );
-      yield* git(laptopRepo, ["commit", "--quiet", "-am", "laptop fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "-b", "fix/login"]);
-      yield* fileSystem.writeFileString(path.join(boxRepo, "box.ts"), "export const b = 1;\n");
-      yield* git(boxRepo, ["add", "."]);
-      yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
-      yield* git(boxRepo, ["checkout", "--quiet", "main"]);
-=======
 it.live.each([{ lost: 0 }, { lost: 1 }])(
   "a move refused because the branch diverged releases the source thread after $lost lost import replies",
   ({ lost }) =>
@@ -1683,7 +1634,6 @@ it.live.each([{ lost: 0 }, { lost: 1 }])(
         yield* git(boxRepo, ["add", "."]);
         yield* git(boxRepo, ["commit", "--quiet", "-m", "box fix"]);
         yield* git(boxRepo, ["checkout", "--quiet", "main"]);
->>>>>>> refs/up/theirs
 
         const failed = yield* a.handoff
           .start({ threadId, environmentId: box.environmentId })

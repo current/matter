@@ -59,15 +59,9 @@ export const make = Effect.gen(function* () {
   const load: T3ProjectFileLoader["Service"]["load"] = Effect.fn("T3ProjectFileLoader.load")(
     function* (workspaceRoot) {
       const filePath = path.join(workspaceRoot, T3_PROJECT_FILE_NAME);
-<<<<<<< refs/up/ours
-      const raw = yield* readProjectFileString(fileSystem, (name) =>
-        path.join(workspaceRoot, name),
+      const raw = yield* projectFileProbe(
+        readProjectFileString(fileSystem, (name) => path.join(workspaceRoot, name)),
       ).pipe(
-||||||| refs/up/base
-      const raw = yield* fileSystem.readFileString(filePath).pipe(
-=======
-      const raw = yield* projectFileProbe(fileSystem.readFileString(filePath)).pipe(
->>>>>>> refs/up/theirs
         Effect.asSome,
         Effect.catchTags({
           PlatformError: (error) => {

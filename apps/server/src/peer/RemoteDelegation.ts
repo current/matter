@@ -167,39 +167,29 @@ export class RemoteDelegation extends Context.Service<
       },
     ) => Effect.Effect<{ readonly taskId: NodeId }, OrchestratorMcpFailure>;
     /**
-<<<<<<< refs/up/ours
-     * A `t3_thread_send` there that started or queued a run on the thread of
-     * one of this thread's tasks that has its result: like a follow-up to a
-     * finished child here, that run is a new task, whose id the send returns.
-     * Any other send is returned as it came. `send` makes it.
-||||||| refs/up/base
-     * A `t3_thread_send` there that started or queued a run on the thread of
-     * one of this thread's tasks that has its result: like a follow-up to a
-     * finished child here, that run is a new task, whose id the send returns.
-     * Any other send is returned as it came.
-=======
      * Records a new task when a send, or an answer to a question (`answeredRequestId`), started
      * or queued a run on the thread of one of this thread's finished tasks, as a follow-up to a
      * child here does. Anything else is returned as it came. So is an answer to a question of a
      * task that is still open, since that task waits for the answer's run too.
->>>>>>> refs/up/theirs
      */
     readonly followUp: (
       scope: McpInvocationContext.McpInvocationScope,
       environmentId: EnvironmentId,
-<<<<<<< refs/up/ours
-      request: Pick<OrchestratorMcpThreadSendInput, "threadId" | "message" | "clientRequestId">,
-      send: Effect.Effect<OrchestratorMcpThreadSendResult, OrchestratorMcpFailure>,
-||||||| refs/up/base
-      request: Pick<OrchestratorMcpThreadSendInput, "message" | "clientRequestId">,
-      sent: OrchestratorMcpThreadSendResult,
-=======
       request: Pick<OrchestratorMcpThreadSendInput, "message" | "clientRequestId"> & {
         readonly answeredRequestId?: RuntimeRequestId;
       },
       sent: OrchestratorMcpThreadSendResult,
->>>>>>> refs/up/theirs
     ) => Effect.Effect<OrchestratorMcpThreadSendResult, OrchestratorMcpFailure>;
+    /**
+     * Runs `send`, which starts a run on that thread there and records it here. If the thread is
+     * one of this thread's tasks, it counts as launching meanwhile (`requestsWaiting`).
+     */
+    readonly whileSendingThere: <A, E, R>(
+      scope: McpInvocationContext.McpInvocationScope,
+      environmentId: EnvironmentId,
+      threadId: ThreadId,
+      send: Effect.Effect<A, E, R>,
+    ) => Effect.Effect<A, E, R>;
     /**
      * Stops the task's thread there, then completes it here as cancelled. A
      * task that already has its result keeps it; its thread there is still
@@ -394,6 +384,12 @@ const make = Effect.gen(function* () {
       if (count > 0) launching.set(parentThreadId, count);
       else launching.delete(parentThreadId);
     });
+  const whileLaunching = <A, E, R>(parentThreadId: ThreadId, launch: Effect.Effect<A, E, R>) =>
+    Effect.acquireUseRelease(
+      launchingFor(parentThreadId, 1),
+      () => launch,
+      () => launchingFor(parentThreadId, -1),
+    );
 
   const delegate: RemoteDelegation["Service"]["delegate"] = Effect.fn("RemoteDelegation.delegate")(
     function* (scope, input) {
@@ -605,31 +601,14 @@ const make = Effect.gen(function* () {
       return { taskId };
     },
     // From before the launch is sent until the task is on record here, or the launch failed.
-    (effect, scope) =>
-      Effect.acquireUseRelease(
-        launchingFor(scope.thread.threadId, 1),
-        () => effect,
-        () => launchingFor(scope.thread.threadId, -1),
-      ),
+    (effect, scope) => whileLaunching(scope.thread.threadId, effect),
   );
 
-<<<<<<< refs/up/ours
-  const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
-    function* (scope, environmentId, request, send) {
-      if (scope.thread === undefined) return yield* send;
-||||||| refs/up/base
-  const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
-    function* (scope, environmentId, request, sent) {
-      // A steer joins a run that is already some task's, or no one's.
-      if (scope.thread === undefined || (sent.delivery !== "started" && sent.delivery !== "queued"))
-        return sent;
-=======
   const trackRun: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.trackRun")(
     function* (scope, environmentId, request, sent) {
       // A steer joins a run that is already some task's, or no one's.
       if (scope.thread === undefined || (sent.delivery !== "started" && sent.delivery !== "queued"))
         return sent;
->>>>>>> refs/up/theirs
       const parentThreadId = scope.thread.threadId;
       const { answeredRequestId } = request;
       const unrecorded = Effect.fnUntraced(function* (cause: unknown) {
@@ -645,37 +624,6 @@ const make = Effect.gen(function* () {
         );
       });
       const parent = yield* threads
-<<<<<<< refs/up/ours
-        .getThreadRecords(parentThreadId, ["subagents"])
-        .pipe(Effect.orElseSucceed(() => undefined));
-      // A task still running here may finish while this is sent, so any task there counts.
-      const toKnownTask = parent?.subagents.some(
-        (task) =>
-          task.remoteChild?.environmentId === environmentId &&
-          task.remoteChild.threadId === request.threadId,
-||||||| refs/up/base
-        .getThreadRecords(parentThreadId, ["runs", "subagents"], {
-          runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
-          includeLatestExecutedRun: true,
-        })
-        .pipe(Effect.orElseSucceed(() => undefined));
-      const isThere = (task: OrchestrationV2Subagent) =>
-        task.remoteChild?.environmentId === environmentId &&
-        task.remoteChild.threadId === sent.threadId;
-      const finished = parent?.subagents.find((task) => isThere(task) && task.result !== null);
-      // Bound as a follow-up here is: a background caller's foreground run may have ended.
-      const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
-      if (
-        finished?.remoteChild === undefined ||
-        finished.model === null ||
-        parentRun === null ||
-        parentRun.rootNodeId === null
-      )
-        return sent;
-      // The message id there is the send's, so a retry that reached the same send records once.
-      const commandId = CommandId.make(
-        `command:remote-followup:${encodeURIComponent(parentThreadId)}:${encodeURIComponent(environmentId)}:${encodeURIComponent(sent.messageId)}`,
-=======
         .getThreadRecords(parentThreadId, ["runs", "subagents"], {
           runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
           includeLatestExecutedRun: true,
@@ -711,7 +659,10 @@ const make = Effect.gen(function* () {
           return sent;
         }
       }
-      const finished = there.find((task) => task.result !== null);
+      // Each run a send started there is its own task: one queued behind an open task too, or it
+      // would go unread once that one closes.
+      const finished =
+        answeredRequestId === undefined ? there[0] : there.find((task) => task.result !== null);
       // Bound as a follow-up here is: a background caller's foreground run may have ended.
       const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
       if (
@@ -726,60 +677,7 @@ const make = Effect.gen(function* () {
       const attempt = answeredRequestId === undefined ? "" : `:${yield* random.uuidV4()}`;
       const commandId = CommandId.make(
         `command:remote-followup:${encodeURIComponent(parentThreadId)}:${encodeURIComponent(environmentId)}:${encodeURIComponent(sent.messageId)}${attempt}`,
->>>>>>> refs/up/theirs
       );
-<<<<<<< refs/up/ours
-      if (toKnownTask !== true) return yield* send;
-      // Its run there may ask before its task is on record here: it counts as launching till then.
-      return yield* Effect.acquireUseRelease(
-        launchingFor(parentThreadId, 1),
-        () =>
-          send.pipe(
-            Effect.flatMap((sent) => recordFollowUp(parentThreadId, environmentId, request, sent)),
-          ),
-        () => launchingFor(parentThreadId, -1),
-||||||| refs/up/base
-      const recorded = yield* threads
-        .dispatch({
-          type: "delegated_task.remote.request",
-          commandId,
-          parentThreadId,
-          parentRunId: parentRun.id,
-          parentNodeId: parentRun.rootNodeId,
-          task: request.message,
-          ...(finished.title === null ? {} : { title: finished.title }),
-          driver: finished.driver,
-          modelSelection: { instanceId: finished.providerInstanceId, model: finished.model },
-          remoteChild: {
-            environmentId,
-            threadId: sent.threadId,
-            label: finished.remoteChild.label,
-            runId: sent.runId,
-          },
-          completionWake: "always",
-          ...(sent.delivery === "queued" ? { queued: true } : {}),
-        })
-        .pipe(
-          Effect.tapError((cause) =>
-            Effect.logWarning("remote-delegation.followup-record-failed", {
-              parentThreadId,
-              cause,
-            }),
-          ),
-          Effect.mapError(
-            () =>
-              new OrchestratorMcpFailure({
-                code: "orchestration_error",
-                message:
-                  request.clientRequestId === undefined
-                    ? "The message was sent, but its task was not recorded; read the thread for its answer instead of sending it again."
-                    : "The message was sent, but its task was not recorded; send it again with the same clientRequestId to record it.",
-              }),
-          ),
-        );
-      const taskEvent = recorded.storedEvents.find(
-        (stored) => stored.event.type === "subagent.updated",
-=======
       const recorded = yield* threads
         .dispatch({
           type: "delegated_task.remote.request",
@@ -803,104 +701,45 @@ const make = Effect.gen(function* () {
         .pipe(Effect.catch(unrecorded));
       const taskEvent = recorded.storedEvents.find(
         (stored) => stored.event.type === "subagent.updated",
->>>>>>> refs/up/theirs
       );
+      const taskId =
+        taskEvent?.event.type === "subagent.updated"
+          ? taskEvent.event.payload.id
+          : // A replayed request recorded the task the first time.
+            yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
+              Effect.map(
+                ({ subagents }) =>
+                  subagents.find((task) => isThere(task) && task.remoteChild?.runId === sent.runId)
+                    ?.id,
+              ),
+              Effect.orElseSucceed(() => undefined),
+            );
+      if (taskId === undefined) return sent;
+      yield* followOne(parentThreadId, taskId).pipe(Effect.forkIn(followers));
+      return { ...sent, taskId };
     },
   );
 
-<<<<<<< refs/up/ours
-  const recordFollowUp = Effect.fn("RemoteDelegation.recordFollowUp")(function* (
-    parentThreadId: ThreadId,
-    environmentId: EnvironmentId,
-    request: Pick<OrchestratorMcpThreadSendInput, "message" | "clientRequestId">,
-    sent: OrchestratorMcpThreadSendResult,
-  ) {
-    // A steer joins a run that is already some task's, or no one's.
-    if (sent.delivery !== "started" && sent.delivery !== "queued") return sent;
-    const parent = yield* threads
-      .getThreadRecords(parentThreadId, ["runs", "subagents"], {
-        runStatuses: ThreadManagement.ACTIVE_RUN_STATUSES,
-        includeLatestExecutedRun: true,
-      })
-      .pipe(Effect.orElseSucceed(() => undefined));
-    const isThere = (task: OrchestrationV2Subagent) =>
-      task.remoteChild?.environmentId === environmentId &&
-      task.remoteChild.threadId === sent.threadId;
-    // Each run there is its own task: a follow-up queued behind an open one too, or it would
-    // go unread once that one closes.
-    const known = parent?.subagents.find(isThere);
-    // Bound as a follow-up here is: a background caller's foreground run may have ended.
-    const parentRun = parent === undefined ? null : followUpOwnerRun(parent.runs);
-    if (
-      known?.remoteChild === undefined ||
-      known.model === null ||
-      parentRun === null ||
-      parentRun.rootNodeId === null
-    )
-      return sent;
-    // The message id there is the send's, so a retry that reached the same send records once.
-    const commandId = CommandId.make(
-      `command:remote-followup:${encodeURIComponent(parentThreadId)}:${encodeURIComponent(environmentId)}:${encodeURIComponent(sent.messageId)}`,
-    );
-    const recorded = yield* threads
-      .dispatch({
-        type: "delegated_task.remote.request",
-        commandId,
-        parentThreadId,
-        parentRunId: parentRun.id,
-        parentNodeId: parentRun.rootNodeId,
-        task: request.message,
-        ...(known.title === null ? {} : { title: known.title }),
-        driver: known.driver,
-        modelSelection: { instanceId: known.providerInstanceId, model: known.model },
-        remoteChild: {
-          environmentId,
-          threadId: sent.threadId,
-          label: known.remoteChild.label,
-          runId: sent.runId,
-        },
-        completionWake: "always",
-        ...(sent.delivery === "queued" ? { queued: true } : {}),
-      })
-      .pipe(
-        Effect.tapError((cause) =>
-          Effect.logWarning("remote-delegation.followup-record-failed", {
-            parentThreadId,
-            cause,
-          }),
-        ),
-        Effect.mapError(
-          () =>
-            new OrchestratorMcpFailure({
-              code: "orchestration_error",
-              message:
-                request.clientRequestId === undefined
-                  ? "The message was sent, but its task was not recorded; read the thread for its answer instead of sending it again."
-                  : "The message was sent, but its task was not recorded; send it again with the same clientRequestId to record it.",
-            }),
-        ),
-      );
-    const taskEvent = recorded.storedEvents.find(
-      (stored) => stored.event.type === "subagent.updated",
-    );
-    const taskId =
-      taskEvent?.event.type === "subagent.updated"
-        ? taskEvent.event.payload.id
-        : // A replayed request recorded the task the first time.
-          yield* threads.getThreadRecords(parentThreadId, ["subagents"]).pipe(
-            Effect.map(
-              ({ subagents }) =>
-                subagents.find((task) => isThere(task) && task.remoteChild?.runId === sent.runId)
-                  ?.id,
+  const whileSendingThere: RemoteDelegation["Service"]["whileSendingThere"] = (
+    { thread },
+    environmentId,
+    threadId,
+    send,
+  ) =>
+    thread === undefined
+      ? send
+      : threads.getThreadRecords(thread.threadId, ["subagents"]).pipe(
+          // A task still running here may finish while this is sent, so any task there counts.
+          Effect.map(({ subagents }) =>
+            subagents.some(
+              ({ remoteChild }) =>
+                remoteChild?.environmentId === environmentId && remoteChild.threadId === threadId,
             ),
-            Effect.orElseSucceed(() => undefined),
-          );
-    if (taskId === undefined) return sent;
-    yield* followOne(parentThreadId, taskId).pipe(Effect.forkIn(followers));
-    return { ...sent, taskId };
-  });
-||||||| refs/up/base
-=======
+          ),
+          Effect.orElseSucceed(() => false),
+          Effect.flatMap((known) => (known ? whileLaunching(thread.threadId, send) : send)),
+        );
+
   const followUp: RemoteDelegation["Service"]["followUp"] = Effect.fn("RemoteDelegation.followUp")(
     function* (scope, environmentId, request, sent) {
       const record = trackRun(scope, environmentId, request, sent);
@@ -910,7 +749,6 @@ const make = Effect.gen(function* () {
         : Effect.retry(record, { times: 2 });
     },
   );
->>>>>>> refs/up/theirs
 
   /**
    * Completes `task` here with its thread there's final state. Each attempt is its own
@@ -1318,7 +1156,7 @@ const make = Effect.gen(function* () {
           // A Stop since the task ended also stops the answer's run, so that is not recorded.
           task?.remoteChild?.stopCount === undefined &&
           task?.openQuestionRequestIds?.includes(answer.answeredRequestId) === true
-            ? answer.record
+            ? whileLaunching(parentThreadId, answer.record)
             : Effect.void,
         ),
         // Enough when the parent's run just changed. Retrying longer would hold up a Stop.
@@ -1987,6 +1825,7 @@ const make = Effect.gen(function* () {
   return RemoteDelegation.of({
     delegate,
     followUp,
+    whileSendingThere,
     cancel,
     runStatus,
     requestsWaiting,

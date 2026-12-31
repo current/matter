@@ -23,17 +23,11 @@ import { initializeV2Database } from "./initializeV2Database.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerOwnership from "../serverOwnership.ts";
 
-<<<<<<< refs/up/ours
-const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
+export const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
 // Every connection, not only the writer the setup below runs on: reader workers sort on their
 // own connection, and with a file temp store their ORDER BY spills doubled the server's disk writes.
 // Large statements and open savepoints can increase peak memory use.
 const CONNECTION_PRAGMAS = ["PRAGMA temp_store = MEMORY;"];
-||||||| refs/up/base
-const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
-=======
-export const WAL_SIZE_LIMIT_BYTES = 128 * 1024 * 1024;
->>>>>>> refs/up/theirs
 
 export const SqliteClientLayer = Context.Reference<typeof NodeSqliteClient.layer>(
   "t3/persistence/Sqlite/SqliteClientLayer",
@@ -224,19 +218,7 @@ const makeLayerFromPath = <E, R>(
 
 export const layerFromPath = makeLayerFromPath(() => layerSetup);
 
-<<<<<<< refs/up/ours
-export const layerMemory = Layer.provideMerge(
-  layerSetup,
-  NodeSqliteClient.layer({ filename: ":memory:", pragmas: CONNECTION_PRAGMAS }),
-);
-||||||| refs/up/base
-export const layerMemory = Layer.provideMerge(
-  layerSetup,
-  NodeSqliteClient.layer({ filename: ":memory:" }),
-);
-=======
 export const layerMemory = NodeSqliteClient.layerMemory(layerSetup);
->>>>>>> refs/up/theirs
 
 const makeLayerConfig = <E, R>(
   fromPath: (dbPath: string) => Layer.Layer<SqlClient.SqlClient, E, R>,

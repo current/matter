@@ -750,24 +750,8 @@ export const make = Effect.gen(function* PreviewAutomationBrokerMake() {
       }),
     );
     if (input.updateCurrentTab === false) return result;
-<<<<<<< refs/up/ours
-    if (input.operation === "close") {
-      // A closed tab never becomes current; closing the current one leaves none.
-      if (requestContext.tabId !== undefined) yield* rememberCurrentTab(null, requestContext.tabId);
-      return result;
-    }
     // Evaluation returns the page's own value, not tab metadata from the browser.
     const responseTabId = input.operation === "evaluate" ? undefined : readResultTabId(result);
-||||||| refs/up/base
-    if (input.operation === "close") {
-      // A closed tab never becomes current; closing the current one leaves none.
-      if (requestContext.tabId !== undefined) yield* rememberCurrentTab(null, requestContext.tabId);
-      return result;
-    }
-    const responseTabId = readResultTabId(result);
-=======
-    const responseTabId = readResultTabId(result);
->>>>>>> refs/up/theirs
     const resultTabId = responseTabId === undefined ? input.tabId : responseTabId;
     if (
       requestContext.tabId !== undefined &&

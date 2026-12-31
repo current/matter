@@ -864,15 +864,8 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
   HostTimeZone.layer,
   layerThreadSettlementWorker,
   layerIdleCompactionWorker,
-<<<<<<< refs/up/ours
   WorktreeSpace.layer.pipe(
     Layer.provideMerge(StorageCleanup.layer),
-    Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
-||||||| refs/up/base
-  StorageCleanup.layer.pipe(
-    Layer.provide(Layer.merge(ProjectionStoreV2.layer, ThreadCommandExecutor.layer)),
-=======
-  StorageCleanup.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
         ProjectionStoreV2.layer,
@@ -881,7 +874,6 @@ const layerRuntimeCoreDependenciesBase = Layer.mergeAll(
         IdAllocator.layer,
       ),
     ),
->>>>>>> refs/up/theirs
   ),
   DatabaseStorage.layer.pipe(
     Layer.provide(ProjectionMaintenance.layer),

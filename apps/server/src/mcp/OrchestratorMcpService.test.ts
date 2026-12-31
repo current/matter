@@ -3874,14 +3874,8 @@ it.layer(layerMcpSupportBase)("OrchestratorMcpService provider resolution", (it)
           const started = yield* service.createThreads(scope, withPrompt);
           assert.equal(started.threads[0]?.threadId, child.threadId);
           const before = yield* orchestrator.getThreadProjection(child.threadId);
-<<<<<<< refs/up/ours
           assert.equal(before.thread.projectId, projectId);
-          assert.deepEqual(before.runs[0]?.modelSelection, selection);
-||||||| refs/up/base
-          assert.deepEqual(before.runs[0]?.modelSelection, selection);
-=======
           assert.deepEqual(before.runs[0]?.modelSelection, savedSelection);
->>>>>>> refs/up/theirs
           assert.deepEqual(before.thread.launchedFrom, { threadId: scope.thread!.threadId });
           assert.equal(before.messages.length, 1);
           const emptyRequest = { ...request, clientRequestId: "empty" };

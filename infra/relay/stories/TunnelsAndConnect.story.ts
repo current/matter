@@ -1002,7 +1002,8 @@ describe("Spec: Managed Tunnels, Connect, Limits, T3 Chat, and Reaper", () => {
             yield* Effect.promise(() =>
               ctx.pg.exec("drop trigger fail_commit on relay_managed_endpoint_allocations"),
             );
-            expect(yield* ctx.drainTunnelReleaseQueue()).toMatchObject({ skipped: 1, retried: 0 });
+            // Cloudflare still answers for the deleted tunnel, so the release runs again.
+            expect(yield* ctx.drainTunnelReleaseQueue()).toMatchObject({ failed: 0, retried: 0 });
             expect(yield* releasedAt(ctx)).not.toBeNull();
           }),
         ),

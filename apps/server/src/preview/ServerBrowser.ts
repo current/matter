@@ -85,21 +85,12 @@ import * as Stream from "effect/Stream";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import type {
   CDPSession,
-<<<<<<< refs/up/ours
-  Download,
-  FileChooser,
-  Frame,
-  Page,
-  Request as BrowserRequest,
-||||||| refs/up/base
-import type { CDPSession, Download, FileChooser, Frame, Page } from "playwright-core";
-=======
   ConsoleMessage,
   Download,
   FileChooser,
   Frame,
   Page,
->>>>>>> refs/up/theirs
+  Request as BrowserRequest,
 } from "playwright-core";
 
 import { PENDING_ATTACHMENT_THREAD_SEGMENT } from "../attachmentStore.ts";
@@ -693,16 +684,10 @@ const make = Effect.gen(function* () {
     string,
     {
       readonly agentId: string | null;
-<<<<<<< refs/up/ours
       readonly portable?: PortableOpen;
-      promise?: Promise<ServerTab>;
-||||||| refs/up/base
-    { readonly agentId: string | null; promise?: Promise<ServerTab> }
-=======
       promise?: Promise<ServerTab>;
       /** Rejects once a desktop page has kept the setup waiting too long. */
       stalled?: Promise<never>;
->>>>>>> refs/up/theirs
     }
   >();
 
@@ -1565,13 +1550,9 @@ const make = Effect.gen(function* () {
       });
     }
     // Desktop tabs keep the desktop shell's own handling of HTTP auth.
-<<<<<<< refs/up/ours
-    await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop && !computer });
-||||||| refs/up/base
-    await installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop });
-=======
-    await answered(installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop }));
->>>>>>> refs/up/theirs
+    await answered(
+      installPdfDocumentNavigation(cdp, { handleAuthRequests: !desktop && !computer }),
+    );
     // The desktop's page is already a normal browser. A popup's first request
     // precedes this override, so its Sec-CH-UA brands still name HeadlessChrome.
     if (!desktop && !computer) await contextsProvider.presentAsChrome(cdp, host);
@@ -1623,17 +1604,20 @@ const make = Effect.gen(function* () {
         timestamp: new Date().toISOString(),
         source: "exception",
       });
-    // Desktop pages and popups log before the server listens. Playwright keeps those messages;
-    // listening as soon as each list arrives neither misses nor repeats one.
-    if (desktop || adopted)
-      for (const message of await answered(page.consoleMessages({ filter: "all" })))
-        recordConsole(message);
-    page.on("console", recordConsole);
-    // Playwright reports what a page throws and never catches here, not as a console message.
-    if (desktop || adopted)
-      for (const error of await answered(page.pageErrors({ filter: "all" })))
-        recordPageError(error);
-    page.on("pageerror", recordPageError);
+    // Console messages carry no reliable initiating request across a private handoff.
+    if (!computer) {
+      // Desktop pages and popups log before the server listens. Playwright keeps those messages;
+      // listening as soon as each list arrives neither misses nor repeats one.
+      if (desktop || adopted)
+        for (const message of await answered(page.consoleMessages({ filter: "all" })))
+          recordConsole(message);
+      page.on("console", recordConsole);
+      // Playwright reports what a page throws and never catches here, not as a console message.
+      if (desktop || adopted)
+        for (const error of await answered(page.pageErrors({ filter: "all" })))
+          recordPageError(error);
+      page.on("pageerror", recordPageError);
+    }
     // Playwright's `request.frame()` throws for a request issued before its frame exists, and a
     // throw from a page listener is uncaught, so such a request is not a main-frame navigation.
     const isMainFrameNavigation = (request: {
@@ -1781,45 +1765,6 @@ const make = Effect.gen(function* () {
         timestamp: new Date().toISOString(),
       });
     });
-<<<<<<< refs/up/ours
-    // Console messages carry no reliable initiating request across a private handoff.
-    if (!computer)
-      page.on("console", (message) => {
-        pushBounded(tab.consoleEntries, {
-          level: message.type(),
-          text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-          timestamp: new Date().toISOString(),
-        });
-      });
-    // Playwright reports what a page throws and never catches here, not as a console message.
-    if (!computer)
-      page.on("pageerror", (error) => {
-        pushBounded(tab.consoleEntries, {
-          level: "error",
-          text: `Uncaught ${String(error)}`.slice(0, 2_000),
-          timestamp: new Date().toISOString(),
-          source: "exception",
-        });
-      });
-||||||| refs/up/base
-    page.on("console", (message) => {
-      pushBounded(tab.consoleEntries, {
-        level: message.type(),
-        text: ServerBrowserPage.consoleText(message).slice(0, 2_000),
-        timestamp: new Date().toISOString(),
-      });
-    });
-    // Playwright reports what a page throws and never catches here, not as a console message.
-    page.on("pageerror", (error) => {
-      pushBounded(tab.consoleEntries, {
-        level: "error",
-        text: `Uncaught ${String(error)}`.slice(0, 2_000),
-        timestamp: new Date().toISOString(),
-        source: "exception",
-      });
-    });
-=======
->>>>>>> refs/up/theirs
     page.on("dialog", (dialog) => {
       // Closing is already decided, so an unsaved-changes guard must not keep the page open.
       if (tab.closing && dialog.type() === "beforeunload") {
@@ -2691,7 +2636,8 @@ const make = Effect.gen(function* () {
    */
   const dropViewerSize = async (tab: ServerTab) => {
     if (tab.closing) return;
-    await withinStatusDeadline(
+    await withinDeadline(
+      STATUS_READ_MS,
       applySetting(tab, tab.setting).catch(Function.constVoid),
       Function.constVoid,
     );
@@ -3190,20 +3136,11 @@ const make = Effect.gen(function* () {
   };
 
   let pointerSequence = 0;
-<<<<<<< refs/up/ours
-  const pointerFor = (tab: ServerTab): ServerBrowserPage.PointerReporter => {
+  const pointerFor = (tab: ServerTab): ServerBrowserPage.PointerReporter | undefined => {
     const point = tab.botCursor?.(tab.page);
+    if (!point && !hasActiveViewer(tab) && !tab.recording && !tab.desktop) return undefined;
     return async ({ x, y }, phase) => {
       point?.(x, y, phase);
-||||||| refs/up/base
-  const pointerFor =
-    (tab: ServerTab): ServerBrowserPage.PointerReporter =>
-    async ({ x, y }, phase) => {
-=======
-  const pointerFor = (tab: ServerTab): ServerBrowserPage.PointerReporter | undefined => {
-    if (!hasActiveViewer(tab) && !tab.recording && !tab.desktop) return undefined;
-    return async ({ x, y }, phase) => {
->>>>>>> refs/up/theirs
       const encoder = tab.recording?.encoder;
       const hasViewer = hasActiveViewer(tab);
       if (!hasViewer && !encoder && !tab.desktop) return;
@@ -3275,10 +3212,12 @@ const make = Effect.gen(function* () {
     threadId: string,
     tabId: string,
     portable: boolean,
+    ensure?: (snapshot: PreviewSessionSnapshot) => Promise<ServerTab>,
   ): Effect.Effect<
     ServerTab | undefined,
     ServerBrowserLaunchError | ServerBrowserTabNotFoundError
-  > => (portable ? Effect.succeed(tabs.get(tabKey(threadId, tabId))) : findTab(threadId, tabId));
+  > =>
+    portable ? Effect.succeed(tabs.get(tabKey(threadId, tabId))) : findTab(threadId, tabId, ensure);
   const requireTab = async (request: PreviewAutomationRequest, portable: boolean) => {
     if (!request.agentSessionId)
       throw new BrowserControlInterrupted({
@@ -3330,12 +3269,8 @@ const make = Effect.gen(function* () {
   const runOperation = async (
     request: PreviewAutomationRequest,
     deadlineMs: number,
-<<<<<<< refs/up/ours
-    bot?: { readonly id: string; readonly handle: string } | null,
-||||||| refs/up/base
-=======
     signal: AbortSignal,
->>>>>>> refs/up/theirs
+    bot?: { readonly id: string; readonly handle: string } | null,
   ): Promise<unknown> => {
     const botHandle = bot?.handle;
     const portable = Boolean(bot && computers?.mode === "browser");
@@ -3356,25 +3291,8 @@ const make = Effect.gen(function* () {
     const input = request.input;
     switch (request.operation) {
       case "status": {
-<<<<<<< refs/up/ours
-        const tab =
-||||||| refs/up/base
-      case "status":
-        return statusWithTitle(
-=======
         const requested =
->>>>>>> refs/up/theirs
           request.tabId === undefined
-<<<<<<< refs/up/ours
-            ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId));
-        if (tab && request.tabIdExplicit) follow(tab);
-||||||| refs/up/base
-            ? latestThreadTab(request.threadId, request.agentSessionId)
-            : tabs.get(tabKey(request.threadId, request.tabId)),
-          request.agentSessionId,
-        );
-=======
             ? undefined
             : tabs.get(tabKey(request.threadId, request.tabId));
         // An implicit tabId is the broker's remembered pick, which the user may have closed since.
@@ -3388,7 +3306,7 @@ const make = Effect.gen(function* () {
           tab?.control.assertOpen();
           return { url: tab ? statusUrlOf(tab) : null };
         }
->>>>>>> refs/up/theirs
+        if (tab && request.tabIdExplicit) follow(tab);
         return statusWithTitle(tab, request.agentSessionId);
       }
       case "open": {
@@ -3415,18 +3333,12 @@ const make = Effect.gen(function* () {
         const found =
           reuse && request.tabId !== undefined
             ? await runPromise(
-<<<<<<< refs/up/ours
-                automationTab(request.threadId, request.tabId, portable).pipe(
-||||||| refs/up/base
-                findTab(request.threadId, request.tabId).pipe(
-=======
-                findTab(request.threadId, request.tabId, (snapshot) =>
+                automationTab(request.threadId, request.tabId, portable, (snapshot) =>
                   // Only a tab the agent named or owns gets reused, so do not wait for another.
                   request.tabIdExplicit || snapshot.automationOwner === request.agentSessionId
                     ? ensureTabUnlessStalled(snapshot)
                     : Promise.reject(new ServerBrowserTabNotFoundError(snapshot)),
                 ).pipe(
->>>>>>> refs/up/theirs
                   Effect.catchTags({
                     ServerBrowserTabNotFoundError: () => Effect.void,
                     ServerBrowserLaunchError: (error) =>
@@ -3527,16 +3439,8 @@ const make = Effect.gen(function* () {
                 });
             }
             const reveal = open.open ?? open.show;
-<<<<<<< refs/up/ours
             if (!botHandle && reveal !== false) {
-              await runPromise(
-||||||| refs/up/base
-            if (reveal !== false) {
-              await runPromise(
-=======
-            if (reveal !== false) {
               const { offscreen } = await runPromise(
->>>>>>> refs/up/theirs
                 manager.requestReveal({
                   threadId: tab.threadId,
                   tabId: tab.tabId,
@@ -3618,12 +3522,7 @@ const make = Effect.gen(function* () {
         return tab.control.agent(request.agentSessionId ?? "", () => stopRecording(tab));
       }
     }
-<<<<<<< refs/up/ours
-    const tab = await requireTab(request, portable);
-||||||| refs/up/base
-    const tab = await requireTab(request);
-=======
-    const found = requireTab(request);
+    const found = requireTab(request, portable);
     const start = { request, found };
     if (request.operation === "recordingStart") startsFindingTab.add(start);
     let tab: ServerTab;
@@ -3632,7 +3531,6 @@ const make = Effect.gen(function* () {
     } finally {
       startsFindingTab.delete(start);
     }
->>>>>>> refs/up/theirs
     // Closing must unblock an action waiting on a dialog, without queueing behind it.
     if (request.operation === "close") {
       if (tab.control.agentId === null)
@@ -3662,17 +3560,13 @@ const make = Effect.gen(function* () {
           message: "Enter HTTP sign-in credentials in the Browser panel.",
           reason: "dialogPending",
         });
-<<<<<<< refs/up/ours
-      const { accept, promptText, authChallengeId } = response;
-      if (tab.dialog && tab.dialog.authChallengeId === authChallengeId) follow(tab);
-      await resolveDialog(tab, { accept, promptText, authChallengeId });
-||||||| refs/up/base
-      const { accept, promptText, authChallengeId } = response;
-      await resolveDialog(tab, { accept, promptText, authChallengeId });
-=======
       const { dialogId, accept, promptText, authChallengeId } = response;
+      if (
+        tab.dialog?.authChallengeId === authChallengeId &&
+        (dialogId === undefined || tab.dialog?.dialogId === dialogId)
+      )
+        follow(tab);
       await resolveDialog(tab, { dialogId, accept, promptText, authChallengeId });
->>>>>>> refs/up/theirs
       return statusWithTitle(tab, request.agentSessionId);
     }
     const agentSessionId = request.agentSessionId!;
@@ -3904,53 +3798,30 @@ const make = Effect.gen(function* () {
       case "waitFor":
         return ServerBrowserPage.waitFor(tab.page, input as PreviewAutomationWaitForInput);
       case "recordingStart": {
-<<<<<<< refs/up/ours
         if (tab.computerId)
           throw new Error(
             "Continuous recording is unavailable on a bot computer that can be taken over for sign-in.",
           );
-        const recording = await startRecording(tab);
-||||||| refs/up/base
-        const recording = await startRecording(tab);
-=======
         const recording = await startRecording(tab, signal);
->>>>>>> refs/up/theirs
         return { tabId: tab.tabId, recording: true, startedAt: recording.startedAt };
       }
     }
   };
 
-<<<<<<< refs/up/ours
   const executeRequest = Effect.fn("ServerBrowser.executeRequest")(function* (
     request: PreviewAutomationRequest,
+    run: (
+      signal: AbortSignal,
+      deadlineMs: number,
+      bot: Parameters<typeof runOperation>[3],
+    ) => Promise<unknown>,
   ) {
     const deadline = performance.now() + request.timeoutMs;
     const bot = computers ? yield* computers.forThread(request.threadId) : null;
     const action = Effect.tryPromise({
-      try: () => runOperation(request, deadline, bot).finally(() => markUsed(request)),
-||||||| refs/up/base
-  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
-    Effect.tryPromise({
-      try: () =>
-        runOperation(request, performance.now() + request.timeoutMs).finally(() =>
-          markUsed(request),
-        ),
-=======
-  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) => {
-    let answer: unknown;
-    const perform = Effect.tryPromise({
-      try: async (signal) => {
-        try {
-          answer = await runOperation(request, performance.now() + request.timeoutMs, signal);
-          return answer;
-        } finally {
-          markUsed(request);
-        }
-      },
->>>>>>> refs/up/theirs
+      try: (signal) => run(signal, deadline, bot),
       catch: ServerBrowserPage.toOperationError,
     });
-<<<<<<< refs/up/ours
     if (
       !bot &&
       [...tabs.values()].some((tab) => tab.threadId === request.threadId && tab.computerId)
@@ -3972,12 +3843,16 @@ const make = Effect.gen(function* () {
       request.threadId,
     );
   });
-  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
-    executeRequest(request).pipe(
-      Effect.mapError(ServerBrowserPage.toOperationError),
-||||||| refs/up/base
-    }).pipe(
-=======
+  const handleRequest = (connectionId: string, request: PreviewAutomationRequest) => {
+    let answer: unknown;
+    const perform = executeRequest(request, async (signal, deadlineMs, bot) => {
+      try {
+        answer = await runOperation(request, deadlineMs, signal, bot);
+        return answer;
+      } finally {
+        markUsed(request);
+      }
+    }).pipe(Effect.mapError(ServerBrowserPage.toOperationError));
     const outcome =
       request.operation === "recordingStart"
         ? perform.pipe(
@@ -3998,7 +3873,6 @@ const make = Effect.gen(function* () {
           )
         : perform;
     return outcome.pipe(
->>>>>>> refs/up/theirs
       Effect.match({
         onSuccess: (result) => ({ ok: true as const, result }),
         onFailure: (error) => ({

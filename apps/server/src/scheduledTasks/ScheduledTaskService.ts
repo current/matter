@@ -401,15 +401,11 @@ function iso(value: DateTime.DateTime): string {
 }
 
 const RUN_OUTCOME_WAIT_MS = 24 * 60 * 60 * 1_000;
-<<<<<<< refs/up/ours
 const MISSED_OCCURRENCE_ERROR =
   "Missed a scheduled run because the server was not running at that time.";
-||||||| refs/up/base
-=======
 const PREPARATION_RETRY_MIN_MS = 60 * 1_000;
 const PREPARATION_RETRY_MAX_MS = 60 * 60 * 1_000;
 const PREPARATION_RETRY_WINDOW_MS = RUN_OUTCOME_WAIT_MS;
->>>>>>> refs/up/theirs
 const HELD_OCCURRENCE_ERROR =
   "A previous occurrence is held in the thread queue. Resume or remove it to run this task again.";
 const UNSUCCESSFUL_RUN_ERRORS = {
@@ -1097,48 +1093,13 @@ export const layer = Layer.effect(
       ) {
         const now = yield* localNow;
         const runCommandIds = directRunCommandIds(task.id, DateTime.makeUnsafe(startedAtIso));
-<<<<<<< refs/up/ours
-        yield* sql`
-          UPDATE scheduled_tasks
-          SET last_run_status = 'failed',
-              last_run_error = ${message},
-              thread_id = ${recoveredThread(runCommandIds)},
-              next_run_at = ${nextRunAfterRun({ ...source, lastRunAt: startedAtIso }, now, keepCadence ? source.nextRunAt : null)},
-              updated_at = ${iso(now)},
-              run_count = run_count + CASE WHEN EXISTS (
-                SELECT 1 FROM scheduled_task_webhook_pending
-                WHERE delivery_id = ${webhook?.deliveryId ?? null} AND state = 'running'
-              ) THEN 0 ELSE 1 END
-          WHERE task_id = ${task.id} AND last_run_status = 'running'
-        `;
-        if (task.botId) {
-          const turn = yield* sql.withTransaction(watchTurns.dispatched(commandId, "interrupted"));
-          if (webhook && turn && turn.status !== "dispatch_failed")
-            yield* Ref.set(webhook.dispatched, true);
-          if (turn?.status === "accepted") yield* watchTurns.observe(turn);
-        }
-||||||| refs/up/base
-        yield* sql`
-          UPDATE scheduled_tasks
-          SET last_run_status = 'failed',
-              last_run_error = ${message},
-              thread_id = ${recoveredThread(runCommandIds)},
-              next_run_at = ${nextRunAfterRun({ ...source, lastRunAt: startedAtIso }, now, keepCadence ? source.nextRunAt : null)},
-              updated_at = ${iso(now)},
-              run_count = run_count + CASE WHEN EXISTS (
-                SELECT 1 FROM scheduled_task_webhook_pending
-                WHERE delivery_id = ${pendingDeliveryId ?? null} AND state = 'running'
-              ) THEN 0 ELSE 1 END
-          WHERE task_id = ${task.id} AND last_run_status = 'running'
-        `;
-=======
         // As when a run completes: read the origin first, then read and write the task in
         // one transaction, so a pause, resume or edit cannot land in between.
         const origin = yield* readWebhookOrigin;
-        yield* sql.withTransaction(
+        const present = yield* sql.withTransaction(
           Effect.gen(function* () {
             const reread = yield* Effect.result(findTask(task.id, origin));
-            if (Result.isSuccess(reread) && reread.success === null) return;
+            if (Result.isSuccess(reread) && reread.success === null) return false;
             const source =
               Result.isSuccess(reread) && reread.success !== null ? reread.success : task;
             yield* sql`
@@ -1150,13 +1111,20 @@ export const layer = Layer.effect(
                   updated_at = ${iso(now)},
                   run_count = run_count + CASE WHEN EXISTS (
                     SELECT 1 FROM scheduled_task_webhook_pending
-                    WHERE delivery_id = ${pendingDeliveryId ?? null} AND state = 'running'
+                    WHERE delivery_id = ${webhook?.deliveryId ?? null} AND state = 'running'
                   ) THEN 0 ELSE 1 END
               WHERE task_id = ${task.id} AND last_run_status = 'running'
             `;
+            return true;
           }),
         );
->>>>>>> refs/up/theirs
+        if (!present) return;
+        if (task.botId) {
+          const turn = yield* sql.withTransaction(watchTurns.dispatched(commandId, "interrupted"));
+          if (webhook && turn && turn.status !== "dispatch_failed")
+            yield* Ref.set(webhook.dispatched, true);
+          if (turn?.status === "accepted") yield* watchTurns.observe(turn);
+        }
         yield* notifyChanged;
       },
       (effect, task) =>
@@ -1756,7 +1724,6 @@ export const layer = Layer.effect(
         ) {
           return { task: active, threadId: null, dispatchFailed: false };
         }
-<<<<<<< refs/up/ours
         const { park, modelSelection: botModelSelection } = yield* botRoutines
           .check(active, DateTime.toEpochMillis(startedAt))
           .pipe(
@@ -1784,8 +1751,9 @@ export const layer = Layer.effect(
                 taskError("Could not park bot automation.", { taskId: active.id, cause }),
               ),
             );
-||||||| refs/up/base
-=======
+          yield* notifyChanged;
+          return { task: active, threadId: null, dispatchFailed: false };
+        }
         // A used one-time task is due again only to prepare its failed run's workspace once
         // more, never to launch or send: the run already holds the prompt. Decided from the
         // row as read, so losing the claim below (the thread's own Retry won) launches nothing.
@@ -1855,7 +1823,6 @@ export const layer = Layer.effect(
               ),
             );
           }
->>>>>>> refs/up/theirs
           yield* notifyChanged;
           return { task: active, threadId: null, dispatchFailed: false };
         }
@@ -2651,10 +2618,6 @@ export const layer = Layer.effect(
       ),
     );
 
-<<<<<<< refs/up/ours
-    yield* watchTurns.resume;
-||||||| refs/up/base
-=======
     // Older versions could leave a task on without its next run, which never comes due.
     yield* Effect.gen(function* () {
       const rows = yield* sql<ScheduledTaskRow>`
@@ -2675,7 +2638,7 @@ export const layer = Layer.effect(
       ),
     );
 
->>>>>>> refs/up/theirs
+    yield* watchTurns.resume;
     // Resume outcome watches for turns a restart left unfinished.
     yield* sql<{
       task_id: ScheduledTaskId;

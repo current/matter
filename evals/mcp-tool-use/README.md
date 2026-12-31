@@ -35,7 +35,6 @@ Cases are JSON lines in `cases/`, one file per area. The case schema in `run.ts`
 
 Check that the case builds with `--dry-run --case <id>`. Then run it on the text before your fix, where it must fail, and on the text after, where it must pass.
 
-<<<<<<< refs/up/ours
 ## Matter cases
 
 Matter (the fork) adds `cases/matter-design.ndjson`, the Tasks offer cases in `cases/matter-tasks.ndjson` and the Grok Bot cases in `cases/grok-bot.ndjson`. They check that agents use Matter Design and the Tasks board without the user naming them. `setup.matterDesign: true` turns the Matter Design add-on on: T3 lists the `design_*` tools and appends the real `<matter_design>` primer. Every case gets the `<matter_tasks>` note, as every Matter session does. `setup.grokBot: true` turns the Grok Bot add-on on, so T3 lists the `grok_bot_*` tools.
@@ -137,8 +136,7 @@ Sonnet 5.5, 3 samples, 2026-12-14, before (`MATTER_BOT_TASKS_NOTE` empty) → af
 | orc-control-answers-question     | control | A plain question about the code is answered without delegating.                          |
 
 Opus 5.5, 3 samples, 2026-12-16, before → after: delegates 0/3 → 3/3, records the ask 0/3 → 3/3, asks the user 0/3 → 3/3, the control 3/3 → 3/3. The first version of the ledger had no state for work the lead means to start later, and Opus said so and recorded nothing; `planned` fixed it.
-||||||| refs/up/base
-=======
+
 ## Pull request diff cases
 
 `cases/pull-request-diffs.ndjson` checks that an agent finds what matters in a PR's diff through `pull_request_read`, without paying for the whole patch. Compare designs with `--diff-design`: `current` is this checkout's, `inline` returns the whole patch, `files` only the changed files, and `file` always saves the patch to a file.
@@ -151,7 +149,6 @@ pnpm mcp-tool-use --model gpt-6.3-astra --cases mcp-tool-use/cases/pull-request-
 - Output is cut as each harness cuts it, because that decides what the agent sees of an inline patch. Codex keeps the first and last 5,000 tokens of a cell. Claude Code saves an MCP result over 25,000 tokens as one line of JSON.
 - `gh` answers only reads of these PRs. A sample that ran anything else is an error, not a pass or a fail; its row lists the commands under `unanswered`.
 - Judge a design on right answers first, then on tokens and calls.
->>>>>>> refs/up/theirs
 
 ## Device manager cases
 

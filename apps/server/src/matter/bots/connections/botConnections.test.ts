@@ -21,6 +21,7 @@ import * as NodePath from "node:path";
 import * as NodeVM from "node:vm";
 import { afterAll, assert, describe, it } from "@effect/vitest";
 import type { ResolvedMcpServer } from "@t3tools/contracts/agentTools";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
 import {
   AuthSessionId,
   EnvironmentId,
@@ -188,6 +189,7 @@ describe("provider session config", () => {
         mcpSession,
         backgroundCompaction: false,
         lateBackgroundCompaction: false,
+        mcpToolRefresh: false,
       });
       assert.deepInclude(codex.config.mcp_servers, {
         executor: {
@@ -251,6 +253,7 @@ describe("provider session config", () => {
       mcpSession: session(restricted),
       backgroundCompaction: false,
       lateBackgroundCompaction: false,
+      mcpToolRefresh: false,
     });
     assert.isUndefined(config["mcp_servers.github"]);
     assert.deepStrictEqual(config["mcp_servers.notes"], {
@@ -287,6 +290,7 @@ describe("provider session config", () => {
       mcpSession,
       backgroundCompaction: false,
       lateBackgroundCompaction: false,
+      mcpToolRefresh: false,
     };
     const { config } = CodexAdapter.codexThreadRuntimeParams({
       ...params,
@@ -320,6 +324,7 @@ describe("provider session config", () => {
       mcpSession: session([stdio("github")]),
       backgroundCompaction: false,
       lateBackgroundCompaction: false,
+      mcpToolRefresh: false,
     });
     assert.deepStrictEqual(config["mcp_servers.github"], {
       command: "node",
@@ -792,45 +797,49 @@ describe("MatterBotConnections", () => {
   );
 
   const bot = { id: BOT, projectId: ProjectId.make("project-bot") };
-  const host = Layer.mergeAll(
-    memory,
-    ServerSettings.layerTest({
-      mcpGatewayEnabled: true,
-      mcpServers: {
-        executor: {
-          enabled: true,
-          transport: { type: "http", url: "https://other.invalid/mcp", headers: [] },
-        },
-      },
-      projectSettingsOverrides: {
-        [bot.projectId]: {
+  const hostWith = (managedPolicy?: ManagedPolicySummary) =>
+    Layer.mergeAll(
+      memory,
+      ServerSettings.layerTest(
+        {
           mcpServers: {
             executor: {
               enabled: true,
-              transport: {
-                type: "http",
-                url: "https://executor.invalid/${MCP_PATH}",
-                headers: [
-                  { name: "aUtHoRiZaTiOn", value: "configured", sensitive: true },
-                  { name: "X-Team", value: "team", sensitive: false },
-                ],
+              transport: { type: "http", url: "https://other.invalid/mcp", headers: [] },
+            },
+          },
+          projectSettingsOverrides: {
+            [bot.projectId]: {
+              mcpServers: {
+                executor: {
+                  enabled: true,
+                  transport: {
+                    type: "http",
+                    url: "https://executor.invalid/${MCP_PATH}",
+                    headers: [
+                      { name: "aUtHoRiZaTiOn", value: "configured", sensitive: true },
+                      { name: "X-Team", value: "team", sensitive: false },
+                    ],
+                  },
+                },
               },
             },
           },
         },
-      },
-    }),
-    Layer.succeed(HostProcess.Environment, { MCP_PATH: "mcp" }),
-    Layer.mock(McpClientOAuth.McpClientOAuth)({
-      holdsToken: (server) =>
-        Effect.succeed(
-          server.name === "executor" &&
-            server.transport.type === "http" &&
-            server.transport.url === "https://executor.invalid/mcp",
-        ),
-      accessToken: (_server, refused) => Effect.succeed(refused === "first" ? "second" : "first"),
-    }),
-  );
+        managedPolicy,
+      ),
+      Layer.succeed(HostProcess.Environment, { MCP_PATH: "mcp" }),
+      Layer.mock(McpClientOAuth.McpClientOAuth)({
+        holdsToken: (server) =>
+          Effect.succeed(
+            server.name === "executor" &&
+              server.transport.type === "http" &&
+              server.transport.url === "https://executor.invalid/mcp",
+          ),
+        accessToken: (_server, refused) => Effect.succeed(refused === "first" ? "second" : "first"),
+      }),
+    );
+  const host = hostWith();
 
   it.effect("lists the same host grants on each model, without exposing a direct upstream", () =>
     Effect.gen(function* () {
@@ -1007,29 +1016,40 @@ describe("MatterBotConnections", () => {
       }).pipe(Effect.provide(host)),
   );
 
-  it.effect("does not use the host sign-in with Labs off or for a different project endpoint", () =>
-    Effect.gen(function* () {
-      const connections = yield* Connections.MatterBotConnections;
-      const settings = yield* ServerSettings.ServerSettingsService;
-      using requests = vi
-        .spyOn(globalThis, "fetch")
-        .mockRejectedValue(new Error("Unexpected request"))
-        .mockResolvedValueOnce(new Response(null, { status: 401 }))
-        .mockResolvedValueOnce(new Response(null, { status: 401 }));
-      const other = yield* connections.discover(
-        { id: "other", projectId: null },
-        "executor",
-        "add",
-      );
-      assert.strictEqual(other.connection.listErrorKind, "sign_in");
-      yield* settings.updateSettings({ mcpGatewayEnabled: false });
-      const direct = yield* connections.discover(bot, "executor", "add");
-      assert.strictEqual(direct.connection.listErrorKind, "sign_in");
-      assert.deepStrictEqual(
-        requests.mock.calls.map(([, init]) => new Headers(init?.headers).get("authorization")),
-        [null, "configured"],
-      );
-    }).pipe(Effect.provide(host)),
+  it.effect(
+    "does not use the host sign-in when a policy turns the gateway off or for another endpoint",
+    () =>
+      Effect.gen(function* () {
+        const connections = yield* Connections.MatterBotConnections;
+        using requests = vi
+          .spyOn(globalThis, "fetch")
+          .mockRejectedValue(new Error("Unexpected request"))
+          .mockResolvedValueOnce(new Response(null, { status: 401 }))
+          .mockResolvedValueOnce(new Response(null, { status: 401 }));
+        const other = yield* connections.discover(
+          { id: "other", projectId: null },
+          "executor",
+          "add",
+        );
+        assert.strictEqual(other.connection.listErrorKind, "sign_in");
+        const direct = yield* Effect.gen(function* () {
+          const restricted = yield* Connections.MatterBotConnections;
+          return yield* restricted.discover(bot, "executor", "add");
+        }).pipe(
+          Effect.provide(
+            hostWith({
+              organization: "Example",
+              lockedSettings: [],
+              limits: { mcpGateway: false },
+            }),
+          ),
+        );
+        assert.strictEqual(direct.connection.listErrorKind, "sign_in");
+        assert.deepStrictEqual(
+          requests.mock.calls.map(([, init]) => new Headers(init?.headers).get("authorization")),
+          [null, "configured"],
+        );
+      }).pipe(Effect.provide(host)),
   );
 
   it.effect("a refresh that finishes after removal cannot grant the server again", () =>

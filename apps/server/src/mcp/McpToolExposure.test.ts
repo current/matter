@@ -150,7 +150,7 @@ it.effect(
 
       for (const query of ["shareable", "share link", "share", "document", "artifact"]) {
         const results = yield* exposure.search("session", query, { mode: "deferred-proxy" });
-        expect(results.map((tool) => tool.name)).toContain("matter_artifact_create");
+        expect(results.tools.map((tool) => tool.name)).toContain("matter_artifact_create");
       }
     }),
 );

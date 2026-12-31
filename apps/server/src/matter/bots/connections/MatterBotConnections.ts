@@ -1,4 +1,5 @@
 import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { managedCapabilityDenial } from "@t3tools/contracts/managedPolicy";
 import {
   MatterBotConnectionListFailure,
   MatterBotConnectionTool,
@@ -186,11 +187,10 @@ export const make = Effect.gen(function* () {
     }
     const listed = yield* discoverConnectionTools(
       { name: server, transport: config.transport },
-      initial.mcpGatewayEnabled,
+      managedCapabilityDenial(settings.managedPolicy, "mcpGateway") === undefined,
     ).pipe(Effect.result);
     yield* validate;
     const matches = (current: typeof initial) =>
-      initial.mcpGatewayEnabled === current.mcpGatewayEnabled &&
       Equal.equals(
         config,
         resolveProjectSettings(current, bot.projectId).settings.mcpServers[server],

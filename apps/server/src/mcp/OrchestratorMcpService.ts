@@ -737,14 +737,13 @@ function knownOptions(
   return options.filter((option) => descriptors.some((descriptor) => descriptor.id === option.id));
 }
 
-<<<<<<< refs/up/ours
 /** Readings can lag a reset, so a used-up window warns but never blocks delegation. */
 function usageWarning(provider: ServerProvider | undefined, now: number, model: string | null) {
   const window = exhaustedUsageWindow(provider, now, model ?? undefined);
   if (provider === undefined || window === undefined) return undefined;
   return `${provider.instanceId} has used up its ${window.label} limit${window.resetsAt === undefined ? "" : ` until ${window.resetsAt}`}. Its tasks can stop until it resets.`;
-||||||| refs/up/base
-=======
+}
+
 const selectsModel = (selection: ModelSelection, provider: ServerProvider, model: string) =>
   selection.instanceId === provider.instanceId &&
   (advertisedModel(provider, selection.model)?.slug ?? selection.model) ===
@@ -770,7 +769,6 @@ export function savedModelOptions(
     ),
     descriptors ?? [],
   );
->>>>>>> refs/up/theirs
 }
 
 /** Skip checks without descriptors; reject duplicate IDs because consumers disagree on precedence. */
@@ -2952,22 +2950,9 @@ const make = Effect.gen(function* () {
       task.result === null ? yield* remoteDelegation.runStatus(scope, task) : null;
     const status: OrchestratorMcpDelegateTaskResult["status"] =
       task.result === null
-<<<<<<< refs/up/ours
-        ? remoteStatus === "queued"
-          ? "queued"
-          : remoteStatus === "starting" || remoteStatus === "preparing"
-            ? "starting"
-            : "running"
-||||||| refs/up/base
-        ? (yield* remoteDelegation.runStatus(scope, task)) === "starting"
+        ? remoteStatus === "preparing"
           ? "starting"
-          : "running"
-=======
-        ? workingTaskStatus(
-            (yield* remoteDelegation.runStatus(scope, task)) ??
-              (task.status === "pending" ? "queued" : "running"),
-          )
->>>>>>> refs/up/theirs
+          : workingTaskStatus(remoteStatus ?? (task.status === "pending" ? "queued" : "running"))
         : task.status === "completed" ||
             task.status === "failed" ||
             task.status === "cancelled" ||
@@ -4157,17 +4142,9 @@ const make = Effect.gen(function* () {
             : undefined;
           const task = yield* input.mode === "wait"
             ? awaitTask(scope, taskId, key, input.timeoutMs, restore)
-<<<<<<< refs/up/ours
-            : restore(readTask(scope, taskId, false, true));
+            : restore(readTask(scope, taskId, "delegate_task"));
           return warning === undefined ? task : { ...task, usageWarning: warning };
         }).pipe(MatterDelegationQueue.matterDelegationDispatching(commandId)),
-||||||| refs/up/base
-            : restore(readTask(scope, taskId, false, true));
-        }),
-=======
-            : restore(readTask(scope, taskId, "delegate_task"));
-        }),
->>>>>>> refs/up/theirs
       );
     }),
     taskStatus: Effect.fn("OrchestratorMcpService.taskStatus")(function* (callerScope, taskId) {
@@ -4447,48 +4424,6 @@ const make = Effect.gen(function* () {
               });
               const isRetryOfAcceptedCreation =
                 yield* threadManagement.hasAcceptedReceipt(commandId);
-<<<<<<< refs/up/ours
-              const committedThread = isRetryOfAcceptedCreation
-                ? yield* threadManagement
-                    .getThreadShell(threadId)
-                    .pipe(Effect.mapError(threadManagementFailure))
-                : null;
-              const target = yield* resolveTargetRechecking({
-                parent,
-                target:
-                  committedThread === null
-                    ? request.target
-                    : {
-                        ...request.target,
-                        providerInstanceId: committedThread.modelSelection.instanceId,
-                      },
-                providers,
-                cwd,
-                skipProjectEnablementFilter: isRetryOfAcceptedCreation,
-                skipAgentModeRefusal: isRetryOfAcceptedCreation,
-              });
-||||||| refs/up/base
-              const isRetryOfAcceptedCreation = yield* threadManagement.hasReceipt(commandId);
-              const committedThread = isRetryOfAcceptedCreation
-                ? yield* threadManagement
-                    .getThreadShell(threadId)
-                    .pipe(Effect.mapError(threadManagementFailure))
-                : null;
-              const target = yield* resolveTargetRechecking({
-                parent,
-                target:
-                  committedThread === null
-                    ? request.target
-                    : {
-                        ...request.target,
-                        providerInstanceId: committedThread.modelSelection.instanceId,
-                      },
-                providers,
-                cwd,
-                skipProjectEnablementFilter: isRetryOfAcceptedCreation,
-                skipAgentModeRefusal: isRetryOfAcceptedCreation,
-              });
-=======
               const target = isRetryOfAcceptedCreation
                 ? undefined
                 : yield* resolveTargetRechecking({
@@ -4497,7 +4432,6 @@ const make = Effect.gen(function* () {
                     providers,
                     cwd,
                   });
->>>>>>> refs/up/theirs
               const runtimeMode = yield* resolveRuntimeMode(
                 parent.thread.runtimeMode,
                 request.runtimeMode,
@@ -4961,7 +4895,6 @@ const make = Effect.gen(function* () {
               .toSorted((left, right) => right.ordinal - left.ordinal)
               .slice(0, effectiveRunLimit)
               .map((run) => threadRun(target, run));
-<<<<<<< refs/up/ours
       // A task delegated from a linked environment: its delegator asks whether it waits on the
       // user (a bot's Talk keeps spoken words from the bot meanwhile), by the one rule for that.
       // A read is a read at every hop: a further machine's report never stands in for it.
@@ -4974,11 +4907,8 @@ const make = Effect.gen(function* () {
         ).pipe(Effect.mapError(threadManagementFailure));
         thread = { ...thread, requestWaiting };
       }
-||||||| refs/up/base
-=======
       const pageFor = (read: OrchestratorMcpThreadReadResult) =>
         threadReadPageFor(scope, input, read);
->>>>>>> refs/up/theirs
       const { items, start } = timelineItemsWithinBudget(
         {
           thread,
